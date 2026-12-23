@@ -1793,7 +1793,9 @@ func update_bullets(delta: float) -> void:
 				if crit:
 					starbursts.append({"pos": b.pos, "r": 8.0, "grow": 260.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.82, 0.4)})
 					add_floater(b.pos + Vector2(0, -16), "CRIT " + str(int(b.dmg * player.crit_mult * 10)), Color(1.0, 0.82, 0.4), 24, 0.7)
-					play_sfx(snd_crit, -1.4)
+					if time - last_crit_sfx > 0.18:
+						last_crit_sfx = time
+						play_sfx(snd_crit, -7.0)
 				else:
 					add_floater(b.pos + Vector2(0, -14), str(int(b.dmg * 10)), Color(0.87, 0.96, 1.0), 15, 0.65)
 					if time - last_hit_sfx > 0.055:
@@ -1828,9 +1830,9 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 		starbursts.append({"pos": at, "r": 8.0, "grow": 260.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.82, 0.4)})
 		burst(at, Color(1.0, 0.82, 0.4), 16, 260.0)
 		# no per-crit hitstop: at high fire rates it read as constant stutter
-		if time - last_crit_sfx > 0.12:
+		if time - last_crit_sfx > 0.18:
 			last_crit_sfx = time
-			play_sfx(snd_crit, -1.4)
+			play_sfx(snd_crit, -7.0)
 		last_hit_sfx = time
 	else:
 		add_floater(at + Vector2(0, -14), str(int(total * 10)), Color(0.87, 0.96, 1.0), 15, 0.65)
@@ -3329,10 +3331,11 @@ func _bake_enemy_hit() -> AudioStreamWAV:
 
 
 func _bake_crit() -> AudioStreamWAV:
-	var mix = _mix_buf(0.32)
-	var notes = [1568.0, 2093.0, 2637.0, 3136.0]
-	for i in 4:
-		add_voice(mix, null, float(i) * 0.035, 0.18, notes[i], notes[i], 3, 0.075, 6000.0, 0)
+	# Low crunch/thock (was a high bell arpeggio that rang at high crit rates)
+	var mix = _mix_buf(0.18)
+	add_voice(mix, null, 0.0, 0.11, 540.0, 170.0, 0, 0.16, 1600.0, 0)
+	add_voice(mix, null, 0.0, 0.14, 210.0, 72.0, 0, 0.18, 900.0, 0)
+	add_noise_hp(mix, 0.0, 0.05, 0.05, 350.0, 0)
 	return _wav_mono(mix, false, false)
 
 

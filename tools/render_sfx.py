@@ -177,12 +177,16 @@ def enemy_hit(variant=0):
 
 
 def crit():
-    x = buf(0.45)
-    add(x, 0, sine(420, 0.12, slide_to=180) * np.exp(-tarr(0.12) / 0.04), gain=0.4)
-    for i, f in enumerate((1568, 2093, 2637, 3136, 4186)):
-        add(x, i * 0.032, piano_note(f, 0.3, 0.16), pan=-0.3 + 0.15 * i)
-    add(x, 0, microfade(hp(noise(0.05), 5000) * np.exp(-tarr(0.05) / 0.01)), gain=0.16)
-    return finish(x, 0.68, wet=0.16, max_dur=0.85)
+    # Low-mid crunch/thock. Was a 1568-4186 Hz piano arpeggio bell with a
+    # hall tail that rang nonstop at high crit rates — Christopher Dec 23,
+    # 2026: "the noise was coming from crits". Body 200-600 Hz, short,
+    # no tail, still meatier/distinct from the normal enemy hit.
+    x = buf(0.18)
+    add(x, 0, sine(540, 0.11, slide_to=170) * np.exp(-tarr(0.11) / 0.032), gain=0.55)
+    add(x, 0, sine(210, 0.14, slide_to=72) * np.exp(-tarr(0.14) / 0.045), gain=0.6)
+    add(x, 0, microfade(bp(noise(0.07), 350, 1600) * np.exp(-tarr(0.07) / 0.016)), gain=0.42)
+    add(x, 0.012, microfade(bp(noise(0.04), 800, 2400) * np.exp(-tarr(0.04) / 0.010)), gain=0.18)
+    return finish(np.tanh(x * 1.4), 0.62, wet=0.0, max_dur=0.18)
 
 
 def player_hit():
