@@ -266,6 +266,19 @@ var prev_card_sel = 0
 var prev_meta_sel = 0
 var low_hull_t = 0.0
 var mine_beep_t = 0.0
+# --- perf: shared enemy spatial hash + auto quality scaler (Dec 23 stutter fix)
+var enemy_grid = {}
+var tesla_slow_timer = 0.0
+var env_ref = null
+var perf_show = false # F3 FPS counter
+var perf_ema_ms = 16.7
+var perf_low_t = 0.0
+var perf_good_t = 0.0
+var perf_cooldown = 0.0
+var quality = 0 # 0 high, 1 medium, 2 low (auto, see update_perf)
+var max_lights = 18
+var sfx_frame_count = 0
+var last_crit_sfx = -1.0
 
 
 func _ready() -> void:
@@ -319,12 +332,13 @@ func _setup_graphics() -> void:
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR # keep neon saturation
 	we.environment = env
+	env_ref = env
 	add_child(we)
-	# Pooled point lights (cap 28, no shadows): muzzle/explosion/beam/bubble.
+	# Pooled point lights (cap 18 active, no shadows): muzzle/explosion/beam/bubble.
 	var light_tex = null
 	if ResourceLoader.exists("res://assets/light.png"):
 		light_tex = load("res://assets/light.png")
-	for i in 28:
+	for i in 18:
 		var li = PointLight2D.new()
 		li.texture = light_tex
 		li.blend_mode = Light2D.BLEND_MODE_ADD
@@ -341,6 +355,16 @@ func _setup_graphics() -> void:
 		var poly = Polygon2D.new()
 		poly.z_index = cfg[1]
 		poly.visible = false
+		# unit-circle polygon built ONCE; _update_bubble just scales it
+		# (was rebuilding 48 pts + uvs per bubble per frame)
+		var unit_pts = PackedVector2Array()
+		var unit_uvs = PackedVector2Array()
+		for i in 48:
+			var v = Vector2.from_angle(TAU * float(i) / 48.0)
+			unit_pts.append(v)
+			unit_uvs.append(v * 0.5 + Vector2(0.5, 0.5))
+		poly.polygon = unit_pts
+		poly.uv = unit_uvs
 		if shader != null:
 			var mat = ShaderMaterial.new()
 			mat.shader = shader
@@ -378,7 +402,7 @@ func _setup_graphics() -> void:
 
 
 func _set_light(idx: int, world_pos: Vector2, radius: float, col: Color, energy: float) -> int:
-	if idx >= light_pool.size():
+	if idx >= mini(max_lights, light_pool.size()):
 		return idx
 	var li = light_pool[idx]
 	li.position = world_pos - cam + shake_offset
@@ -411,7 +435,7 @@ func update_graphics_nodes() -> void:
 		if any_overclock():
 			idx = _set_light(idx, player.pos, 130.0, Color(1.0, 0.55, 0.2), randf_range(0.2, 0.4))
 	for f in flashes:
-		if idx >= light_pool.size() - 4:
+		if idx >= max_lights - 3:
 			break
 		if on_screen(f.pos, 160.0):
 			var a = clampf(f.life / f.max, 0.0, 1.0)
@@ -440,7 +464,7 @@ func update_graphics_nodes() -> void:
 			var dir2 = Vector2.from_angle(player.angle)
 			engine_fx.position = player.pos - dir2 * 34.0 - cam + shake_offset
 			engine_fx.rotation = player.angle + PI
-			engine_fx.amount_ratio = 1.0 if player.dash_time > 0.0 else 0.55
+			engine_fx.amount_ratio = (1.0 if player.dash_time > 0.0 else 0.55) * [1.0, 0.65, 0.4][quality]
 
 
 func _update_bubble(poly, show: bool, radius: float, col: Color, strength: float) -> void:
@@ -450,15 +474,7 @@ func _update_bubble(poly, show: bool, radius: float, col: Color, strength: float
 	if not poly.visible:
 		return
 	poly.position = player.pos - cam + shake_offset
-	var pts = PackedVector2Array()
-	var uvs = PackedVector2Array()
-	for i in 48:
-		var a = TAU * float(i) / 48.0
-		var v = Vector2.from_angle(a)
-		pts.append(v * radius)
-		uvs.append(v * 0.5 + Vector2(0.5, 0.5))
-	poly.polygon = pts
-	poly.uv = uvs
+	poly.scale = Vector2(radius, radius) # unit polygon cached at setup
 	if poly.material != null:
 		poly.material.set_shader_parameter("tint", col)
 		poly.material.set_shader_parameter("strength", strength)
@@ -560,11 +576,96 @@ func update_camera(delta: float, snap: bool = false) -> void:
 
 
 # ---------------------------------------------------------------- input
+# Shared enemy spatial hash, rebuilt once per frame in update_enemies and
+# reused by bullet collision / chain arcs. Cell 72px > max enemy diameter
+# step, so a 3x3 neighbourhood always covers collision radius.
+func rebuild_enemy_grid() -> void:
+	enemy_grid.clear()
+	for e in enemies:
+		if e.get("dead", false):
+			continue
+		var key = Vector2i(int(e.pos.x / 72.0), int(e.pos.y / 72.0))
+		if not enemy_grid.has(key):
+			enemy_grid[key] = []
+		enemy_grid[key].append(e)
+
+
+func enemies_near(pos: Vector2, radius: float) -> Array:
+	var out: Array = []
+	var c = Vector2i(int(pos.x / 72.0), int(pos.y / 72.0))
+	var span = maxi(1, int(ceil(radius / 72.0)))
+	for dx in range(-span, span + 1):
+		for dy in range(-span, span + 1):
+			var cell = enemy_grid.get(c + Vector2i(dx, dy), [])
+			for e in cell:
+				if not e.get("dead", false):
+					out.append(e)
+	return out
+
+
+func particle_cap() -> int:
+	return [950, 700, 450][quality]
+
+
+func fx_scale() -> float:
+	# Burst density scales down as the screen fills / quality drops, so
+	# kill-chain particle storms can't spiral into frame spikes.
+	var base = [1.0, 0.7, 0.45][quality]
+	if particles.size() > 650:
+		base *= 0.45
+	elif particles.size() > 400:
+		base *= 0.7
+	if enemies.size() > 70:
+		base *= 0.75
+	return base
+
+
+func apply_quality() -> void:
+	max_lights = [18, 14, 10][quality]
+	if env_ref != null:
+		env_ref.glow_enabled = quality < 2
+		env_ref.glow_intensity = 0.32 if quality == 0 else 0.2
+		env_ref.glow_strength = 0.9 if quality == 0 else 0.7
+
+
+func update_perf(delta: float) -> void:
+	# Auto quality: sustained <50fps in a run steps quality down (fewer
+	# particles/lights, bloom off at low); long smooth stretch steps back
+	# up. Cooldown prevents oscillation. F3 shows FPS + quality tier.
+	sfx_frame_count = 0
+	if delta > 0.0:
+		perf_ema_ms = lerpf(perf_ema_ms, minf(delta, 0.1) * 1000.0, 0.05)
+	perf_cooldown = maxf(0.0, perf_cooldown - delta)
+	if not (state in ["playing", "boss"]) or paused or perf_cooldown > 0.0:
+		return
+	if perf_ema_ms > 20.0:
+		perf_low_t += delta
+		perf_good_t = 0.0
+		if perf_low_t > 2.0 and quality < 2:
+			quality += 1
+			apply_quality()
+			perf_low_t = 0.0
+			perf_cooldown = 6.0
+	elif perf_ema_ms < 15.5:
+		perf_good_t += delta
+		perf_low_t = 0.0
+		if perf_good_t > 10.0 and quality > 0:
+			quality -= 1
+			apply_quality()
+			perf_good_t = 0.0
+			perf_cooldown = 6.0
+	else:
+		perf_low_t = 0.0
+		perf_good_t = 0.0
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		pad_active = false
 		var k: int = event.keycode
-		if state == "title" and k == KEY_U:
+		if k == KEY_F3:
+			perf_show = not perf_show
+		elif state == "title" and k == KEY_U:
 			state = "meta"
 			meta_sel = 0
 		elif state == "meta":
@@ -797,6 +898,7 @@ func banish_rect() -> Rect2:
 
 # ---------------------------------------------------------------- update
 func _process(delta: float) -> void:
+	update_perf(delta)
 	time += delta
 	pad_poll()
 	if banner_t > 0.0:
@@ -1027,7 +1129,7 @@ func vent_heat(auto: bool) -> void:
 	burst(player.pos, Color(1.0, 0.62, 0.25), int(18.0 + 40.0 * heat), 340.0)
 	burst(player.pos, Color(1.0, 0.9, 0.6), int(8.0 + 20.0 * heat), 240.0)
 	spawn_smoke(player.pos, 5, 40.0)
-	for e in enemies.duplicate():
+	for e in enemies.duplicate(): # vent, snapshot vs kill-erase
 		var d: float = e.pos.distance_to(player.pos)
 		if d < radius + e.r:
 			var dir: Vector2 = (e.pos - player.pos).normalized()
@@ -1053,7 +1155,7 @@ func update_weapons(delta: float) -> void:
 			var dir = Vector2.from_angle(player.angle)
 			var width = [10.0, 23.0, 37.0, 52.0][clampi(player.ion - 1, 0, 3)]
 			var ion_hits: Array = []
-			for e in enemies.duplicate():
+			for e in enemies.duplicate(): # 10Hz tick, snapshot vs kill-erase
 				var rel: Vector2 = e.pos - player.pos
 				var along = rel.dot(dir)
 				if along > 0.0 and along < 760.0 and absf(rel.cross(dir)) < width + e.r:
@@ -1083,10 +1185,14 @@ func update_weapons(delta: float) -> void:
 		# Tesla Shield: continuous shock ticks to EVERYTHING inside the bubble.
 		var radius = tesla_radius()
 		var slow_factor = tesla_slow_factor()
-		for e in enemies:
-			if e.pos.distance_to(player.pos) < radius + e.r:
-				e["tesla_slow_t"] = 0.12
-				e["tesla_slow_factor"] = slow_factor
+		tesla_slow_timer -= delta
+		if tesla_slow_timer <= 0.0:
+			tesla_slow_timer = 0.08 # slow refresh throttled, was every frame
+			var rr = radius + 30.0
+			for e in enemies:
+				if e.pos.distance_squared_to(player.pos) < rr * rr:
+					e["tesla_slow_t"] = 0.16
+					e["tesla_slow_factor"] = slow_factor
 		tesla_ring_t -= delta
 		if tesla_ring_t <= 0.0:
 			tesla_ring_t = 0.28
@@ -1095,10 +1201,11 @@ func update_weapons(delta: float) -> void:
 		if player.tesla_timer <= 0.0:
 			player.tesla_timer = 0.25
 			var targets: Array = []
-			for e in enemies.duplicate():
-				if e.pos.distance_to(player.pos) < radius + e.r:
+			for e in enemies:
+				if e.pos.distance_squared_to(player.pos) < (radius + e.r) * (radius + e.r):
 					targets.append(e)
-			targets.sort_custom(func(a, b): return a.pos.distance_to(player.pos) < b.pos.distance_to(player.pos))
+			# no sort: arc chain order is cosmetic, sort comparator was
+			# doing 2 sqrt distance calls per comparison
 			var tick = tesla_tick_damage()
 			var arc_from = player.pos
 			var arc_count = 0
@@ -1125,8 +1232,15 @@ func update_weapons(delta: float) -> void:
 			play_sfx_at(snd_launch, -3.5 if oc("seeker") else -5.0, randf_range(0.72, 0.85) if oc("seeker") else randf_range(0.95, 1.05), player.pos)
 			flashes.append({"pos": player.pos + Vector2(0, -10), "r": 44.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.7, 0.28)})
 			burst(player.pos, Color(1.0, 0.7, 0.28), 18, 220.0)
-			var sorted_foes = enemies.duplicate()
-			sorted_foes.sort_custom(func(a, b): return a.pos.distance_squared_to(player.pos) < b.pos.distance_squared_to(player.pos))
+			# precompute distances once; comparator reads pair[0]
+			var foe_pairs: Array = []
+			for e in enemies:
+				if e.get("entered", true) and not e.get("dead", false):
+					foe_pairs.append([e.pos.distance_squared_to(player.pos), e])
+			foe_pairs.sort_custom(func(a, b): return a[0] < b[0])
+			var sorted_foes: Array = []
+			for pr in foe_pairs:
+				sorted_foes.append(pr[1])
 			for i in player.seekers:
 				var tgt = null
 				if not sorted_foes.is_empty():
@@ -1253,7 +1367,7 @@ func nearest_enemy(from: Vector2):
 	var best = null
 	var bd = 1e9
 	for e in enemies:
-		if not e.get("entered", true):
+		if not e.get("entered", true) or e.get("dead", false):
 			continue
 		var d: float = e.pos.distance_squared_to(from)
 		if d < bd:
@@ -1374,7 +1488,7 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"pos": pos, "vel": Vector2.ZERO,
 		"type": type, "t": randf() * TAU, "fire": 1.0 + randf() * 2.0,
 		"variant": randi() % 4, "seed": randf(), "reactor": false, "flash": 0.0,
-		"entered": false, "grace": 0.0, "elite": false, "repair_drop": 0.0,
+		"entered": false, "grace": 0.0, "elite": false, "repair_drop": 0.0, "dead": false,
 	}
 	match type:
 		"drifter": e.merge({"r": 16.0, "hp": 3.0, "speed": 68.0, "score": 100, "color": Color(1.0, 0.36, 0.88)})
@@ -1398,19 +1512,17 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 
 
 func update_enemies(delta: float) -> void:
-	# Separation via spatial hash so dense waves don't stack into one blob
-	var grid = {}
+	# Separation via shared spatial hash (reused by bullet collision).
+	# Only near the player: far off-screen stacking is invisible, skip it.
+	rebuild_enemy_grid()
 	for e in enemies:
-		var key = Vector2i(int(e.pos.x / 52.0), int(e.pos.y / 52.0))
-		if not grid.has(key):
-			grid[key] = []
-		grid[key].append(e)
-	for e in enemies:
-		var key = Vector2i(int(e.pos.x / 52.0), int(e.pos.y / 52.0))
+		if e.pos.distance_squared_to(player.pos) > 810000.0: # >900px away
+			continue
+		var key = Vector2i(int(e.pos.x / 72.0), int(e.pos.y / 72.0))
 		var push = Vector2.ZERO
 		for dx in [-1, 0, 1]:
 			for dy in [-1, 0, 1]:
-				var cell = grid.get(key + Vector2i(dx, dy), [])
+				var cell = enemy_grid.get(key + Vector2i(dx, dy), [])
 				for o in cell:
 					if o == e:
 						continue
@@ -1421,7 +1533,11 @@ func update_enemies(delta: float) -> void:
 						push += diff.normalized() * (min_d - sqrt(d2))
 		if push != Vector2.ZERO:
 			e.pos += push * minf(1.0, delta * 6.0)
-	for e in enemies.duplicate():
+	for ei in range(enemies.size() - 1, -1, -1):
+		var e = enemies[ei]
+		if e.get("dead", false):
+			enemies.remove_at(ei)
+			continue
 		e.t += delta
 		e.flash = maxf(0.0, e.flash - delta * 11.0)
 		if not e.entered and on_screen(e.pos, -6.0):
@@ -1434,11 +1550,15 @@ func update_enemies(delta: float) -> void:
 		var perp = Vector2(-dir.y, dir.x)
 		match e.type:
 			"drifter":
-				e.vel = dir * e.speed + perp * sin(e.t * 1.7 + e.seed * 9.0) * 32.0
+				e.vel = dir * e.speed
+				if to_player.length_squared() < 810000.0:
+					e.vel += perp * sin(e.t * 1.7 + e.seed * 9.0) * 32.0
 			"dart":
 				e.vel = dir * e.speed
 			"weaver":
-				e.vel = dir * e.speed + perp * sin(e.t * 2.6) * 100.0
+				e.vel = dir * e.speed
+				if to_player.length_squared() < 810000.0:
+					e.vel += perp * sin(e.t * 2.6) * 100.0
 				e.fire -= delta
 				if e.fire <= 0.0 and e.entered and on_screen(e.pos, 40.0):
 					e.fire = 2.2 + randf()
@@ -1469,15 +1589,16 @@ func update_enemies(delta: float) -> void:
 		e.pos.x = clampf(e.pos.x, WORLD_CX - half, WORLD_CX + half)
 		e.pos.y = clampf(e.pos.y, 24.0, WORLD_H - 24.0)
 		# Left far behind: recycle to a fresh spawn edge, keep pressure on
-		if e.pos.distance_to(player.pos) > 1500.0:
+		if e.pos.distance_squared_to(player.pos) > 2250000.0:
 			e.pos = spawn_point()
 			e.entered = false
 			e.grace = 0.0
 			continue
-		if e.entered and e.pos.distance_to(player.pos) < e.r + player.r:
+		if e.entered and e.pos.distance_squared_to(player.pos) < (e.r + player.r) * (e.r + player.r):
 			if e.type == "mine":
 				burst(e.pos, e.color, 26, 300.0)
-				enemies.erase(e)
+				e["dead"] = true
+				enemies.remove_at(ei)
 			var contact_dmg = 5.0
 			if e.type == "bulwark": contact_dmg = 7.0
 			if e.type == "mine": contact_dmg = 7.0
@@ -1546,7 +1667,10 @@ func damage_boss(amount: float) -> void:
 		score += 10000
 		boss = {}
 		ebullets.clear()
+		for e in enemies:
+			e["dead"] = true
 		enemies.clear()
+		enemy_grid.clear()
 		state = "win"
 		save_best()
 		if music_on:
@@ -1560,8 +1684,8 @@ func seeker_explode(b: Dictionary, exclude, skip_boss: bool = false) -> void:
 	burst(b.pos, Color(1.0, 0.82, 0.4), 16, 260.0)
 	flashes.append({"pos": b.pos, "r": radius * 0.55, "life": 0.12, "max": 0.12, "color": Color(1.0, 0.7, 0.28)})
 	rings.append({"pos": b.pos, "r": 10.0, "grow": radius / 0.18, "life": 0.3, "max": 0.3, "color": Color(1.0, 0.6, 0.3)})
-	for e in enemies.duplicate():
-		if e == exclude:
+	for e in enemies.duplicate(): # per-missile, snapshot vs kill-erase
+		if e == exclude or e.get("dead", false):
 			continue
 		if e.pos.distance_to(b.pos) < radius + e.r:
 			damage_enemy(e, sdmg, false, true)
@@ -1571,7 +1695,8 @@ func seeker_explode(b: Dictionary, exclude, skip_boss: bool = false) -> void:
 
 
 func update_bullets(delta: float) -> void:
-	for b in bullets.duplicate():
+	for bi in range(bullets.size() - 1, -1, -1):
+		var b = bullets[bi]
 		if b.get("delay", 0.0) > 0.0:
 			b.delay -= delta
 			b.pos = player.pos
@@ -1579,15 +1704,15 @@ func update_bullets(delta: float) -> void:
 		b.life -= delta
 		if b.get("seeker", false):
 			var target = b.get("target", null)
-			if target == null or not (target in enemies):
+			if target == null or target.get("dead", false):
 				target = null
-				var claimed: Array = []
+				var claimed = {}
 				for ob in bullets:
 					if ob != b and ob.get("seeker", false) and ob.get("target", null) != null:
-						claimed.append(ob.target)
+						claimed[ob.target] = true
 				var bd2 = 1e9
 				for e2 in enemies:
-					if e2 in claimed:
+					if claimed.has(e2) or e2.get("dead", false) or not e2.get("entered", true):
 						continue
 					var d2: float = e2.pos.distance_squared_to(b.pos)
 					if d2 < bd2:
@@ -1600,7 +1725,7 @@ func update_bullets(delta: float) -> void:
 				var want: Vector2 = (target.pos - b.pos).normalized() * 430.0
 				b.vel = b.vel.lerp(want, minf(1.0, delta * 5.0))
 			var oc_seeker = oc("seeker")
-			for tp in (3 if oc_seeker else 1):
+			for tp in (3 if oc_seeker and quality == 0 else 1):
 				var fp = mk_particle(b.pos, -b.vel * 0.12 + Vector2(randf_range(-34, 34), randf_range(-34, 34)), Color(1.0, 0.7, 0.28) if randf() < 0.5 else Color(1.0, 0.4, 0.16), 0.55)
 				fp.r = randf_range(2.6, 4.6) if oc_seeker else fp.r
 				particles.append(fp)
@@ -1642,13 +1767,14 @@ func update_bullets(delta: float) -> void:
 			rings.append({"pos": b.pos, "r": 4.0, "grow": 150.0, "life": 0.2, "max": 0.2, "color": Color(1.0, 0.82, 0.4)})
 			play_sfx_at(snd_ricochet, -7.0, randf_range(0.9, 1.2), b.pos)
 		if b.life <= 0.0 or b.pos.y < -60.0 or b.pos.y > WORLD_H + 60.0 or b.pos.x < -160.0 or b.pos.x > W + 160.0:
-			bullets.erase(b)
+			bullets.remove_at(bi)
 			continue
 		var consumed = false
-		for e in enemies.duplicate():
+		# spatial-hash candidates only (was: duplicate ALL enemies per bullet)
+		for e in enemies_near(b.pos, b.r + 44.0):
 			if e in b.hit or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 				continue # bullets pass through entering enemies
-			if b.pos.distance_to(e.pos) < b.r + e.r:
+			if b.pos.distance_squared_to(e.pos) < (b.r + e.r) * (b.r + e.r):
 				b.hit.append(e)
 				hit_enemy(e, b.dmg, b.pos, b.get("god", false), b.get("cannon", false))
 				if b.get("seeker", false):
@@ -1681,14 +1807,15 @@ func update_bullets(delta: float) -> void:
 				else:
 					consumed = true
 		if consumed:
-			bullets.erase(b)
-	for b in ebullets.duplicate():
+			bullets.remove_at(bi)
+	for bi in range(ebullets.size() - 1, -1, -1):
+		var b = ebullets[bi]
 		b.life -= delta
 		b.pos += b.vel * delta
 		if b.life <= 0.0 or not on_screen(b.pos, 220.0):
-			ebullets.erase(b)
-		elif b.pos.distance_to(player.pos) < b.r + player.r * 0.8:
-			ebullets.erase(b)
+			ebullets.remove_at(bi)
+		elif b.pos.distance_squared_to(player.pos) < (b.r + player.r * 0.8) * (b.r + player.r * 0.8):
+			ebullets.remove_at(bi)
 			damage_player(float(b.get("dmg", 5.0)))
 
 
@@ -1699,8 +1826,10 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 		add_floater(at + Vector2(0, -16), "CRIT " + str(int(total * 10)), Color(1.0, 0.82, 0.4), 24, 0.7)
 		starbursts.append({"pos": at, "r": 8.0, "grow": 260.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.82, 0.4)})
 		burst(at, Color(1.0, 0.82, 0.4), 16, 260.0)
-		hitstop = maxf(hitstop, 0.035)
-		play_sfx(snd_crit, -1.4)
+		# no per-crit hitstop: at high fire rates it read as constant stutter
+		if time - last_crit_sfx > 0.12:
+			last_crit_sfx = time
+			play_sfx(snd_crit, -1.4)
 		last_hit_sfx = time
 	else:
 		add_floater(at + Vector2(0, -14), str(int(total * 10)), Color(0.87, 0.96, 1.0), 15, 0.65)
@@ -1722,8 +1851,8 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 			var best = null
 			var bd = arc_range
 			var revisit = false
-			for other in enemies:
-				if other in visited:
+			for other in enemies_near(from, arc_range):
+				if other in visited or not other.get("entered", true):
 					continue
 				var d: float = other.pos.distance_to(from)
 				if d < bd:
@@ -1732,7 +1861,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 			if best == null and tempest:
 				bd = arc_range
 				for other in visited:
-					if other == current or not (other in enemies):
+					if other == current or other.get("dead", false):
 						continue
 					var d2: float = other.pos.distance_to(from)
 					if d2 < bd:
@@ -1762,14 +1891,14 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 		rings.append({"pos": at, "r": 10.0, "grow": radius / 0.28, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.47, 0.28)})
 		spawn_smoke(at, 6, 55.0)
 		for other in enemies.duplicate():
-			if other != e and other.pos.distance_to(at) < radius + other.r:
+			if other != e and not other.get("dead", false) and other.pos.distance_to(at) < radius + other.r:
 				damage_enemy(other, total * 0.6, true)
 				if player.storm_nova > 0 and randf() < 0.5:
 					add_arc(at, other.pos, Color(0.78, 0.57, 1.0), 2.5)
 	damage_enemy(e, total, false)
 
 func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: bool = false) -> void:
-	if not enemies.has(e):
+	if e.get("dead", false):
 		return
 	if not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 		return # spawn protection: no off-screen clearing
@@ -1782,6 +1911,7 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 
 
 func kill_enemy(e: Dictionary) -> void:
+	e["dead"] = true
 	enemies.erase(e)
 	run_kills += 1
 	streak += 1
@@ -1805,7 +1935,7 @@ func kill_enemy(e: Dictionary) -> void:
 		else:
 			play_sfx(snd_boom_big if big else snd_boom, -1.4)
 	flashes.append({"pos": e.pos, "r": 70.0 if big else 44.0, "life": 0.14, "max": 0.14, "color": Color(1.0, 0.95, 0.85)})
-	if death_ghosts.size() < 24:
+	if death_ghosts.size() < [24, 16, 10][quality]:
 		death_ghosts.append({"pos": e.pos, "angle": (player.pos - e.pos).angle(), "type": e.type,
 			"r": e.r, "reactor": e.reactor, "life": 0.32, "max": 0.32})
 	burst(e.pos, Color(1.0, 0.95, 0.69), 26 if big else 14, 340.0 if big else 260.0)
@@ -1816,8 +1946,9 @@ func kill_enemy(e: Dictionary) -> void:
 	spawn_smoke(e.pos, 8 if big else 4, 70.0)
 	rings.append({"pos": e.pos, "r": 26.0 if big else 16.0, "grow": 720.0 if big else 520.0, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.82, 0.4)})
 	rings.append({"pos": e.pos, "r": 8.0, "grow": 480.0 if big else 340.0, "life": 0.42, "max": 0.42, "color": Color(1.0, 0.47, 0.28)})
-	shake = maxf(shake, (10.0 if big else 4.2) if shake_on else 0.0)
-	hitstop = maxf(hitstop, 0.09 if big else 0.028)
+	shake = maxf(shake, (10.0 if big else 2.2) if shake_on else 0.0)
+	if big:
+		hitstop = maxf(hitstop, 0.07) # small kills: no hitstop (stutter at density)
 	if big:
 		rumble(0.4, 0.65, 0.25)
 	score += int(e.score * multiplier)
@@ -1891,7 +2022,8 @@ func damage_player(amount: float) -> void:
 
 
 func update_pickups(delta: float) -> void:
-	for p in pickups.duplicate():
+	for pi in range(pickups.size() - 1, -1, -1):
+		var p = pickups[pi]
 		var d: float = p.pos.distance_to(player.pos)
 		var repair_amt = float(p.get("repair", 0.0))
 		var magnet_r = maxf(player.magnet, 240.0) if repair_amt > 0.0 else player.magnet
@@ -1904,7 +2036,7 @@ func update_pickups(delta: float) -> void:
 				gp.r = 1.8; particles.append(gp)
 		p.pos += p.vel * delta
 		if d < player.r + p.r + 6.0:
-			pickups.erase(p)
+			pickups.remove_at(pi)
 			if pickup_combo_t > 0.0:
 				pickup_combo = mini(pickup_combo + 1, 12)
 			else:
@@ -1928,8 +2060,8 @@ func update_pickups(delta: float) -> void:
 				shards += 1
 		elif (p.reactor or repair_amt > 0.0) and d > 850.0:
 			p.vel = (player.pos - p.pos).normalized() * 320.0 # reactor/repair never gets lost
-		elif not p.reactor and repair_amt <= 0.0 and p.pos.distance_to(player.pos) > 1300.0:
-			pickups.erase(p)
+		elif not p.reactor and repair_amt <= 0.0 and d > 1300.0:
+			pickups.remove_at(pi)
 
 func power_cat(id: String) -> String:
 	for u in UPGRADES:
@@ -2553,10 +2685,10 @@ func mk_particle(pos: Vector2, vel: Vector2, color: Color, life: float) -> Dicti
 
 
 func burst(pos: Vector2, color: Color, n: int, speed: float) -> void:
-	if particles.size() > 1100:
-		n = maxi(2, n / 3) # density perf: thinner bursts when screen is full
-	if particles.size() > 1400:
-		particles = particles.slice(particles.size() - 1400)
+	n = maxi(1, int(float(n) * fx_scale()))
+	if particles.size() >= particle_cap():
+		return
+	n = mini(n, particle_cap() - particles.size())
 	for i in n:
 		var a = randf() * TAU
 		var sp = (0.25 + randf()) * speed
@@ -2566,6 +2698,9 @@ func burst(pos: Vector2, color: Color, n: int, speed: float) -> void:
 
 
 func spawn_smoke(pos: Vector2, n: int, spread: float) -> void:
+	n = maxi(1, int(float(n) * fx_scale()))
+	if particles.size() >= particle_cap():
+		return
 	for i in n:
 		var p = mk_particle(pos + Vector2(randf_range(-spread, spread) * 0.4, randf_range(-spread, spread) * 0.3),
 			Vector2(randf_range(-25, 25), randf_range(-85, -35)),
@@ -2581,74 +2716,86 @@ func spawn_debris(pos: Vector2, color: Color, n: int, speed: float) -> void:
 		debris.append({"pos": pos, "vel": Vector2.from_angle(a) * speed * randf_range(0.3, 1.0),
 			"rot": randf() * TAU, "vr": randf_range(-7.0, 7.0), "life": 0.6 + randf() * 0.5,
 			"max": 1.1, "color": color, "size": randf_range(3.0, 8.0)})
-	if debris.size() > 220:
-		debris = debris.slice(debris.size() - 220)
+	if debris.size() > 160:
+		debris = debris.slice(debris.size() - 160)
 
 
 func add_floater(pos: Vector2, txt: String, color: Color, size: int, life: float) -> void:
+	if floaters.size() >= [42, 32, 24][quality]:
+		floaters.pop_front()
 	floaters.append({"pos": pos + Vector2(randf_range(-8, 8), 0), "text": txt, "color": color, "life": life, "max": life, "size": size, "vx": randf_range(-16, 16)})
-	if floaters.size() > 60:
-		floaters = floaters.slice(floaters.size() - 60)
 
 
 func add_arc(from: Vector2, to: Vector2, color: Color, width: float) -> void:
-	if arcs.size() > 100:
-		arcs = arcs.slice(arcs.size() - 100) # perf cap (Tempest storm)
+	if arcs.size() >= [72, 52, 36][quality]:
+		arcs.pop_front() # perf cap (Tempest storm)
 	arcs.append({"from": from, "to": to, "life": 0.3, "max": 0.3, "color": color, "width": width})
 
 
 func update_fx(delta: float) -> void:
+	# Reverse-index remove_at everywhere: duplicate()+erase() was O(n^2)
+	# at 1000+ particles and a prime stutter source in hectic screens.
 	for i in range(death_ghosts.size() - 1, -1, -1):
 		death_ghosts[i].life -= delta
 		if death_ghosts[i].life <= 0.0:
 			death_ghosts.remove_at(i)
-	if particles.size() > 1500:
-		particles = particles.slice(particles.size() - 1500)
+	var cap = particle_cap()
+	while particles.size() > cap:
+		particles.pop_front()
 	var damp = pow(0.96, delta * 60.0)
-	for p in particles.duplicate():
+	for i in range(particles.size() - 1, -1, -1):
+		var p = particles[i]
 		p.life -= delta
+		if p.life <= 0.0:
+			particles.remove_at(i)
+			continue
 		p.pos += p.vel * delta
 		p.vel *= damp
 		if p.get("kind", "spark") == "smoke":
 			p.r += delta * 9.0
 			p.vel.y -= delta * 22.0
-		if p.life <= 0.0:
-			particles.erase(p)
-	for r in rings.duplicate():
+	for i in range(rings.size() - 1, -1, -1):
+		var r = rings[i]
 		r.life -= delta
 		r.r = maxf(1.0, r.r + r.grow * delta)
 		if r.life <= 0.0:
-			rings.erase(r)
-	for a in arcs.duplicate():
-		a.life -= delta
-		if a.life <= 0.0:
-			arcs.erase(a)
-	for f in floaters.duplicate():
+			rings.remove_at(i)
+	for i in range(arcs.size() - 1, -1, -1):
+		arcs[i].life -= delta
+		if arcs[i].life <= 0.0:
+			arcs.remove_at(i)
+	for i in range(floaters.size() - 1, -1, -1):
+		var f = floaters[i]
 		f.life -= delta
 		f.pos.y -= 52.0 * delta
 		f.pos.x += f.get("vx", 0.0) * delta
 		if f.life <= 0.0:
-			floaters.erase(f)
-	for a in afterimages.duplicate():
-		a.life -= delta
-		if a.life <= 0.0:
-			afterimages.erase(a)
+			floaters.remove_at(i)
+	for i in range(afterimages.size() - 1, -1, -1):
+		afterimages[i].life -= delta
+		if afterimages[i].life <= 0.0:
+			afterimages.remove_at(i)
 	for arr in [flashes, beams, starbursts, ghosts, vortices, trail]:
-		for it in arr.duplicate():
+		for i in range(arr.size() - 1, -1, -1):
+			var it = arr[i]
 			it.life -= delta
 			if it.has("grow"):
 				it.r = maxf(1.0, it.r + it.grow * delta)
 			if it.life <= 0.0:
-				arr.erase(it)
+				arr.remove_at(i)
 	for v in vortices:
 		v.r = maxf(24.0, v.r - 200.0 * delta)
-	for d in debris.duplicate():
+	for i in range(debris.size() - 1, -1, -1):
+		var d = debris[i]
 		d.life -= delta
+		if d.life <= 0.0:
+			debris.remove_at(i)
+			continue
 		d.pos += d.vel * delta
 		d.vel *= damp
 		d.rot += d.vr * delta
-		if d.life <= 0.0:
-			debris.erase(d)
+
+
 # ---------------------------------------------------------------- save
 func save_best() -> void:
 	best_score = maxi(best_score, score)
@@ -2731,7 +2878,7 @@ func _make_audio() -> void:
 	audio_listener = AudioListener2D.new()
 	add_child(audio_listener)
 	audio_listener.make_current()
-	for i in 24:
+	for i in 16:
 		var p = AudioStreamPlayer2D.new()
 		p.max_distance = 1500.0
 		p.attenuation = 1.1
@@ -2845,6 +2992,9 @@ func _make_audio() -> void:
 func play_sfx(stream, vol_db: float, pitch = 1.0) -> void:
 	if not sfx_on or stream == null or ui_players.is_empty():
 		return
+	sfx_frame_count += 1
+	if sfx_frame_count > 14:
+		return # per-frame voice budget: hectic screens stay clean, not spammy
 	var p = ui_players[ui_idx]
 	ui_idx = (ui_idx + 1) % ui_players.size()
 	p.stream = stream
@@ -2857,6 +3007,11 @@ func play_sfx_at(stream, vol_db: float, pitch: float, pos: Vector2) -> void:
 	# Positional: distance attenuation + stereo pan from world position.
 	if not sfx_on or stream == null or sfx_players.is_empty():
 		return
+	sfx_frame_count += 1
+	if sfx_frame_count > 14:
+		return
+	if pos.distance_squared_to(player.pos) > 1440000.0:
+		return # >1200px away: inaudible anyway, skip the voice
 	var p = sfx_players[sfx_idx]
 	sfx_idx = (sfx_idx + 1) % sfx_players.size()
 	p.stream = stream
@@ -3720,6 +3875,12 @@ func _draw() -> void:
 	draw_vignette()
 	if paused:
 		draw_pause()
+	if perf_show:
+		text("FPS %d  %.1fms  Q%d  enemies %d  bullets %d  particles %d" % [
+			Engine.get_frames_per_second(), perf_ema_ms, quality,
+			enemies.size(), bullets.size(), particles.size()],
+			Vector2(14, H - 58), 15, Color(0.55, 1.0, 0.75),
+			HORIZONTAL_ALIGNMENT_LEFT, 560.0)
 
 
 func draw_background() -> void:
@@ -3782,12 +3943,12 @@ func draw_background_fx() -> void:
 	# zone tint
 	draw_rect(Rect2(0, 0, W, H), Color(0.47, 0.31, 0.16, 0.13))
 	# far parallax star layer (deterministic, slow)
-	for i in 90:
+	for i in [90, 55, 30][quality]:
 		var fx = fmod(float(i * 197) + time * 9.0, W)
 		var fy = fmod(float(i * 149) + time * 22.0, H)
 		draw_circle(Vector2(fx, fy), 0.8, Color(0.75, 0.85, 1.0, 0.35))
 	# anime speed lines
-	for i in 26:
+	for i in [26, 16, 0][quality]:
 		var sx = fmod(float(i * 173) + fmod(time * 550.0, 173.0), W)
 		var sy = fmod(float(i * 97) + time * 900.0, H + 120.0) - 60.0
 		draw_line(Vector2(sx, sy), Vector2(sx, sy + 34.0 + float(i % 4) * 14.0), Color(1, 1, 1, 0.16), 2.0)
@@ -3801,7 +3962,7 @@ func draw_background_fx() -> void:
 		if dep > 0.75:
 			draw_rect(Rect2(stx - 2, sty + st.s * 2.0, st.s + 4.0, 1.0), Color(col, col.a * 0.5))
 	# foreground embers / dust
-	for i in 36:
+	for i in [36, 22, 10][quality]:
 		var ex = fmod(float(i * 271) + time * 30.0 * float(1 + i % 3), W)
 		var ey = fmod(float(i * 173) + time * 110.0 * (1.0 + float(i % 4) * 0.4), H + 30.0) - 15.0
 		draw_circle(Vector2(ex, ey), 1.0 + float(i % 3) * 0.7,
@@ -4934,15 +5095,20 @@ func draw_hurt_flash() -> void:
 
 
 func draw_vignette() -> void:
-	for k in 6:
-		var f = float(k) / 5.0
-		var pts = ellipse_pts(Vector2(W / 2, H / 2), lerpf(W * 0.44, W * 0.74, f), lerpf(H * 0.42, H * 0.90, f), 0, 64)
+	# cheaper: fewer ellipse passes, scanlines coarser / off at low quality
+	# (was 6x64pt polylines + 160 rects every frame)
+	var passes = [5, 4, 3][quality]
+	for k in passes:
+		var f = float(k) / float(maxi(1, passes - 1))
+		var pts = ellipse_pts(Vector2(W / 2, H / 2), lerpf(W * 0.44, W * 0.74, f), lerpf(H * 0.42, H * 0.90, f), 0, 40)
 		pts.append(pts[0])
-		draw_polyline(pts, Color(0.012, 0.0, 0.055, 0.07 + f * 0.10), 44.0, true)
-	var y = 0.0
-	while y < H:
-		draw_rect(Rect2(0, y, W, 1), Color(0, 0, 0, 0.09))
-		y += 4.0
+		draw_polyline(pts, Color(0.012, 0.0, 0.055, 0.08 + f * 0.11), 44.0, true)
+	if quality < 2:
+		var y = 0.0
+		var step = 4.0 if quality == 0 else 6.0
+		while y < H:
+			draw_rect(Rect2(0, y, W, 1), Color(0, 0, 0, 0.09))
+			y += step
 
 
 func draw_sector_card() -> void:
@@ -5516,6 +5682,8 @@ func draw_pause() -> void:
 		"ON" if autofire else "OFF", "ON" if shake_on else "OFF"], Vector2(0, 312), 16, Color(0.75, 0.78, 0.9))
 	text("Score %d · Kills %d · Time %d:%02d" % [score, run_kills, int(run_time) / 60, int(run_time) % 60],
 		Vector2(0, 352), 16, GOLD)
+	text("F3: FPS counter · Quality auto-adjusts if FPS drops (Q%d now)" % quality,
+		Vector2(0, 384), 14, Color(0.65, 0.72, 0.85))
 
 
 func draw_end(won: bool) -> void:
