@@ -3862,6 +3862,12 @@ func owned_count(cat: String) -> int:
 	for f in fusions:
 		if f.cat == cat:
 			n += 1 # a hybrid occupies ONE slot
+	for ev in EVOLUTIONS:
+		if ev[5] == cat and upgrades.get(ev[0], 0) > 0:
+			n += 1 # an Ascension occupies ONE slot in its category
+	for tr in TRIPLE_ASCENSIONS:
+		if tr[6] == cat and upgrades.get(tr[0], 0) > 0:
+			n += 1 # a Triple occupies ONE slot in its category
 	return n
 
 
@@ -3934,7 +3940,7 @@ func consumes_text(id: String) -> String:
 	var names: Array = []
 	for cid in ascension_components(id):
 		names.append(power_name(cid))
-	return "Consumes " + " + ".join(PackedStringArray(names)) + " — slots freed."
+	return "Consumes " + " + ".join(PackedStringArray(names)) + " — Ascension takes one slot."
 
 
 func available_evolutions(track: String = "") -> Array:
@@ -4251,10 +4257,10 @@ func offer_upgrades(from_reactor: bool) -> void:
 				"desc": "READY: " + ", ".join(PackedStringArray(tr_names)) + ". Consumes all 3. Run-defining."})
 		if available_evolutions("WEAPON").size() > 0:
 			choices.append({"id": "ascend_weapon", "cat": "ASCENSION", "name": "WEAPON ASCEND",
-				"desc": "Weapon + weapon LV3 pair into a named form. Consumes both, slots freed."})
+				"desc": "Weapon + weapon LV3 pair into a named form. Consumes both, takes one weapon slot."})
 		if available_evolutions("PASSIVE").size() > 0:
 			choices.append({"id": "ascend_accessory", "cat": "ASCENSION", "name": "ACCESSORY ASCEND",
-				"desc": "Accessory + accessory LV3 pair into a named form. Consumes both, slots freed."})
+				"desc": "Accessory + accessory LV3 pair into a named form. Consumes both, takes one accessory slot."})
 		if fusion_eligible().size() >= 2:
 			choices.append({"id": "fuse", "cat": "FUSION", "name": "FUSE",
 				"desc": "Merge ANY two LV3 powers into a hybrid with both effects. Restarts at LV1, frees a slot."})
@@ -8418,7 +8424,7 @@ func draw_overclock_list() -> void:
 	if list_mode.begins_with("ascend"):
 		var ascend_title = "★★★ TRIPLE ASCEND" if list_mode == "ascend_triple" else ("WEAPON ASCEND" if list_mode == "ascend_weapon" else "ACCESSORY ASCEND")
 		text_ink(ascend_title, Vector2(0, 64), 34, GOLD, 7)
-		text("Components are CONSUMED, slots freed. Weapon and accessory tracks are separate.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
+		text("Components are CONSUMED; the Ascension takes one slot in its category. Tracks separate.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
 	elif list_mode == "fuse" and overclock_step == 1:
 		text_ink("FUSE — CHOOSE FIRST LV3", Vector2(0, 64), 34, PURPLE, 7)
 		text("Any two LV3 powers merge into a hybrid with both effects. Restarts LV1, frees a slot.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
@@ -8519,7 +8525,7 @@ func draw_loadout() -> void:
 		text("ASCENSION READY (consumes components): " + ", ".join(PackedStringArray(ready)),
 			Vector2(90, y + 140), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 	elif owned_asc.size() > 0:
-		text("ASCENDED: " + "  ·  ".join(PackedStringArray(owned_asc)) + "  (components consumed, slots freed)",
+		text("ASCENDED: " + "  ·  ".join(PackedStringArray(owned_asc)) + "  (each takes one slot in its category)",
 			Vector2(90, y + 140), 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 	else:
 		text("◇ Reactors ~0:55 / 1:20 / 2:40 / 3:20: Weapon/Accessory Ascend (separate), Triple, Fuse, Overclock, Surge.",
@@ -8536,6 +8542,12 @@ func draw_slots(cat: String, y: float) -> void:
 	for f in fusions:
 		if f.cat == cat:
 			owned.append({"name": fused_name(f), "lvl": int(f.level), "icons": f.comps, "hybrid": true})
+	for ev in EVOLUTIONS:
+		if ev[5] == cat and upgrades.get(ev[0], 0) > 0:
+			owned.append({"name": "★ " + ev[1], "lvl": 3, "icons": [ev[2], ev[3]], "hybrid": true})
+	for tr in TRIPLE_ASCENSIONS:
+		if tr[6] == cat and upgrades.get(tr[0], 0) > 0:
+			owned.append({"name": "★★★ " + tr[1], "lvl": 3, "icons": [tr[2], tr[3]], "hybrid": true})
 	for i in (weapon_slots if cat == "WEAPON" else passive_slots):
 		var slot_w = 705.0 / float(weapon_slots if cat == "WEAPON" else passive_slots)
 		var x = 185.0 + i * slot_w
