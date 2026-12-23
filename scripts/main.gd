@@ -13,11 +13,13 @@ const BOSS_TIME := 300.0 # boss guaranteed by 5:00
 const UPGRADE_EVERY := 25
 const ENEMY_CAP := 48
 
+# Parked Dec 23, 2026 at Christopher's word ("remove this one for now"): Gravity Well weapon +
+# Singularity ascension (gravity+magnet). Gameplay code left inert below; re-add the UPGRADES +
+# EVOLUTIONS entries to bring them back.
 const UPGRADES := [
 	{"id": "ion", "cat": "WEAPON", "name": "Ion Cannon", "desc": "Constant thick ion beam in your aim direction. Each level: wider, stronger."},
 	{"id": "railgun", "cat": "WEAPON", "name": "Railgun", "desc": "Charged rail slug pierces everything in its path. One slug, whole line."},
 	{"id": "seeker", "cat": "WEAPON", "name": "Seeker Missiles", "desc": "Frequent homing missiles with splash damage. They hunt rogues down."},
-	{"id": "gravity", "cat": "WEAPON", "name": "Gravity Well", "desc": "Periodic gravity pulse drags enemies together and crushes them."},
 	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Coil", "desc": "Electric dome zaps enemies that get close. Personal space, enforced."},
 	{"id": "torpedo", "cat": "WEAPON", "name": "Nova Torpedoes", "desc": "Hits detonate bigger. Splash damage up, crowds evaporate."},
 	{"id": "rapid", "cat": "WEAPON", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. More bullets, more shredding."},
@@ -49,7 +51,6 @@ const EVOLUTIONS := [
 	["ionstorm", "Ion Storm", "ion", "reactor", "Ion arcs jump +2 targets, fire rate +25%."],
 	["godslug", "Godslug", "railgun", "targeting", "Rail slug grows massive and always crits at 6x. Nothing stops it."],
 	["swarm", "Missile Swarm", "seeker", "split", "+3 seeker launchers. The sky fills with missiles."],
-	["singularity", "Singularity", "gravity", "magnet", "Gravity wells twice as strong, shards from everywhere."],
 	["aegisfield", "Aegis Field", "tesla", "shield", "+1 shield, Tesla dome doubles. Nothing touches you."],
 	["supernova", "Supernova", "torpedo", "explosive", "Every hit is a star going off. Splash +2, damage +30%."],
 	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%."],
@@ -60,7 +61,6 @@ const OVERCLOCK_DESC := {
 	"ion": "LV4: UNSTABLE — wider, hotter beam, violent flicker, arcs jump to a nearby rogue.",
 	"railgun": "LV4: UNSTABLE — faster charge, massive violent slug, orange crackle. Whole line, gone.",
 	"seeker": "LV4: +2 bigger missiles, huge unstable splash, fire-and-smoke trails.",
-	"gravity": "LV4: UNSTABLE — warping well, harder pull, heavier crush.",
 	"tesla": "LV4: UNSTABLE — crackling dome, discharge spikes, +2 targets, faster pulses.",
 	"torpedo": "LV4: splash +2 steps, bigger slugs. Crowds evaporate.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",

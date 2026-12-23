@@ -38,9 +38,9 @@ audio is synthesized in code.
   both components at LV3 **and** a **Fusion Reactor**, dropped by the gold
   mini-boss squadrons every 100 kills (or take Fission for random level-ups).
 - Weapons include the constant thick **Ion Cannon** beam, purple **Chain
-  Lightning**, the **Tesla Coil** electric dome, seekers, gravity wells,
-  orbit drones, ricochet/split/pierce/nova rounds — 14 weapons, 9 passives,
-  12 evolutions.
+  Lightning**, the **Tesla Coil** electric dome, seekers,
+  orbit drones, ricochet/split/pierce/nova rounds — 13 weapons, 9 passives,
+  11 ascensions.
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.
 - Kill-streak banners, shard pickups with crystalline ping, chunky 90s RTS
   kill boom, Eva-style 116 BPM orchestral march (Dm–Bb–Gm–A), best
@@ -63,3 +63,7 @@ audio is synthesized in code.
   giant, broken station ring), not a pixel-perfect copy.
 - Music is a synthesized chord-pad/ostinato loop in the same key/tempo, not
   the full arranged WebAudio score.
+
+## Parked
+
+- **Gravity Well + Singularity ascension** — parked Dec 23, 2026 at Christopher's word ("remove this one for now"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
