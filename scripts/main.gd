@@ -1,6 +1,8 @@
 extends Node2D
 ## Starfall Corridor — Godot 4 port of the HTML5 demo.
-## Demo scope: ONE zone (Asteroid Belt), 320 kills, Boulder King boss (guaranteed by 5:00).
+## Demo scope: ONE zone (Asteroid Belt), big scrolling corridor, Boulder King
+## boss (guaranteed by 5:00). Arena rework Dec 23: longer/wider corridor,
+## camera follow, dense converging enemies, spawn-entry protection.
 ## Ball x Pit rules: powers cap LV3, 3 weapon + 3 passive slots (Christopher, Dec 23).
 ## Fusion Reactor (mini-boss squadrons at ~1:40 and ~3:20): Ascend an
 ## authored LV3 pair, Fuse any two LV3 powers into a hybrid (restarts LV1,
@@ -9,11 +11,13 @@ extends Node2D
 
 const W := 960.0
 const H := 640.0
-const GOAL := 320
+const GOAL := 900 # kill gate for boss (5:00 timer also guarantees it)
 const BOSS_TIME := 300.0 # boss guaranteed by 5:00
-const UPGRADE_EVERY := 18 # picks every ~15-20s, 15-18 per run
-const FIRST_UPGRADE_AT := 10 # first draft well under 30s
-const ENEMY_CAP := 48
+const UPGRADE_EVERY := 55 # denser kills now; still ~16 picks per run
+const FIRST_UPGRADE_AT := 25 # first draft well under 30s
+const ENEMY_CAP := 140 # Vampire Survivors density (was 48)
+const WORLD_H := 2000.0 # corridor length (was one 640 screen)
+const WORLD_CX := 480.0 # corridor center x (== W/2)
 
 # Parked Dec 23, 2026 at Christopher's word: Gravity Well ("remove this one for now") + Nova Torpedoes ("remove 6")
 # + Singularity/Supernova ascensions; Lance Rounds, Heavy Pulse, Nova Rounds ("lance, heavy and nova rounds
@@ -105,6 +109,8 @@ var best_chain = 0
 var evo_count = 0
 var oc_count = 0
 var spawn_timer = 0.0
+var surge_timer = 26.0
+var cam = Vector2.ZERO # world coord of viewport top-left
 var banner_text = ""
 var banner_t = 0.0
 var warning_t = 0.0
@@ -234,6 +240,7 @@ func _ready() -> void:
 	_make_stars()
 	_make_audio()
 	reset_player()
+	update_camera(0.0, true)
 	state = "title"
 	# Additive-blend FX layer (Godot-native glow beyond HTML layered alpha).
 	# Guarded: if the draw signal is unavailable, FX still draw in main _draw.
@@ -254,7 +261,7 @@ func _make_stars() -> void:
 
 func reset_player() -> void:
 	player = {
-		"pos": Vector2(W / 2, H - 110), "vel": Vector2.ZERO, "r": 14.0,
+		"pos": Vector2(WORLD_CX, WORLD_H - 420.0), "vel": Vector2.ZERO, "r": 14.0,
 		"hp": 100.0, "max_hp": 100.0, "speed": 285.0, "fire_rate": 8.0, "fire_timer": 0.0,
 		"damage": 1.25, "projectiles": 1, "ricochet": 0, "magnet": 70.0, "shield": 0,
 		"crit": 0.05, "crit_mult": 3.0, "bullet_r": 4.0, "explosive": 0, "pierce": 0,
@@ -284,7 +291,7 @@ func start_run() -> void:
 	elif sel_protocol == "protocol_deep" and meta_unlocks.has("protocol_deep"):
 		weapon_slots = 2; passive_slots = 4
 	run_banked = false; last_salvage = 0
-	mini_done = [false, false]; list_mode = ""
+	mini_done = [false, false]; list_mode = ""; surge_timer = 26.0
 	run_time = 0.0; score = 0; shards = 0; multiplier = 1.0; mult_timer = 0.0
 	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.0
 	overclock_step = 0; overclock_target = ""
@@ -301,6 +308,7 @@ func start_run() -> void:
 	if acc_map.has(sel_start_acc) and meta_unlocks.has(sel_start_acc):
 		apply_upgrade(acc_map[sel_start_acc])
 		upgrades[acc_map[sel_start_acc]] = 1
+	update_camera(0.0, true)
 	state = "playing"
 	music_loops = 0; music_bar = 0; music_last_pos = 0.0
 	if music_on:
@@ -308,7 +316,22 @@ func start_run() -> void:
 
 
 func corridor_half(y: float) -> float:
-	return 330.0 + sin(y * 0.006 + time * 0.25) * 45.0
+	return 470.0 + sin(y * 0.004 + time * 0.25) * 50.0
+
+
+func on_screen(pos: Vector2, margin: float = 0.0) -> bool:
+	return pos.x > cam.x - margin and pos.x < cam.x + W + margin and pos.y > cam.y - margin and pos.y < cam.y + H + margin
+
+
+func update_camera(delta: float, snap: bool = false) -> void:
+	var look = Vector2.from_angle(player.angle) * 64.0 + player.vel * 0.16
+	var target = player.pos + look - Vector2(W, H) * 0.5
+	target.x = clampf(target.x, -110.0, 110.0)
+	target.y = clampf(target.y, 0.0, WORLD_H - H)
+	if snap:
+		cam = target
+	else:
+		cam = cam.lerp(target, minf(1.0, delta * 5.5))
 
 
 # ---------------------------------------------------------------- input
@@ -554,6 +577,8 @@ func _process(delta: float) -> void:
 		hurt_flash = maxf(0.0, hurt_flash - delta * 1.6)
 	shake = maxf(0.0, shake - delta * 40.0)
 	shake_offset = Vector2(randf_range(-shake, shake), randf_range(-shake, shake)) if shake > 0.0 else Vector2.ZERO
+	if state in ["playing", "boss", "warning", "upgrade"]:
+		update_camera(delta)
 	for st in stars:
 		st.y = fmod(st.y + st.v * delta, H)
 	update_music(delta)
@@ -561,7 +586,7 @@ func _process(delta: float) -> void:
 		hitstop -= delta
 		update_fx(delta * 0.15)
 		if additive != null:
-			additive.position = shake_offset
+			additive.position = shake_offset - cam
 			additive.queue_redraw()
 		queue_redraw()
 		return
@@ -577,10 +602,10 @@ func _process(delta: float) -> void:
 				if state == "playing":
 					update_spawning(delta)
 					# Mini-boss squadrons at ~1:40 and ~3:20 (kill fallback if fast)
-					if not mini_done[0] and (run_time >= 100.0 or kills >= 120):
+					if not mini_done[0] and (run_time >= 100.0 or kills >= 330):
 						mini_done[0] = true
 						spawn_miniboss_squadron()
-					if not mini_done[1] and (run_time >= 200.0 or kills >= 230):
+					if not mini_done[1] and (run_time >= 200.0 or kills >= 640):
 						mini_done[1] = true
 						spawn_miniboss_squadron()
 					if run_time >= BOSS_TIME:
@@ -611,7 +636,7 @@ func _process(delta: float) -> void:
 			ion_player.pitch_scale = 1.28 if oc("ion") else 1.0
 	update_fx(delta)
 	if additive != null:
-		additive.position = shake_offset
+		additive.position = shake_offset - cam
 		additive.queue_redraw()
 	queue_redraw()
 
@@ -636,7 +661,7 @@ func update_player(delta: float) -> void:
 			pad_active = false
 		last_mouse_pos = mouse
 		if not pad_active:
-			player.angle = (mouse - player.pos).angle()
+			player.angle = (mouse + cam - player.pos).angle()
 	player.dash_cd = maxf(0.0, player.dash_cd - delta)
 	player.invuln = maxf(0.0, player.invuln - delta)
 	var dashing: bool = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_SPACE) or pad_btn(JOY_BUTTON_A) or pad_axis(JOY_AXIS_TRIGGER_RIGHT) > 0.4 or pad_axis(JOY_AXIS_TRIGGER_LEFT) > 0.4
@@ -656,7 +681,7 @@ func update_player(delta: float) -> void:
 	player.pos += player.vel * delta
 	var half = corridor_half(player.pos.y) - 24.0
 	player.pos.x = clampf(player.pos.x, W / 2 - half, W / 2 + half)
-	player.pos.y = clampf(player.pos.y, 70.0, H - 35.0)
+	player.pos.y = clampf(player.pos.y, 60.0, WORLD_H - 60.0)
 	if upgrades.get("speed", 0) > 0 and randf() < 0.7:
 		particles.append(mk_particle(player.pos + Vector2(randf_range(-8, 8), 12), Vector2(randf_range(-15, 15), 90), Color(0.22, 0.91, 1.0), 0.4))
 	player.fire_timer -= delta
@@ -966,6 +991,8 @@ func nearest_enemy(from: Vector2):
 	var best = null
 	var bd = 1e9
 	for e in enemies:
+		if not e.get("entered", true):
+			continue
 		var d: float = e.pos.distance_squared_to(from)
 		if d < bd:
 			bd = d
@@ -974,72 +1001,157 @@ func nearest_enemy(from: Vector2):
 
 
 # ---------------------------------------------------------------- enemies
+func spawn_point() -> Vector2:
+	# Just off-screen around the camera view, clamped inside the corridor.
+	var edge = randf()
+	var pos = Vector2.ZERO
+	if edge < 0.38: # ahead (top of view)
+		pos = Vector2(cam.x + randf() * W, cam.y - 46.0)
+	elif edge < 0.72: # behind (bottom of view)
+		pos = Vector2(cam.x + randf() * W, cam.y + H + 46.0)
+	elif edge < 0.86: # left rail side
+		pos = Vector2(cam.x - 46.0, cam.y + randf() * H)
+	else: # right rail side
+		pos = Vector2(cam.x + W + 46.0, cam.y + randf() * H)
+	var half = corridor_half(pos.y) - 30.0
+	pos.x = clampf(pos.x, WORLD_CX - half, WORLD_CX + half)
+	pos.y = clampf(pos.y, 30.0, WORLD_H - 30.0)
+	return pos
+
+
 func update_spawning(delta: float) -> void:
 	spawn_timer -= delta
-	var interval = clampf(0.85 - kills * 0.0016, 0.28, 0.85)
+	# Ramp: gentle first 20s, then a flood. Batch size grows with time.
+	var t = run_time
+	var interval = clampf(0.62 - t * 0.0016, 0.16, 0.62)
 	if spawn_timer <= 0.0 and enemies.size() < ENEMY_CAP:
 		spawn_timer = interval
-		spawn_enemy()
-		if kills > 140 and randf() < 0.5:
-			spawn_enemy()
+		var batch = 2 + int(t / 55.0) # 2 early -> 7 late
+		if randf() < 0.30 and t > 25.0:
+			# pack: same type, clustered, one direction
+			var anchor = spawn_point()
+			var ptype = ["drifter", "dart", "weaver"][randi() % 3] if t > 50.0 else "drifter"
+			for k in 5 + int(t / 60.0):
+				if enemies.size() >= ENEMY_CAP:
+					break
+				spawn_enemy(ptype, anchor + Vector2(randf_range(-70, 70), randf_range(-70, 70)))
+		else:
+			for k in batch:
+				if enemies.size() >= ENEMY_CAP:
+					break
+				spawn_enemy()
+	# Surge: ring closing in from all sides every ~24s after 0:26
+	surge_timer -= delta
+	if surge_timer <= 0.0:
+		surge_timer = 24.0
+		var n = mini(16 + int(t / 18.0), 30)
+		for k in n:
+			if enemies.size() >= ENEMY_CAP + 20:
+				break
+			var a = TAU * float(k) / float(n) + randf_range(-0.08, 0.08)
+			var pos = player.pos + Vector2.from_angle(a) * randf_range(560.0, 640.0)
+			var half = corridor_half(pos.y) - 30.0
+			pos.x = clampf(pos.x, WORLD_CX - half, WORLD_CX + half)
+			pos.y = clampf(pos.y, 30.0, WORLD_H - 30.0)
+			spawn_enemy("dart" if k % 3 == 0 and t > 40.0 else "drifter", pos)
+		banner_text = "SURGE INCOMING"
+		banner_t = 1.4
+		play_sfx(snd_streak, -3.0, 0.7)
 
 
-func spawn_enemy(force_type := "") -> Dictionary:
+func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 	var roll = randf()
 	var type = "drifter"
 	if force_type != "":
 		type = force_type
-	elif kills >= 120 and roll < 0.14:
+	elif run_time >= 90.0 and roll < 0.13:
 		type = "bulwark"
-	elif kills >= 70 and roll < 0.34:
+	elif run_time >= 45.0 and roll < 0.33:
 		type = "weaver"
-	elif kills >= 30 and roll < 0.58:
+	elif run_time >= 15.0 and roll < 0.58:
 		type = "dart"
 	elif roll < 0.68:
 		type = "mine"
-	var side = -1.0 if randf() < 0.5 else 1.0
+	var pos = at if at != Vector2.INF else spawn_point()
 	var e = {
-		"pos": Vector2(W / 2 + side * randf() * 260.0, -30.0), "vel": Vector2.ZERO,
+		"pos": pos, "vel": Vector2.ZERO,
 		"type": type, "t": randf() * TAU, "fire": 1.0 + randf() * 2.0,
 		"variant": randi() % 4, "seed": randf(), "reactor": false, "flash": 0.0,
+		"entered": false, "grace": 0.0, "elite": false,
 	}
 	match type:
-		"drifter": e.merge({"r": 16.0, "hp": 3.0, "speed": 62.0, "score": 100, "color": Color(1.0, 0.36, 0.88)})
-		"dart": e.merge({"r": 11.0, "hp": 2.0, "speed": 155.0, "score": 150, "color": Color(1.0, 0.82, 0.4)})
-		"weaver": e.merge({"r": 15.0, "hp": 5.0, "speed": 78.0, "score": 250, "color": Color(0.7, 0.53, 1.0)})
-		"bulwark": e.merge({"r": 27.0, "hp": 16.0, "speed": 34.0, "score": 500, "color": Color(1.0, 0.47, 0.28)})
-		"mine": e.merge({"r": 13.0, "hp": 2.0, "speed": 26.0, "score": 100, "color": Color(1.0, 0.22, 0.38)})
-	e.hp = roundf(e.hp * (1.15 + kills * 0.004))
+		"drifter": e.merge({"r": 16.0, "hp": 3.0, "speed": 86.0, "score": 100, "color": Color(1.0, 0.36, 0.88)})
+		"dart": e.merge({"r": 11.0, "hp": 2.0, "speed": 175.0, "score": 150, "color": Color(1.0, 0.82, 0.4)})
+		"weaver": e.merge({"r": 15.0, "hp": 5.0, "speed": 96.0, "score": 250, "color": Color(0.7, 0.53, 1.0)})
+		"bulwark": e.merge({"r": 27.0, "hp": 16.0, "speed": 52.0, "score": 500, "color": Color(1.0, 0.47, 0.28)})
+		"mine": e.merge({"r": 13.0, "hp": 2.0, "speed": 64.0, "score": 100, "color": Color(1.0, 0.22, 0.38)})
+	e.hp = roundf(e.hp * (1.1 + run_time * 0.0045))
+	# Elite variants mixed in after the first minute
+	if force_type == "" and run_time > 60.0 and randf() < 0.06:
+		e.elite = true
+		e.hp *= 4.0
+		e.r *= 1.35
+		e.score *= 5
 	e.max_hp = e.hp
 	enemies.append(e)
 	return e
 
 
 func update_enemies(delta: float) -> void:
+	# Separation via spatial hash so dense waves don't stack into one blob
+	var grid = {}
+	for e in enemies:
+		var key = Vector2i(int(e.pos.x / 52.0), int(e.pos.y / 52.0))
+		if not grid.has(key):
+			grid[key] = []
+		grid[key].append(e)
+	for e in enemies:
+		var key = Vector2i(int(e.pos.x / 52.0), int(e.pos.y / 52.0))
+		var push = Vector2.ZERO
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				var cell = grid.get(key + Vector2i(dx, dy), [])
+				for o in cell:
+					if o == e:
+						continue
+					var diff: Vector2 = e.pos - o.pos
+					var d2 = diff.length_squared()
+					var min_d = (e.r + o.r) * 0.92
+					if d2 > 0.01 and d2 < min_d * min_d:
+						push += diff.normalized() * (min_d - sqrt(d2))
+		if push != Vector2.ZERO:
+			e.pos += push * minf(1.0, delta * 6.0)
 	for e in enemies.duplicate():
 		e.t += delta
 		e.flash = maxf(0.0, e.flash - delta * 11.0)
+		if not e.entered and on_screen(e.pos, -6.0):
+			e.entered = true
+			e.grace = 0.35 # brief grace after entering view
+		if e.grace > 0.0:
+			e.grace -= delta
 		var to_player: Vector2 = player.pos - e.pos
+		var dir = to_player.normalized()
+		var perp = Vector2(-dir.y, dir.x)
 		match e.type:
 			"drifter":
-				e.vel = Vector2(sin(e.t * 1.7 + e.seed * 9.0) * 45.0, e.speed)
+				e.vel = dir * e.speed + perp * sin(e.t * 1.7 + e.seed * 9.0) * 38.0
 			"dart":
-				e.vel = to_player.normalized() * e.speed
+				e.vel = dir * e.speed
 			"weaver":
-				e.vel = Vector2(sin(e.t * 2.6) * 130.0, e.speed)
+				e.vel = dir * e.speed + perp * sin(e.t * 2.6) * 120.0
 				e.fire -= delta
-				if e.fire <= 0.0 and e.pos.y > 0.0:
+				if e.fire <= 0.0 and e.entered and on_screen(e.pos, 40.0):
 					e.fire = 2.2 + randf()
-					ebullets.append({"pos": e.pos, "vel": to_player.normalized() * 240.0, "r": 5.0, "life": 4.0})
+					ebullets.append({"pos": e.pos, "vel": dir * 240.0, "r": 5.0, "life": 4.0})
 			"bulwark":
-				e.vel = Vector2(signf(to_player.x) * 18.0, e.speed)
+				e.vel = dir * e.speed
 				e.fire -= delta
-				if e.fire <= 0.0 and e.pos.y > 0.0:
+				if e.fire <= 0.0 and e.entered and on_screen(e.pos, 40.0):
 					e.fire = 2.8
 					for a in [-0.25, 0.0, 0.25]:
-						ebullets.append({"pos": e.pos + Vector2(0, 20), "vel": Vector2.from_angle(to_player.angle() + a) * 210.0, "r": 5.0, "life": 4.0})
+						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 210.0, "r": 5.0, "life": 4.0})
 			"mine":
-				e.vel = to_player.normalized() * e.speed + Vector2(0, 18)
+				e.vel = dir * e.speed
 		var slow_t = float(e.get("tesla_slow_t", 0.0))
 		if slow_t > 0.0:
 			e["tesla_slow_t"] = maxf(0.0, slow_t - delta)
@@ -1049,10 +1161,16 @@ func update_enemies(delta: float) -> void:
 			e.pos += kb * delta
 			e["kb"] = kb.lerp(Vector2.ZERO, minf(1.0, delta * 7.0))
 		e.pos += e.vel * delta
-		if e.pos.y > H + 60.0:
-			enemies.erase(e)
+		var half = corridor_half(e.pos.y) - 16.0
+		e.pos.x = clampf(e.pos.x, WORLD_CX - half, WORLD_CX + half)
+		e.pos.y = clampf(e.pos.y, 24.0, WORLD_H - 24.0)
+		# Left far behind: recycle to a fresh spawn edge, keep pressure on
+		if e.pos.distance_to(player.pos) > 1500.0:
+			e.pos = spawn_point()
+			e.entered = false
+			e.grace = 0.0
 			continue
-		if e.pos.distance_to(player.pos) < e.r + player.r:
+		if e.entered and e.pos.distance_to(player.pos) < e.r + player.r:
 			if e.type == "mine":
 				burst(e.pos, e.color, 26, 300.0)
 				enemies.erase(e)
@@ -1068,15 +1186,17 @@ func spawn_boss() -> void:
 	if music_on:
 		set_music_variant(4, music_loop_pos())
 	var bhp = 270.0
-	boss = {"pos": Vector2(W / 2, 105.0), "r": 58.0, "hp": bhp, "max_hp": bhp, "t": 0.0, "fire": 1.5, "spawn": 3.0}
+	boss = {"pos": Vector2(clampf(player.pos.x, 200.0, 760.0), clampf(player.pos.y - 430.0, 130.0, WORLD_H - 300.0)), "r": 58.0, "hp": bhp, "max_hp": bhp, "t": 0.0, "fire": 1.5, "spawn": 3.0}
 
 
 func update_boss(delta: float) -> void:
 	if boss.is_empty():
 		return
 	boss.t += delta
-	boss.pos.x = W / 2 + sin(boss.t * 0.45) * 190.0
-	boss.pos.y = 105.0 + sin(boss.t * 0.9) * 22.0
+	var hover = player.pos + Vector2(sin(boss.t * 0.45) * 200.0, -295.0 + sin(boss.t * 0.9) * 24.0)
+	hover.x = clampf(hover.x, WORLD_CX - 330.0, WORLD_CX + 330.0)
+	hover.y = clampf(hover.y, 110.0, WORLD_H - 110.0)
+	boss.pos = boss.pos.lerp(hover, minf(1.0, delta * 0.85))
 	boss.fire -= delta
 	if boss.fire <= 0.0:
 		boss.fire = 1.15 if boss.hp > boss.max_hp * 0.5 else 0.8
@@ -1088,6 +1208,7 @@ func update_boss(delta: float) -> void:
 		boss.spawn = 4.5
 		spawn_enemy("drifter")
 		spawn_enemy("dart")
+		spawn_enemy("drifter")
 	if boss.pos.distance_to(player.pos) < boss.r + player.r:
 		damage_player(18.0)
 
@@ -1207,13 +1328,13 @@ func update_bullets(delta: float) -> void:
 			burst(b.pos, Color(1.0, 0.82, 0.4), 8, 160.0)
 			rings.append({"pos": b.pos, "r": 4.0, "grow": 150.0, "life": 0.2, "max": 0.2, "color": Color(1.0, 0.82, 0.4)})
 			play_sfx(snd_ricochet, -6.0, randf_range(0.9, 1.2))
-		if b.life <= 0.0 or b.pos.y < -40.0 or b.pos.y > H + 40.0 or b.pos.x < -40.0 or b.pos.x > W + 40.0:
+		if b.life <= 0.0 or b.pos.y < -60.0 or b.pos.y > WORLD_H + 60.0 or b.pos.x < -160.0 or b.pos.x > W + 160.0:
 			bullets.erase(b)
 			continue
 		var consumed = false
 		for e in enemies.duplicate():
-			if e in b.hit:
-				continue
+			if e in b.hit or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+				continue # bullets pass through entering enemies
 			if b.pos.distance_to(e.pos) < b.r + e.r:
 				b.hit.append(e)
 				hit_enemy(e, b.dmg, b.pos, b.get("god", false), b.get("cannon", false))
@@ -1251,7 +1372,7 @@ func update_bullets(delta: float) -> void:
 	for b in ebullets.duplicate():
 		b.life -= delta
 		b.pos += b.vel * delta
-		if b.life <= 0.0 or b.pos.y > H + 30.0 or b.pos.y < -30.0:
+		if b.life <= 0.0 or not on_screen(b.pos, 220.0):
 			ebullets.erase(b)
 		elif b.pos.distance_to(player.pos) < b.r + player.r * 0.8:
 			ebullets.erase(b)
@@ -1337,6 +1458,8 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: bool = false) -> void:
 	if not enemies.has(e):
 		return
+	if not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+		return # spawn protection: no off-screen clearing
 	if show_number:
 		add_floater(e.pos + Vector2(0, -e.r - 6), str(int(amount * 10)), Color(0.87, 0.96, 1.0), 14, 0.6)
 	e.hp -= amount
@@ -1457,7 +1580,9 @@ func update_pickups(delta: float) -> void:
 				offer_upgrades(true)
 			else:
 				shards += 1
-		elif p.pos.y > H + 30.0:
+		elif p.reactor and d > 850.0:
+			p.vel = (player.pos - p.pos).normalized() * 320.0 # reactor never gets lost
+		elif not p.reactor and p.pos.distance_to(player.pos) > 1300.0:
 			pickups.erase(p)
 
 func power_cat(id: String) -> String:
@@ -1505,7 +1630,10 @@ func owned_count(cat: String) -> int:
 
 func spawn_miniboss_squadron() -> void:
 	for k in 2:
-		var mb = spawn_enemy("bulwark")
+		var at = Vector2(player.pos.x + (260.0 if k == 0 else -260.0), player.pos.y + (-430.0 if k == 0 else 430.0))
+		at.x = clampf(at.x, 120.0, 840.0)
+		at.y = clampf(at.y, 60.0, WORLD_H - 60.0)
+		var mb = spawn_enemy("bulwark", at)
 		mb.r = 30.0
 		mb.hp = 90.0
 		mb.max_hp = 90.0
@@ -2046,6 +2174,8 @@ func mk_particle(pos: Vector2, vel: Vector2, color: Color, life: float) -> Dicti
 
 
 func burst(pos: Vector2, color: Color, n: int, speed: float) -> void:
+	if particles.size() > 1100:
+		n = maxi(2, n / 3) # density perf: thinner bursts when screen is full
 	if particles.size() > 1400:
 		particles = particles.slice(particles.size() - 1400)
 	for i in n:
@@ -2143,7 +2273,7 @@ func save_best() -> void:
 	if not run_banked and state in ["dead", "win"]:
 		# Salvage banks win or lose: kills + shards + boss bonus.
 		run_banked = true
-		last_salvage = run_kills * 2 + shards + (200 if state == "win" else 0)
+		last_salvage = int(run_kills * 0.7) + shards / 3 + (200 if state == "win" else 0) # retuned for denser kills
 		salvage += last_salvage
 	persist_save()
 
@@ -3022,13 +3152,21 @@ func ship_poly(pts: Array, pos: Vector2, angle: float, scale_f: float) -> Packed
 func _draw() -> void:
 	draw_set_transform(shake_offset, 0.0, Vector2.ONE)
 	draw_background()
+	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
 	draw_corridor()
 	for p in pickups:
 		draw_pickup(p)
 	for a in afterimages:
 		draw_hero(a.pos, a.angle, Color(1, 1, 1, clampf(a.life * 1.6, 0.0, 0.55)), 0.8)
 	for e in enemies:
+		if not on_screen(e.pos, 90.0):
+			continue # cull off-screen draws (density perf)
 		draw_enemy(e)
+		if e.get("elite", false):
+			draw_arc(e.pos, e.r + 7.0, time * 2.2, time * 2.2 + TAU * 0.8, 28, Color(1.0, 0.82, 0.4, 0.9), 2.4, true)
+		if not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+			# warp-in shimmer while spawn-protected
+			draw_arc(e.pos, e.r + 12.0, -time * 3.0, -time * 3.0 + TAU * 0.65, 24, Color(0.49, 0.98, 1.0, 0.55), 2.0, true)
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
 		draw_boss()
 	if state != "dead" and state != "title":
@@ -3099,11 +3237,11 @@ func draw_background() -> void:
 		[Vector2(840, 520), 200.0, MAGENTA, 0.20]]
 	for nb in neb:
 		var drift = Vector2(sin(time * 0.07 + nb[0].x * 0.01) * 18.0, cos(time * 0.05 + nb[0].y * 0.01) * 12.0)
-		glow_disc(self, nb[0] + drift, nb[1], nb[2], nb[3] * (0.85 + 0.15 * sin(time * 0.4 + nb[0].x)))
+		glow_disc(self, nb[0] + drift - cam * 0.10, nb[1], nb[2], nb[3] * (0.85 + 0.15 * sin(time * 0.4 + nb[0].x)))
 		for wisp in 3:
 			var wr = nb[1] * (0.35 + 0.2 * float(wisp))
 			var a0 = time * 0.05 * (1.0 if wisp % 2 == 0 else -1.0) + float(wisp) * 2.1 + nb[0].x * 0.01
-			draw_arc(nb[0] + drift, wr, a0, a0 + 1.5, 28, Color(nb[2], 0.05), 9.0, true)
+			draw_arc(nb[0] + drift - cam * 0.10, wr, a0, a0 + 1.5, 28, Color(nb[2], 0.05), 9.0, true)
 	draw_gas_giant()
 	draw_moon()
 	draw_station_ring()
@@ -3131,10 +3269,12 @@ func draw_background() -> void:
 	# stars as depth streaks with sparkle glints
 	for st in stars:
 		var dep = st.s / 2.6
+		var stx = fmod(st.x - cam.x * (0.15 + dep * 0.35) + W * 4.0, W)
+		var sty = fmod(st.y - cam.y * (0.15 + dep * 0.35) + H * 4.0, H)
 		var col = Color(0.75, 0.92, 1.0, 0.8 * (0.25 + dep * 0.75))
-		draw_rect(Rect2(st.x, st.y, st.s, st.s * (2.0 + dep * 5.0)), col)
+		draw_rect(Rect2(stx, sty, st.s, st.s * (2.0 + dep * 5.0)), col)
 		if dep > 0.75:
-			draw_rect(Rect2(st.x - 2, st.y + st.s * 2.0, st.s + 4.0, 1.0), Color(col, col.a * 0.5))
+			draw_rect(Rect2(stx - 2, sty + st.s * 2.0, st.s + 4.0, 1.0), Color(col, col.a * 0.5))
 	# foreground embers / dust
 	for i in 36:
 		var ex = fmod(float(i * 271) + time * 30.0 * float(1 + i % 3), W)
@@ -3257,16 +3397,18 @@ func draw_fleet() -> void:
 
 
 func draw_corridor() -> void:
+	var y0 = cam.y - 70.0
+	var y1 = cam.y + H + 70.0
 	var pts_l = PackedVector2Array()
 	var pts_r = PackedVector2Array()
-	for i in 41:
-		var y = float(i) / 40.0 * H
-		pts_l.append(Vector2(W / 2 - corridor_half(y), y))
-		pts_r.append(Vector2(W / 2 + corridor_half(y), y))
+	for i in 25:
+		var y = y0 + float(i) / 24.0 * (y1 - y0)
+		pts_l.append(Vector2(WORLD_CX - corridor_half(y), y))
+		pts_r.append(Vector2(WORLD_CX + corridor_half(y), y))
 	# gradient trench walls (dark outward, translucent at rail)
-	var wall_l = PackedVector2Array([Vector2(-24, -10)])
+	var wall_l = PackedVector2Array([Vector2(cam.x - 40.0, y0)])
 	wall_l.append_array(pts_l)
-	wall_l.append(Vector2(-24, H + 10))
+	wall_l.append(Vector2(cam.x - 40.0, y1))
 	var cols_l = PackedColorArray()
 	cols_l.append(Color(0.016, 0.008, 0.055, 0.88))
 	for p in pts_l:
@@ -3275,41 +3417,46 @@ func draw_corridor() -> void:
 	draw_polygon(wall_l, cols_l)
 	var rev = pts_r.duplicate()
 	rev.reverse()
-	var wall_r = PackedVector2Array([Vector2(W + 24, -10), Vector2(W + 24, H + 10)])
+	var wall_r = PackedVector2Array([Vector2(cam.x + W + 40.0, y0), Vector2(cam.x + W + 40.0, y1)])
 	wall_r.append_array(rev)
 	var cols_r = PackedColorArray([Color(0.016, 0.008, 0.055, 0.88), Color(0.016, 0.008, 0.055, 0.88)])
 	for p in rev:
 		cols_r.append(Color(0.063, 0.03, 0.15, 0.20))
 	draw_polygon(wall_r, cols_r)
-	# panel seams on walls
-	for i in 8:
-		var y = fmod(float(i) * 108.0 + time * 55.0, H + 108.0) - 54.0
-		var half = corridor_half(y)
-		draw_line(Vector2(0, y), Vector2(W / 2 - half, y + 14), Color(0.35, 0.45, 0.75, 0.16), 1.4, true)
-		draw_line(Vector2(W, y), Vector2(W / 2 + half, y + 14), Color(0.35, 0.45, 0.75, 0.16), 1.4, true)
-	# gantry ribs scrolling inward, 220px/s
-	var yy = -54.0 + fmod(time * 220.0, 54.0)
-	while yy < H + 54.0:
-		var half = corridor_half(yy)
-		draw_line(Vector2(W / 2 - half, yy), Vector2(W / 2 - half + 26, yy + 20), Color(0.24, 0.47, 1.0, 0.55), 2.0, true)
-		draw_line(Vector2(W / 2 + half, yy), Vector2(W / 2 + half - 26, yy + 20), Color(0.24, 0.47, 1.0, 0.55), 2.0, true)
-		yy += 54.0
-	# neon rails: glow pass + core + travelling energy dashes (beyond HTML)
+	# end caps: corridor terminates in gate structures
+	for cap_y in [0.0, WORLD_H]:
+		if cap_y > y0 - 40.0 and cap_y < y1 + 40.0:
+			var half_c = corridor_half(cap_y)
+			draw_line(Vector2(WORLD_CX - half_c, cap_y), Vector2(WORLD_CX + half_c, cap_y), Color(MAGENTA, 0.85), 4.0, true)
+			draw_line(Vector2(WORLD_CX - half_c, cap_y), Vector2(WORLD_CX + half_c, cap_y), Color(MAGENTA, 0.25), 11.0, true)
+	# panel seams + gantry ribs fixed in world space (scroll past as you roam)
+	var rib = floorf(y0 / 108.0) * 108.0
+	while rib < y1:
+		var half = corridor_half(rib)
+		draw_line(Vector2(cam.x - 10.0, rib), Vector2(WORLD_CX - half, rib + 14), Color(0.35, 0.45, 0.75, 0.16), 1.4, true)
+		draw_line(Vector2(cam.x + W + 10.0, rib), Vector2(WORLD_CX + half, rib + 14), Color(0.35, 0.45, 0.75, 0.16), 1.4, true)
+		draw_line(Vector2(WORLD_CX - half, rib + 54.0), Vector2(WORLD_CX - half + 26, rib + 74.0), Color(0.24, 0.47, 1.0, 0.55), 2.0, true)
+		draw_line(Vector2(WORLD_CX + half, rib + 54.0), Vector2(WORLD_CX + half - 26, rib + 74.0), Color(0.24, 0.47, 1.0, 0.55), 2.0, true)
+		rib += 108.0
+	# neon rails: glow pass + core + travelling energy dashes
 	draw_polyline(pts_l, Color(MAGENTA, 0.32), 8.0, true)
 	draw_polyline(pts_r, Color(MAGENTA, 0.32), 8.0, true)
 	draw_polyline(pts_l, Color(MAGENTA, 0.92), 3.0, true)
 	draw_polyline(pts_r, Color(MAGENTA, 0.92), 3.0, true)
 	for side in [-1.0, 1.0]:
-		for k in 7:
-			var y = fmod(float(k) * 97.0 + time * 420.0, H + 80.0) - 40.0
-			var x = W / 2 + side * corridor_half(y)
+		for k in 9:
+			var y = cam.y - 40.0 + fmod(float(k) * 97.0 + time * 420.0, H + 80.0)
+			var x = WORLD_CX + side * corridor_half(y)
 			draw_line(Vector2(x, y), Vector2(x, y + 22), Color(1.0, 0.75, 0.92, 0.75), 2.2, true)
-	# asteroids OUTSIDE rails only
-	for i in 14:
-		var side = 1.0 if i % 2 == 0 else -1.0
-		var y = fmod(float(i * 131) + time * (30.0 + float(i % 3) * 17.5), H + 140.0) - 70.0
-		var x = W / 2 + side * (corridor_half(y) + 52.0 + float((i * 67) % 110))
-		draw_asteroid(Vector2(x, y), 17.0 + float((i * 37) % 20), i)
+	# asteroids OUTSIDE rails only, deterministic per world row
+	var row = int(floorf(y0 / 150.0)) - 1
+	while row < int(floorf(y1 / 150.0)) + 2:
+		for side in [-1.0, 1.0]:
+			var hsh = absi(row * 37 + (11 if side > 0.0 else 5))
+			var y = float(row) * 150.0 + float(hsh % 90)
+			var x = WORLD_CX + side * (corridor_half(y) + 58.0 + float(hsh % 120))
+			draw_asteroid(Vector2(x, y), 17.0 + float(hsh % 20), hsh % 14)
+		row += 1
 
 
 func draw_asteroid(c: Vector2, r: float, seed_i: int) -> void:
@@ -3421,10 +3568,10 @@ func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8) ->
 	# "07" both sides, rotated with ship
 	for side in [-1.0, 1.0]:
 		var tp = hp_pt(Vector2(-13, side * 6.4), pos, angle, s, s)
-		draw_set_transform(tp + shake_offset, angle + PI / 2, Vector2.ONE)
+		draw_set_transform(tp + shake_offset - cam, angle + PI / 2, Vector2.ONE)
 		var fsize = maxi(7, int(8.0 * s))
 		draw_string(font, Vector2(-9, fsize * 0.36), "07", HORIZONTAL_ALIGNMENT_CENTER, 18.0, fsize, Color(0.08, 0.09, 0.14, tint.a))
-	draw_set_transform(shake_offset, 0.0, Vector2.ONE)
+	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
 	# nav lights alternating 420ms with dim states, at fin tips
 	var phase = int(time * 1000.0 / 420.0) % 2
 	var red_on = phase == 0
@@ -3584,10 +3731,10 @@ func draw_enemy(e: Dictionary) -> void:
 				pos, ang, sx, sy, INK, 1.2)
 		hp_line(Vector2(r * 0.55, -r * 0.12), Vector2(r * 0.3, -r * 0.2), pos, ang, sx, sy, Color(0.92, 0.98, 1.0, 0.85), 1.4)
 		var np = hp_pt(Vector2(-0.05 * r, -0.42 * r), pos, ang, sx, sy)
-		draw_set_transform(np + shake_offset, ang + PI / 2, Vector2.ONE)
+		draw_set_transform(np + shake_offset - cam, ang + PI / 2, Vector2.ONE)
 		var nsize = maxi(7, int(r * 0.42))
 		draw_string(font, Vector2(-14, nsize * 0.36), str(11 + variant * 17), HORIZONTAL_ALIGNMENT_CENTER, 28.0, nsize, Color(0.94, 0.96, 1.0, 0.85))
-		draw_set_transform(shake_offset, 0.0, Vector2.ONE)
+		draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
 	# hit-flash spinning ring
 	if e.flash > 0.0:
 		draw_circle(pos, r, Color(1, 1, 1, e.flash * 0.28))
@@ -4676,7 +4823,7 @@ func draw_meta() -> void:
 		var foot = "ACTIVE" if active else ("OWNED" if owned else "◆ " + str(int(node.cost)))
 		text(foot, r.position + Vector2(8, r.size.y - 10), 13, GOLD if active else (GREEN if owned else (GOLD if afford else Color(1, 0.5, 0.5))),
 			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 16)
-	text("Earn salvage every run, win or lose: 2 per kill + shards + 200 for the boss.", Vector2(0, H - 26), 13, Color(0.55, 0.62, 0.75))
+	text("Earn salvage every run, win or lose: kills + shards + 200 for the boss.", Vector2(0, H - 26), 13, Color(0.55, 0.62, 0.75))
 
 
 func draw_pause() -> void:
