@@ -516,7 +516,7 @@ func update_weapons(delta: float) -> void:
 		if player.ion_tick <= 0.0:
 			player.ion_tick = 0.1
 			var dir = Vector2.from_angle(player.angle)
-			var width = 10.0 + player.ion * 9.0
+			var width = [10.0, 23.0, 37.0][clampi(player.ion - 1, 0, 2)]
 			for e in enemies.duplicate():
 				var rel: Vector2 = e.pos - player.pos
 				var along = rel.dot(dir)
@@ -2853,7 +2853,7 @@ func draw_fx_layer(ci) -> void:
 		var dir = Vector2.from_angle(player.angle)
 		var start_p = player.pos + dir * 26.0
 		var end_p = player.pos + dir * 760.0
-		var bw = (10.0 + player.ion * 9.0) * (0.85 + randf() * 0.3)
+		var bw = [10.0, 23.0, 37.0][clampi(player.ion - 1, 0, 2)] * (0.85 + randf() * 0.3)
 		ci.draw_line(start_p, end_p, Color(0.0, 0.55, 1.0, 0.16), bw * 2.6, true)
 		ci.draw_line(start_p, end_p, Color(0.0, 0.78, 1.0, 0.32), bw * 1.7, true)
 		ci.draw_line(start_p, end_p, Color(0.47, 0.92, 1.0, 0.75), bw, true)
