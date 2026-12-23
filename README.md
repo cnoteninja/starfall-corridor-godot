@@ -58,11 +58,13 @@ procedural synthesis remains as fallback if a file is missing.
   clear the demo. Enemies warp in just off-screen with brief spawn
   protection, so waves can't be cleared before they appear.
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
-  3 passive slots**. First draft at 15 kills, then a pick every 40 kills
-  (~14 draft picks/run + 2 Reactor choices), drafts weighted toward Ascension partners (synergy
-  labeled on cards), 1 reroll + 1 banish per run.
-- **Fusion Reactors** drop from gold mini-boss squadrons at **~1:20 and
-  ~2:40** (kill-count fallback). Reactor choice: **Ascend** an authored LV3
+  3 passive slots**. First draft at 10 kills, then a pick every 30 kills
+  (~19 draft picks/run + 4 Reactor choices), drafts weighted hard toward
+  finishing LV3s and Ascension partners (synergy labeled on cards),
+  1 reroll + 1 banish per run.
+- **Fusion Reactors** are spread across the run — gold carriers at
+  **~0:55 and ~3:20**, mini-boss squadrons at **~1:20 and ~2:40**
+  (kill-count fallbacks), 4 per run. Reactor choice: **Ascend** an authored LV3
   pair (9 Ascensions), **Fuse** any two LV3 powers into a hybrid with both
   effects (restarts LV1, frees a slot, chain-fusable; hybrids cannot
   Ascend/Overclock/be sacrificed), **Overclock** one LV3 to LV4 by

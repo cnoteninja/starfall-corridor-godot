@@ -4,9 +4,10 @@ extends Node2D
 ## boss (guaranteed by 4:00). Arena rework Dec 23: longer/wider corridor,
 ## camera follow, dense converging enemies, spawn-entry protection.
 ## Ball x Pit rules: powers cap LV3, 3 weapon + 3 passive slots (Christopher, Dec 23).
-## Fusion Reactor (mini-boss squadrons at ~1:20 and ~2:40): Ascend an
-## authored LV3 pair, Fuse any two LV3 powers into a hybrid (restarts LV1,
-## frees a slot), Overclock one to LV4 by sacrificing another LV3, or Surge.
+## Fusion Reactors spread across the run (gold carriers ~0:55 and ~3:20,
+## mini-boss squadrons ~1:20 and ~2:40 — 4/run): Ascend an authored LV3
+## pair, Fuse any two LV3 powers into a hybrid (restarts LV1, frees a
+## slot), Overclock one to LV4 by sacrificing another LV3, or Surge.
 ## Graphics pass Dec 23: painted sprites (assets/, procedural fallback kept),
 ## Forward+ renderer, pooled 2D lights, bloom, shield shader, parallax nebula.
 
@@ -14,8 +15,8 @@ const W := 960.0
 const H := 640.0
 const GOAL := 550 # kill gate for boss (4:00 timer also guarantees it)
 const BOSS_TIME := 240.0 # boss guaranteed by 4:00 (shorter level 1, more attempts)
-const UPGRADE_EVERY := 40 # ~14 draft picks in a 4:00 run (+2 Reactor choices)
-const FIRST_UPGRADE_AT := 15 # first draft early while the trickle is manageable
+const UPGRADE_EVERY := 30 # ~19 draft picks in a 4:00 run (+4 Reactor choices)
+const FIRST_UPGRADE_AT := 10 # first draft very early, build starts assembling fast
 const ENEMY_CAP := 95 # level-1 peak cap (140 saved for later zones via ZONE_DIFFICULTY)
 const ZONE_DIFFICULTY := 0.68 # 1.0 = old 140-cap flood; level 1 runs thinner
 const WORLD_H := 2000.0 # corridor length (was one 640 screen)
@@ -132,6 +133,7 @@ var rerolls = 1
 var banishes = 1
 var banished = {}
 var mini_done = [false, false] # mini-boss squadrons at ~1:20 / ~2:40
+var carrier_done = [false, false] # gold Reactor carriers at ~0:55 / ~3:20
 # --- meta-progression (light): one currency, variety/agency unlocks only
 const META_NODES := [
 	{"id": "reroll2", "name": "+1 Reroll", "cost": 240, "desc": "Start runs with 2 draft rerolls.", "kind": "agency"},
@@ -514,7 +516,7 @@ func start_run() -> void:
 	elif sel_protocol == "protocol_deep" and meta_unlocks.has("protocol_deep"):
 		weapon_slots = 2; passive_slots = 4
 	run_banked = false; last_salvage = 0
-	mini_done = [false, false]; list_mode = ""; surge_timer = 95.0
+	mini_done = [false, false]; carrier_done = [false, false]; list_mode = ""; surge_timer = 95.0
 	run_time = 0.0; score = 0; shards = 0; multiplier = 1.0; mult_timer = 0.0
 	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.7 # brief breath before first trickle
 	overclock_step = 0; overclock_target = ""
@@ -850,6 +852,14 @@ func _process(delta: float) -> void:
 				update_pickups(delta)
 				if state == "playing":
 					update_spawning(delta)
+					# Fusion Reactors spread out (Christopher, Dec 23: access earlier):
+					# gold carrier ~0:55, mini-bosses 1:20 / 2:40, carrier ~3:20.
+					if not carrier_done[0] and (run_time >= 55.0 or kills >= 90):
+						carrier_done[0] = true
+						spawn_reactor_carrier(55.0, 20.0)
+					if not carrier_done[1] and (run_time >= 200.0 or kills >= 470):
+						carrier_done[1] = true
+						spawn_reactor_carrier(115.0, 35.0)
 					# Mini-boss squadrons at ~1:20 and ~2:40 (kill fallback if fast)
 					if not mini_done[0] and (run_time >= 80.0 or kills >= 200):
 						mini_done[0] = true
@@ -1364,7 +1374,7 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"pos": pos, "vel": Vector2.ZERO,
 		"type": type, "t": randf() * TAU, "fire": 1.0 + randf() * 2.0,
 		"variant": randi() % 4, "seed": randf(), "reactor": false, "flash": 0.0,
-		"entered": false, "grace": 0.0, "elite": false,
+		"entered": false, "grace": 0.0, "elite": false, "repair_drop": 0.0,
 	}
 	match type:
 		"drifter": e.merge({"r": 16.0, "hp": 3.0, "speed": 68.0, "score": 100, "color": Color(1.0, 0.36, 0.88)})
@@ -1816,8 +1826,12 @@ func kill_enemy(e: Dictionary) -> void:
 	mult_timer = 3.0
 	if e.reactor:
 		pickups.append({"pos": e.pos, "vel": Vector2(0, 26), "r": 13.0, "reactor": true, "repair": 0.0})
-		# Mini-boss also drops a big repair (+35) beside the Fusion Reactor
-		pickups.append({"pos": e.pos + Vector2(34, 10), "vel": Vector2(20, 30), "r": 11.0, "reactor": false, "repair": 35.0})
+		if float(e.get("repair_drop", 0.0)) > 0.0:
+			# Repair beside the Fusion Reactor (+20 early carrier, +35 later)
+			pickups.append({"pos": e.pos + Vector2(34, 10), "vel": Vector2(20, 30), "r": 11.0, "reactor": false, "repair": float(e.repair_drop)})
+	elif float(e.get("repair_drop", 0.0)) > 0.0:
+		# Non-carrier mini-boss: big repair instead of a second Reactor
+		pickups.append({"pos": e.pos, "vel": Vector2(0, 30), "r": 11.0, "reactor": false, "repair": float(e.repair_drop)})
 	elif e.get("elite", false):
 		# Elites always drop repair (+20)
 		pickups.append({"pos": e.pos, "vel": Vector2(0, 30), "r": 10.0, "reactor": false, "repair": 20.0})
@@ -1960,6 +1974,28 @@ func owned_count(cat: String) -> int:
 	return n
 
 
+func spawn_reactor_carrier(hp: float, repair_amt: float) -> void:
+	# Single gold carrier so the first Fusion Reactor lands ~0:55 (and a
+	# last build moment ~3:20), instead of both Reactors clustering on
+	# mini-boss pairs. Surge is the pick if no LV3 pair is ready yet.
+	var at = Vector2(player.pos.x + 240.0, player.pos.y - 440.0)
+	at.x = clampf(at.x, 120.0, 840.0)
+	at.y = clampf(at.y, 60.0, WORLD_H - 60.0)
+	var c = spawn_enemy("bulwark", at)
+	c.r = 28.0
+	c.hp = hp
+	c.max_hp = hp
+	c.speed = 30.0
+	c.score = 750
+	c.color = Color(1.0, 0.82, 0.4)
+	c.reactor = true
+	c.repair_drop = repair_amt
+	banner_text = "REACTOR CARRIER"
+	banner_t = 1.6
+	play_sfx(snd_streak, -2.0, 0.9)
+	rumble(0.3, 0.5, 0.25)
+
+
 func spawn_miniboss_squadron() -> void:
 	for k in 2:
 		var at = Vector2(player.pos.x + (260.0 if k == 0 else -260.0), player.pos.y + (-430.0 if k == 0 else 430.0))
@@ -1972,7 +2008,8 @@ func spawn_miniboss_squadron() -> void:
 		mb.speed = 26.0
 		mb.score = 1000
 		mb.color = Color(1.0, 0.82, 0.4)
-		mb.reactor = true
+		mb.reactor = k == 0 # one Reactor per squadron; carriers spread the rest
+		mb.repair_drop = 35.0
 	banner_text = "MINI-BOSS SQUADRON"
 	banner_t = 1.6
 	play_sfx(snd_streak, -2.0, 0.8)
@@ -2097,16 +2134,21 @@ func synergy_note(id: String) -> String:
 
 
 func draft_weight(u: Dictionary) -> float:
+	# Strong assembly bias (Christopher, Dec 23: easier to get upgrades):
+	# finish LV3s and chase Ascension partners hard.
 	var w = 1.0
-	if synergy_note(u.id) != "":
-		w = 4.0 # chase the Ascension partner
+	var syn = synergy_note(u.id) != ""
+	if syn:
+		w = 6.0 # chase the Ascension partner
 	var lvl = effective_level(u.id)
 	if lvl == 2:
-		w = maxf(w, 2.5) # one pick from LV3 = fusion/ascension fuel
+		w = maxf(w, 4.0) # one pick from LV3 = fusion/ascension fuel
+		if syn:
+			w = 9.0 # LV2 partner of an owned power: completing it unlocks a pair
 	elif lvl == 1:
-		w = maxf(w, 1.6)
+		w = maxf(w, 2.2)
 	if u.id.begins_with("fused:"):
-		w = maxf(w, 2.5)
+		w = maxf(w, 3.5)
 	return w
 
 
@@ -4977,8 +5019,8 @@ func draw_hud() -> void:
 				ink_poly(self, seg_pts, Color(0.25, 0.12, 0.14, 0.8), 1.2)
 	if run_time < 26.0 and state == "playing":
 		var hints = ["Left stick move — right stick aim + fire", "A dash through danger",
-			"Powers cap at LV3 — 3 weapons + 3 passives", "Mini-boss squadrons drop Fusion Reactors"] if pad_active else ["WASD move — mouse aim — hold click fire", "SHIFT / SPACE dash through danger",
-			"Powers cap at LV3 — 3 weapons + 3 passives", "Mini-boss squadrons drop Fusion Reactors"]
+			"Powers cap at LV3 — 3 weapons + 3 passives", "Gold carriers + mini-bosses drop Fusion Reactors"] if pad_active else ["WASD move — mouse aim — hold click fire", "SHIFT / SPACE dash through danger",
+			"Powers cap at LV3 — 3 weapons + 3 passives", "Gold carriers + mini-bosses drop Fusion Reactors"]
 		var hi = int(run_time / 6.5) % 4
 		var fade = clampf(26.0 - run_time, 0.0, 1.0)
 		ink_poly(self, rounded_pts(Rect2(W / 2 - 330, H - 58, 660, 34), 10.0), Color(0.02, 0.0, 0.08, 0.55 * fade), 1.0, Color(CYAN, 0.3 * fade))
@@ -4999,10 +5041,10 @@ func draw_title() -> void:
 	text("ス タ ー フ ォ ー ル 回 廊", Vector2(0, 182), 21, ICE)
 	text("DEMO · ASTEROID BELT · 残骸の回廊", Vector2(0, 212), 20, MAGENTA)
 	text("SECTOR 7 // ROGUE TRAFFIC // NO LAW PAST THE RING", Vector2(0, 238), 13, Color(CYAN, 0.85))
-	text("Survive the belt: 320 kills summons the Gatekeeper. Kill it to clear the demo.", Vector2(0, 278), 18, Color.WHITE)
-	text("Powers cap at LV3. 3 weapons + 3 passives. Mini-boss squadrons drop Fusion Reactors:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
+	text("Survive the belt: 550 kills or 4:00 summons the Gatekeeper. Kill it to clear the demo.", Vector2(0, 278), 18, Color.WHITE)
+	text("Powers cap at LV3. 3 weapons + 3 passives. Fusion Reactors drop all run:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
 	text("Reactor: ASCEND an authored pair, FUSE any two LV3s into a hybrid,", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
-	text("OVERCLOCK one to LV4 by sacrificing another, or SURGE. Mini-bosses ~1:20 / ~2:40.", Vector2(0, 354), 16, ORANGE)
+	text("OVERCLOCK one to LV4 by sacrificing another, or SURGE. Reactors ~0:55 / 1:20 / 2:40 / 3:20.", Vector2(0, 354), 16, ORANGE)
 	if pad_id >= 0:
 		text("Left stick move - right stick aim + fire - A / RT dash - D-pad + A pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
 		text("Y autofire - Start pause - Back restart (paused) - keyboard/mouse still live", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
@@ -5364,7 +5406,7 @@ func draw_loadout() -> void:
 		text("★ ASCENSION READY: " + ", ".join(PackedStringArray(names)),
 			Vector2(90, y + 140), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 	else:
-		text("◇ Fusion Reactor: Ascend, Fuse any two LV3s, Overclock to LV4, or Surge.",
+		text("◇ Fusion Reactors ~0:55 / 1:20 / 2:40 / 3:20: Ascend, Fuse, Overclock, or Surge.",
 			Vector2(90, y + 140), 12, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 
 
