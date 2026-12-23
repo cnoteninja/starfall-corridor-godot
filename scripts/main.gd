@@ -49,6 +49,8 @@ const EVOLUTIONS := [
 	["swarm", "Missile Swarm", "seeker", "split", "+3 seeker launchers. The sky fills with missiles."],
 	["aegisfield", "Aegis Field", "tesla", "shield", "+1 shield, Tesla Shield bubble radius doubles. Nothing touches you."],
 	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%."],
+	["tempest", "Tempest Engine", "chain", "rapid", "Cannons fire lightning. Every hit arcs, and the storm feeds itself."],
+	["overdrive", "Overdrive", "rapid", "reactor", "Hold fire to build heat. Every 10th shot is an overcharged slug. Release to vent."],
 ]
 
 # Overclock LV4 effect text (sacrifice a different LV3 power on a Fusion Reactor)
@@ -261,6 +263,7 @@ func reset_player() -> void:
 		"railgun": 0, "rail_timer": 0.0, "rail_charge_t": 0.0, "rail_charge_max": 1.0,
 		"gravity": 0, "gravity_timer": 0.0, "tesla": 0, "tesla_timer": 0.0,
 		"dash_cd": 0.0, "dash_cd_max": 1.6, "dash_time": 0.0, "invuln": 0.0, "angle": -PI / 2,
+		"tempest": 0, "overdrive": 0, "heat": 0.0, "heat_shots": 0, "was_firing": false,
 	}
 
 
@@ -658,8 +661,19 @@ func update_player(delta: float) -> void:
 		particles.append(mk_particle(player.pos + Vector2(randf_range(-8, 8), 12), Vector2(randf_range(-15, 15), 90), Color(0.22, 0.91, 1.0), 0.4))
 	player.fire_timer -= delta
 	var firing: bool = autofire or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or pad_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y) != Vector2.ZERO
+	if player.get("overdrive", 0) > 0:
+		if firing:
+			player.heat = minf(1.0, player.heat + delta / 2.8) # full heat in ~2.8s held
+			if player.heat >= 1.0:
+				vent_heat(true) # auto-vent at max, no lockout — keep firing
+		elif player.was_firing and player.heat > 0.15:
+			vent_heat(false) # release to vent
+		elif player.heat > 0.0:
+			player.heat = maxf(0.0, player.heat - delta * 1.5)
+	player.was_firing = firing
 	if firing and player.fire_timer <= 0.0:
-		player.fire_timer = 1.0 / player.fire_rate
+		var heat_mult = 1.0 + 0.9 * player.heat if player.get("overdrive", 0) > 0 else 1.0
+		player.fire_timer = 1.0 / (player.fire_rate * heat_mult)
 		fire_volley(player.pos, player.angle)
 		if time - last_shoot_sfx > 0.05:
 			last_shoot_sfx = time
@@ -680,20 +694,71 @@ func update_player(delta: float) -> void:
 
 func fire_volley(from: Vector2, angle: float) -> void:
 	var n: int = player.projectiles
+	var slug_volley = false
+	if player.get("overdrive", 0) > 0:
+		player.heat_shots += 1
+		slug_volley = player.heat_shots % 10 == 0 # every 10th volley
 	for i in n:
 		var spread = 0.0
 		if n > 1:
 			spread = lerpf(-0.14, 0.14, float(i) / float(n - 1)) * (1.0 + n * 0.25)
 		var a = angle + spread
-		bullets.append({
-			"pos": from + Vector2.from_angle(a) * 18.0,
-			"vel": Vector2.from_angle(a) * 720.0,
-			"r": player.bullet_r, "dmg": player.damage, "pierce": player.pierce,
-			"ricochet": player.ricochet, "life": 1.4, "hit": [],
-		})
+		if slug_volley and i == n / 2:
+			# Overcharged slug: massive, pierces the line, scales with heat
+			bullets.append({
+				"pos": from + Vector2.from_angle(a) * 22.0,
+				"vel": Vector2.from_angle(a) * 980.0,
+				"r": player.bullet_r * 2.6 + 4.0,
+				"dmg": player.damage * (6.0 + 6.0 * player.heat),
+				"pierce": 12, "ricochet": 0, "life": 1.4, "hit": [],
+				"cannon": true, "slug": true,
+			})
+		else:
+			bullets.append({
+				"pos": from + Vector2.from_angle(a) * 18.0,
+				"vel": Vector2.from_angle(a) * 720.0,
+				"r": player.bullet_r, "dmg": player.damage, "pierce": player.pierce,
+				"ricochet": player.ricochet, "life": 1.4, "hit": [], "cannon": true,
+			})
 	var nose = from + Vector2.from_angle(angle) * 38.0
-	flashes.append({"pos": nose, "r": 20.0 + 3.0 * float(n), "life": 0.07, "max": 0.07, "color": Color(0.68, 0.97, 1.0)})
-	burst(nose, Color(0.68, 0.97, 1.0), 3, 120.0)
+	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0))
+	flashes.append({"pos": nose, "r": (34.0 if slug_volley else 20.0) + 3.0 * float(n), "life": 0.07, "max": 0.07, "color": flash_col})
+	burst(nose, flash_col, 10 if slug_volley else 3, 220.0 if slug_volley else 120.0)
+	if slug_volley:
+		shake = maxf(shake, 3.5 if shake_on else 0.0)
+		play_sfx(snd_nova, -5.0, 1.25)
+
+
+func vent_heat(auto: bool) -> void:
+	# Overdrive vent: heat becomes a shockwave. Bigger heat = bigger vent.
+	var heat: float = player.heat
+	if heat <= 0.0:
+		return
+	player.heat = 0.0
+	var radius = 90.0 + 230.0 * heat
+	var dmg = player.damage * (2.0 + 9.0 * heat)
+	rings.append({"pos": player.pos, "r": 18.0, "grow": radius / 0.32, "life": 0.4, "max": 0.4, "color": Color(1.0, 0.62, 0.25)})
+	rings.append({"pos": player.pos, "r": 10.0, "grow": radius / 0.45, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.82, 0.4)})
+	flashes.append({"pos": player.pos, "r": radius * 0.45, "life": 0.14, "max": 0.14, "color": Color(1.0, 0.7, 0.3)})
+	burst(player.pos, Color(1.0, 0.62, 0.25), int(18.0 + 40.0 * heat), 340.0)
+	burst(player.pos, Color(1.0, 0.9, 0.6), int(8.0 + 20.0 * heat), 240.0)
+	spawn_smoke(player.pos, 5, 40.0)
+	for e in enemies.duplicate():
+		var d: float = e.pos.distance_to(player.pos)
+		if d < radius + e.r:
+			var dir: Vector2 = (e.pos - player.pos).normalized()
+			if dir == Vector2.ZERO:
+				dir = Vector2.UP
+			e["kb"] = dir * (200.0 + 460.0 * heat) * (1.0 - 0.5 * d / radius)
+			damage_enemy(e, dmg, false, true)
+	ebullets = ebullets.filter(func(b): return b.pos.distance_to(player.pos) > radius * 0.85)
+	if not boss.is_empty() and state == "boss" and boss.pos.distance_to(player.pos) < radius + boss.r:
+		damage_boss(dmg)
+	add_floater(player.pos + Vector2(0, -40), "VENT!", Color(1.0, 0.72, 0.3), 18, 0.9)
+	shake = maxf(shake, (2.0 + 5.0 * heat) if shake_on else 0.0)
+	rumble(0.3, 0.6, 0.25)
+	play_sfx(snd_nova, -3.5, 0.85 if auto else 1.0)
+
 
 func update_weapons(delta: float) -> void:
 	update_railgun(delta)
@@ -979,6 +1044,10 @@ func update_enemies(delta: float) -> void:
 		if slow_t > 0.0:
 			e["tesla_slow_t"] = maxf(0.0, slow_t - delta)
 			e.vel *= float(e.get("tesla_slow_factor", 1.0))
+		var kb: Vector2 = e.get("kb", Vector2.ZERO)
+		if kb.length() > 1.0:
+			e.pos += kb * delta
+			e["kb"] = kb.lerp(Vector2.ZERO, minf(1.0, delta * 7.0))
 		e.pos += e.vel * delta
 		if e.pos.y > H + 60.0:
 			enemies.erase(e)
@@ -1113,6 +1182,15 @@ func update_bullets(delta: float) -> void:
 		if b.pierce > 0 and randf() < 0.45:
 			var pp = mk_particle(b.pos, -b.vel * 0.08, Color(0.22, 1.0, 0.6), 0.22)
 			pp.r = 2.6; particles.append(pp)
+		if b.get("slug", false):
+			for tp in 3:
+				var sp = mk_particle(b.pos - b.vel.normalized() * randf_range(0.0, 44.0), Vector2(randf_range(-36, 36), randf_range(-36, 36)), Color(1.0, 0.62, 0.25), 0.3)
+				sp.r = randf_range(2.0, 4.2)
+				particles.append(sp)
+		if b.get("cannon", false) and player.get("tempest", 0) > 0 and randf() < 0.55:
+			var tp2 = mk_particle(b.pos, Vector2(randf_range(-70, 70), randf_range(-70, 70)), Color(0.85, 0.72, 1.0), 0.18)
+			tp2.r = randf_range(1.2, 2.4)
+			particles.append(tp2)
 		if b.ricochet > 0 and randf() < 0.6:
 			var rp = mk_particle(b.pos, Vector2(randf_range(-30, 30), randf_range(-30, 30)), Color(1.0, 0.82, 0.4), 0.25)
 			rp.r = 1.8; particles.append(rp)
@@ -1138,7 +1216,7 @@ func update_bullets(delta: float) -> void:
 				continue
 			if b.pos.distance_to(e.pos) < b.r + e.r:
 				b.hit.append(e)
-				hit_enemy(e, b.dmg, b.pos, b.get("god", false))
+				hit_enemy(e, b.dmg, b.pos, b.get("god", false), b.get("cannon", false))
 				if b.get("seeker", false):
 					seeker_explode(b, e)
 				if b.get("rail", false):
@@ -1180,7 +1258,7 @@ func update_bullets(delta: float) -> void:
 			damage_player(9.0)
 
 
-func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false) -> void:
+func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false, from_cannon: bool = false) -> void:
 	var crit = force_crit or randf() < player.crit
 	var total = dmg * (player.crit_mult if crit else 1.0)
 	if crit:
@@ -1197,29 +1275,49 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false)
 			last_hit_sfx = time
 			play_sfx(snd_enemy_hit, -1.4, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05))
 	if player.chain > 0:
+		# Tempest Engine: cannon hits arc further, prefer fresh targets, then
+		# RE-HIT already-arced enemies — the storm feeds itself. Arc cap per
+		# shot keeps perf sane at lightning-gun fire rates.
+		var tempest = player.get("tempest", 0) > 0 and from_cannon
+		var jumps = mini(6, player.chain + 2) if tempest else player.chain
+		var arc_range = 215.0 if tempest else 190.0
 		var from: Vector2 = e.pos
-		var chained: Array = [e]
-		for i in player.chain:
+		var current = e
+		var visited: Array = [e]
+		for i in jumps:
 			var best = null
-			var bd = 190.0
+			var bd = arc_range
+			var revisit = false
 			for other in enemies:
-				if other in chained:
+				if other in visited:
 					continue
 				var d: float = other.pos.distance_to(from)
 				if d < bd:
 					bd = d
 					best = other
+			if best == null and tempest:
+				bd = arc_range
+				for other in visited:
+					if other == current or not (other in enemies):
+						continue
+					var d2: float = other.pos.distance_to(from)
+					if d2 < bd:
+						bd = d2
+						best = other
+						revisit = true
 			if best == null:
 				break
-			add_arc(from, best.pos, Color(0.78, 0.57, 1.0), 6.5 if oc("chain") else 3.5)
+			add_arc(from, best.pos, Color(0.88, 0.78, 1.0) if tempest else Color(0.78, 0.57, 1.0), 4.6 if tempest else (6.5 if oc("chain") else 3.5))
 			rings.append({"pos": best.pos, "r": 6.0, "grow": 190.0, "life": 0.25, "max": 0.25, "color": Color(0.78, 0.57, 1.0)})
-			burst(best.pos, Color(0.78, 0.57, 1.0), 10, 200.0)
+			burst(best.pos, Color(0.85, 0.72, 1.0) if tempest else Color(0.78, 0.57, 1.0), 10, 200.0)
 			if time - last_zap_sfx > 0.09:
 				last_zap_sfx = time
-				play_sfx(snd_zap, -3.5 if oc("chain") else -5.0, randf_range(1.1, 1.4) if oc("chain") else randf_range(0.8, 1.0))
-			chained.append(best)
+				play_sfx(snd_zap, -3.5 if oc("chain") or tempest else -5.0, randf_range(1.15, 1.45) if tempest else (randf_range(1.1, 1.4) if oc("chain") else randf_range(0.8, 1.0)))
+			if not revisit:
+				visited.append(best)
+			current = best
 			from = best.pos
-			damage_enemy(best, total * 0.8, true)
+			damage_enemy(best, total * (0.4 if revisit else (0.6 if tempest else 0.8)), true)
 	if player.explosive > 0:
 		var radius = 55.0 + player.explosive * 28.0
 		play_sfx(snd_nova, -4.0 if oc("explosive") or oc("torpedo") else -6.0, randf_range(0.72, 0.9) if oc("explosive") or oc("torpedo") else randf_range(0.9, 1.1))
@@ -1523,6 +1621,8 @@ func power_name(id: String) -> String:
 
 func synergy_note(id: String) -> String:
 	# Label Ascension partners on draft cards (recipes are NOT hidden).
+	# A power can sit in several recipes (rapid: Tempest + Overdrive) — list all.
+	var note = ""
 	for ev in EVOLUTIONS:
 		if upgrades.get(ev[0], 0) > 0:
 			continue
@@ -1532,8 +1632,8 @@ func synergy_note(id: String) -> String:
 		elif ev[3] == id:
 			partner = ev[2]
 		if partner != "" and upgrades.get(partner, 0) > 0:
-			return "\n★ Ascends with " + power_name(partner) + " -> " + ev[1]
-	return ""
+			note += "\n★ Ascends with " + power_name(partner) + " -> " + ev[1]
+	return note
 
 
 func draft_weight(u: Dictionary) -> float:
@@ -1936,6 +2036,8 @@ func apply_upgrade(id: String) -> void:
 		"aegisfield": player.shield += 1 # bubble radius doubles via tesla_radius()
 		"supernova": player.explosive += 2; player.damage *= 1.3
 		"hive": player.drones += 2; player.drone_split = 1; player.fire_rate *= 1.15
+		"tempest": player.tempest = 1; player.fire_rate *= 1.35 # lightning guns cycle faster
+		"overdrive": player.overdrive = 1; player.heat = 0.0; player.heat_shots = 0
 
 
 # ---------------------------------------------------------------- fx
@@ -1981,6 +2083,8 @@ func add_floater(pos: Vector2, txt: String, color: Color, size: int, life: float
 
 
 func add_arc(from: Vector2, to: Vector2, color: Color, width: float) -> void:
+	if arcs.size() > 100:
+		arcs = arcs.slice(arcs.size() - 100) # perf cap (Tempest storm)
 	arcs.append({"from": from, "to": to, "life": 0.3, "max": 0.3, "color": color, "width": width})
 
 
@@ -3767,6 +3871,24 @@ func draw_fx_layer(ci) -> void:
 				var s1 = player.pos + Vector2.from_angle(sa + randf_range(-0.14, 0.14)) * radius * randf_range(1.12, 1.34)
 				var smid = s0.lerp(s1, 0.5) + Vector2(randf_range(-14, 14), randf_range(-14, 14))
 				ci.draw_polyline(PackedVector2Array([s0, smid, s1]), Color(1.0, 0.72, 0.35, 0.95), 3.4, true)
+	# Overdrive heat glow on ship/cannons
+	if player.get("overdrive", 0) > 0 and alive and player.heat > 0.04:
+		glow_disc(ci, player.pos, 34.0 + 34.0 * player.heat, ORANGE, 0.25 + 0.55 * player.heat)
+		var nose2 = player.pos + Vector2.from_angle(player.angle) * 34.0
+		glow_disc(ci, nose2, 12.0 + 22.0 * player.heat, Color(1.0, 0.72, 0.3), 0.4 + 0.55 * player.heat)
+		if player.heat > 0.75:
+			for k in 3:
+				var hp0 = player.pos + Vector2(randf_range(-24, 24), randf_range(-24, 24))
+				ci.draw_line(hp0, hp0 + Vector2(randf_range(-16, 16), randf_range(-16, 16)), Color(1.0, 0.8, 0.45, 0.9), 2.0, true)
+	# Tempest Engine crackle around the ship
+	if player.get("tempest", 0) > 0 and alive:
+		glow_disc(ci, player.pos, 40.0, PURPLE, 0.28)
+		for k in 3:
+			var ta = randf() * TAU
+			var tp0 = player.pos + Vector2.from_angle(ta) * randf_range(18.0, 30.0)
+			var tp1 = player.pos + Vector2.from_angle(ta + randf_range(-0.7, 0.7)) * randf_range(34.0, 52.0)
+			var tmid = tp0.lerp(tp1, 0.5) + Vector2(randf_range(-9, 9), randf_range(-9, 9))
+			ci.draw_polyline(PackedVector2Array([tp0, tmid, tp1]), Color(0.88, 0.78, 1.0, 0.85), 1.9, true)
 	# shield glow ring
 	if player.get("shield", 0) > 0 and alive:
 		ci.draw_arc(player.pos, 32.0, 0, TAU, 48, Color(CYAN, 0.22), 7.0, true)
@@ -3807,11 +3929,28 @@ func draw_fx_layer(ci) -> void:
 					var off = Vector2(-dir.y, dir.x) * randf_range(-2.2, 2.2) * b.r
 					ci.draw_line(base, base + off, Color(1.0, 0.8, 0.45, 0.95), 2.6, true)
 			continue
+		if b.get("slug", false):
+			var spos2: Vector2 = b.pos
+			ci.draw_line(spos2 - dir * 130.0, spos2, Color(1.0, 0.62, 0.25, 0.18), b.r * 2.2, true)
+			ci.draw_line(spos2 - dir * 95.0, spos2, Color(1.0, 0.72, 0.3, 0.42), b.r * 1.3, true)
+			ci.draw_line(spos2 - dir * 64.0, spos2, Color(1, 1, 1, 0.8), b.r * 0.55, true)
+			glow_disc(ci, spos2, b.r * 3.4, ORANGE, 0.8)
+			ci.draw_colored_polygon(ellipse_pts(spos2 + dir * b.r * 0.6, b.r * 2.1, b.r * 0.72, dir.angle(), 24), Color.WHITE)
+			ci.draw_colored_polygon(ellipse_pts(spos2 - dir * b.r * 0.4, b.r * 1.4, b.r * 0.5, dir.angle(), 20), Color(1.0, 0.62, 0.25, 0.95))
+			continue
 		var r: float = b.r * (1.3 if oc_bullets and not b.get("seeker", false) else 1.0)
 		var bpos: Vector2 = b.pos
 		if oc_bullets or (b.get("seeker", false) and oc("seeker")):
 			bpos += Vector2(randf_range(-2.6, 2.6), randf_range(-2.6, 2.6))
-		var col = Color(1.0, 0.59, 0.27) if b.get("seeker", false) else (Color(1.0, 0.75, 0.31) if r > 5.0 else Color(0.24, 0.88, 1.0))
+		var tempest_b = b.get("cannon", false) and player.get("tempest", 0) > 0
+		var col = Color(1.0, 0.59, 0.27) if b.get("seeker", false) else (Color(0.82, 0.68, 1.0) if tempest_b else (Color(1.0, 0.75, 0.31) if r > 5.0 else Color(0.24, 0.88, 1.0)))
+		if tempest_b:
+			var perp2 = dir.orthogonal()
+			for k in 2:
+				var a0 = bpos - dir * randf_range(4.0, 20.0)
+				var mid2 = a0 + perp2 * randf_range(-13.0, 13.0) - dir * 9.0
+				var a1 = a0 - dir * randf_range(14.0, 30.0) + perp2 * randf_range(-8.0, 8.0)
+				ci.draw_polyline(PackedVector2Array([a0, mid2, a1]), Color(0.88, 0.78, 1.0, 0.9), 1.8, true)
 		if oc_bullets and not b.get("seeker", false):
 			glow_disc(ci, bpos, r * randf_range(3.2, 4.6), ORANGE, 0.5)
 		if b.get("seeker", false) and oc("seeker"):
@@ -4009,6 +4148,15 @@ func draw_hud() -> void:
 	draw_rect(Rect2(18, H - 26, 90, 8), Color(0, 0, 0, 0.55))
 	var dash_f = 1.0 - player.dash_cd / player.dash_cd_max
 	draw_rect(Rect2(19, H - 25, 88.0 * dash_f, 6), ICE if dash_f >= 1.0 else Color(0.35, 0.6, 0.8))
+	if player.get("overdrive", 0) > 0:
+		var heat_f: float = clampf(player.heat, 0.0, 1.0)
+		draw_rect(Rect2(18, H - 50, 140, 10), Color(0, 0, 0, 0.55))
+		var heat_col = Color(1.0, 0.82, 0.4).lerp(Color(1.0, 0.3, 0.15), heat_f)
+		if heat_f > 0.85 and int(time * 10.0) % 2 == 0:
+			heat_col = Color.WHITE
+		draw_rect(Rect2(19, H - 49, 138.0 * heat_f, 8), heat_col)
+		draw_rect(Rect2(18, H - 50, 140, 10), INK, false, 1.2)
+		text("HEAT — RELEASE TO VENT" if heat_f > 0.15 else "HEAT", Vector2(164, H - 41), 12, heat_col, HORIZONTAL_ALIGNMENT_LEFT, 190.0)
 	text("DASH READY" if dash_f >= 1.0 else "DASH", Vector2(114, H - 18), 13,
 		ICE if dash_f >= 1.0 else Color(0.8, 0.85, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 110.0)
 	# score / shards / multiplier (trimmed)
@@ -4260,6 +4408,18 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			for a in [0.0, PI / 2, PI, PI * 1.5]:
 				icon_line(center, sc, Vector2.from_angle(a) * 18.0, Vector2.from_angle(a) * 36.0, RED, 4.0)
 			draw_circle(center, 4.0 * sc, Color.WHITE)
+		"tempest":
+			draw_arc(center, 34.0 * sc, time * 1.6, time * 1.6 + PI * 1.5, 40, PURPLE, 4.0 * sc, true)
+			draw_arc(center, 34.0 * sc, time * 1.6 + PI, time * 1.6 + PI * 2.5, 40, Color(0.88, 0.78, 1.0), 4.0 * sc, true)
+			icon_poly(center, sc, [Vector2(9, -30), Vector2(-15, 5), Vector2(-2, 5), Vector2(-11, 30), Vector2(17, -7), Vector2(3, -7)], Color(0.92, 0.85, 1.0))
+			for i in 3:
+				var x2 = -20.0 + i * 20.0
+				icon_poly(center + Vector2(x2, 30) * sc, sc * 0.55, [Vector2(0, -12), Vector2(9, 10), Vector2(-9, 10)], GOLD)
+		"overdrive":
+			draw_arc(center, 30.0 * sc, PI * 0.75, PI * 2.25, 40, Color(0.45, 0.5, 0.65), 6.0 * sc, true)
+			draw_arc(center, 30.0 * sc, PI * 0.75, PI * 0.75 + PI * 1.5 * (0.55 + 0.4 * sin(time * 3.0)), 40, ORANGE, 6.0 * sc, true)
+			ink_poly(self, ellipse_pts(center + Vector2(0, 4) * sc, 24 * sc, 10 * sc, -0.5, 28), ORANGE, 2.6)
+			icon_poly(center, sc, [Vector2(6, -24), Vector2(-11, 2), Vector2(-1, 2), Vector2(-7, 22), Vector2(12, -5), Vector2(2, -5)], Color.WHITE, 1.6)
 		_:
 			draw_circle(center, 22.0 * sc, GOLD)
 			outline_pts(self, ellipse_pts(center, 22 * sc, 22 * sc, 0, 28), INK, 2.6)

@@ -42,7 +42,7 @@ audio is synthesized in code.
   labeled on cards), 1 reroll + 1 banish per run.
 - **Fusion Reactors** drop from gold mini-boss squadrons at **~1:40 and
   ~3:20** (kill-count fallback). Reactor choice: **Ascend** an authored LV3
-  pair (7 Ascensions), **Fuse** any two LV3 powers into a hybrid with both
+  pair (9 Ascensions), **Fuse** any two LV3 powers into a hybrid with both
   effects (restarts LV1, frees a slot, chain-fusable; hybrids cannot
   Ascend/Overclock/be sacrificed), **Overclock** one LV3 to LV4 by
   sacrificing another LV3, or **Surge** (randomly level 1-5 powers).
@@ -54,7 +54,9 @@ audio is synthesized in code.
 - Weapons include the constant thick **Ion Cannon** beam, purple **Chain
   Lightning**, the **Tesla Shield** shock bubble, seekers,
   orbit drones, ricochet/split rounds — 9 weapons, 9 passives,
-  7 ascensions.
+  9 ascensions (incl. Tempest Engine: chain+rapid lightning guns whose
+  arcs re-hit; Overdrive: rapid+reactor heat, every 10th volley an
+  overcharged slug, release to vent a shockwave).
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.
 - Kill-streak banners, shard pickups with crystalline ping, chunky 90s RTS
   kill boom, Eva-style 116 BPM orchestral march (Dm–Bb–Gm–A), best
