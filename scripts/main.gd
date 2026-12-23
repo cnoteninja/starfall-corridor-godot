@@ -1073,7 +1073,7 @@ func _make_warn() -> AudioStreamWAV:
 
 
 # ---------------------------------------------------------------- drawing
-func text(s: String, pos: Vector2, size: int, color: Color, align := HORIZONTAL_ALIGNMENT_CENTER, width := W) -> void:
+func text(s: String, pos: Vector2, size: int, color: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, width: float = W) -> void:
 	draw_string(font, pos, s, align, width, size, color)
 
 
@@ -1542,17 +1542,17 @@ func draw_upgrade() -> void:
 			text("OWNED LV%d -> LV%d" % [lvl, lvl + 1], r.position + Vector2(0, 102), 15, Color(1.0, 0.82, 0.4), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		else:
 			text("NEW", r.position + Vector2(0, 102), 15, Color(0.75, 0.78, 0.9), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		draw_multiline(u.desc, r.position + Vector2(16, 140), 15, Color(0.88, 0.9, 0.96), r.size.x - 32)
+		draw_wrapped_text(u.desc, r.position + Vector2(16, 140), 15, Color(0.88, 0.9, 0.96), r.size.x - 32)
 		text("[ %d ]" % (i + 1), r.position + Vector2(0, r.size.y - 18), 17, cat_color, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	draw_loadout()
 
 
-func draw_multiline(s: String, pos: Vector2, size: int, color: Color, width: float) -> void:
+func draw_wrapped_text(s: String, pos: Vector2, size: int, color: Color, width: float) -> void:
 	var words := s.split(" ")
 	var line := ""
 	var y := pos.y
 	for w in words:
-		var trial := w if line == "" else line + " " + w
+		var trial: String = w if line == "" else line + " " + w
 		if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width and line != "":
 			text(line, Vector2(pos.x, y), size, color, HORIZONTAL_ALIGNMENT_LEFT, width)
 			y += size + 6
