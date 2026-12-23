@@ -1459,7 +1459,10 @@ func update_spawning(delta: float) -> void:
 			spawn_enemy("dart" if k % 3 == 0 else "drifter", pos)
 		banner_text = "SURGE INCOMING"
 		banner_t = 1.4
-		play_sfx(snd_surge_warn if snd_surge_warn != null else snd_streak, -4.0, 0.9)
+		if snd_surge_warn != null:
+		play_sfx(snd_surge_warn, -4.0, 0.9)
+	else:
+		play_sfx(snd_streak, -7.0, 0.9)
 
 
 func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
@@ -1924,7 +1927,7 @@ func kill_enemy(e: Dictionary) -> void:
 	if streak_names.has(streak):
 		banner_text = streak_names[streak] + "  x" + str(streak)
 		banner_t = 1.8
-		play_sfx(snd_streak, -3.0, 1.0 + float(streak) / 300.0)
+		play_sfx(snd_streak, -7.0, 1.0 + minf(float(streak), 200.0) / 2000.0)
 	var big: bool = e.type == "bulwark"
 	# Kill pitch ladder: booms climb with the streak, trackable through noise
 	var ladder = 0.92 + minf(float(streak), 48.0) * 0.014
@@ -2130,7 +2133,7 @@ func spawn_reactor_carrier(hp: float, repair_amt: float) -> void:
 	c.repair_drop = repair_amt
 	banner_text = "REACTOR CARRIER"
 	banner_t = 1.6
-	play_sfx(snd_streak, -2.0, 0.9)
+	play_sfx(snd_streak, -7.0, 0.9)
 	rumble(0.3, 0.5, 0.25)
 
 
@@ -2150,7 +2153,7 @@ func spawn_miniboss_squadron() -> void:
 		mb.repair_drop = 35.0
 	banner_text = "MINI-BOSS SQUADRON"
 	banner_t = 1.6
-	play_sfx(snd_streak, -2.0, 0.8)
+	play_sfx(snd_streak, -7.0, 0.8)
 	rumble(0.35, 0.55, 0.3)
 
 
@@ -3434,10 +3437,12 @@ func _bake_nova() -> AudioStreamWAV:
 
 
 func _bake_streak() -> AudioStreamWAV:
-	var mix = _mix_buf(0.55)
-	var notes = [523.25, 659.25, 783.99]
+	# Low rising thocks G3-B3-D4 (was a high chime arpeggio)
+	var mix = _mix_buf(0.45)
+	var notes = [196.0, 246.94, 293.66]
 	for i in 3:
-		add_voice(mix, null, float(i) * 0.09, 0.32, notes[i], notes[i], 3, 0.06, 3200.0, 0)
+		add_voice(mix, null, float(i) * 0.085, 0.16, notes[i] * 1.6, notes[i], 0, 0.14, 1400.0, 0)
+		add_voice(mix, null, float(i) * 0.085, 0.18, notes[i] * 0.5, notes[i] * 0.42, 0, 0.10, 700.0, 0)
 	return _wav_mono(mix, false, false)
 
 

@@ -312,9 +312,17 @@ def ui(kind):
 
 
 def streak():
-    x = arp_chime([523.25, 659.25, 783.99, 1046.5], step=0.085, gain=0.15, dur=0.9)
-    add(x, 0.25, brass_stab([523.25, 659.25, 783.99], 0.5, 0.07))
-    return finish(x, 0.7, wet=0.24, max_dur=1.3)
+    # Low-mid rising thock sting (G3-B3-D4). Was a 523-1046 Hz chime
+    # arpeggio + brass with a hall tail — Christopher Dec 23, 2026 flagged
+    # kill-streak sound alongside crits. No bell partials, short, dry.
+    x = buf(0.45)
+    for i, f in enumerate((196.0, 246.94, 293.66)):
+        at = i * 0.085
+        add(x, at, sine(f * 1.6, 0.16, slide_to=f) * np.exp(-tarr(0.16) / 0.05), gain=0.5)
+        add(x, at, sine(f * 0.5, 0.18, slide_to=f * 0.42) * np.exp(-tarr(0.18) / 0.06), gain=0.35)
+        add(x, at, microfade(bp(noise(0.05), 300, 1400) * np.exp(-tarr(0.05) / 0.014)), gain=0.22)
+    add(x, 0.17, sweep_saw(146.83, 146.83, 0.24, 900, 500) * np.exp(-tarr(0.24) / 0.09), gain=0.16)
+    return finish(np.tanh(x * 1.3), 0.62, wet=0.0, max_dur=0.45)
 
 
 def rail_charge():
