@@ -190,7 +190,8 @@ var overclock_target = ""
 var list_mode = "" # "overclock" / "fuse" / "ascend" list screens
 var fusions: Array = [] # generic hybrids: {comps: [ids], level: 1-3, cat}
 var sing_mines: Array = [] # Singularity Mines: {pos, arm_t, fuse_t, life, scan_t}
-var meteors: Array = [] # telegraphed impacts: {pos, t, max, radius, dmg, force_crit, freeze}
+var meteors: Array = [] # telegraphed impacts: {pos, t, max, radius, dmg, force_crit, freeze, seed}
+var crater_glows: Array = [] # fading meteor impact craters: {pos, radius, life, max, freeze, seed}
 var pending_blasts: Array = [] # Cluster Cathedral bomblets: {pos, t, radius, dmg}
 var ascended_components: Array = [] # powers consumed by Ascensions (no re-draft stacking)
 var fusion_count = 0
@@ -511,15 +512,27 @@ func update_graphics_nodes() -> void:
 		if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0:
 			var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
 			var god_c = upgrades.get("homingsun", 0) > 0 or upgrades.get("solar", 0) > 0
+			var sun_c = sun_tier()
 			var full_r = rail_orb_radius(rail_level_idx(), god_c)
-			var lcol = Color(1.0, 0.58, 0.2) if oc("railgun") else (Color(1.0, 0.8, 0.35) if god_c else Color(0.4, 0.82, 1.0))
+			var lcol = Color(1.0, 0.58, 0.2) if oc("railgun") else (Color(1.0, 0.8, 0.35) if god_c or sun_c > 0 else Color(0.4, 0.82, 1.0))
+			var light_r = (50.0 + full_r * 2.2) * (0.45 + frac * 0.75)
+			var light_e = 0.3 + frac * (0.95 if oc("railgun") else 0.75)
+			if sun_c == 1:
+				light_r *= 1.55
+				light_e = 0.45 + frac * 1.05
+			elif sun_c >= 2:
+				light_r *= 2.1
+				light_e = 0.55 + frac * 1.45
 			idx = _set_light(idx, player.pos + dir * (36.0 + full_r * 0.35),
-				(50.0 + full_r * 2.2) * (0.45 + frac * 0.75), lcol, 0.3 + frac * (0.95 if oc("railgun") else 0.75))
+				light_r, lcol, light_e)
 		# charged plasma orb in flight carries its own light
 		for b in bullets:
 			if b.get("rail", false) and on_screen(b.pos, 180.0):
-				var bcol = Color(1.0, 0.58, 0.2) if b.get("unstable", false) else (Color(1.0, 0.8, 0.35) if b.get("god", false) else Color(0.4, 0.82, 1.0))
-				idx = _set_light(idx, b.pos, b.r * 5.2, bcol, 0.95 if int(b.get("rail_level", 1)) >= 3 else 0.7)
+				var b_sun = int(b.get("sun", 0))
+				var bcol = Color(1.0, 0.58, 0.2) if b.get("unstable", false) else (Color(1.0, 0.8, 0.35) if b.get("god", false) or b_sun > 0 else Color(0.4, 0.82, 1.0))
+				var b_light_r = b.r * (9.0 if b_sun >= 2 else (7.0 if b_sun == 1 else 5.2))
+				var b_light_e = 1.6 if b_sun >= 2 else (1.25 if b_sun == 1 else (0.95 if int(b.get("rail_level", 1)) >= 3 else 0.7))
+				idx = _set_light(idx, b.pos, b_light_r, bcol, b_light_e)
 		if any_overclock():
 			idx = _set_light(idx, player.pos, 130.0, Color(1.0, 0.55, 0.2), randf_range(0.2, 0.4))
 	for f in flashes:
@@ -614,7 +627,7 @@ func start_run() -> void:
 	pickups.clear(); floaters.clear(); rings.clear(); arcs.clear(); afterimages.clear()
 	flashes.clear(); beams.clear(); starbursts.clear(); ghosts.clear()
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0
-	sing_mines.clear(); meteors.clear(); pending_blasts.clear()
+	sing_mines.clear(); meteors.clear(); pending_blasts.clear(); crater_glows.clear()
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
 	kills = 0; run_kills = 0; next_upgrade_at = FIRST_UPGRADE_AT
@@ -1679,7 +1692,7 @@ func spawn_meteor(at: Vector2, radius: float, dmg: float, telegraph: float, forc
 	if meteors.size() >= 24:
 		return # perf cap on pending telegraphs
 	meteors.append({"pos": at, "t": telegraph, "max": telegraph, "radius": radius,
-		"dmg": dmg, "force_crit": force_crit, "freeze": freeze})
+		"dmg": dmg, "force_crit": force_crit, "freeze": freeze, "seed": randf() * TAU})
 
 
 func update_new_weapons(delta: float) -> void:
@@ -1840,19 +1853,62 @@ func update_new_weapons(delta: float) -> void:
 	for i in range(meteors.size() - 1, -1, -1):
 		var mt = meteors[i]
 		mt.t = float(mt.t) - delta
+		# atmospheric entry: fire + smoke shed along the incoming streak
+		if float(mt.t) > 0.0 and float(mt.t) < float(mt.max) * 0.72:
+			var mfrac = clampf(float(mt.t) / float(mt.max), 0.0, 1.0)
+			var head_pos: Vector2 = mt.pos + Vector2(170.0, -260.0) * mfrac
+			var shed_n = maxi(1, int(round(3.0 * fx_scale())))
+			for tp in shed_n:
+				if particles.size() >= particle_cap():
+					break
+				var fp = mk_particle(head_pos + Vector2(randf_range(-9, 9), randf_range(-9, 9)),
+					Vector2(randf_range(35, 95), randf_range(-130, -55)),
+					Color(0.68, 0.97, 1.0) if mt.freeze else (Color(1.0, 0.5, 0.12) if randf() < 0.6 else Color(1.0, 0.82, 0.34)),
+					randf_range(0.28, 0.52))
+				fp.r = randf_range(3.0, 6.4) * clampf(float(mt.radius) / 100.0, 0.8, 1.7)
+				add_particle(fp)
+			if quality == 0 and randf() < 0.5 and particles.size() < particle_cap():
+				var sm = mk_particle(head_pos, Vector2(randf_range(18, 55), randf_range(-72, -34)),
+					Color(0.45, 0.4, 0.38, 0.62), 0.9)
+				sm.r = randf_range(6.0, 11.0)
+				sm.kind = "smoke"
+				add_particle(sm)
 		if float(mt.t) <= 0.0:
 			meteors.remove_at(i)
 			play_sfx_at(snd_meteor, -5.0, randf_range(0.85, 1.0), mt.pos)
 			duck_music(1.5)
-			burst(mt.pos, Color(1.0, 0.62, 0.25), 42, 420.0)
-			burst(mt.pos, Color(0.85, 0.97, 1.0) if mt.freeze else Color(1.0, 0.82, 0.4), 20, 300.0)
-			spawn_smoke(mt.pos, 7, 60.0)
-			spawn_debris(mt.pos, Color(0.49, 0.42, 0.35), 7, 280.0)
-			flashes.append({"pos": mt.pos, "r": float(mt.radius) * 0.65, "life": 0.16, "max": 0.16,
+			var mr = float(mt.radius)
+			var power = clampf(mr / 100.0, 0.8, 2.1)
+			burst(mt.pos, Color(1.0, 0.5, 0.12), int(46.0 * power), 460.0 * power)
+			burst(mt.pos, Color(0.85, 0.97, 1.0) if mt.freeze else Color(1.0, 0.82, 0.4),
+				int(24.0 * power), 330.0 * power)
+			burst(mt.pos, Color(1.0, 0.94, 0.72), int(12.0 * power), 230.0)
+			# debris fountain: mostly upward, gravity-feel via short hot life
+			var fountain = maxi(2, int(round(14.0 * power * fx_scale())))
+			for tp in fountain:
+				if particles.size() >= particle_cap():
+					break
+				var fa = -PI / 2 + randf_range(-0.85, 0.85)
+				var fsp = randf_range(190.0, 520.0) * power
+				var fp2 = mk_particle(mt.pos + Vector2(randf_range(-12, 12), randf_range(-6, 6)),
+					Vector2.from_angle(fa) * fsp,
+					Color(0.68, 0.97, 1.0) if mt.freeze else (Color(1.0, 0.62, 0.18) if randf() < 0.65 else Color(0.55, 0.46, 0.38)),
+					randf_range(0.45, 0.85))
+				fp2.r = randf_range(2.6, 6.0) * power
+				add_particle(fp2)
+			spawn_smoke(mt.pos, int(10.0 * power), 72.0 * power)
+			spawn_debris(mt.pos, Color(0.49, 0.42, 0.35), int(10.0 * power), 330.0 * power)
+			flashes.append({"pos": mt.pos, "r": mr * 1.05, "life": 0.2, "max": 0.2,
 				"color": Color(0.68, 0.97, 1.0) if mt.freeze else Color(1.0, 0.7, 0.28)})
-			rings.append({"pos": mt.pos, "r": 16.0, "grow": float(mt.radius) / 0.2, "life": 0.38, "max": 0.38,
+			flashes.append({"pos": mt.pos, "r": mr * 0.5, "life": 0.13, "max": 0.13,
+				"color": Color(1.0, 0.95, 0.8)})
+			rings.append({"pos": mt.pos, "r": 16.0, "grow": mr / 0.16, "life": 0.44, "max": 0.44,
 				"color": Color(0.68, 0.97, 1.0) if mt.freeze else Color(1.0, 0.62, 0.25)})
-			shake = maxf(shake, 5.0 if shake_on else 0.0)
+			rings.append({"pos": mt.pos, "r": 8.0, "grow": mr / 0.26, "life": 0.58, "max": 0.58,
+				"color": Color(1.0, 0.9, 0.6)})
+			crater_glows.append({"pos": mt.pos, "radius": mr * 0.72, "life": 2.6, "max": 2.6,
+				"freeze": bool(mt.freeze), "seed": float(mt.get("seed", 0.0))})
+			shake = maxf(shake, minf(12.0, 4.0 + mr / 26.0) if shake_on else 0.0)
 			aoe_damage(mt.pos, float(mt.radius), float(mt.dmg), bool(mt.force_crit), 0, bool(mt.freeze))
 			if mt.freeze:
 				# ABSOLUTE ZERO shatter arcs from the impact point
@@ -1905,6 +1961,16 @@ func rail_orb_radius(idx: int, god: bool) -> float:
 	return RAIL_R[clampi(idx, 0, 3)] * mult
 
 
+func sun_tier() -> int:
+	# Ascended Orbital Blaster forms that read as an actual sun.
+	# 1 = Homing Sun / Cluster Sun, 2 = SOLAR ECLIPSE triple.
+	if upgrades.get("solar", 0) > 0:
+		return 2
+	if upgrades.get("homingsun", 0) > 0 or upgrades.get("clustersun", 0) > 0:
+		return 1
+	return 0
+
+
 func rail_shell_color(unstable: bool, god: bool) -> Color:
 	if unstable:
 		return Color(1.0, 0.58, 0.2)
@@ -1926,26 +1992,40 @@ func update_railgun(delta: float) -> void:
 		# energy converges into the growing orb at the nose (X-Buster charge)
 		var dir = Vector2.from_angle(player.angle)
 		var god = upgrades.get("homingsun", 0) > 0 or upgrades.get("solar", 0) > 0
+		var sun = sun_tier()
 		var unstable = oc("railgun") or upgrades.get("horizon", 0) > 0
 		var full_r = rail_orb_radius(idx, god)
 		var nose = player.pos + dir * (36.0 + full_r * 0.35)
 		var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
-		var scol = rail_shell_color(unstable, god)
-		var feed = maxi(1, int(round(float(3 + idx + (2 if unstable else 0)) * fx_scale())))
+		var scol = rail_shell_color(unstable, god or sun > 0)
+		var feed = maxi(1, int(round(float(3 + idx + (2 if unstable else 0) + sun * 3) * fx_scale())))
 		for k in feed:
 			if particles.size() >= particle_cap():
 				break
 			var a = randf() * TAU
 			var dist = lerpf(95.0 + full_r, full_r * 0.7, frac) * randf_range(0.7, 1.15)
 			var from = nose + Vector2.from_angle(a) * dist
-			var cp = mk_particle(from, (nose - from) * 7.5, scol, 0.15)
-			cp.r = randf_range(1.8, 3.4) * (1.25 if idx >= 2 else 1.0)
+			var cp = mk_particle(from, (nose - from) * 7.5,
+				Color(1.0, 0.72, 0.22) if sun > 0 and randf() < 0.65 else scol, 0.15)
+			cp.r = randf_range(1.8, 3.4) * (1.25 if idx >= 2 else 1.0) * (1.0 + float(sun) * 0.35)
 			add_particle(cp)
+		# sun charge: corona sparks lick outward as the miniature star forms
+		if sun > 0 and frac > 0.3:
+			var licks = maxi(1, int(round(float(sun + 1) * fx_scale())))
+			for k in licks:
+				if particles.size() >= particle_cap():
+					break
+				var la = randf() * TAU
+				var lpos = nose + Vector2.from_angle(la) * full_r * lerpf(0.3, 1.0, frac) * 0.9
+				var lp = mk_particle(lpos, Vector2.from_angle(la) * randf_range(55.0, 150.0),
+					Color(1.0, 0.62, 0.16), randf_range(0.22, 0.42))
+				lp.r = randf_range(2.6, 5.2) * (1.25 if sun >= 2 else 1.0)
+				add_particle(lp)
 		# crackle arcs jump into the orb, more as charge completes
 		if randf() < 0.35 + frac * 0.6:
 			var aa = randf() * TAU
-			var a_from = nose + Vector2.from_angle(aa) * (full_r + randf_range(18.0, 52.0))
-			add_arc(a_from, nose, scol, 2.6 if unstable else 2.0)
+			var a_from = nose + Vector2.from_angle(aa) * (full_r + randf_range(18.0, 52.0) * (1.0 + float(sun) * 0.45))
+			add_arc(a_from, nose, scol, 2.6 if unstable else (2.8 if sun > 0 else 2.0))
 		if unstable and frac > 0.55 and randf() < 0.6:
 			# unstable charge cannot hold it: lightning escapes outward
 			var ea = randf() * TAU
@@ -1965,6 +2045,7 @@ func update_railgun(delta: float) -> void:
 
 func fire_railgun(idx: int) -> void:
 	var god = upgrades.get("homingsun", 0) > 0 or upgrades.get("solar", 0) > 0
+	var sun = sun_tier()
 	var unstable = oc("railgun") or upgrades.get("horizon", 0) > 0
 	var dir = Vector2.from_angle(player.angle)
 	var nose = player.pos + dir * 36.0
@@ -1974,13 +2055,22 @@ func fire_railgun(idx: int) -> void:
 		"pos": nose, "vel": dir * 1500.0, "r": r,
 		"dmg": player.damage * RAIL_DMG[idx], "pierce": 999, "ricochet": 0,
 		"life": 1.2, "hit": [], "rail": true, "god": god, "boss_hit": false,
-		"rail_level": idx + 1, "unstable": unstable,
+		"rail_level": idx + 1, "unstable": unstable, "sun": sun,
 	})
 	# muzzle blast, shockwave, recoil, shake, deep boom
-	var scol = rail_shell_color(unstable, god)
-	flashes.append({"pos": nose, "r": r * 3.4, "life": 0.16, "max": 0.16, "color": scol})
-	rings.append({"pos": nose, "r": r * 0.7, "grow": 780.0, "life": 0.34, "max": 0.34, "color": scol})
+	var scol = rail_shell_color(unstable, god or sun > 0)
+	var flash_r = r * (5.6 if sun >= 2 else (4.6 if sun == 1 else 3.4))
+	flashes.append({"pos": nose, "r": flash_r, "life": 0.22 if sun > 0 else 0.16,
+		"max": 0.22 if sun > 0 else 0.16, "color": scol})
+	rings.append({"pos": nose, "r": r * 0.7, "grow": 980.0 if sun > 0 else 780.0,
+		"life": 0.42 if sun > 0 else 0.34, "max": 0.42 if sun > 0 else 0.34, "color": scol})
+	if sun > 0:
+		rings.append({"pos": nose, "r": r * 0.35, "grow": 620.0, "life": 0.5, "max": 0.5,
+			"color": Color(1.0, 0.62, 0.16)})
 	burst(nose, scol, 34 if unstable else (26 if idx >= 2 else 18), 380.0)
+	if sun > 0:
+		burst(nose, Color(1.0, 0.62, 0.16), 30 if sun >= 2 else 20, 460.0)
+		burst(nose, Color(1.0, 0.9, 0.55), 16 if sun >= 2 else 10, 300.0)
 	player.vel -= dir * (190.0 if unstable else 130.0)
 	shake = maxf(shake, (12.0 if unstable else 9.0) if shake_on else 0.0)
 	hitstop = maxf(hitstop, 0.045)
@@ -2379,16 +2469,42 @@ func update_bullets(delta: float) -> void:
 			var bdir = b.vel.normalized()
 			var bperp = Vector2(-bdir.y, bdir.x)
 			var b_unstable = b.get("unstable", false)
-			var bcol = rail_shell_color(b_unstable, b.get("god", false))
-			var wisps = maxi(1, int(round(float(3 + int(b.get("rail_level", 1))) * fx_scale())))
+			var b_sun = int(b.get("sun", 0))
+			var bcol = rail_shell_color(b_unstable, b.get("god", false) or b_sun > 0)
+			var wisps = maxi(1, int(round(float(3 + int(b.get("rail_level", 1)) + b_sun * 3) * fx_scale())))
 			for tp in wisps:
 				if particles.size() >= particle_cap():
 					break
 				var wa = time * 14.0 + TAU * float(tp) / float(wisps) + randf_range(-0.5, 0.5)
 				var tp_pos: Vector2 = b.pos + bperp * cos(wa) * b.r * 0.85 - bdir * randf_range(0.0, b.r * 1.6)
-				var rp2 = mk_particle(tp_pos, -b.vel * 0.06 + bperp * sin(wa) * 130.0, bcol, 0.32)
-				rp2.r = randf_range(2.4, 5.0)
+				var fire_col = bcol
+				if b_sun > 0:
+					fire_col = Color(1.0, 0.58, 0.14) if randf() < 0.55 else Color(1.0, 0.84, 0.34)
+				var rp2 = mk_particle(tp_pos, -b.vel * 0.06 + bperp * sin(wa) * 130.0, fire_col,
+					0.5 if b_sun > 0 else 0.32)
+				rp2.r = randf_range(2.4, 5.0) * (1.0 + float(b_sun) * 0.55)
 				add_particle(rp2)
+			# sun corona shedding + occasional smoke: a trail of fire, not wisps
+			if b_sun > 0:
+				var shed = maxi(1, int(round(float(2 + b_sun * 2) * fx_scale())))
+				for tp in shed:
+					if particles.size() >= particle_cap():
+						break
+					var sa2 = randf() * TAU
+					var spos2 = b.pos + Vector2.from_angle(sa2) * b.r * randf_range(0.75, 1.05)
+					var fp3 = mk_particle(spos2,
+						Vector2.from_angle(sa2) * randf_range(70.0, 210.0) - b.vel * 0.05,
+						Color(1.0, 0.5, 0.12) if randf() < 0.6 else Color(1.0, 0.8, 0.3),
+						randf_range(0.3, 0.6))
+					fp3.r = randf_range(3.2, 6.8) * (1.3 if b_sun >= 2 else 1.0)
+					add_particle(fp3)
+				if quality == 0 and randf() < 0.35 and particles.size() < particle_cap():
+					var sm2 = mk_particle(b.pos - bdir * b.r * 0.7,
+						Vector2(randf_range(-24, 24), randf_range(-24, 24)) - b.vel * 0.03,
+						Color(0.42, 0.36, 0.34, 0.6), 0.85)
+					sm2.r = randf_range(7.0, 12.0)
+					sm2.kind = "smoke"
+					add_particle(sm2)
 			if b_unstable and particles.size() < particle_cap():
 				var sa = randf() * TAU
 				var sp2 = mk_particle(b.pos + Vector2.from_angle(sa) * b.r,
@@ -3805,6 +3921,8 @@ func cap_fx_arrays() -> void:
 		starbursts.pop_front()
 	while pending_blasts.size() > 80:
 		pending_blasts.pop_front()
+	while crater_glows.size() > [24, 16, 10][quality]:
+		crater_glows.pop_front()
 
 
 func mk_particle(pos: Vector2, vel: Vector2, color: Color, life: float) -> Dictionary:
@@ -3883,6 +4001,10 @@ func update_fx(delta: float) -> void:
 		if p.get("kind", "spark") == "smoke":
 			p.r += delta * 9.0
 			p.vel.y -= delta * 22.0
+	for i in range(crater_glows.size() - 1, -1, -1):
+		crater_glows[i].life -= delta
+		if crater_glows[i].life <= 0.0:
+			crater_glows.remove_at(i)
 	for i in range(rings.size() - 1, -1, -1):
 		var r = rings[i]
 		r.life -= delta
@@ -4904,7 +5026,10 @@ func glow_polyline(ci, pts: PackedVector2Array, col: Color, w: float, alpha: flo
 # X-Buster charged orb: bright HDR core, energy shell(s), rotating bands,
 # spiral wisps, crackling arcs. LV3+ = double shell; unstable (LV4) =
 # orange, pulsing/jittering, lightning arcing off the shell.
-func draw_plasma_orb(ci, center: Vector2, radius: float, angle: float, level: int, unstable: bool, god: bool) -> void:
+func draw_plasma_orb(ci, center: Vector2, radius: float, angle: float, level: int, unstable: bool, god: bool, sun: int = 0) -> void:
+	if sun > 0:
+		draw_sun_orb(ci, center, radius, angle, sun)
+		return
 	var shell = rail_shell_color(unstable, god)
 	var deep = Color(1.0, 0.42, 0.1) if unstable else (Color(1.0, 0.62, 0.16) if god else Color(0.16, 0.5, 1.0))
 	var r = radius
@@ -4958,6 +5083,227 @@ func draw_plasma_orb(ci, center: Vector2, radius: float, angle: float, level: in
 	# white-hot core (HDR > 1 so bloom picks it up hard)
 	ci.draw_circle(center, r * 0.4, Color(1.9, 1.9, 1.9, 0.95))
 	ci.draw_circle(center, r * 0.24, Color(2.6, 2.6, 2.6, 1.0))
+
+# Ascended sun orb (Homing Sun / Cluster Sun / SOLAR ECLIPSE): an actual
+# miniature star, not a translucent plasma ball. Opaque granulated surface,
+# corona flare tongues, prominence loops arcing off the limb, god-ray
+# streaks, HDR core well past the 1.0 bloom threshold. SOLAR (tier 2) is
+# bigger in every layer and should dominate the screen. Deterministic
+# per-index hashing keeps flares/granulation coherent frame to frame;
+# counts scale with the auto quality tier.
+func draw_sun_orb(ci, center: Vector2, radius: float, angle: float, tier: int) -> void:
+	var solar = tier >= 2
+	var r = radius * (1.0 + 0.028 * sin(time * 13.0) + 0.016 * sin(time * 29.0))
+	# screen-space glow wash (HDR gold, additive layer)
+	ci.draw_circle(center, r * (4.4 if solar else 3.7), Color(1.7, 0.68, 0.18, 0.05))
+	ci.draw_circle(center, r * (3.3 if solar else 2.9), Color(1.9, 0.82, 0.24, 0.08))
+	ci.draw_circle(center, r * 2.35, Color(2.2, 1.05, 0.32, 0.12))
+	glow_disc(ci, center, r * 2.6, Color(2.0, 1.0, 0.3), 0.95)
+	# god-ray streaks, slowly rotating, length flickers per ray
+	var rays = [16, 12, 8][quality] if solar else [12, 9, 6][quality]
+	for i in rays:
+		var h = fposmod(sin(float(i) * 12.9898 + 4.7) * 43758.5453, 1.0)
+		var ra = angle + time * 0.32 + TAU * float(i) / float(rays)
+		var flick = 0.74 + 0.26 * sin(time * 3.1 + float(i) * 2.39)
+		var ray_len = r * (2.65 if solar else 2.15) * flick * (0.82 + h * 0.4)
+		var wdt = 0.055 + h * 0.03
+		ci.draw_colored_polygon(PackedVector2Array([
+			center + Vector2.from_angle(ra - wdt) * r * 0.7,
+			center + Vector2.from_angle(ra) * ray_len,
+			center + Vector2.from_angle(ra + wdt) * r * 0.7]),
+			Color(2.3, 1.3, 0.4, 0.17 if solar else 0.14))
+		ci.draw_colored_polygon(PackedVector2Array([
+			center + Vector2.from_angle(ra - wdt * 0.45) * r * 0.7,
+			center + Vector2.from_angle(ra) * ray_len * 0.68,
+			center + Vector2.from_angle(ra + wdt * 0.45) * r * 0.7]),
+			Color(2.8, 1.9, 0.7, 0.22))
+	# prominence loops: plasma arcing off the limb and falling back
+	var loops = [10, 8, 5][quality] if solar else [8, 6, 4][quality]
+	for i in loops:
+		var h = fposmod(sin(float(i) * 78.233 + 1.3) * 12543.21, 1.0)
+		var base_a = float(i) * 2.399 + time * 0.22
+		var span = 0.36 + h * 0.3
+		var height = r * (0.4 + h * 0.42) * (1.25 if solar else 1.0)
+		height *= 0.82 + 0.18 * sin(time * 4.3 + float(i) * 1.71)
+		var pts = PackedVector2Array()
+		for k in 13:
+			var t = float(k) / 12.0
+			var pa = base_a + span * (t - 0.5)
+			var pr = r * 0.9 + sin(t * PI) * height
+			pts.append(center + Vector2.from_angle(pa) * pr)
+		glow_polyline(ci, pts, Color(1.0, 0.52, 0.12), clampf(r * 0.1, 3.0, 8.0), 0.85)
+		glow_polyline(ci, pts, Color(1.0, 0.8, 0.32), clampf(r * 0.045, 1.6, 3.6), 0.9)
+	# corona flare tongues licking off the shell
+	var flares = [18, 13, 8][quality] if solar else [14, 10, 7][quality]
+	for i in flares:
+		var h = fposmod(sin(float(i) * 39.425 + 8.1) * 24634.63, 1.0)
+		var fa = float(i) * 2.399 + time * 0.55
+		var flick2 = 0.7 + 0.3 * sin(time * 9.0 + float(i) * 3.17)
+		var tip_r = r * (1.22 + h * 0.38) * flick2 * (1.14 if solar else 1.0)
+		var fw = 0.1 + h * 0.09
+		ci.draw_colored_polygon(PackedVector2Array([
+			center + Vector2.from_angle(fa - fw) * r * 0.86,
+			center + Vector2.from_angle(fa + sin(time * 7.0 + float(i)) * 0.06) * tip_r,
+			center + Vector2.from_angle(fa + fw) * r * 0.86]),
+			Color(2.1, 0.85, 0.2, 0.5))
+	# opaque stellar surface: deep orange limb to white-hot center
+	ci.draw_circle(center, r, Color(1.45, 0.34, 0.06, 0.97))
+	ci.draw_circle(center, r * 0.94, Color(1.95, 0.56, 0.1, 0.98))
+	ci.draw_circle(center, r * 0.84, Color(2.35, 0.94, 0.22, 0.99))
+	ci.draw_circle(center, r * 0.68, Color(2.7, 1.45, 0.38, 1.0))
+	# granulation: convection cells shimmering across the surface
+	var cells = [34, 24, 14][quality] if solar else [26, 18, 10][quality]
+	for i in cells:
+		var h = fposmod(sin(float(i) * 17.17 + 2.9) * 31337.7, 1.0)
+		var ga = float(i) * 2.399 + time * 0.14
+		var gd = r * 0.76 * sqrt(float(i + 1) / float(cells))
+		var gpos = center + Vector2.from_angle(ga) * gd
+		var gsz = r * (0.055 + h * 0.075) * (0.85 + 0.3 * sin(time * 6.0 + float(i) * 2.7))
+		var gcol = Color(3.0, 1.9, 0.55, 0.4) if i % 3 == 0 else Color(2.5, 1.15, 0.28, 0.36)
+		ci.draw_circle(gpos, gsz, gcol)
+	# darker sunspot patches for surface contrast
+	for i in 5:
+		var h = fposmod(sin(float(i) * 51.7 + 6.2) * 9876.5, 1.0)
+		var sa = float(i) * 2.399 + time * 0.1 + 0.8
+		var spos = center + Vector2.from_angle(sa) * r * (0.3 + h * 0.42)
+		ci.draw_circle(spos, r * (0.09 + h * 0.08), Color(0.85, 0.3, 0.05, 0.32))
+	# limb brightening arcs
+	for k in 6:
+		var a0 = time * 0.8 + TAU * float(k) / 6.0
+		ci.draw_arc(center, r * 0.985, a0, a0 + 0.62, 18, Color(3.0, 1.8, 0.6, 0.85),
+			clampf(r * 0.05, 2.0, 4.5), true)
+	# HDR core: far past bloom threshold, this is the light source
+	ci.draw_circle(center, r * 0.48, Color(3.1, 2.15, 0.95, 1.0))
+	ci.draw_circle(center, r * 0.32, Color(3.7, 3.0, 2.1, 1.0))
+	ci.draw_circle(center, r * 0.18, Color(4.2, 4.0, 3.6, 1.0))
+	# heat shimmer ring just off the limb
+	for k in 4:
+		var a0 = -time * 1.7 + TAU * float(k) / 4.0
+		ci.draw_arc(center, r * 1.14, a0, a0 + 0.9, 22, Color(2.4, 1.25, 0.4, 0.4), 2.4, true)
+
+
+# Meteor telegraph (additive layer): targeting reticle with rotating
+# brackets/ticks, shrinking inner ring, growing heat glow, and the rock
+# itself — fiery irregular stone in a plasma sheath with a long entry
+# trail. Shadow + crater draw in the normal-blend pass (additive black
+# is invisible), see draw_meteor_ground.
+func draw_meteor_telegraph(ci, mt: Dictionary) -> void:
+	var frac = clampf(float(mt.t) / float(mt.max), 0.0, 1.0)
+	var prog = 1.0 - frac
+	var radius = float(mt.radius)
+	var freeze = bool(mt.freeze)
+	var seed = float(mt.get("seed", 0.0))
+	var mcol = Color(0.68, 0.97, 1.0) if freeze else Color(1.0, 0.47, 0.2)
+	var hot = Color(0.85, 0.99, 1.0) if freeze else Color(1.0, 0.78, 0.32)
+	var pulse = 0.5 + 0.5 * sin(time * 10.0 + seed)
+	# blast-zone fill + heat glow that builds as impact nears
+	ci.draw_circle(mt.pos, radius, Color(mcol, 0.07 + prog * 0.13 + pulse * 0.03))
+	glow_disc(ci, mt.pos, radius * (0.35 + prog * 0.75), mcol, 0.25 + prog * 0.65)
+	# outer ring + rotating dashed reticle ring
+	ci.draw_arc(mt.pos, radius, 0, TAU, 56, Color(mcol.r * 1.7, mcol.g * 1.7, mcol.b * 1.7, 0.9), 3.0, true)
+	var dash_n = 12
+	for i in dash_n:
+		var a0 = time * 0.9 + TAU * float(i) / float(dash_n)
+		ci.draw_arc(mt.pos, radius * 1.07, a0, a0 + TAU / float(dash_n) * 0.55, 10,
+			Color(hot, 0.75), 2.6, true)
+	# tick marks around the rim
+	var ticks = [24, 18, 12][quality]
+	for i in ticks:
+		var ta = TAU * float(i) / float(ticks)
+		var tlen = 13.0 if i % 6 == 0 else 7.0
+		ci.draw_line(mt.pos + Vector2.from_angle(ta) * (radius - tlen),
+			mt.pos + Vector2.from_angle(ta) * radius, Color(hot, 0.8), 2.2, true)
+	# corner brackets rotating against the dashes
+	for k in 4:
+		var ba = -time * 0.55 + TAU * float(k) / 4.0 + PI / 4.0
+		ci.draw_arc(mt.pos, radius * 1.16, ba - 0.3, ba + 0.3, 14,
+			Color(1, 1, 1, 0.85), 3.4, true)
+	# shrinking inner ring = time to impact, crosshair with center gap
+	ci.draw_arc(mt.pos, radius * frac, 0, TAU, 48, Color(1, 1, 1, 0.9), 2.6, true)
+	for k in 4:
+		var ca = TAU * float(k) / 4.0
+		ci.draw_line(mt.pos + Vector2.from_angle(ca) * 12.0,
+			mt.pos + Vector2.from_angle(ca) * radius * 0.42, Color(hot, 0.85), 2.4, true)
+	ci.draw_circle(mt.pos, 3.5 + prog * 4.0, Color(2.2, 1.6, 0.7, 0.95))
+	# incoming rock: plasma sheath trail + fiery stone
+	var entry = Vector2(170.0, -260.0).normalized()
+	var head: Vector2 = mt.pos + Vector2(170.0, -260.0) * frac
+	var rock_r = clampf(radius * 0.17, 12.0, 27.0) * (1.18 - frac * 0.3)
+	var perp = entry.orthogonal()
+	# long tapered entry trail (3 layers)
+	var trail_layers = [[2.7, 10.0, 0.16], [1.8, 7.6, 0.28], [1.05, 5.4, 0.45]]
+	for layer in trail_layers:
+		var tw = rock_r * float(layer[0])
+		var tlen2 = rock_r * float(layer[1])
+		ci.draw_colored_polygon(PackedVector2Array([
+			head + perp * tw, head + entry * tlen2, head - perp * tw]),
+			Color(mcol.r * 1.9, mcol.g * 1.9, mcol.b * 1.9, float(layer[2])))
+	# plasma sheath around the rock
+	ci.draw_colored_polygon(ellipse_pts(head - entry * rock_r * 0.4, rock_r * 2.1, rock_r * 1.25,
+		entry.angle(), 24), Color(mcol.r * 1.8, mcol.g * 1.8, mcol.b * 1.8, 0.4))
+	glow_disc(ci, head, rock_r * 3.4, Color(2.0, 1.1, 0.35) if not freeze else Color(1.2, 2.0, 2.2), 0.95)
+	# irregular rock body, deterministic per-meteor silhouette, slow tumble
+	var rock_pts = PackedVector2Array()
+	var rock_n = 11
+	for i in rock_n:
+		var h = fposmod(sin(float(i) * 23.7 + seed * 10.0) * 17431.3, 1.0)
+		var ra = TAU * float(i) / float(rock_n) + time * 1.6 + seed
+		rock_pts.append(head + Vector2.from_angle(ra) * rock_r * (0.72 + h * 0.42))
+	ci.draw_colored_polygon(rock_pts, Color(0.5, 0.24, 0.13, 0.97) if not freeze else Color(0.35, 0.55, 0.68, 0.97))
+	outline_pts(ci, rock_pts, Color(2.4, 1.25, 0.4, 0.95) if not freeze else Color(1.4, 2.2, 2.4, 0.95), 2.8)
+	# glowing cracks across the rock face
+	for k in 4:
+		var h = fposmod(sin(float(k) * 41.3 + seed * 7.0) * 9137.9, 1.0)
+		var c0 = head + Vector2.from_angle(seed + float(k) * 1.9) * rock_r * 0.55
+		var c1 = head + Vector2.from_angle(seed + float(k) * 1.9 + 2.4 + h) * rock_r * 0.6
+		var cmid = c0.lerp(c1, 0.5) + Vector2(randf_range(-4, 4), randf_range(-4, 4))
+		ci.draw_polyline(PackedVector2Array([c0, cmid, c1]),
+			Color(2.8, 1.7, 0.6, 0.95) if not freeze else Color(1.8, 2.6, 2.8, 0.95), 2.2, true)
+	ci.draw_circle(head - entry * rock_r * 0.25, rock_r * 0.42, Color(3.2, 2.2, 1.1, 0.95))
+	ci.draw_circle(head - entry * rock_r * 0.25, rock_r * 0.22, Color(3.8, 3.4, 2.8, 1.0))
+
+
+# Normal-blend ground pass: meteor shadows (grow + darken as the rock
+# falls) and fading molten craters after impact.
+func draw_meteor_ground() -> void:
+	for mt in meteors:
+		var frac = clampf(float(mt.t) / float(mt.max), 0.0, 1.0)
+		var prog = 1.0 - frac
+		var radius = float(mt.radius)
+		var shadow_r = radius * (0.3 + prog * 0.62)
+		var shadow_pos: Vector2 = mt.pos + Vector2(26.0, 18.0) * frac
+		draw_colored_polygon(ellipse_pts(shadow_pos, shadow_r, shadow_r * 0.72, 0.0, 36),
+			Color(0, 0, 0, 0.1 + prog * 0.3))
+		draw_colored_polygon(ellipse_pts(shadow_pos, shadow_r * 0.55, shadow_r * 0.4, 0.0, 28),
+			Color(0, 0, 0, 0.12 + prog * 0.34))
+	for cr in crater_glows:
+		var a = clampf(float(cr.life) / float(cr.max), 0.0, 1.0)
+		var radius = float(cr.radius)
+		var freeze = bool(cr.freeze)
+		var seed = float(cr.get("seed", 0.0))
+		# scorched / frozen crater disc
+		draw_colored_polygon(ellipse_pts(cr.pos, radius, radius * 0.78, 0.0, 40),
+			Color(0.08, 0.05, 0.04, 0.55 * a) if not freeze else Color(0.5, 0.75, 0.85, 0.4 * a))
+		draw_colored_polygon(ellipse_pts(cr.pos, radius * 0.62, radius * 0.48, 0.0, 32),
+			Color(0.16, 0.07, 0.03, 0.6 * a) if not freeze else Color(0.68, 0.9, 0.97, 0.45 * a))
+		# molten / frost cracks radiating from center, cooling with age
+		var crack_n = [9, 7, 5][quality]
+		for k in crack_n:
+			var h = fposmod(sin(float(k) * 31.7 + seed * 9.0) * 27183.1, 1.0)
+			var ca = seed + TAU * float(k) / float(crack_n) + h * 0.5
+			var cpts = PackedVector2Array()
+			for step in 4:
+				var t = float(step) / 3.0
+				var cp = cr.pos + Vector2.from_angle(ca + sin(t * 5.0 + seed) * 0.22) * radius * (0.12 + t * 0.8)
+				cp.y = cr.pos.y + (cp.y - cr.pos.y) * 0.78
+				cpts.append(cp)
+			var heat = a * a
+			var ccol = Color(2.4, 1.05, 0.25, 0.9 * heat) if not freeze else Color(1.3, 2.0, 2.3, 0.8 * a)
+			draw_polyline(cpts, ccol, 2.6, true)
+		# glowing rim + hot center, fading
+		draw_arc(cr.pos, radius * 0.92, 0, TAU, 44,
+			Color(1.9, 0.85, 0.25, 0.55 * a) if not freeze else Color(1.1, 1.8, 2.1, 0.5 * a), 3.0, true)
+		draw_circle(cr.pos, radius * 0.2, Color(2.6, 1.5, 0.5, 0.75 * a) if not freeze else Color(1.6, 2.3, 2.6, 0.7 * a))
 
 
 # HTML ship-local coords (+x nose) -> world. sx = nose-axis scale, sy = span scale.
@@ -5049,6 +5395,7 @@ func _draw() -> void:
 	draw_background()
 	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
 	draw_corridor()
+	draw_meteor_ground()
 	for p in pickups:
 		draw_pickup(p)
 	for a in afterimages:
@@ -6123,19 +6470,26 @@ func draw_fx_layer(ci) -> void:
 	if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0 and state in ["playing", "boss", "warning"]:
 		var rdir = Vector2.from_angle(player.angle)
 		var god_ch = upgrades.get("homingsun", 0) > 0 or upgrades.get("solar", 0) > 0
+		var sun_ch = sun_tier()
 		var unstable_ch = oc("railgun") or upgrades.get("horizon", 0) > 0
 		var full_r = rail_orb_radius(rail_level_idx(), god_ch)
 		var nose = player.pos + rdir * (36.0 + full_r * 0.35)
 		var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
-		var rcol = rail_shell_color(unstable_ch, god_ch)
-		# ship glow intensifies with charge (unstable flickers)
+		var rcol = rail_shell_color(unstable_ch, god_ch or sun_ch > 0)
+		# ship glow intensifies with charge (unstable flickers); a forming
+		# sun floods the whole ship in gold long before it fires
 		var ship_glow = (0.2 + frac * 0.55) * (randf_range(0.75, 1.25) if unstable_ch else 1.0)
-		glow_disc(ci, player.pos, 52.0 + full_r * frac, rcol, ship_glow)
+		if sun_ch > 0:
+			ship_glow = 0.35 + frac * (0.85 if sun_ch >= 2 else 0.65)
+		glow_disc(ci, player.pos, (52.0 + full_r * frac) * (1.0 + float(sun_ch) * 0.45), rcol, ship_glow)
 		# converging ring collapses into the orb as charge completes
 		ci.draw_arc(nose, lerpf(full_r + 52.0, full_r * 1.12, frac), 0, TAU, 44,
 			Color(rcol, 0.2 + frac * 0.6), 3.0, true)
+		if sun_ch > 0:
+			ci.draw_arc(nose, lerpf(full_r + 88.0, full_r * 1.45, frac), time * 2.4, time * 2.4 + PI * 1.5, 40,
+				Color(1.0, 0.72, 0.25, 0.25 + frac * 0.55), 3.4, true)
 		var orb_r = full_r * lerpf(0.3, 1.0, pow(frac, 0.65))
-		draw_plasma_orb(ci, nose, orb_r, player.angle, rail_level_idx() + 1, unstable_ch, god_ch)
+		draw_plasma_orb(ci, nose, orb_r, player.angle, rail_level_idx() + 1, unstable_ch, god_ch, sun_ch)
 		for seg in 9:
 			var d0 = 70.0 + full_r + float(seg) * 62.0
 			ci.draw_line(player.pos + rdir * d0, player.pos + rdir * (d0 + 30.0), Color(rcol, 0.06 + frac * 0.2), 2.5, true)
@@ -6164,19 +6518,11 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_line(m.pos + Vector2.from_angle(sa) * 13.0, m.pos + Vector2.from_angle(sa) * 21.0, PURPLE, 3.0, true)
 		if fusing and int(time * 16.0) % 2 == 0:
 			ci.draw_circle(m.pos, 6.0, Color.WHITE)
-	# Meteor telegraphs: target circle + shrinking inner ring + incoming streak
+	# Meteor telegraphs: targeting reticle + plasma-sheath rock (shadow
+	# and crater are in the normal-blend ground pass)
 	for mt in meteors:
-		var frac = clampf(float(mt.t) / float(mt.max), 0.0, 1.0)
-		var mcol = Color(0.68, 0.97, 1.0) if mt.freeze else Color(1.0, 0.47, 0.28)
-		ci.draw_circle(mt.pos, float(mt.radius), Color(mcol, 0.10 + (1.0 - frac) * 0.12))
-		ci.draw_arc(mt.pos, float(mt.radius), 0, TAU, 48, Color(mcol, 0.75), 2.6, true)
-		ci.draw_arc(mt.pos, float(mt.radius) * frac, 0, TAU, 40, Color(1, 1, 1, 0.8), 2.2, true)
-		ci.draw_line(mt.pos + Vector2(-14, 0), mt.pos + Vector2(14, 0), Color(mcol, 0.9), 2.4, true)
-		ci.draw_line(mt.pos + Vector2(0, -14), mt.pos + Vector2(0, 14), Color(mcol, 0.9), 2.4, true)
-		var head: Vector2 = mt.pos + Vector2(170.0, -260.0) * frac
-		ci.draw_line(head + Vector2(46, -70), head, Color(1.0, 0.82, 0.4, 0.85), 5.0, true)
-		glow_disc(ci, head, 30.0, ORANGE, 0.8)
-		ci.draw_circle(head, 8.0, Color(1.0, 0.9, 0.7))
+		if on_screen(mt.pos, 340.0):
+			draw_meteor_telegraph(ci, mt)
 	# Cluster bomblets pending
 	for pb in pending_blasts:
 		ci.draw_arc(pb.pos, float(pb.radius) * clampf(float(pb.t) / 0.45, 0.2, 1.0), 0, TAU, 32, Color(1.0, 0.82, 0.4, 0.8), 2.2, true)
@@ -6192,13 +6538,23 @@ func draw_fx_layer(ci) -> void:
 			var b_level = int(b.get("rail_level", 1))
 			var b_unstable = b.get("unstable", false)
 			var b_god = b.get("god", false)
-			var scol = rail_shell_color(b_unstable, b_god)
+			var b_sun = int(b.get("sun", 0))
+			var scol = rail_shell_color(b_unstable, b_god or b_sun > 0)
 			var spos: Vector2 = b.pos
 			var perp = Vector2(-dir.y, dir.x)
 			# trailing wisps: sine-spiral ribbons unwinding behind the orb
 			var trail_wisps = [5, 4, 3][quality] if b_level >= 3 else [4, 3, 2][quality]
 			if b_unstable:
 				trail_wisps += 1
+			if b_sun > 0:
+				# sun trail: wide fire ribbons behind the star, not wisps
+				for layer in 3:
+					var tw2 = b.r * [1.15, 0.8, 0.48][layer]
+					var tlen3 = b.r * [6.5, 5.2, 3.8][layer] * (1.25 if b_sun >= 2 else 1.0)
+					ci.draw_colored_polygon(PackedVector2Array([
+						spos + perp * tw2, spos - dir * tlen3, spos - perp * tw2]),
+						Color(2.0, 0.85, 0.22, [0.14, 0.22, 0.34][layer]))
+				trail_wisps += 2
 			for w in trail_wisps:
 				var wpts = PackedVector2Array()
 				var phase = TAU * float(w) / float(trail_wisps)
@@ -6208,8 +6564,10 @@ func draw_fx_layer(ci) -> void:
 					if b_unstable:
 						lat += randf_range(-4.0, 4.0) * t
 					wpts.append(spos - dir * (b.r * 0.5 + t * b.r * 5.2) + perp * lat)
-				glow_polyline(ci, wpts, scol, lerpf(4.2, 1.6, float(w) / float(maxi(1, trail_wisps))), 0.75)
-			draw_plasma_orb(ci, spos, b.r, dir.angle(), b_level, b_unstable, b_god)
+				var wcol = Color(1.0, 0.6, 0.16) if b_sun > 0 and w % 2 == 0 else scol
+				glow_polyline(ci, wpts, wcol,
+					lerpf(4.2, 1.6, float(w) / float(maxi(1, trail_wisps))) * (1.0 + float(b_sun) * 0.4), 0.75)
+			draw_plasma_orb(ci, spos, b.r, dir.angle(), b_level, b_unstable, b_god, b_sun)
 			continue
 		if b.get("flak", false):
 			var fpos: Vector2 = b.pos
