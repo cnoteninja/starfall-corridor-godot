@@ -1000,15 +1000,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				confirm_ship(ship_sel)
 			elif k >= KEY_1 and k <= KEY_8:
 				confirm_ship(k - KEY_1)
-		elif state == "stages":
-			var clicked_stage = false
-			for i in STAGES.size():
-				if stage_card_rect(i).has_point(mp):
-					confirm_stage(i)
-					clicked_stage = true
-					break
-			if not clicked_stage:
-				state = "title"
 		elif state == "meta":
 			if k == KEY_ESCAPE or k == KEY_U:
 				state = "title"
@@ -1100,6 +1091,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mp: Vector2 = get_global_mouse_position()
 		if state == "intro":
 			state = "title" # click skips the story crawl
+		elif state == "stages":
+			var clicked_stage = false
+			for i in STAGES.size():
+				if stage_card_rect(i).has_point(mp):
+					confirm_stage(i)
+					clicked_stage = true
+					break
+			if not clicked_stage:
+				state = "title"
 		elif state == "meta":
 			for i in META_NODES.size():
 				if meta_node_rect(i).has_point(mp):
