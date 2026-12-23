@@ -16,7 +16,7 @@ const ENEMY_CAP := 48
 const UPGRADES := [
 	{"id": "ion", "cat": "WEAPON", "name": "Ion Cannon", "desc": "Constant thick ion beam in your aim direction. Each level: wider, stronger."},
 	{"id": "railgun", "cat": "WEAPON", "name": "Railgun", "desc": "Charged rail slug pierces everything in its path. One slug, whole line."},
-	{"id": "seeker", "cat": "WEAPON", "name": "Seeker Missiles", "desc": "Launch homing missiles every 1.6s that hunt the nearest rogue."},
+	{"id": "seeker", "cat": "WEAPON", "name": "Seeker Missiles", "desc": "Frequent homing missiles with splash damage. They hunt rogues down."},
 	{"id": "gravity", "cat": "WEAPON", "name": "Gravity Well", "desc": "Periodic gravity pulse drags enemies together and crushes them."},
 	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Coil", "desc": "Electric dome zaps enemies that get close. Personal space, enforced."},
 	{"id": "torpedo", "cat": "WEAPON", "name": "Nova Torpedoes", "desc": "Hits detonate bigger. Splash damage up, crowds evaporate."},
@@ -59,7 +59,7 @@ const EVOLUTIONS := [
 const OVERCLOCK_DESC := {
 	"ion": "LV4: UNSTABLE — wider, hotter beam, violent flicker, arcs jump to a nearby rogue.",
 	"railgun": "LV4: UNSTABLE — faster charge, massive violent slug, orange crackle. Whole line, gone.",
-	"seeker": "LV4: +2 bigger missiles, fire-and-smoke trails.",
+	"seeker": "LV4: +2 bigger missiles, huge unstable splash, fire-and-smoke trails.",
 	"gravity": "LV4: UNSTABLE — warping well, harder pull, heavier crush.",
 	"tesla": "LV4: UNSTABLE — crackling dome, discharge spikes, +2 targets, faster pulses.",
 	"torpedo": "LV4: splash +2 steps, bigger slugs. Crowds evaporate.",
@@ -636,15 +636,22 @@ func update_weapons(delta: float) -> void:
 	if player.seekers > 0:
 		player.seeker_timer -= delta
 		if player.seeker_timer <= 0.0:
-			player.seeker_timer = 1.6
+			var slvl = clampi(upgrades.get("seeker", 1), 1, 4)
+			player.seeker_timer = [0.9, 0.75, 0.6, 0.45][slvl - 1]
 			play_sfx(snd_launch, -2.5 if oc("seeker") else -4.0, randf_range(0.72, 0.85) if oc("seeker") else randf_range(0.95, 1.05))
 			flashes.append({"pos": player.pos + Vector2(0, -10), "r": 44.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.7, 0.28)})
 			burst(player.pos, Color(1.0, 0.7, 0.28), 18, 220.0)
+			var sorted_foes = enemies.duplicate()
+			sorted_foes.sort_custom(func(a, b): return a.pos.distance_squared_to(player.pos) < b.pos.distance_squared_to(player.pos))
 			for i in player.seekers:
+				var tgt = null
+				if not sorted_foes.is_empty():
+					tgt = sorted_foes[i % sorted_foes.size()]
 				bullets.append({
 					"pos": player.pos, "vel": Vector2.from_angle(player.angle + randf_range(-0.7, 0.7)) * 260.0,
-					"r": 9.5 if oc("seeker") else 6.0, "dmg": player.damage * (2.9 if oc("seeker") else 2.2), "pierce": 0, "ricochet": 0,
-					"life": 3.0, "hit": [], "seeker": true,
+					"r": 9.5 if oc("seeker") else 6.0, "dmg": player.damage * (3.4 if oc("seeker") else 2.6), "pierce": 0, "ricochet": 0,
+					"life": 3.5, "hit": [], "seeker": true, "delay": float(i) * 0.07, "target": tgt,
+					"splash_r": [55.0, 70.0, 85.0, 120.0][slvl - 1], "splash_frac": 0.65,
 				})
 	if player.gravity > 0:
 		player.gravity_timer -= delta
@@ -903,11 +910,50 @@ func damage_boss(amount: float) -> void:
 		if music_on:
 			set_music_variant(desired_music_variant(), music_loop_pos())
 
+func seeker_explode(b: Dictionary, exclude, skip_boss: bool = false) -> void:
+	var radius: float = b.get("splash_r", 55.0)
+	var sdmg: float = b.dmg * b.get("splash_frac", 0.65)
+	play_sfx(snd_nova, -3.0 if oc("seeker") else -5.0, randf_range(0.72, 0.9) if oc("seeker") else randf_range(0.95, 1.15))
+	burst(b.pos, Color(1.0, 0.47, 0.28), 30, 380.0)
+	burst(b.pos, Color(1.0, 0.82, 0.4), 16, 260.0)
+	flashes.append({"pos": b.pos, "r": radius * 0.55, "life": 0.12, "max": 0.12, "color": Color(1.0, 0.7, 0.28)})
+	rings.append({"pos": b.pos, "r": 10.0, "grow": radius / 0.18, "life": 0.3, "max": 0.3, "color": Color(1.0, 0.6, 0.3)})
+	for e in enemies.duplicate():
+		if e == exclude:
+			continue
+		if e.pos.distance_to(b.pos) < radius + e.r:
+			damage_enemy(e, sdmg, false, true)
+	if not skip_boss and not boss.is_empty() and state == "boss":
+		if boss.pos.distance_to(b.pos) < radius + boss.r:
+			damage_boss(sdmg)
+
+
 func update_bullets(delta: float) -> void:
 	for b in bullets.duplicate():
+		if b.get("delay", 0.0) > 0.0:
+			b.delay -= delta
+			b.pos = player.pos
+			continue
 		b.life -= delta
 		if b.get("seeker", false):
-			var target = nearest_enemy(b.pos)
+			var target = b.get("target", null)
+			if target == null or not (target in enemies):
+				target = null
+				var claimed: Array = []
+				for ob in bullets:
+					if ob != b and ob.get("seeker", false) and ob.get("target", null) != null:
+						claimed.append(ob.target)
+				var bd2 = 1e9
+				for e2 in enemies:
+					if e2 in claimed:
+						continue
+					var d2: float = e2.pos.distance_squared_to(b.pos)
+					if d2 < bd2:
+						bd2 = d2
+						target = e2
+				if target == null:
+					target = nearest_enemy(b.pos)
+				b.target = target
 			if target != null:
 				var want: Vector2 = (target.pos - b.pos).normalized() * 430.0
 				b.vel = b.vel.lerp(want, minf(1.0, delta * 5.0))
@@ -954,6 +1000,8 @@ func update_bullets(delta: float) -> void:
 			if b.pos.distance_to(e.pos) < b.r + e.r:
 				b.hit.append(e)
 				hit_enemy(e, b.dmg, b.pos, b.get("god", false))
+				if b.get("seeker", false):
+					seeker_explode(b, e)
 				if b.get("rail", false):
 					continue # pierces EVERYTHING, full damage, no falloff
 				if b.pierce > 0:
@@ -975,6 +1023,8 @@ func update_bullets(delta: float) -> void:
 						play_sfx(snd_enemy_hit, -1.4, randf_range(0.83, 1.17))
 				burst(b.pos, Color(0.49, 0.98, 1.0), 6, 170.0)
 				damage_boss(b.dmg * (player.crit_mult if crit else 1.0))
+				if b.get("seeker", false):
+					seeker_explode(b, null, true)
 				if b.get("rail", false):
 					b.boss_hit = true # slug keeps going through the boss
 				else:
@@ -3305,6 +3355,8 @@ func draw_fx_layer(ci) -> void:
 	# player bullets: long additive comets, heavy-gold variant
 	var oc_bullets = oc("rapid") or oc("split") or oc("ricochet") or oc("damage") or oc("explosive") or oc("pierce") or oc("torpedo") or oc("reactor")
 	for b in bullets:
+		if b.get("delay", 0.0) > 0.0:
+			continue
 		var dir = b.vel.normalized()
 		if b.get("rail", false):
 			var scol = Color(1.0, 0.6, 0.25) if oc("railgun") else Color(0.55, 0.9, 1.0)
