@@ -236,28 +236,28 @@ const META_NODES := [
 const SHIPS := [
 	{"id": "standard07", "name": "07 STANDARD", "faction": "Vespera · Planetfall Command", "cost": 0,
 		"tint": Color(1.0, 1.0, 1.0), "sx": 1.0, "sy": 1.0,
-		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk."},
+		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall Command hired you. Commander June Park signed the contract: bring Vespera a sunrise, whatever it takes."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
-		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile."},
+		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Captain Sable Rook expects results - and first claim on every fragment."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound Covenant", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
-		"loadout": "Aegis + Spite Armor LV1", "perk": "Hull 150 · shield start · thorns", "weak": "22% slower · bigger target."},
+		"loadout": "Aegis + Spite Armor LV1", "perk": "Hull 150 · shield start · thorns", "weak": "22% slower · bigger target.", "demo": false, "story": "Mother Seraphine Vale blessed this hull for the Dawnbound. Its pilot carries a cathedral into the dark."},
 	{"id": "wraith", "name": "WRAITH", "faction": "Wakeborn Fleet", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
-		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts."},
+		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": false, "story": "Tamsin Arlo of the Wakeborn Ark hired a ghost. No home, no flag - just a promise of somewhere to land."},
 	{"id": "carrier", "name": "CARRIER", "faction": "Helion Combine", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
-		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90."},
+		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": false, "story": "Niko Brandt and the Helion Combine bought this carrier outright. Every fragment has a price. So do you."},
 	{"id": "pyre", "name": "PYRE", "faction": "Dawnbound splinter", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
-		"loadout": "Flak Cannon LV1", "perk": "Flak/Meteor +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate."},
+		"loadout": "Flak Cannon LV1", "perk": "Flak/Meteor +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": false, "story": "A Dawnbound splinter sect stole this ship and set it burning. They hired a pilot who wants the sun angry."},
 	{"id": "scavenger_ship", "name": "SCAVENGER", "faction": "Merc Guild", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
-		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90."},
+		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Merc Guild hired you on percentage. Salvage rights, hazard pay, and no questions about the cargo."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Independent · Listener-touched", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
-		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable."},
+		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": false, "story": "Nobody hired this pilot. The Listener touched the hull, and something on the other side started paying."},
 ]
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
@@ -743,7 +743,7 @@ func apply_ship() -> void:
 
 
 func ship_card_rect(i: int) -> Rect2:
-	return Rect2(28 + (i % 4) * 228, 118 + (i / 4) * 214, 212, 198)
+	return Rect2(28 + (i % 4) * 228, 114 + (i / 4) * 242, 212, 230)
 
 
 func activate_ship(i: int) -> bool:
@@ -752,6 +752,9 @@ func activate_ship(i: int) -> bool:
 	ship_sel = i
 	var ship: Dictionary = SHIPS[i]
 	if not ship_unlocked(ship.id):
+		if not bool(ship.get("demo", true)):
+			play_sfx(snd_hit, -6.0, 0.7) # locked for now - silhouette only
+			return false
 		if salvage < int(ship.cost):
 			play_sfx(snd_hit, -6.0, 0.7)
 			return false
@@ -6555,26 +6558,41 @@ func draw_stages() -> void:
 
 func draw_ships() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.9))
-	text_ink("SHIP SELECT", Vector2(0, 52), 38, GOLD, 7)
-	text("Contract pay ◆ %d · selected: %s" % [salvage, str(ship_def().name)], Vector2(0, 80), 16, Color(0.87, 0.96, 1.0))
-	text("D-pad choose · A: launch / unlock · B/Y: back" if pad_active else "Arrows/WAD choose · Enter/click: launch / unlock · ESC/S: back",
-		Vector2(0, 102), 13, Color(0.55, 0.62, 0.75))
+	text_ink("SHIP SELECT", Vector2(0, 50), 38, GOLD, 7)
+	text("Contract pay \u25c6 %d \u00b7 selected: %s" % [salvage, str(ship_def().name)], Vector2(0, 78), 16, Color(0.87, 0.96, 1.0))
+	text("D-pad choose \u00b7 A: launch / unlock \u00b7 B/Y: back" if pad_active else "Arrows/WAD choose \u00b7 Enter/click: launch / unlock \u00b7 ESC/S: back",
+		Vector2(0, 100), 13, Color(0.55, 0.62, 0.75))
 	for i in SHIPS.size():
 		var ship: Dictionary = SHIPS[i]
 		var r = ship_card_rect(i)
 		var owned = ship_unlocked(ship.id)
+		var demo_locked = not owned and not bool(ship.get("demo", true))
 		var active = selected_ship == ship.id
 		var afford = salvage >= int(ship.cost)
-		var border = GOLD if active else (GREEN if owned else (CYAN if afford else Color(1, 1, 1, 0.25)))
+		var border = GOLD if active else (GREEN if owned else (CYAN if afford and not demo_locked else Color(1, 1, 1, 0.22)))
 		ink_poly(self, rounded_pts(r, 12.0), Color(0.16, 0.12, 0.02, 0.96) if active else Color(0.04, 0.06, 0.14, 0.95),
 			3.4 if i == ship_sel else 1.8, Color.WHITE if i == ship_sel else border)
-		draw_hero(r.position + Vector2(r.size.x / 2, 48), -PI / 2, Color(1, 1, 1, 1.0 if owned else 0.45), 0.72, ship.id)
-		text(ship.name, r.position + Vector2(8, 96), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		text(ship.faction, r.position + Vector2(8, 114), 10, CYAN, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		draw_wrapped_text(ship.loadout + " — " + ship.perk, r.position + Vector2(10, 128), 10, Color(0.82, 0.9, 0.98), r.size.x - 20)
-		text(ship.weak, r.position + Vector2(8, r.size.y - 28), 10, Color(1.0, 0.72, 0.55), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		var foot = "SELECTED — LAUNCH" if active else ("OWNED — LAUNCH" if owned else "UNLOCK ◆ " + str(int(ship.cost)))
-		text(foot, r.position + Vector2(8, r.size.y - 10), 12, GOLD if active else (GREEN if owned else (GOLD if afford else Color(1, 0.5, 0.5))),
+		# Locked hulls are shadow silhouettes until unlocked.
+		var ship_tint = Color.WHITE if owned else Color(0.015, 0.015, 0.04, 0.97)
+		draw_hero(r.position + Vector2(r.size.x / 2, 44), -PI / 2, ship_tint, 0.66, ship.id)
+		text("???" if demo_locked else ship.name, r.position + Vector2(8, 90), 16,
+			Color.WHITE if owned else Color(0.6, 0.64, 0.74), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		text(ship.faction, r.position + Vector2(8, 108), 10, CYAN if not demo_locked else Color(0.4, 0.55, 0.65),
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		var story = str(ship.get("story", ""))
+		if demo_locked:
+			story = "A pilot was hired for this hull. Their story is locked - for now."
+		var sy = r.position.y + 122
+		sy += draw_wrapped_text(story, Vector2(r.position.x + 10, sy), 9,
+			Color(0.78, 0.84, 0.94) if not demo_locked else Color(0.45, 0.5, 0.6), r.size.x - 20, true)
+		if not demo_locked:
+			draw_wrapped_text(ship.loadout + " - " + ship.perk, Vector2(r.position.x + 10, sy + 4), 9,
+				Color(0.62, 0.95, 0.8), r.size.x - 20, true)
+			text(ship.weak, r.position + Vector2(8, r.size.y - 30), 10, Color(1.0, 0.72, 0.55),
+				HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		var foot = "SELECTED - LAUNCH" if active else ("OWNED - LAUNCH" if owned else ("LOCKED - FOR NOW" if demo_locked else "UNLOCK \u25c6 " + str(int(ship.cost))))
+		text(foot, r.position + Vector2(8, r.size.y - 12), 12,
+			GOLD if active else (GREEN if owned else (Color(0.6, 0.5, 0.5) if demo_locked else (GOLD if afford else Color(1, 0.5, 0.5)))),
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
 
 
