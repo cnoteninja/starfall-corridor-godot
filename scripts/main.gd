@@ -4023,6 +4023,10 @@ func overclock_eligible() -> Array:
 	for u in UPGRADES:
 		if upgrades.get(u.id, 0) == 3 and not ascension_locked(u.id):
 			out.append(u)
+	for ae in owned_ascensions():
+		if int(upgrades.get(ae.id, 0)) == 3:
+			out.append({"id": "asc:" + ae.id, "cat": ae.cat, "name": ae.name,
+				"desc": "LV3 Ascension — Overclock it to LV4, or sacrifice it."})
 	return out
 
 
@@ -4038,6 +4042,10 @@ func fusion_eligible() -> Array:
 		if int(f.level) >= 3:
 			out.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
 				"desc": "LV3 hybrid — fuse again to carry all its effects onward."})
+	for ae in owned_ascensions():
+		if int(upgrades.get(ae.id, 0)) == 3:
+			out.append({"id": "asc:" + ae.id, "cat": "ASCENSION", "name": ae.name,
+				"desc": "LV3 Ascension — fuse it onward, components and bonus carry into the hybrid."})
 	return out
 
 
@@ -4061,10 +4069,37 @@ func overclock_options() -> Array:
 	return out
 
 
+func ascension_entry(id: String) -> Dictionary:
+	for ev in EVOLUTIONS:
+		if ev[0] == id:
+			return {"id": id, "name": "★ " + ev[1], "cat": ev[5], "desc": ev[4], "triple": false}
+	for tr in TRIPLE_ASCENSIONS:
+		if tr[0] == id:
+			return {"id": id, "name": "★★★ " + tr[1], "cat": tr[6], "desc": tr[5], "triple": true}
+	return {}
+
+
+func owned_ascensions() -> Array:
+	var out: Array = []
+	for ev in EVOLUTIONS:
+		if upgrades.get(ev[0], 0) > 0:
+			out.append(ascension_entry(ev[0]))
+	for tr in TRIPLE_ASCENSIONS:
+		if upgrades.get(tr[0], 0) > 0:
+			out.append(ascension_entry(tr[0]))
+	return out
+
+
 func power_name(id: String) -> String:
+	if id.begins_with("asc:"):
+		var e = ascension_entry(id.trim_prefix("asc:"))
+		return str(e.get("name", id))
 	for u in UPGRADES:
 		if u.id == id:
 			return u.name
+	var ae = ascension_entry(id)
+	if not ae.is_empty():
+		return str(ae.name)
 	return id
 
 
@@ -4125,7 +4160,11 @@ func draft_weight(u: Dictionary) -> float:
 			w = 12.0 if syn_note.contains("★★★") else 9.0 # completing it unlocks the recipe
 	elif lvl == 1:
 		w = maxf(w, 2.2)
-	if u.id.begins_with("fused:"):
+	if u.id.begins_with("asc:"):
+		var aid = u.id.trim_prefix("asc:")
+		upgrades[aid] = mini(3, int(upgrades.get(aid, 0)) + 1)
+		apply_upgrade(aid) # bonus package stacks per level
+	elif u.id.begins_with("fused:"):
 		w = maxf(w, 3.5)
 	return w
 
@@ -4153,6 +4192,11 @@ func build_draft_choices() -> Array:
 		var card: Dictionary = u.duplicate()
 		card.desc = u.desc + synergy_note(u.id)
 		pool.append(card)
+	for ae in owned_ascensions():
+		var alvl: int = upgrades.get(ae.id, 0)
+		if alvl < 3 and not banished.has("asc:" + ae.id):
+			pool.append({"id": "asc:" + ae.id, "cat": ae.cat, "name": ae.name,
+				"desc": "Ascended LV" + str(alvl) + " -> LV" + str(alvl + 1) + ": its bonus package stacks again. LV3 can Fuse/Overclock."})
 	for i in fusions.size():
 		var f: Dictionary = fusions[i]
 		if int(f.level) < 3 and not banished.has(hybrid_key(f)):
@@ -4343,7 +4387,18 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 	var comps: Array = []
 	var consumed: Array = []
 	for entry_id in [first_id, second_id]:
-		if entry_id.begins_with("fused:"):
+		if entry_id.begins_with("asc:"):
+			var aid2 = entry_id.trim_prefix("asc:")
+			if int(upgrades.get(aid2, 0)) != 3:
+				return ""
+			for cid in ascension_components(aid2):
+				if cid in comps:
+					return ""
+				comps.append(cid)
+			upgrades[aid2] = 0 # ascension consumed; its bonus fields carry on
+			for cid in ascension_components(aid2):
+				ascended_components.erase(cid)
+		elif entry_id.begins_with("fused:"):
 			var fi2 = int(entry_id.trim_prefix("fused:"))
 			if fi2 < 0 or fi2 >= fusions.size() or int(fusions[fi2].level) < 3:
 				return ""
@@ -4459,10 +4514,23 @@ func choose_overclock_option(i: int) -> void:
 		finish_reactor_pick("FUSION: " + hybrid_name.to_upper(), PURPLE, snd_ceremony_fuse)
 		return
 	# Overclock: sacrifice first (removes all 3 levels, frees slot), then LV4.
-	remove_power(second_id)
-	upgrades[second_id] = 0
-	upgrades[first_id] = 4
-	apply_overclock(first_id)
+	if second_id.begins_with("asc:"):
+		var said = second_id.trim_prefix("asc:")
+		for cid in ascension_components(said):
+			remove_power(cid)
+			ascended_components.erase(cid)
+		upgrades[said] = 0
+	else:
+		remove_power(second_id)
+		upgrades[second_id] = 0
+	if first_id.begins_with("asc:"):
+		var taid = first_id.trim_prefix("asc:")
+		upgrades[taid] = 4
+		apply_upgrade(taid) # bonus stacks again
+		player.damage *= 1.25; player.fire_rate *= 1.10 # unstable LV4 surge
+	else:
+		upgrades[first_id] = 4
+		apply_overclock(first_id)
 	oc_count += 1
 	rumble(0.6, 0.95, 0.55)
 	add_floater(player.pos + Vector2(0, -44), power_name(second_id) + " sacrificed", Color(1.0, 0.6, 0.5), 16, 1.4)
@@ -4636,11 +4704,18 @@ func apply_upgrade(id: String) -> void:
 			for i in fusions.size():
 				if int(fusions[i].level) < 3 and not banished.has(hybrid_key(fusions[i])):
 					pool.append("fused:" + str(i))
+			for ae in owned_ascensions():
+				if int(upgrades.get(ae.id, 0)) < 3:
+					pool.append("asc:" + ae.id)
 			pool.shuffle()
 			var want = randi_range(1, 5)
 			var n = 0
 			for pid in pool.slice(0, want):
-				if pid.begins_with("fused:"):
+				if pid.begins_with("asc:"):
+					var said2 = pid.trim_prefix("asc:")
+					apply_upgrade(said2)
+					upgrades[said2] = mini(3, int(upgrades.get(said2, 0)) + 1)
+				elif pid.begins_with("fused:"):
 					var f: Dictionary = fusions[int(pid.trim_prefix("fused:"))]
 					f.level = mini(3, int(f.level) + 1)
 					for cid in f.comps:
@@ -8544,10 +8619,10 @@ func draw_slots(cat: String, y: float) -> void:
 			owned.append({"name": fused_name(f), "lvl": int(f.level), "icons": f.comps, "hybrid": true})
 	for ev in EVOLUTIONS:
 		if ev[5] == cat and upgrades.get(ev[0], 0) > 0:
-			owned.append({"name": "★ " + ev[1], "lvl": 3, "icons": [ev[2], ev[3]], "hybrid": true})
+			owned.append({"name": "★ " + ev[1], "lvl": int(upgrades[ev[0]]), "icons": [ev[2], ev[3]], "hybrid": true})
 	for tr in TRIPLE_ASCENSIONS:
 		if tr[6] == cat and upgrades.get(tr[0], 0) > 0:
-			owned.append({"name": "★★★ " + tr[1], "lvl": 3, "icons": [tr[2], tr[3]], "hybrid": true})
+			owned.append({"name": "★★★ " + tr[1], "lvl": int(upgrades[tr[0]]), "icons": [tr[2], tr[3]], "hybrid": true})
 	for i in (weapon_slots if cat == "WEAPON" else passive_slots):
 		var slot_w = 705.0 / float(weapon_slots if cat == "WEAPON" else passive_slots)
 		var x = 185.0 + i * slot_w
