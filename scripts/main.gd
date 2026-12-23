@@ -262,6 +262,21 @@ const SHIPS := [
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
 var ship_sel = 0
+var stage_sel = 0
+var selected_stage = 0
+var ships_return = "title" # where ship-select Back goes: title or stages
+# Stage select (Christopher, Dec 23): title -> stage select -> ship select.
+# Demo: Zone 1 playable, Zones 2-8 locked previews of the full campaign.
+const STAGES := [
+	{"name": "ASTEROID BELT", "boss": "Boulder King", "fragment": "EMBERHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true},
+	{"name": "DERELICT FLEET", "boss": "Salvage Baron", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false},
+	{"name": "NEBULA SHALLOWS", "boss": "Nebula Witch", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false},
+	{"name": "ICE RING", "boss": "Frost Admiral", "fragment": "PALE CROWN", "note": "What Vespera becomes, if you fail.", "unlocked": false},
+	{"name": "SOLAR FLARE RUN", "boss": "Forge Tyrant", "fragment": "FORGEHEART", "note": "The Iron Concord forge never cools.", "unlocked": false},
+	{"name": "BLACK MARKET PORT", "boss": "Dockmaster", "fragment": "GILDED SEED", "note": "Helion Combine prices everything. Even suns.", "unlocked": false},
+	{"name": "DEAD STAR", "boss": "Void Reaper", "fragment": "WIDOW'S EYE", "note": "The Wakeborn buried their home here.", "unlocked": false},
+	{"name": "GATEKEEPER DOOR", "boss": "The Listener", "fragment": "FIRST LIGHT", "note": "Something on the other side is listening.", "unlocked": false},
+]
 var salvage = 0 # contract pay / recovered material, banked win or lose
 var last_salvage = 0
 var fragments_recovered = {} # story progress: {"emberheart": true, ...}
@@ -760,9 +775,31 @@ func confirm_ship(i: int) -> void:
 		start_run()
 
 
-func open_ship_select() -> void:
+func open_ship_select(from_state: String = "title") -> void:
+	ships_return = from_state
 	state = "ships"
 	ship_sel = maxi(0, SHIPS.find(ship_def()))
+
+
+func open_stage_select() -> void:
+	state = "stages"
+	stage_sel = selected_stage
+
+
+func stage_card_rect(i: int) -> Rect2:
+	return Rect2(28 + (i % 4) * 228, 118 + (i / 4) * 214, 212, 198)
+
+
+func confirm_stage(i: int) -> void:
+	if i < 0 or i >= STAGES.size():
+		return
+	stage_sel = i
+	if not STAGES[i].unlocked:
+		play_sfx(snd_hit, -6.0, 0.7) # locked in demo
+		return
+	selected_stage = i
+	play_sfx(snd_ui_confirm, -4.0)
+	open_ship_select("stages")
 
 
 func start_run() -> void:
@@ -930,9 +967,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			meta_sel = 0
 		elif state == "title" and k == KEY_S:
 			open_ship_select()
+		elif state == "stages":
+			if k == KEY_ESCAPE:
+				state = "title"
+			elif k == KEY_LEFT or k == KEY_A:
+				stage_sel = maxi(0, stage_sel - 1)
+			elif k == KEY_RIGHT or k == KEY_D:
+				stage_sel = mini(STAGES.size() - 1, stage_sel + 1)
+			elif k == KEY_UP or k == KEY_W:
+				stage_sel = maxi(0, stage_sel - 4)
+			elif k == KEY_DOWN or k == KEY_S:
+				stage_sel = mini(STAGES.size() - 1, stage_sel + 4)
+			elif k == KEY_ENTER or k == KEY_SPACE:
+				confirm_stage(stage_sel)
+			elif k >= KEY_1 and k <= KEY_8:
+				confirm_stage(k - KEY_1)
 		elif state == "ships":
 			if k == KEY_ESCAPE or k == KEY_S:
-				state = "title"
+				state = ships_return
 			elif k == KEY_LEFT or k == KEY_A:
 				ship_sel = maxi(0, ship_sel - 1)
 			elif k == KEY_RIGHT or k == KEY_D:
@@ -945,6 +997,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				confirm_ship(ship_sel)
 			elif k >= KEY_1 and k <= KEY_8:
 				confirm_ship(k - KEY_1)
+		elif state == "stages":
+			var clicked_stage = false
+			for i in STAGES.size():
+				if stage_card_rect(i).has_point(mp):
+					confirm_stage(i)
+					clicked_stage = true
+					break
+			if not clicked_stage:
+				state = "title"
 		elif state == "meta":
 			if k == KEY_ESCAPE or k == KEY_U:
 				state = "title"
@@ -960,7 +1021,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				meta_activate(meta_sel)
 		elif state == "title" and (k == KEY_ENTER or k == KEY_SPACE):
 			play_sfx(snd_ui_confirm, -4.0)
-			open_ship_select() # launch goes through ship select
+			open_stage_select() # title -> stage select -> ship select
 		elif (state == "dead" or state == "win") and k == KEY_R:
 			start_run()
 		elif state == "upgrade" and overclock_step > 0:
@@ -1019,6 +1080,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if state == "upgrade" and overclock_step > 0:
 			pad_active = false
 			overclock_back()
+	if event is InputEventMouseMotion and state == "stages":
+		var smp: Vector2 = get_global_mouse_position()
+		for i in STAGES.size():
+			if stage_card_rect(i).has_point(smp):
+				stage_sel = i
+				break
 	if event is InputEventMouseMotion and state == "ships":
 		var hmp: Vector2 = get_global_mouse_position()
 		for i in SHIPS.size():
@@ -1044,14 +1111,14 @@ func _unhandled_input(event: InputEvent) -> void:
 					clicked_ship = true
 					break
 			if not clicked_ship:
-				state = "title"
+				state = ships_return
 		elif state == "title" and Rect2(510, 556, 340, 40).has_point(mp):
 			state = "meta"
 			meta_sel = 0
 		elif state == "title" and Rect2(110, 556, 340, 40).has_point(mp):
 			open_ship_select()
 		elif state == "title":
-			open_ship_select() # click to launch goes through ship select
+			open_stage_select() # title -> stage select -> ship select
 		elif state == "upgrade":
 			if overclock_step == 0 and not reactor_mode and reroll_rect().has_point(mp):
 				reroll_draft()
@@ -1151,10 +1218,23 @@ func pad_poll() -> void:
 			elif y:
 				open_ship_select()
 			elif a or start:
-				open_ship_select() # launch goes through ship select
+				open_stage_select() # title -> stage select -> ship select
+		"stages":
+			if b or start:
+				state = "title"
+			elif dl:
+				stage_sel = maxi(0, stage_sel - 1)
+			elif dr:
+				stage_sel = mini(STAGES.size() - 1, stage_sel + 1)
+			elif du:
+				stage_sel = maxi(0, stage_sel - 4)
+			elif dd:
+				stage_sel = mini(STAGES.size() - 1, stage_sel + 4)
+			elif a:
+				confirm_stage(stage_sel)
 		"ships":
 			if b or y or start:
-				state = "title"
+				state = ships_return
 			elif dl:
 				ship_sel = maxi(0, ship_sel - 1)
 			elif dr:
@@ -4888,7 +4968,7 @@ func desired_music_variant() -> int:
 	# first mini-boss (1:20), motif/full alternating late, boss variant.
 	if state in ["warning", "boss"]:
 		return 4
-	if state in ["intro", "title", "ships", "meta", "dead", "win"]:
+	if state in ["intro", "title", "stages", "ships", "meta", "dead", "win"]:
 		return 0
 	if run_time < 16.0:
 		return 0
@@ -5993,7 +6073,7 @@ func _draw() -> void:
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
 		draw_boss()
 		draw_boss_defenses()
-	if state not in ["dead", "title", "intro", "ships", "meta"]:
+	if state not in ["dead", "title", "intro", "stages", "ships", "meta"]:
 		var blink: bool = player.invuln > 0.0 and int(time * 14.0) % 2 == 0
 		if not blink:
 			draw_hero(player.pos, player.angle, Color.WHITE, 0.8)
@@ -6027,6 +6107,7 @@ func _draw() -> void:
 	match state:
 		"intro": draw_intro()
 		"title": draw_title()
+		"stages": draw_stages()
 		"ships": draw_ships()
 		"meta": draw_meta()
 		"upgrade": draw_upgrade()
@@ -6375,7 +6456,7 @@ func draw_asteroid_procedural(c: Vector2, r: float, seed_i: int) -> void:
 func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8, ship_id: String = "") -> void:
 	var ship = ship_def(ship_id if ship_id != "" else str(player.get("ship_id", selected_ship)))
 	var base = shake_offset - cam
-	if state in ["title", "ships", "intro", "meta"]:
+	if state in ["title", "stages", "ships", "intro", "meta"]:
 		base = shake_offset
 	var ship_tint: Color = ship.tint
 	var vtint = Color(tint.r * ship_tint.r, tint.g * ship_tint.g, tint.b * ship_tint.b, tint.a)
@@ -6388,7 +6469,7 @@ func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8, sh
 				Color(0.55, 0.78, 1.0), vtint)
 		var hpos = pos
 		var htint = vtint
-		if state not in ["title", "ships"] and any_overclock():
+		if state not in ["title", "stages", "ships"] and any_overclock():
 			hpos += Vector2(randf_range(-1.6, 1.6), randf_range(-1.6, 1.6))
 			htint = vtint.lerp(Color(1.25, 0.85, 0.6, vtint.a), randf_range(0.1, 0.4))
 		draw_sprite_scaled("hero", hpos, angle, 80.0 * scale_f / 0.8, htint, base, float(ship.sx), float(ship.sy))
@@ -6443,6 +6524,33 @@ func draw_ship_overlay(pos: Vector2, angle: float, tint: Color, scale_f: float, 
 				hp_poly([Vector2(16, side * 6), Vector2(-12, side * 42), Vector2(-30, side * 36), Vector2(-8, side * 8)], pos, angle, sx, sy, Color(0.65, 0.95, 1.0, 0.55 * tint.a), 1.6, Color(1, 1, 1, tint.a))
 				hp_poly([Vector2(2, side * 8), Vector2(-24, side * 30), Vector2(-34, side * 22), Vector2(-14, side * 7)], pos, angle, sx, sy, Color(0.85, 0.65, 1.0, 0.42 * tint.a), 1.2, Color(1, 1, 1, tint.a))
 			draw_circle(hp_pt(Vector2(12, 0), pos, angle, sx, sy), 4.0 * scale_f, Color(1.6, 2.0, 2.2, tint.a))
+
+
+func draw_stages() -> void:
+	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.9))
+	text_ink("STAGE SELECT", Vector2(0, 52), 38, GOLD, 7)
+	text("Eight fragments. Five factions. One sun.", Vector2(0, 80), 16, Color(0.87, 0.96, 1.0))
+	text("D-pad choose · A: select stage · B: back" if pad_active else "Arrows/WASD choose · Enter/click: select stage · ESC: back",
+		Vector2(0, 102), 13, Color(0.55, 0.62, 0.75))
+	for i in STAGES.size():
+		var st: Dictionary = STAGES[i]
+		var r = stage_card_rect(i)
+		var unlocked: bool = st.unlocked
+		var border = GOLD if i == selected_stage else (CYAN if unlocked else Color(1, 1, 1, 0.22))
+		ink_poly(self, rounded_pts(r, 12.0), Color(0.16, 0.12, 0.02, 0.96) if unlocked else Color(0.03, 0.03, 0.08, 0.95),
+			3.4 if i == stage_sel else 1.8, Color.WHITE if i == stage_sel else border)
+		text("ZONE %d" % (i + 1), r.position + Vector2(8, 34), 13, CYAN if unlocked else Color(0.45, 0.5, 0.62),
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		text(st.name, r.position + Vector2(8, 62), 17, Color.WHITE if unlocked else Color(0.55, 0.58, 0.68),
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		text("Fragment: " + st.fragment, r.position + Vector2(8, 88), 11, GOLD if unlocked else Color(0.5, 0.46, 0.34),
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		text("Boss: " + st.boss, r.position + Vector2(8, 108), 11, Color(1.0, 0.72, 0.55) if unlocked else Color(0.5, 0.42, 0.4),
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		draw_wrapped_text(st.note, r.position + Vector2(12, 130), 10,
+			Color(0.82, 0.9, 0.98) if unlocked else Color(0.45, 0.5, 0.6), r.size.x - 24, true)
+		text("SELECT STAGE" if unlocked else "LOCKED — DEMO", r.position + Vector2(8, r.size.y - 12), 12,
+			GREEN if unlocked else Color(0.6, 0.45, 0.45), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
 
 
 func draw_ships() -> void:
@@ -7647,7 +7755,7 @@ func draw_title() -> void:
 		text("F autofire - M music - ,/. volume - V sfx - X shake - G fullscreen - P pause", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
 	if best_score > 0:
 		text("BEST  score %d   kills %d" % [best_score, best_kills], Vector2(0, 446), 17, GOLD)
-	text_ink("PRESS A — SHIP SELECT" if pad_id >= 0 else "CLICK OR PRESS ENTER — SHIP SELECT", Vector2(0, 532), 24, GOLD, 6)
+	text_ink("PRESS A — STAGE SELECT" if pad_id >= 0 else "CLICK OR PRESS ENTER — STAGE SELECT", Vector2(0, 532), 24, GOLD, 6)
 	ink_poly(self, rounded_pts(Rect2(110, 556, 340, 40), 10.0), Color(0.04, 0.1, 0.22, 0.9), 2.0, CYAN)
 	text(("SHIP SELECT: %s — Y" if pad_id >= 0 else "SHIP SELECT: %s — S / CLICK") % str(ship_def().name),
 		Vector2(110, 582), 15, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
