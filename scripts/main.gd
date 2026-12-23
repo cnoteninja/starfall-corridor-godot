@@ -301,7 +301,7 @@ func _setup_graphics() -> void:
 		sprites["nebula"] = load("res://assets/nebula.jpg")
 	# Slight ambient darkening so pooled point lights pop (HUD included, mild).
 	var cm = CanvasModulate.new()
-	cm.color = Color(0.84, 0.86, 0.98)
+	cm.color = Color(0.9, 0.91, 0.99)
 	add_child(cm)
 	# Bloom (Forward+ + HDR 2D). Threshold < 1 so additive FX bloom;
 	# intensity kept modest so HUD text stays readable.
@@ -309,10 +309,10 @@ func _setup_graphics() -> void:
 	var env = Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_strength = 1.15
-	env.glow_bloom = 0.08
-	env.glow_hdr_threshold = 0.72
+	env.glow_intensity = 0.32
+	env.glow_strength = 0.9
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR # keep neon saturation
 	we.environment = env
@@ -360,8 +360,8 @@ func _setup_graphics() -> void:
 	pm.initial_velocity_min = 90.0
 	pm.initial_velocity_max = 170.0
 	pm.gravity = Vector3.ZERO
-	pm.scale_min = 2.0
-	pm.scale_max = 4.5
+	pm.scale_min = 0.06
+	pm.scale_max = 0.14
 	pm.damping_min = 60.0
 	pm.damping_max = 120.0
 	var grad = Gradient.new()
@@ -391,35 +391,35 @@ func update_graphics_nodes() -> void:
 	var alive = state in ["playing", "boss", "warning"]
 	if alive and not player.is_empty():
 		var dir = Vector2.from_angle(player.angle)
-		idx = _set_light(idx, player.pos - dir * 30.0, 150.0, Color(0.45, 0.72, 1.0), 1.15)
-		idx = _set_light(idx, player.pos, 210.0, Color(1.0, 0.45, 0.8), 0.38)
+		idx = _set_light(idx, player.pos - dir * 30.0, 72.0, Color(0.45, 0.72, 1.0), 0.55)
+		idx = _set_light(idx, player.pos, 92.0, Color(1.0, 0.45, 0.8), 0.16)
 		if player.get("tesla", 0) > 0:
 			var oc_t = oc("tesla")
-			idx = _set_light(idx, player.pos, tesla_radius() * 1.55,
-				Color(1.0, 0.6, 0.25) if oc_t else Color(0.1, 0.85, 1.0), 1.0 if oc_t else 0.8)
+			idx = _set_light(idx, player.pos, tesla_radius() * 1.15,
+				Color(1.0, 0.6, 0.25) if oc_t else Color(0.1, 0.85, 1.0), 0.6 if oc_t else 0.45)
 		if player.get("ion", 0) > 0:
 			var oc_i = oc("ion")
-			idx = _set_light(idx, player.pos + dir * 300.0, 430.0,
-				Color(1.0, 0.55, 0.2) if oc_i else Color(0.2, 0.8, 1.0), 1.25)
-			idx = _set_light(idx, player.pos + dir * 620.0, 340.0, Color(0.2, 0.8, 1.0), 0.8)
+			idx = _set_light(idx, player.pos + dir * 300.0, 260.0,
+				Color(1.0, 0.55, 0.2) if oc_i else Color(0.2, 0.8, 1.0), 0.7)
+			idx = _set_light(idx, player.pos + dir * 620.0, 200.0, Color(0.2, 0.8, 1.0), 0.45)
 		if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0:
 			var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
-			idx = _set_light(idx, player.pos + dir * 36.0, 60.0 + frac * 190.0, Color(0.55, 0.9, 1.0), 0.4 + frac * 1.3)
+			idx = _set_light(idx, player.pos + dir * 36.0, 40.0 + frac * 90.0, Color(0.55, 0.9, 1.0), 0.3 + frac * 0.7)
 		if any_overclock():
-			idx = _set_light(idx, player.pos, 260.0, Color(1.0, 0.55, 0.2), randf_range(0.35, 0.75))
+			idx = _set_light(idx, player.pos, 130.0, Color(1.0, 0.55, 0.2), randf_range(0.2, 0.4))
 	for f in flashes:
 		if idx >= light_pool.size() - 4:
 			break
 		if on_screen(f.pos, 160.0):
 			var a = clampf(f.life / f.max, 0.0, 1.0)
-			idx = _set_light(idx, f.pos, f.r * 3.4, f.color, 1.5 * a)
+			idx = _set_light(idx, f.pos, f.r * 2.2, f.color, 0.85 * a)
 	for p in pickups:
 		if p.reactor and on_screen(p.pos, 120.0):
-			idx = _set_light(idx, p.pos, 190.0, Color(0.72, 0.5, 1.0), 1.0)
+			idx = _set_light(idx, p.pos, 110.0, Color(0.72, 0.5, 1.0), 0.55)
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
-		idx = _set_light(idx, boss.pos, 460.0, Color(1.0, 0.5, 0.22), 1.35)
+		idx = _set_light(idx, boss.pos, 300.0, Color(1.0, 0.5, 0.22), 0.75)
 	if state == "warning":
-		idx = _set_light(idx, player.pos, 620.0, Color(1.0, 0.15, 0.25), 0.55 + 0.45 * sin(time * 9.0))
+		idx = _set_light(idx, player.pos, 420.0, Color(1.0, 0.15, 0.25), 0.28 + 0.22 * sin(time * 9.0))
 	for i in range(idx, light_pool.size()):
 		light_pool[i].energy = 0.0
 	# Shader bubbles follow player (screen space = world - cam + shake).
@@ -4449,13 +4449,13 @@ func draw_fx_layer(ci) -> void:
 	if alive and state != "upgrade":
 		if any_overclock():
 			# overclocked hardware barely holding together: orange flicker + sparks
-			glow_disc(ci, player.pos, randf_range(95.0, 150.0), ORANGE, randf_range(0.25, 0.5))
+			glow_disc(ci, player.pos, randf_range(55.0, 85.0), ORANGE, randf_range(0.15, 0.3))
 			for k in 5:
 				var sp = player.pos + Vector2(randf_range(-34, 34), randf_range(-30, 30))
 				ci.draw_line(sp, sp + Vector2(randf_range(-16, 16), randf_range(-16, 16)), Color(1.0, 0.75, 0.3, randf_range(0.4, 0.95)), 2.0, true)
-		glow_disc(ci, player.pos, 110.0, MAGENTA, 0.34)
+		glow_disc(ci, player.pos, 62.0, MAGENTA, 0.16)
 		var dir = Vector2.from_angle(player.angle)
-		glow_disc(ci, player.pos - dir * 34.0, 64.0, Color(0.55, 0.78, 1.0), 0.5)
+		glow_disc(ci, player.pos - dir * 34.0, 36.0, Color(0.55, 0.78, 1.0), 0.28)
 	# engine trail ribbon (tapered segments)
 	for i in range(1, trail.size()):
 		var a = trail[i - 1]
