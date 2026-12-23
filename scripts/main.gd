@@ -504,7 +504,7 @@ func reset_player() -> void:
 	player = {
 		"pos": Vector2(WORLD_CX, WORLD_H - 420.0), "vel": Vector2.ZERO, "r": 14.0,
 		"hp": 100.0, "max_hp": 100.0, "speed": 285.0, "fire_rate": 8.0, "fire_timer": 0.0,
-		"damage": 1.9011, "projectiles": 1, "ricochet": 0, "magnet": 70.0, "shield": 0, # base damage +15% (Dec 23 playtest: still a touch too hard)
+		"damage": 1.8060, "projectiles": 1, "ricochet": 0, "magnet": 70.0, "shield": 0, # base damage +15% (Dec 23 playtest: still a touch too hard)
 		"crit": 0.05, "crit_mult": 3.0, "bullet_r": 4.0, "explosive": 0, "pierce": 0,
 		"chain": 0, "drones": 0, "drone_split": 0, "drone_timer": 0.0, "storm_nova": 0,
 		"ion": 0, "ion_tick": 0.0, "seekers": 0, "seeker_timer": 0.0,
