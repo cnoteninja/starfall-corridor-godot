@@ -2968,17 +2968,18 @@ func use_special() -> void:
 				else:
 					damage_enemy(e, 99999.0, false)
 			special_boss_chip(0.015)
-		"lancer": # LANCEFALL: lances streak diagonally through everything in their paths
+		"lancer": # LANCEFALL: crisscross volleys of energy lances clear the screen
 			special_flash(Color(0.6, 0.85, 1.0))
-			var ldir = Vector2(0.5, 1.0).normalized()
-			for li in 10:
-				var sx = cam.x - 260.0 + float(li) * (W + 520.0) / 9.0
-				bullets.append({
-					"pos": Vector2(sx, cam.y - 90.0), "vel": ldir * 2150.0, "r": 27.0,
-					"dmg": 99999.0, "pierce": 999, "ricochet": 0, "life": 1.0, "hit": [],
-					"rail": true, "rail_level": 1, "lance": true, "boss_hit": false,
-					"delay": float(li) * 0.045,
-				})
+			for wave in 2:
+				var ldir = Vector2(0.5 if wave == 0 else -0.5, 1.0).normalized()
+				for li in 11:
+					var sx = cam.x - 320.0 + float(li) * (W + 640.0) / 10.0
+					bullets.append({
+						"pos": Vector2(sx, cam.y - 90.0), "vel": ldir * 2250.0, "r": 36.0,
+						"dmg": 99999.0, "pierce": 999, "ricochet": 0, "life": 1.05, "hit": [],
+						"rail": true, "rail_level": 1, "lance": true, "boss_hit": false,
+						"delay": float(wave) * 0.16 + float(li) * 0.028,
+					})
 			play_sfx(snd_rail_fire, -4.0, 1.25)
 		"bastion": # CATHEDRAL BELL: shockwave, shield, repair
 			special_flash(Color(1.0, 0.92, 0.65))
