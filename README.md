@@ -3,6 +3,15 @@
 90s space-anime twin-stick roguelite. Godot 4 port of the single-file HTML5 demo
 (https://cnoteninja.github.io/starfall-corridor/).
 
+## Story
+
+The sun shattered into eight burning core fragments. You are a space merc /
+shard-runner hired by freezing **Vespera** (Planetfall Command) to recover
+them and bring back a sunrise. Four rival factions race for the same
+fragments — the **Iron Concord**, **Dawnbound Covenant**, **Helion Combine**,
+and **Wakeborn Fleet** — and later zones force a choice of side. Full canon:
+[`STORY.md`](STORY.md).
+
 ## How to open and run
 
 1. Open **Godot 4** (4.3 or newer; built/tested against the 4.x line).
@@ -53,7 +62,7 @@ procedural synthesis remains as fallback if a file is missing.
 
 - **One zone:** Asteroid Belt — a long scrolling corridor (2000px, camera
   follows) that starts as a manageable trickle and ramps to a flood of converging
-  rogues, packs, ring surges, and elites. **550 kills** summons the Gatekeeper, the **Boulder King** — and he shows
+  rogues, packs, ring surges, and elites. **550 kills** summons the fragment holder, the **Boulder King** — and he shows
   up by **4:00** no matter what, so the level always ends. Kill him to
   clear the demo. Enemies warp in just off-screen with brief spawn
   protection, so waves can't be cleared before they appear.
@@ -110,7 +119,7 @@ procedural synthesis remains as fallback if a file is missing.
   LV3, or **Surge** (randomly level 1-5 powers).
   Ascend/Fuse/Overclock lists have a **BACK** button (ESC / pad B /
   right-click) returning to the Reactor menu without consuming it.
-- **Meta-progression (light):** salvage earned every run win or lose
+- **Meta-progression (light):** contract pay (salvage) earned every run win or lose
   (1/kill + shards/2 + 250 boss), persisted in `user://starfall_save.cfg`.
   20-node unlock screen from the title (U / pad X): starting weapon/accessory
   choices, +reroll/banish, slot protocols (4+2 / 2+4), cosmetic trails.

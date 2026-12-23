@@ -1,5 +1,9 @@
 extends Node2D
 ## Starfall Corridor — Godot 4 port of the HTML5 demo.
+## Story (STORY.md): the sun shattered; space merc / shard-runner hired by
+## freezing Vespera (Planetfall Command) to recover 8 core fragments. Rival
+## factions also race for them: Iron Concord, Dawnbound Covenant, Helion
+## Combine, Wakeborn Fleet. Player chooses a side later; Gatekeeper finale.
 ## Demo scope: ONE zone (Asteroid Belt), big scrolling corridor, Boulder King
 ## boss (guaranteed by 4:00). Arena rework Dec 23: longer/wider corridor,
 ## camera follow, dense converging enemies, spawn-entry protection.
@@ -227,8 +231,11 @@ const META_NODES := [
 	{"id": "protocol_wide", "name": "Protocol: Wide", "cost": 1000, "desc": "Option: 4 weapon slots, 2 accessory slots.", "kind": "protocol"},
 	{"id": "protocol_deep", "name": "Protocol: Deep", "cost": 1000, "desc": "Option: 2 weapon slots, 4 accessory slots.", "kind": "protocol"},
 ]
-var salvage = 0
+var salvage = 0 # contract pay / recovered material, banked win or lose
 var last_salvage = 0
+var fragments_recovered = {} # story progress: {"emberheart": true, ...}
+var side_choice = "" # future allegiance: vespera / iron_concord / dawnbound / helion / wakeborn / independent
+var intro_t = 0.0
 var run_banked = false
 var meta_unlocks = {}
 var sel_start_weapon = ""
@@ -373,7 +380,8 @@ func _ready() -> void:
 	_make_audio()
 	reset_player()
 	update_camera(0.0, true)
-	state = "title"
+	state = "intro"
+	intro_t = 8.0
 	# Additive-blend FX layer (Godot-native glow beyond HTML layered alpha).
 	# Guarded: if the draw signal is unavailable, FX still draw in main _draw.
 	additive = Node2D.new()
@@ -644,7 +652,7 @@ func start_run() -> void:
 	run_time = 0.0; score = 0; shards = 0; multiplier = 1.0; mult_timer = 0.0
 	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.7 # brief breath before first trickle
 	overclock_step = 0; overclock_target = ""
-	banner_text = ""; banner_t = 0.0; sector_t = 2.2
+	banner_text = ""; banner_t = 0.0; sector_t = 3.4
 	paused = false
 	if meta_unlocks.has("magnet_qol"):
 		player.magnet += 90.0
@@ -780,6 +788,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var k: int = event.keycode
 		if k == KEY_F3:
 			perf_show = not perf_show
+		elif state == "intro":
+			state = "title" # any key skips the story crawl
 		elif state == "title" and k == KEY_U:
 			state = "meta"
 			meta_sel = 0
@@ -860,7 +870,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		pad_active = false
 		var mp: Vector2 = get_global_mouse_position()
-		if state == "meta":
+		if state == "intro":
+			state = "title" # click skips the story crawl
+		elif state == "meta":
 			for i in META_NODES.size():
 				if meta_node_rect(i).has_point(mp):
 					meta_sel = i
@@ -959,6 +971,9 @@ func pad_poll() -> void:
 	if pad_pressed(JOY_BUTTON_BACK) and paused:
 		start_run()
 	match state:
+		"intro":
+			if a or b or start or x_btn or y:
+				state = "title"
 		"title":
 			if x_btn:
 				state = "meta"
@@ -1046,6 +1061,10 @@ func _process(delta: float) -> void:
 		banner_t -= delta
 	if sector_t > 0.0:
 		sector_t -= delta
+	if state == "intro":
+		intro_t -= delta
+		if intro_t <= 0.0:
+			state = "title"
 	if hurt_flash > 0.0:
 		hurt_flash = maxf(0.0, hurt_flash - delta * 1.6)
 	shake = maxf(0.0, shake - delta * 40.0)
@@ -2678,6 +2697,7 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		enemies.clear()
 		enemy_grid.clear()
 		pending_draft = 0; pending_reactors = 0; pending_boss = false
+		fragments_recovered["emberheart"] = true # Zone 1 fragment recovered
 		state = "win"
 		save_best()
 		if music_on:
@@ -4370,6 +4390,8 @@ func persist_save() -> void:
 	cfg.set_value("meta", "sel_trail", sel_trail)
 	cfg.set_value("meta", "sel_protocol", sel_protocol)
 	cfg.set_value("settings", "shake_on", shake_on)
+	cfg.set_value("story", "fragments_recovered", fragments_recovered)
+	cfg.set_value("story", "side_choice", side_choice)
 	cfg.save("user://starfall_save.cfg")
 
 
@@ -4407,6 +4429,15 @@ func _load_best() -> void:
 		if sel_protocol not in ["", "protocol_wide", "protocol_deep"]:
 			sel_protocol = ""
 		shake_on = bool(cfg.get_value("settings", "shake_on", true))
+		var raw_fragments = cfg.get_value("story", "fragments_recovered", {})
+		fragments_recovered = {}
+		if typeof(raw_fragments) == TYPE_DICTIONARY:
+			for key in raw_fragments:
+				if bool(raw_fragments[key]):
+					fragments_recovered[str(key)] = true
+		side_choice = str(cfg.get_value("story", "side_choice", ""))
+		if side_choice not in ["", "vespera", "iron_concord", "dawnbound", "helion", "wakeborn", "independent"]:
+			side_choice = ""
 
 # ---------------------------------------------------------------- audio
 # Procedural synthesis, no audio files. 44100 Hz, phase-integrated sweeps,
@@ -5725,7 +5756,7 @@ func _draw() -> void:
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
 		draw_boss()
 		draw_boss_defenses()
-	if state != "dead" and state != "title":
+	if state != "dead" and state != "title" and state != "intro":
 		var blink: bool = player.invuln > 0.0 and int(time * 14.0) % 2 == 0
 		if not blink:
 			draw_hero(player.pos, player.angle, Color.WHITE, 0.8)
@@ -5757,6 +5788,7 @@ func _draw() -> void:
 	if state in ["playing", "boss", "warning"] and player.hp / player.max_hp <= 0.3:
 		draw_rect(Rect2(0, 0, W, H), Color(0.08, 0.08, 0.13, 0.22 + sin(time * 6.0) * 0.1))
 	match state:
+		"intro": draw_intro()
 		"title": draw_title()
 		"meta": draw_meta()
 		"upgrade": draw_upgrade()
@@ -7169,11 +7201,13 @@ func draw_vignette() -> void:
 
 func draw_sector_card() -> void:
 	var a = clampf(sector_t, 0.0, 1.0)
-	draw_rect(Rect2(0, H / 2 - 74, W, 148), Color(0.02, 0.0, 0.08, 0.55 * a))
-	draw_line(Vector2(0, H / 2 - 74), Vector2(W, H / 2 - 74), Color(GOLD, 0.7 * a), 2.0)
-	draw_line(Vector2(0, H / 2 + 74), Vector2(W, H / 2 + 74), Color(GOLD, 0.7 * a), 2.0)
-	text_ink("ASTEROID BELT", Vector2(0, H / 2 + 6), 54, Color(GOLD, a), 8)
-	text("残骸の回廊 — DEMO ZONE", Vector2(0, H / 2 + 44), 20, Color(CYAN, a))
+	draw_rect(Rect2(0, H / 2 - 92, W, 184), Color(0.02, 0.0, 0.08, 0.62 * a))
+	draw_line(Vector2(0, H / 2 - 92), Vector2(W, H / 2 - 92), Color(GOLD, 0.7 * a), 2.0)
+	draw_line(Vector2(0, H / 2 + 92), Vector2(W, H / 2 + 92), Color(GOLD, 0.7 * a), 2.0)
+	text("ZONE 1 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 48), 15, Color(CYAN, a))
+	text_ink("ASTEROID BELT", Vector2(0, H / 2 + 4), 54, Color(GOLD, a), 8)
+	text("Target: BOULDER KING  ·  Fragment: EMBERHEART", Vector2(0, H / 2 + 38), 19, Color(WHITE, a))
+	text("Recover the fragment. Bring Vespera a sunrise.", Vector2(0, H / 2 + 66), 16, Color(0.85, 0.9, 1.0, a))
 
 
 func draw_hud() -> void:
@@ -7226,7 +7260,7 @@ func draw_hud() -> void:
 		draw_rect(Rect2(W / 2 - 190, 16, 380, 13), INK, false, 1.2)
 		text("ASTEROID BELT  %d / %d" % [kills, GOAL], Vector2(W / 2 - 190, 50), 15, Color(0.87, 0.96, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
 		var remain = maxi(0, int(BOSS_TIME - run_time))
-		text("Gatekeeper by %d:%02d" % [remain / 60, remain % 60], Vector2(W / 2 - 190, 68), 13, Color(0.8, 0.8, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
+		text("Boulder King by %d:%02d" % [remain / 60, remain % 60], Vector2(W / 2 - 190, 68), 13, Color(0.8, 0.8, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
 	if state == "boss" and not boss.is_empty():
 		var bw = 560.0
 		var bx = W / 2 - bw / 2
@@ -7252,6 +7286,23 @@ func draw_hud() -> void:
 		text(hints[hi], Vector2(0, H - 36), 16, Color(0.87, 0.96, 1.0, fade))
 
 
+func draw_intro() -> void:
+	# Skippable story crawl: any key / click / pad button goes to title.
+	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.045, 0.78))
+	var elapsed = 8.0 - intro_t
+	var lines = [
+		"Our sun shattered. Its burning heart scattered down the corridor.",
+		"Vespera is freezing. Planetfall Command hired a mercenary to bring back a sunrise.",
+		"But empires, cults, corporations, and the homeless are racing for the fragments too.",
+		"Eight fragments. Five factions. One sun. Choose whose future you carry.",
+	]
+	text("STARFALL CORRIDOR", Vector2(0, 150), 22, GOLD)
+	for i in lines.size():
+		var a = clampf((elapsed - float(i) * 1.15) * 1.4, 0.0, 1.0)
+		text(lines[i], Vector2(70, 230 + i * 54), 21, Color(0.92, 0.94, 1.0, a), HORIZONTAL_ALIGNMENT_CENTER, W - 140.0)
+	text("PRESS ANY KEY TO SKIP", Vector2(0, H - 54), 14, Color(0.65, 0.72, 0.85, 0.75 + sin(time * 4.0) * 0.2))
+
+
 func draw_title() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.01, 0.07, 0.28))
 	# hero flyby at 1.55x, left to right with sine bob
@@ -7265,8 +7316,8 @@ func draw_title() -> void:
 	text("STARFALL CORRIDOR", Vector2(0, 142), 62, Color(1.0, 0.97, 0.9))
 	text("ス タ ー フ ォ ー ル 回 廊", Vector2(0, 182), 21, ICE)
 	text("DEMO · ASTEROID BELT · 残骸の回廊", Vector2(0, 212), 20, MAGENTA)
-	text("SECTOR 7 // ROGUE TRAFFIC // NO LAW PAST THE RING", Vector2(0, 238), 13, Color(CYAN, 0.85))
-	text("Survive the belt: 550 kills or 4:00 summons the Gatekeeper. Kill it to clear the demo.", Vector2(0, 278), 18, Color.WHITE)
+	text("VESPERA IS FREEZING // FIVE FACTIONS RACE FOR THE FRAGMENTS", Vector2(0, 238), 13, Color(CYAN, 0.85))
+	text("Contract: recover EMBERHEART from the Boulder King. 550 kills or 4:00 summons him.", Vector2(0, 278), 18, Color.WHITE)
 	text("9 weapons + 11 accessories cap at LV3 (3 + 3 slots). Fusion Reactors drop all run:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
 	text("Reactor: WEAPON ASCEND (10 pairs) / ACCESSORY ASCEND (11 pairs) — separate tracks,", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
 	text("★★★ TRIPLE: 5 weapon + 5 accessory forms. FUSE / OVERCLOCK / SURGE. Reactors ~0:55-3:20.", Vector2(0, 354), 16, ORANGE)
@@ -7280,7 +7331,7 @@ func draw_title() -> void:
 		text("BEST  score %d   kills %d" % [best_score, best_kills], Vector2(0, 446), 17, GOLD)
 	text_ink("PRESS A TO LAUNCH" if pad_id >= 0 else "CLICK OR PRESS ENTER TO LAUNCH", Vector2(0, 540), 24, GOLD, 6)
 	ink_poly(self, rounded_pts(Rect2(W / 2 - 170, 556, 340, 40), 10.0), Color(0.04, 0.1, 0.22, 0.9), 2.0, GOLD)
-	text(("SALVAGE ◆ %d — X: UNLOCKS" if pad_id >= 0 else "SALVAGE ◆ %d — U / CLICK: UNLOCKS") % salvage,
+	text(("CONTRACT PAY ◆ %d — X: UNLOCKS" if pad_id >= 0 else "CONTRACT PAY ◆ %d — U / CLICK: UNLOCKS") % salvage,
 		Vector2(W / 2 - 170, 582), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
 
 
@@ -7294,7 +7345,8 @@ func draw_warning() -> void:
 	draw_rect(Rect2(0, H / 2 - 92, W, 184), band)
 	draw_rect(Rect2(8, H / 2 - 84, W - 16, 168), RED, false, 4.0)
 	text_ink("警 告", Vector2(0, H / 2 + 8), 76, Color.WHITE, 10)
-	text_ink("WARNING — GATEKEEPER APPROACHING", Vector2(0, H / 2 + 58), 30, GOLD, 7)
+	text_ink("WARNING — BOULDER KING APPROACHING", Vector2(0, H / 2 + 52), 30, GOLD, 7)
+	text("BOULDER KING: \"MY ROCK. MY SUN. COME AND FREEZE.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
 
 
 func icon_poly(center: Vector2, sc: float, pts: Array, fill: Color, w: float = 2.4) -> void:
@@ -7807,8 +7859,8 @@ func meta_activate(i: int) -> void:
 
 func draw_meta() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.88))
-	text_ink("SALVAGE UNLOCKS", Vector2(0, 56), 36, GOLD, 7)
-	text("Salvage ◆ %d    ·    variety & agency only — no stat grind" % salvage, Vector2(0, 86), 17, Color(0.87, 0.96, 1.0))
+	text_ink("CONTRACT UNLOCKS", Vector2(0, 56), 36, GOLD, 7)
+	text("Contract pay ◆ %d    ·    variety & agency only — no stat grind" % salvage, Vector2(0, 86), 17, Color(0.87, 0.96, 1.0))
 	text("Click / D-pad + A: buy or select for next run.  ESC / B: back." if pad_active else "Click or arrows + Enter: buy or select for next run.  ESC: back.",
 		Vector2(0, 110), 13, Color(0.55, 0.62, 0.75))
 	var mouse = get_global_mouse_position()
@@ -7827,7 +7879,7 @@ func draw_meta() -> void:
 		var foot = "ACTIVE" if active else ("OWNED" if owned else "◆ " + str(int(node.cost)))
 		text(foot, r.position + Vector2(8, r.size.y - 10), 13, GOLD if active else (GREEN if owned else (GOLD if afford else Color(1, 0.5, 0.5))),
 			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 16)
-	text("Earn salvage every run, win or lose: kills + shards + 250 for the boss.", Vector2(0, H - 26), 13, Color(0.55, 0.62, 0.75))
+	text("Earn contract pay every run, win or lose: kills + shards + 250 for the fragment.", Vector2(0, H - 26), 13, Color(0.55, 0.62, 0.75))
 
 
 func draw_pause() -> void:
@@ -7846,14 +7898,19 @@ func draw_pause() -> void:
 func draw_end(won: bool) -> void:
 	draw_hud()
 	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.68))
-	text_ink("CORRIDOR CLEARED" if won else "SHIP DESTROYED", Vector2(0, 220), 54, GREEN if won else RED, 9)
-	text("The Boulder King is rubble. Demo complete." if won else "The belt claims another rogue.",
-		Vector2(0, 258), 18, Color(0.88, 0.9, 0.96))
+	text_ink("FRAGMENT RECOVERED" if won else "SHIP DESTROYED", Vector2(0, 196), 50, GREEN if won else RED, 9)
+	if won:
+		text("EMBERHEART secured. One fragment down. Seven still burn in the dark.", Vector2(0, 232), 18, Color(0.88, 0.9, 0.96))
+		text("PLANETFALL COMMAND: \"Vespera felt that. Bring her home, runner.\"", Vector2(0, 258), 16, CYAN)
+		text("Rival signals converging: Iron Concord · Dawnbound · Helion · Wakeborn", Vector2(0, 282), 15, Color(1.0, 0.62, 0.45))
+	else:
+		text("Contract insurance recovered your core. Vespera is still freezing.", Vector2(0, 236), 18, Color(0.88, 0.9, 0.96))
+		text("Rival runners keep moving while they rebuild your ship. Fly again.", Vector2(0, 262), 16, Color(1.0, 0.72, 0.55))
 	text("Score %d · Kills %d · Time %d:%02d · Shards ◆ %d" % [score, run_kills, int(run_time) / 60, int(run_time) % 60, shards],
-		Vector2(0, 306), 21, Color.WHITE)
-	text("Best score %d    Best kills %d" % [best_score, best_kills], Vector2(0, 340), 17, GOLD)
-	text("Best chain x%d    Ascensions %d    Fusions %d    Overclocks %d" % [best_chain, evo_count, fusion_count, oc_count], Vector2(0, 368), 15, Color(0.85, 0.87, 0.95))
-	text("Salvage earned ◆ %d    Total ◆ %d" % [last_salvage, salvage], Vector2(0, 398), 17, GOLD)
+		Vector2(0, 318), 21, Color.WHITE)
+	text("Best score %d    Best kills %d" % [best_score, best_kills], Vector2(0, 348), 17, GOLD)
+	text("Best chain x%d    Ascensions %d    Fusions %d    Overclocks %d" % [best_chain, evo_count, fusion_count, oc_count], Vector2(0, 374), 15, Color(0.85, 0.87, 0.95))
+	text("Contract pay ◆ %d    Total ◆ %d" % [last_salvage, salvage], Vector2(0, 402), 17, GOLD)
 	var cheapest = -1
 	for node in META_NODES:
 		if not meta_unlocks.has(node.id) and salvage >= int(node.cost):
