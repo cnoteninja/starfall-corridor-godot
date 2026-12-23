@@ -467,46 +467,58 @@ def ion_loop():
 
 
 # --- roster rework Dec 23, 2026: low thock/crunch only, NO bells/high partials
-def _thock(f0, f1, dur, noise_fc=700, noise_gain=0.35, sub_gain=0.5):
-    x = buf(dur + 0.15)
+def _thock(f0, f1, dur, noise_fc=700, noise_gain=0.35, sub_gain=0.5,
+           peak=0.68, wet=0.08):
+    # Audit Dec 23: first renders were peak 0.82 / RMS ~-14dB, 99% energy
+    # under 250Hz, tails to 0.65s — louder, longer and muddier than the
+    # library bar (shoot/enemy_hit/zap RMS -20..-23, launch -17). Now:
+    # mid transient for definition, shorter tail, library-level peak.
+    x = buf(dur + 0.12)
     add(x, 0, microfade(lp(noise(0.05), noise_fc) * np.exp(-tarr(0.05) / 0.012)), gain=noise_gain)
-    add(x, 0, sine(f0, dur, slide_to=f1) * np.exp(-tarr(dur) / (dur * 0.38)), gain=0.62)
-    add(x, 0, sine(f0 * 0.5, dur, slide_to=f1 * 0.7) * np.exp(-tarr(dur) / (dur * 0.45)), gain=sub_gain)
-    add(x, 0.01, lp(noise(dur), 480) * np.exp(-tarr(dur) / (dur * 0.3)), gain=0.28)
-    return finish(np.tanh(x * 1.2), 0.82, wet=0.10, max_dur=dur + 0.35)
+    add(x, 0, microfade(bp(noise(0.045), 350, 1700) * np.exp(-tarr(0.045) / 0.011)), gain=0.20)
+    add(x, 0, sine(f0, dur, slide_to=f1) * np.exp(-tarr(dur) / (dur * 0.36)), gain=0.58)
+    add(x, 0, sine(f0 * 0.5, dur, slide_to=f1 * 0.7) * np.exp(-tarr(dur) / (dur * 0.42)), gain=sub_gain)
+    add(x, 0.01, lp(noise(dur), 480) * np.exp(-tarr(dur) / (dur * 0.28)), gain=0.22)
+    return finish(np.tanh(x * 1.2), peak, wet=wet, max_dur=dur + 0.18)
 
 
 def flak():
     # lobbed shell launch: deep mortar thock
-    return _thock(185, 62, 0.30, noise_fc=650, noise_gain=0.42, sub_gain=0.6)
+    return _thock(185, 62, 0.26, noise_fc=650, noise_gain=0.42, sub_gain=0.55, peak=0.68)
 
 
 def saw_grind():
     # blade contact grind: short low crunch, throttled in game
-    x = buf(0.22)
-    add(x, 0, microfade(bp(noise(0.09), 240, 1100) * np.exp(-tarr(0.09) / 0.03)), gain=0.5)
-    add(x, 0, sweep_saw(300, 120, 0.16, 900, 300) * np.exp(-tarr(0.16) / 0.055), gain=0.30)
-    add(x, 0, sine(140, 0.16, slide_to=70) * np.exp(-tarr(0.16) / 0.06), gain=0.4)
-    return finish(np.tanh(x * 1.2), 0.78, wet=0.06, max_dur=0.4)
+    # Audit Dec 23: was RMS -12.4dB (loudest short SFX), centroid 156Hz —
+    # a dense thud, throttled 0.2s in game so tails stacked. Now a gritty
+    # mid grind at library level (enemy_hit/zap RMS ~-20dB), dry/short.
+    x = buf(0.16)
+    add(x, 0, microfade(bp(noise(0.09), 400, 2400) * np.exp(-tarr(0.09) / 0.028)), gain=0.42)
+    add(x, 0, sweep_saw(420, 160, 0.14, 1600, 500) * np.exp(-tarr(0.14) / 0.05), gain=0.26)
+    add(x, 0, sine(140, 0.14, slide_to=70) * np.exp(-tarr(0.14) / 0.055), gain=0.32)
+    return finish(np.tanh(x * 1.2), 0.62, wet=0.04, max_dur=0.26)
 
 
 def mine_drop():
     # singularity mine clunk as it leaves the ship
-    return _thock(145, 52, 0.24, noise_fc=520, noise_gain=0.3, sub_gain=0.55)
+    return _thock(145, 52, 0.20, noise_fc=520, noise_gain=0.3, sub_gain=0.5, peak=0.62, wet=0.06)
 
 
 def meteor():
     # impact: big boom body + falling rumble tail, all low
-    x = buf(1.15)
-    add(x, 0, boom(True), gain=0.95)
-    add(x, 0, sine(95, 0.9, slide_to=30) * np.exp(-tarr(0.9) / 0.32), gain=0.55)
-    add(x, 0.03, lp(noise(0.8), 420) * np.exp(-tarr(0.8) / 0.3), gain=0.4)
-    return finish(np.tanh(x * 1.2), 0.9, wet=0.22, max_dur=1.5)
+    # Audit Dec 23: near boom_big bar but hotter/longer (peak 0.90,
+    # RMS -14.6, 1.5s) and meteors stack up to 5 at once. Trimmed to
+    # boom_big level (peak ~0.86, RMS ~-16, 1.35s).
+    x = buf(1.05)
+    add(x, 0, boom(True), gain=0.85)
+    add(x, 0, sine(95, 0.8, slide_to=30) * np.exp(-tarr(0.8) / 0.3), gain=0.4)
+    add(x, 0.03, lp(noise(0.7), 420) * np.exp(-tarr(0.7) / 0.28), gain=0.3)
+    return finish(np.tanh(x * 1.2), 0.86, wet=0.18, max_dur=1.35)
 
 
 def spite():
     # reflected-hit thock: armor ringing low, no bell partials
-    return _thock(255, 88, 0.22, noise_fc=800, noise_gain=0.38, sub_gain=0.45)
+    return _thock(255, 88, 0.20, noise_fc=800, noise_gain=0.38, sub_gain=0.42, peak=0.68)
 
 
 PING_SCALE = [392.0, 415.3, 440.0, 466.16, 493.88, 523.25]  # G4-C5, narrow

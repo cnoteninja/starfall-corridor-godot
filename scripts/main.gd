@@ -181,6 +181,10 @@ var autofire = false
 var music_on = true
 var sfx_on = true
 var reactor_mode = false
+var pending_draft = 0 # queued draft offers (presented at frame end / after a pick)
+var pending_reactors = 0 # queued Fusion Reactor offers
+var pending_boss = false # GOAL/timer boss queued behind pending offers
+var offer_mouse_pos = Vector2(-9999, -9999)
 var overclock_step = 0 # 0 off, 1 pick first, 2 pick second (list screens)
 var overclock_target = ""
 var list_mode = "" # "overclock" / "fuse" / "ascend" list screens
@@ -600,7 +604,7 @@ func reset_player() -> void:
 		"singmines": 0, "mines_timer": 0.0, "meteor": 0, "meteor_timer": 0.0,
 		"scavenger": 0, "scav_budget": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
 		"spite": 0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
-		"shield_recharge_t": 0.0, "blood_heat": 0.0,
+		"shield_recharge_t": 0.0, "blood_heat": 0.0, "hull_cap": 0.0, # 0 = no cap; Glass Cannon/GLASS STAR set it
 	}
 
 
@@ -612,6 +616,7 @@ func start_run() -> void:
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0
 	sing_mines.clear(); meteors.clear(); pending_blasts.clear()
 	boss = {}; choices = []; upgrades = {}
+	pending_draft = 0; pending_reactors = 0; pending_boss = false
 	kills = 0; run_kills = 0; next_upgrade_at = FIRST_UPGRADE_AT
 	fusions = []; fusion_count = 0; banished = {}; ascended_components = []
 	rerolls = 1 + (1 if meta_unlocks.has("reroll2") else 0) + (1 if meta_unlocks.has("reroll3") else 0)
@@ -743,10 +748,10 @@ func update_perf(delta: float) -> void:
 			apply_quality()
 			perf_low_t = 0.0
 			perf_cooldown = 6.0
-	elif perf_ema_ms < 15.5:
+	elif perf_ema_ms < 17.5: # 60Hz frame is 16.7ms: old 15.5 could never step back up
 		perf_good_t += delta
 		perf_low_t = 0.0
-		if perf_good_t > 10.0 and quality > 0:
+		if perf_good_t > 12.0 and quality > 0:
 			quality -= 1
 			apply_quality()
 			perf_good_t = 0.0
@@ -786,8 +791,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif state == "upgrade" and overclock_step > 0:
 			if k == KEY_ESCAPE or k == KEY_BACKSPACE:
 				overclock_back()
+			elif k == KEY_LEFT or k == KEY_A or k == KEY_UP or k == KEY_W:
+				card_sel = maxi(0, card_sel - 1)
+			elif k == KEY_RIGHT or k == KEY_D or k == KEY_DOWN or k == KEY_S:
+				card_sel = maxi(0, mini(overclock_options().size() - 1, card_sel + 1))
+			elif k == KEY_ENTER or k == KEY_SPACE:
+				choose_overclock_option(card_sel)
 			elif k >= KEY_1 and k <= KEY_8:
 				choose_overclock_option(k - KEY_1)
+		elif state == "upgrade" and overclock_step == 0 and (k == KEY_LEFT or k == KEY_A):
+			card_sel = maxi(0, card_sel - 1)
+		elif state == "upgrade" and overclock_step == 0 and (k == KEY_RIGHT or k == KEY_D):
+			card_sel = maxi(0, mini(choices.size() - 1, card_sel + 1))
+		elif state == "upgrade" and overclock_step == 0 and (k == KEY_ENTER or k == KEY_SPACE):
+			choose_upgrade(card_sel)
 		elif state == "upgrade" and not reactor_mode and k == KEY_R:
 			reroll_draft()
 		elif state == "upgrade" and not reactor_mode and k == KEY_B:
@@ -1027,6 +1044,22 @@ func _process(delta: float) -> void:
 	for st in stars:
 		st.y = fmod(st.y + st.v * delta, H)
 	update_music(delta)
+	if state == "upgrade" and not pad_active:
+		# Mouse hover drives card_sel (so BANISH hits the hovered card);
+		# only on mouse movement so arrow/A-D selection isn't fought.
+		var omp = get_global_mouse_position()
+		if omp.distance_to(offer_mouse_pos) > 2.0:
+			offer_mouse_pos = omp
+			if overclock_step > 0:
+				for i in overclock_options().size():
+					if overclock_row_rect(i).has_point(omp):
+						card_sel = i
+						break
+			else:
+				for i in choices.size():
+					if card_rect(i).has_point(omp):
+						card_sel = i
+						break
 	if state == "upgrade" and card_sel != prev_card_sel:
 		play_sfx(snd_ui_hover, -6.0, 1.0 + float(card_sel) * 0.06)
 	prev_card_sel = card_sel
@@ -1059,6 +1092,7 @@ func _process(delta: float) -> void:
 			"playing", "boss":
 				run_time += delta
 				update_player(delta)
+				rebuild_enemy_grid() # fresh grid for weapons (was last frame's)
 				update_weapons(delta)
 				update_enemies(delta)
 				update_bullets(delta)
@@ -1081,7 +1115,7 @@ func _process(delta: float) -> void:
 						mini_done[1] = true
 						spawn_miniboss_squadron()
 					if run_time >= BOSS_TIME:
-						spawn_boss()
+						pending_boss = true # queued behind any pending offers
 				else:
 					update_boss(delta)
 			"warning":
@@ -1090,6 +1124,8 @@ func _process(delta: float) -> void:
 				update_bullets(delta)
 				if warning_t <= 0.0:
 					state = "boss"
+	if not paused:
+		present_pending_offers() # frame end: queued drafts/reactors/boss, one at a time
 	# engine trail ribbon points
 	if state in ["playing", "boss", "warning"] and not paused:
 		var back = player.pos - Vector2.from_angle(player.angle) * 26.0
@@ -1098,7 +1134,7 @@ func _process(delta: float) -> void:
 			trail = trail.slice(trail.size() - 42)
 	# ion beam loop gain follows weapon/state
 	if ion_player != null:
-		var want_ion = music_on and sfx_on and player.get("ion", 0) > 0 and state in ["playing", "boss"] and not paused
+		var want_ion = sfx_on and player.get("ion", 0) > 0 and state in ["playing", "boss"] and not paused
 		if want_ion and not ion_player.playing:
 			ion_player.play()
 		elif not want_ion and ion_player.playing:
@@ -1137,7 +1173,7 @@ func update_player(delta: float) -> void:
 	player.dash_cd = maxf(0.0, player.dash_cd - delta)
 	player.invuln = maxf(0.0, player.invuln - delta)
 	player.blood_heat = maxf(0.0, player.blood_heat - delta * 0.12)
-	var shield_cap = 6 if upgrades.get("eternalbastion", 0) > 0 else (4 if upgrades.get("bastion", 0) > 0 else 0)
+	var shield_cap = 6 if upgrades.get("eternalbastion", 0) > 0 else (5 if upgrades.get("bastion", 0) > 0 else 0) # Bastion: LV3 Aegis +2
 	if shield_cap > 0 and player.shield < shield_cap:
 		player.shield_recharge_t += delta
 		var recharge_time = 6.0 if upgrades.get("eternalbastion", 0) > 0 else 12.0
@@ -1146,6 +1182,8 @@ func update_player(delta: float) -> void:
 			player.shield += 1
 			add_floater(player.pos + Vector2(0, -40), "AEGIS RECHARGED", ICE, 15, 0.9)
 			burst(player.pos, Color(0.49, 0.98, 1.0), 18, 220.0)
+	elif shield_cap > 0:
+		player.shield_recharge_t = 0.0 # full: no banked recharge progress
 	var dashing: bool = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_SPACE) or pad_btn(JOY_BUTTON_A) or pad_axis(JOY_AXIS_TRIGGER_RIGHT) > 0.4 or pad_axis(JOY_AXIS_TRIGGER_LEFT) > 0.4
 	if dashing and player.dash_cd <= 0.0 and dir != Vector2.ZERO:
 		player.dash_time = 0.18
@@ -1165,7 +1203,7 @@ func update_player(delta: float) -> void:
 	player.pos.x = clampf(player.pos.x, W / 2 - half, W / 2 + half)
 	player.pos.y = clampf(player.pos.y, 60.0, WORLD_H - 60.0)
 	if upgrades.get("speed", 0) > 0 and randf() < 0.7:
-		particles.append(mk_particle(player.pos + Vector2(randf_range(-8, 8), 12), Vector2(randf_range(-15, 15), 90), Color(0.22, 0.91, 1.0), 0.4))
+		add_particle(mk_particle(player.pos + Vector2(randf_range(-8, 8), 12), Vector2(randf_range(-15, 15), 90), Color(0.22, 0.91, 1.0), 0.4))
 	player.fire_timer -= delta
 	var firing: bool = autofire or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or pad_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y) != Vector2.ZERO
 	if player.get("overdrive", 0) > 0:
@@ -1329,7 +1367,7 @@ func update_triples(delta: float) -> void:
 			flashes.append({"pos": player.pos, "r": 130.0, "life": 0.16, "max": 0.16, "color": Color(0.68, 0.97, 1.0)})
 			burst(player.pos, Color(0.85, 0.97, 1.0), 36, 320.0)
 			for e in enemies_near(player.pos, fr + 44.0).duplicate():
-				if e.get("dead", false) or not e.get("entered", true):
+				if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 					continue
 				if e.pos.distance_to(player.pos) < fr + e.r:
 					e["tesla_slow_t"] = 1.8
@@ -1384,7 +1422,7 @@ func update_weapons(delta: float) -> void:
 			tesla_slow_timer = 0.08 # slow refresh throttled, was every frame
 			var rr = radius + 30.0
 			for e in enemies:
-				if e.pos.distance_squared_to(player.pos) < rr * rr:
+				if float(e.get("grace", 0.0)) <= 0.0 and e.pos.distance_squared_to(player.pos) < rr * rr:
 					e["tesla_slow_t"] = 0.16
 					e["tesla_slow_factor"] = slow_factor
 		tesla_ring_t -= delta
@@ -1396,7 +1434,7 @@ func update_weapons(delta: float) -> void:
 			player.tesla_timer = 0.25
 			var targets: Array = []
 			for e in enemies:
-				if e.pos.distance_squared_to(player.pos) < (radius + e.r) * (radius + e.r):
+				if float(e.get("grace", 0.0)) <= 0.0 and e.pos.distance_squared_to(player.pos) < (radius + e.r) * (radius + e.r):
 					targets.append(e)
 			# no sort: arc chain order is cosmetic, sort comparator was
 			# doing 2 sqrt distance calls per comparison
@@ -1463,11 +1501,16 @@ func update_weapons(delta: float) -> void:
 		player.drone_timer -= delta
 		if player.drone_timer <= 0.0:
 			player.drone_timer = 0.35 if upgrades.get("swarmsovereign", 0) > 0 else 0.55
+			var drone_claimed: Array = [] # spread drones across targets
 			for i in player.drones:
 				var dp = drone_pos(i)
 				if oc("drone"):
 					burst(dp, Color(0.45, 1.0, 0.6), 3, 150.0)
-				var target = nearest_enemy(dp)
+				var target = nearest_enemy(dp, drone_claimed)
+				if target == null:
+					target = nearest_enemy(dp)
+				else:
+					drone_claimed.append(target)
 				if target != null:
 					if snd_drone_shot != null:
 						play_sfx_at(snd_drone_shot, -7.0, randf_range(0.94, 1.08), dp)
@@ -1475,12 +1518,12 @@ func update_weapons(delta: float) -> void:
 					beams.append({"from": dp, "to": dp + Vector2.from_angle(a) * 78.0, "life": 0.14, "max": 0.14, "color": Color(0.22, 1.0, 0.6)})
 					bullets.append({
 						"pos": dp, "vel": Vector2.from_angle(a) * 680.0, "r": 4.8 if oc("drone") else 3.5,
-						"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0), "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
+						"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0), "pierce": 0, "ricochet": player.ricochet if upgrades.get("swarmsovereign", 0) > 0 else 0, "life": 1.2, "hit": [],
 					})
 					if player.drone_split > 0:
 						bullets.append({
 							"pos": dp, "vel": Vector2.from_angle(a + 0.16) * 680.0, "r": 4.8 if oc("drone") else 3.5,
-							"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0), "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
+							"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0), "pierce": 0, "ricochet": player.ricochet if upgrades.get("swarmsovereign", 0) > 0 else 0, "life": 1.2, "hit": [],
 						})
 
 # ---------------------------------------------------------------- new roster weapons (Dec 23, 2026)
@@ -1500,8 +1543,8 @@ func aoe_damage(pos: Vector2, radius: float, dmg: float, force_crit: bool = fals
 			play_sfx(snd_crit, -7.0)
 	var hits = 0
 	for e in enemies_near(pos, radius + 44.0).duplicate():
-		if e.get("dead", false) or not e.get("entered", true):
-			continue
+		if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+			continue # spawn protection: no damage, no freeze
 		if e.pos.distance_to(pos) < radius + e.r:
 			hits += 1
 			if freeze:
@@ -1519,7 +1562,7 @@ func cluster_target_pos(max_range: float, cluster_r: float, prefer_elite: bool =
 	# Samples <=20 entered enemies, counts neighbours via the spatial hash.
 	var entered: Array = []
 	for e in enemies:
-		if e.get("entered", true) and not e.get("dead", false) and e.pos.distance_squared_to(player.pos) < max_range * max_range:
+		if e.get("entered", true) and not e.get("dead", false) and float(e.get("grace", 0.0)) <= 0.0 and e.pos.distance_squared_to(player.pos) < max_range * max_range:
 			entered.append(e)
 	if entered.is_empty():
 		return null
@@ -1665,7 +1708,7 @@ func update_new_weapons(delta: float) -> void:
 				target = player.pos + Vector2.from_angle(player.angle) * 340.0
 			var to_t: Vector2 = target - player.pos
 			var perp = to_t.normalized().orthogonal()
-			play_sfx_at(snd_flak, -4.0, randf_range(0.92, 1.05), player.pos)
+			play_sfx_at(snd_flak, -6.0, randf_range(0.92, 1.05), player.pos)
 			for i in int(fp.shells):
 				var off = Vector2.ZERO
 				if int(fp.shells) == 2:
@@ -1730,8 +1773,8 @@ func update_new_weapons(delta: float) -> void:
 				var nearest_d = 1e9
 				var nearest_pos = Vector2.ZERO
 				for e in enemies_near(m.pos, pull_r + 44.0):
-					if e.get("dead", false) or not e.get("entered", true):
-						continue
+					if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+						continue # spawn protection: no pull, no fuse trigger
 					var d: float = e.pos.distance_to(m.pos)
 					if d < pull_r + e.r:
 						var dir: Vector2 = (m.pos - e.pos).normalized()
@@ -1799,7 +1842,7 @@ func update_new_weapons(delta: float) -> void:
 		mt.t = float(mt.t) - delta
 		if float(mt.t) <= 0.0:
 			meteors.remove_at(i)
-			play_sfx_at(snd_meteor, -3.0, randf_range(0.85, 1.0), mt.pos)
+			play_sfx_at(snd_meteor, -5.0, randf_range(0.85, 1.0), mt.pos)
 			duck_music(1.5)
 			burst(mt.pos, Color(1.0, 0.62, 0.25), 42, 420.0)
 			burst(mt.pos, Color(0.85, 0.97, 1.0) if mt.freeze else Color(1.0, 0.82, 0.4), 20, 300.0)
@@ -1817,7 +1860,7 @@ func update_new_weapons(delta: float) -> void:
 				for e in enemies_near(mt.pos, 250.0):
 					if arc_n >= 4:
 						break
-					if e.get("dead", false) or not e.get("entered", true):
+					if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 						continue
 					if e.pos.distance_to(mt.pos) > float(mt.radius) and e.pos.distance_to(mt.pos) < 240.0:
 						add_arc(mt.pos, e.pos, Color(0.68, 0.97, 1.0), 4.0)
@@ -1897,7 +1940,7 @@ func update_railgun(delta: float) -> void:
 			var from = nose + Vector2.from_angle(a) * dist
 			var cp = mk_particle(from, (nose - from) * 7.5, scol, 0.15)
 			cp.r = randf_range(1.8, 3.4) * (1.25 if idx >= 2 else 1.0)
-			particles.append(cp)
+			add_particle(cp)
 		# crackle arcs jump into the orb, more as charge completes
 		if randf() < 0.35 + frac * 0.6:
 			var aa = randf() * TAU
@@ -1951,11 +1994,11 @@ func drone_pos(i: int) -> Vector2:
 	return player.pos + Vector2.from_angle(a) * 44.0
 
 
-func nearest_enemy(from: Vector2):
+func nearest_enemy(from: Vector2, exclude: Array = []):
 	var best = null
 	var bd = 1e9
 	for e in enemies:
-		if not e.get("entered", true) or e.get("dead", false):
+		if e in exclude or not e.get("entered", true) or e.get("dead", false) or float(e.get("grace", 0.0)) > 0.0:
 			continue
 		var d: float = e.pos.distance_squared_to(from)
 		if d < bd:
@@ -2124,10 +2167,9 @@ func update_enemies(delta: float) -> void:
 						push += diff.normalized() * (min_d - sqrt(d2))
 		if push != Vector2.ZERO:
 			e.pos += push * minf(1.0, delta * 6.0)
-	for ei in range(enemies.size() - 1, -1, -1):
-		var e = enemies[ei]
+	for e in enemies.duplicate(): # snapshot: spite/detonator kills erase mid-loop
 		if e.get("dead", false):
-			enemies.remove_at(ei)
+			enemies.erase(e)
 			continue
 		e.t += delta
 		e.flash = maxf(0.0, e.flash - delta * 11.0)
@@ -2151,7 +2193,7 @@ func update_enemies(delta: float) -> void:
 				if to_player.length_squared() < 810000.0:
 					e.vel += perp * sin(e.t * 2.6) * 100.0
 				e.fire -= delta
-				if e.fire <= 0.0 and e.entered and on_screen(e.pos, 40.0):
+				if e.fire <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 40.0):
 					e.fire = 2.2 + randf()
 					ebullets.append({"pos": e.pos, "vel": dir * 210.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
 					if snd_enemy_shot != null:
@@ -2159,7 +2201,7 @@ func update_enemies(delta: float) -> void:
 			"bulwark":
 				e.vel = dir * e.speed
 				e.fire -= delta
-				if e.fire <= 0.0 and e.entered and on_screen(e.pos, 40.0):
+				if e.fire <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 40.0):
 					e.fire = 2.8
 					for a in [-0.25, 0.0, 0.25]:
 						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 185.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
@@ -2185,11 +2227,11 @@ func update_enemies(delta: float) -> void:
 			e.entered = false
 			e.grace = 0.0
 			continue
-		if e.entered and e.pos.distance_squared_to(player.pos) < (e.r + player.r) * (e.r + player.r):
+		if e.entered and e.grace <= 0.0 and e.pos.distance_squared_to(player.pos) < (e.r + player.r) * (e.r + player.r):
 			if e.type == "mine":
 				burst(e.pos, e.color, 26, 300.0)
 				e["dead"] = true
-				enemies.remove_at(ei)
+				enemies.erase(e)
 			var contact_dmg = 5.0
 			if e.type == "bulwark": contact_dmg = 7.0
 			if e.type == "mine": contact_dmg = 7.0
@@ -2199,7 +2241,7 @@ func update_enemies(delta: float) -> void:
 
 
 func spawn_boss() -> void:
-	if state == "boss" or state == "warning":
+	if state in ["boss", "warning", "dead", "win", "upgrade"]:
 		return
 	warning_t = 2.6
 	state = "warning"
@@ -2230,9 +2272,17 @@ func update_boss(delta: float) -> void:
 	boss.spawn -= delta
 	if boss.spawn <= 0.0:
 		boss.spawn = 4.5
-		spawn_enemy("drifter")
-		spawn_enemy("dart")
-		spawn_enemy("drifter")
+		for add_type in ["drifter", "dart", "drifter"]:
+			if enemies.size() < ENEMY_CAP: # adds respect the cap
+				spawn_enemy(add_type)
+	if boss.hp < boss.max_hp * 0.55 and randf() < 0.6:
+		# damage smoke (was spawned in _draw: frame-rate dependent, uncapped)
+		var bsp = mk_particle(boss.pos + Vector2(randf_range(-55, 55), -40),
+			Vector2(randf_range(-15, 15), randf_range(-120, -70)),
+			Color(ORANGE, 0.8) if randf() < 0.4 else Color(0.47, 0.47, 0.55, 0.8), 1.1)
+		bsp.r = randf_range(5.0, 10.0)
+		bsp.kind = "smoke"
+		add_particle(bsp)
 	if boss.pos.distance_to(player.pos) < boss.r + player.r:
 		damage_player(10.0, boss)
 
@@ -2262,6 +2312,7 @@ func damage_boss(amount: float) -> void:
 			e["dead"] = true
 		enemies.clear()
 		enemy_grid.clear()
+		pending_draft = 0; pending_reactors = 0; pending_boss = false
 		state = "win"
 		save_best()
 		if music_on:
@@ -2303,7 +2354,7 @@ func update_bullets(delta: float) -> void:
 						claimed[ob.target] = true
 				var bd2 = 1e9
 				for e2 in enemies:
-					if claimed.has(e2) or e2.get("dead", false) or not e2.get("entered", true):
+					if claimed.has(e2) or e2.get("dead", false) or not e2.get("entered", true) or float(e2.get("grace", 0.0)) > 0.0:
 						continue
 					var d2: float = e2.pos.distance_squared_to(b.pos)
 					if d2 < bd2:
@@ -2319,10 +2370,10 @@ func update_bullets(delta: float) -> void:
 			for tp in (3 if oc_seeker and quality == 0 else 1):
 				var fp = mk_particle(b.pos, -b.vel * 0.12 + Vector2(randf_range(-34, 34), randf_range(-34, 34)), Color(1.0, 0.7, 0.28) if randf() < 0.5 else Color(1.0, 0.4, 0.16), 0.55)
 				fp.r = randf_range(2.6, 4.6) if oc_seeker else fp.r
-				particles.append(fp)
+				add_particle(fp)
 			var sm = mk_particle(b.pos, Vector2(randf_range(-15, 15), 60), Color(0.75, 0.75, 0.82, 0.8), 0.8)
 			sm.r = 7.5 if oc_seeker else 4.6; sm.kind = "smoke"
-			particles.append(sm)
+			add_particle(sm)
 		if b.get("rail", false):
 			# spiral energy wisps shed off the orb shell + unstable sparks
 			var bdir = b.vel.normalized()
@@ -2337,29 +2388,29 @@ func update_bullets(delta: float) -> void:
 				var tp_pos: Vector2 = b.pos + bperp * cos(wa) * b.r * 0.85 - bdir * randf_range(0.0, b.r * 1.6)
 				var rp2 = mk_particle(tp_pos, -b.vel * 0.06 + bperp * sin(wa) * 130.0, bcol, 0.32)
 				rp2.r = randf_range(2.4, 5.0)
-				particles.append(rp2)
+				add_particle(rp2)
 			if b_unstable and particles.size() < particle_cap():
 				var sa = randf() * TAU
 				var sp2 = mk_particle(b.pos + Vector2.from_angle(sa) * b.r,
 					Vector2.from_angle(sa) * randf_range(120.0, 300.0) - b.vel * 0.04,
 					Color(1.0, 0.78, 0.4), 0.22)
 				sp2.r = randf_range(1.6, 3.0)
-				particles.append(sp2)
+				add_particle(sp2)
 		if b.pierce > 0 and randf() < 0.45:
 			var pp = mk_particle(b.pos, -b.vel * 0.08, Color(0.22, 1.0, 0.6), 0.22)
-			pp.r = 2.6; particles.append(pp)
+			pp.r = 2.6; add_particle(pp)
 		if b.get("slug", false):
 			for tp in 3:
 				var sp = mk_particle(b.pos - b.vel.normalized() * randf_range(0.0, 44.0), Vector2(randf_range(-36, 36), randf_range(-36, 36)), Color(1.0, 0.62, 0.25), 0.3)
 				sp.r = randf_range(2.0, 4.2)
-				particles.append(sp)
+				add_particle(sp)
 		if b.get("cannon", false) and player.get("tempest", 0) > 0 and randf() < 0.55:
 			var tp2 = mk_particle(b.pos, Vector2(randf_range(-70, 70), randf_range(-70, 70)), Color(0.85, 0.72, 1.0), 0.18)
 			tp2.r = randf_range(1.2, 2.4)
-			particles.append(tp2)
+			add_particle(tp2)
 		if b.ricochet > 0 and randf() < 0.6:
 			var rp = mk_particle(b.pos, Vector2(randf_range(-30, 30), randf_range(-30, 30)), Color(1.0, 0.82, 0.4), 0.25)
-			rp.r = 1.8; particles.append(rp)
+			rp.r = 1.8; add_particle(rp)
 		if upgrades.get("magnet", 0) >= 2:
 			pass
 		b.pos += b.vel * delta
@@ -2368,7 +2419,7 @@ func update_bullets(delta: float) -> void:
 			if particles.size() < particle_cap() and randf() < 0.8:
 				var fp2 = mk_particle(b.pos, Vector2(randf_range(-25, 25), randf_range(-25, 25)), Color(1.0, 0.62, 0.25), 0.3)
 				fp2.r = randf_range(2.0, 3.6)
-				particles.append(fp2)
+				add_particle(fp2)
 			if b.fuse <= 0.0:
 				bullets.remove_at(bi)
 				explode_flak(b)
@@ -2389,7 +2440,7 @@ func update_bullets(delta: float) -> void:
 		var consumed = false
 		# spatial-hash candidates only (was: duplicate ALL enemies per bullet)
 		for e in enemies_near(b.pos, b.r + 44.0):
-			if e in b.hit or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+			if e.get("dead", false) or e in b.hit or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 				continue # bullets pass through entering enemies
 			if b.pos.distance_squared_to(e.pos) < (b.r + e.r) * (b.r + e.r):
 				b.hit.append(e)
@@ -2410,6 +2461,26 @@ func update_bullets(delta: float) -> void:
 					seeker_explode(b, e)
 				if b.get("rail", false):
 					continue # pierces EVERYTHING, full damage, no falloff
+				if upgrades.get("pinball", 0) > 0 and b.ricochet > 0 and int(b.get("pinball_bounces", 0)) < 6 and not b.get("seeker", false) and not b.get("shrapnel", false):
+					# Pinball Barrage: bounce enemy-to-enemy, gaining damage
+					var pb_target = null
+					var pb_bd = 340.0
+					for other in enemies_near(b.pos, 384.0):
+						if other.get("dead", false) or other in b.hit or not other.get("entered", true) or float(other.get("grace", 0.0)) > 0.0:
+							continue
+						var od: float = other.pos.distance_to(b.pos)
+						if od < pb_bd:
+							pb_bd = od
+							pb_target = other
+					if pb_target != null:
+						b.ricochet -= 1
+						b["pinball_bounces"] = int(b.get("pinball_bounces", 0)) + 1
+						b.dmg *= 1.6 if upgrades.get("bulletstorm", 0) > 0 or upgrades.get("swarmsovereign", 0) > 0 else 1.45
+						b.vel = (pb_target.pos - b.pos).normalized() * maxf(b.vel.length(), 720.0)
+						b.life = maxf(b.life, 0.55)
+						burst(b.pos, Color(1.0, 0.82, 0.4), 8, 180.0)
+						play_sfx_at(snd_ricochet, -7.0, randf_range(0.95, 1.25), b.pos)
+						break # redirected: not consumed
 				if b.pierce > 0:
 					b.pierce -= 1
 				else:
@@ -2451,6 +2522,8 @@ func update_bullets(delta: float) -> void:
 
 
 func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false, from_cannon: bool = false) -> void:
+	if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+		return
 	var crit = force_crit or randf() < player.crit
 	var total = dmg * (player.crit_mult if crit else 1.0)
 	if crit:
@@ -2483,7 +2556,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 			var bd = arc_range
 			var revisit = false
 			for other in enemies_near(from, arc_range):
-				if other in visited or not other.get("entered", true):
+				if other in visited or other.get("dead", false) or not other.get("entered", true) or float(other.get("grace", 0.0)) > 0.0:
 					continue
 				var d: float = other.pos.distance_to(from)
 				if d < bd:
@@ -2648,13 +2721,13 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 					burst(other.pos, Color(0.85, 0.72, 1.0), 8, 200.0)
 					damage_enemy(other, ddmg * 0.6, true, true, deton_depth + 1)
 					arc_n += 1
-	if state == "playing":
+	if state in ["playing", "warning"]:
 		kills += 1
-		if kills >= GOAL:
-			spawn_boss()
-		elif kills >= next_upgrade_at:
+		while kills >= next_upgrade_at:
 			next_upgrade_at += UPGRADE_EVERY
-			offer_upgrades(false)
+			pending_draft += 1 # presented at frame end, never mid-frame
+		if state == "playing" and kills >= GOAL:
+			pending_boss = true # after any queued draft/reactor
 
 func overheal_cap() -> float:
 	if upgrades.get("carriongod", 0) > 0:
@@ -2679,10 +2752,13 @@ func heal_player(amount: float, show_floater: bool = true) -> float:
 
 
 func damage_player(amount: float, attacker = null) -> void:
-	if player.invuln > 0.0 or player.dash_time > 0.0 or state in ["dead", "win"]:
+	if player.invuln > 0.0 or player.dash_time > 0.0 or state in ["dead", "win", "upgrade"]:
 		return
+	if pending_draft > 0 or pending_reactors > 0:
+		return # an offer is queued this frame: no lethal damage under it
 	if player.shield > 0:
 		player.shield -= 1
+		player.shield_recharge_t = 0.0 # recharge restarts from the consume
 		player.invuln = 1.2
 		burst(player.pos, Color(0.49, 0.98, 1.0), 40, 340.0)
 		ebullets = ebullets.filter(func(b): return b.pos.distance_to(player.pos) > 190.0)
@@ -2701,6 +2777,8 @@ func damage_player(amount: float, attacker = null) -> void:
 					var away2: Vector2 = (e.pos - player.pos).normalized()
 					e["kb"] = (away2 if away2 != Vector2.ZERO else Vector2.UP) * 520.0
 					damage_enemy(e, player.damage * 4.0, true, true)
+			if state == "boss" and not boss.is_empty() and boss.pos.distance_to(player.pos) < nova_r + boss.r:
+				damage_boss(player.damage * 4.0) # mirror nova hits the boss too
 			play_sfx(snd_nova, -4.0, 1.1)
 		return
 	play_sfx(snd_hit, -1.4)
@@ -2721,8 +2799,9 @@ func damage_player(amount: float, attacker = null) -> void:
 		rings.append({"pos": player.pos, "r": 16.0, "grow": 460.0, "life": 0.3, "max": 0.3, "color": Color(1.0, 0.36, 0.88)})
 		burst(player.pos, Color(1.0, 0.36, 0.88), 16, 280.0)
 		if attacker.get("is_boss", false):
+			var boss_at: Vector2 = boss.pos # capture: damage_boss may clear boss (win)
 			damage_boss(reflect)
-			add_floater(boss.pos + Vector2(0, -70), "SPITE " + str(int(reflect * 10)), Color(1.0, 0.36, 0.88), 18, 0.8)
+			add_floater(boss_at + Vector2(0, -70), "SPITE " + str(int(reflect * 10)), Color(1.0, 0.36, 0.88), 18, 0.8)
 		elif not attacker.get("dead", false):
 			var away: Vector2 = (attacker.pos - player.pos).normalized()
 			if away == Vector2.ZERO:
@@ -2732,6 +2811,8 @@ func damage_player(amount: float, attacker = null) -> void:
 			damage_enemy(attacker, reflect, true, false)
 		if upgrades.get("blooddebt", 0) > 0 or upgrades.get("carriongod", 0) > 0:
 			heal_player(minf(12.0, reflect * 0.5))
+		if state in ["win", "dead"]:
+			return # spite killed the boss: the win stands, no hull damage after
 	if player.overheal > 0.0:
 		var absorbed = minf(player.overheal, amount)
 		player.overheal -= absorbed
@@ -2757,6 +2838,7 @@ func damage_player(amount: float, attacker = null) -> void:
 		if snd_booms_big.size() > 0:
 			play_sfx(snd_booms_big[0], -3.0, 0.9)
 		rumble(0.9, 1.0, 0.6)
+		pending_draft = 0; pending_reactors = 0; pending_boss = false
 		state = "dead"
 		save_best()
 
@@ -2773,7 +2855,7 @@ func update_pickups(delta: float) -> void:
 			p.vel = p.vel.lerp((player.pos - p.pos).normalized() * pull, minf(1.0, delta * 9.0))
 			if player.magnet > 150.0 and randf() < 0.5:
 				var gp = mk_particle(p.pos, Vector2(randf_range(-20, 20), randf_range(-20, 20)), Color(1.0, 0.82, 0.4), 0.3)
-				gp.r = 1.8; particles.append(gp)
+				gp.r = 1.8; add_particle(gp)
 		p.pos += p.vel * delta
 		if d < player.r + p.r + 6.0:
 			pickups.remove_at(pi)
@@ -2798,7 +2880,7 @@ func update_pickups(delta: float) -> void:
 			if repair_amt > 0.0:
 				heal_player(repair_amt)
 			elif p.reactor:
-				offer_upgrades(true)
+				pending_reactors += 1 # presented at frame end / after current pick
 			else:
 				shards += 1
 		elif (p.reactor or repair_amt > 0.0) and d > 850.0:
@@ -3049,8 +3131,10 @@ func power_name(id: String) -> String:
 
 func synergy_note(id: String) -> String:
 	# Label Ascension partners on draft cards (recipes are NOT hidden).
-	# A power can sit in several recipes on its own track — list all.
-	var note = ""
+	# Partner must be LV1-3 (LV4 Overclock can never Ascend). Best 2
+	# notes only, so card text can't overflow: Triples first, then
+	# partners already at LV3 (recipe ready on this pick).
+	var notes: Array = [] # [priority, text]
 	for ev in EVOLUTIONS:
 		if upgrades.get(ev[0], 0) > 0:
 			continue
@@ -3059,9 +3143,11 @@ func synergy_note(id: String) -> String:
 			partner = ev[3]
 		elif ev[3] == id:
 			partner = ev[2]
-		if partner != "" and upgrades.get(partner, 0) > 0:
+		var plvl: int = upgrades.get(partner, 0) if partner != "" else 0
+		if partner != "" and plvl >= 1 and plvl <= 3:
 			var track_label = "Weapon" if ev[5] == "WEAPON" else "Accessory"
-			note += "\n★ " + track_label + " Ascends with " + power_name(partner) + " -> " + ev[1] + " (consumes both)"
+			notes.append([2 if plvl == 3 else 3,
+				"\n★ " + track_label + " Ascends with " + power_name(partner) + " -> " + ev[1] + " (consumes both)"])
 	for tr in TRIPLE_ASCENSIONS:
 		if upgrades.get(tr[0], 0) > 0:
 			continue
@@ -3072,13 +3158,18 @@ func synergy_note(id: String) -> String:
 			for cid in comps:
 				if cid != id:
 					others.append(power_name(cid))
-					if upgrades.get(cid, 0) > 0:
+					var clvl: int = upgrades.get(cid, 0)
+					if clvl >= 1 and clvl <= 3:
 						owned_others += 1
 			if owned_others > 0:
 				var tlabel = "Weapon" if tr[6] == "WEAPON" else "Accessory"
-				note += "\n★★★ " + tlabel + " Triple with " + " + ".join(PackedStringArray(others)) + " -> " + tr[1] + " (consumes all 3)"
+				notes.append([0 if owned_others == 2 else 1,
+					"\n★★★ " + tlabel + " Triple with " + " + ".join(PackedStringArray(others)) + " -> " + tr[1] + " (consumes all 3)"])
+	notes.sort_custom(func(a, b): return a[0] < b[0])
+	var note = ""
+	for i in mini(2, notes.size()):
+		note += notes[i][1]
 	return note
-
 
 func draft_weight(u: Dictionary) -> float:
 	# Strong assembly bias (Christopher, Dec 23: easier to get upgrades):
@@ -3100,6 +3191,14 @@ func draft_weight(u: Dictionary) -> float:
 	return w
 
 
+func hybrid_key(f: Dictionary) -> String:
+	# Stable banish identity for a hybrid (component signature, not the
+	# fusions[] index, which shifts when hybrids are consumed).
+	var comps: Array = f.comps.duplicate()
+	comps.sort()
+	return "fused:" + "+".join(PackedStringArray(comps))
+
+
 func build_draft_choices() -> Array:
 	var pool: Array = []
 	for u in UPGRADES:
@@ -3117,7 +3216,7 @@ func build_draft_choices() -> Array:
 		pool.append(card)
 	for i in fusions.size():
 		var f: Dictionary = fusions[i]
-		if int(f.level) < 3 and not banished.has("fused:" + str(i)):
+		if int(f.level) < 3 and not banished.has(hybrid_key(f)):
 			pool.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
 				"desc": "Hybrid LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + ": both effects grow together."})
 	var picked: Array = []
@@ -3158,14 +3257,51 @@ func banish_selected() -> void:
 	if u.id == "salvage":
 		return
 	banishes -= 1
-	banished[u.id] = true # gone from the draft pool for this run
+	if u.id.begins_with("fused:"):
+		var bfi = int(u.id.trim_prefix("fused:"))
+		if bfi >= 0 and bfi < fusions.size():
+			banished[hybrid_key(fusions[bfi])] = true
+	else:
+		banished[u.id] = true # gone from the draft pool for this run
 	choices = build_draft_choices()
 	card_sel = 0
 	play_sfx(snd_banish if snd_banish != null else snd_upgrade, -4.0, 1.0)
 
 
+func present_pending_offers() -> bool:
+	# One queued offer at a time, at frame end or right after a pick.
+	# Reactors first (deliberate pickup), then drafts, then the boss.
+	if state not in ["playing", "boss"]:
+		return false
+	if pending_reactors > 0:
+		pending_reactors -= 1
+		offer_upgrades(true)
+		return true
+	if pending_draft > 0:
+		pending_draft -= 1
+		offer_upgrades(false)
+		return true
+	if pending_boss and state == "playing":
+		pending_boss = false
+		spawn_boss()
+		return true
+	return false
+
+
+func resume_after_pick() -> void:
+	state = pre_upgrade_state
+	present_pending_offers() # next queued draft/reactor/boss, if any
+
+
 func offer_upgrades(from_reactor: bool) -> void:
-	if state == "dead" or state == "win":
+	if state in ["dead", "win"]:
+		return
+	if state == "upgrade":
+		# Never overwrite a live offer: queue behind it instead.
+		if from_reactor:
+			pending_reactors += 1
+		else:
+			pending_draft += 1
 		return
 	reactor_mode = from_reactor
 	if state in ["playing", "boss"]:
@@ -3212,7 +3348,9 @@ func choose_upgrade(i: int) -> void:
 		return
 	if u.id.begins_with("fused:"):
 		var fi = int(u.id.trim_prefix("fused:"))
-		if fi >= 0 and fi < fusions.size():
+		if fi < 0 or fi >= fusions.size():
+			return
+		if true:
 			var f: Dictionary = fusions[fi]
 			f.level = mini(3, int(f.level) + 1)
 			for cid in f.comps:
@@ -3242,7 +3380,7 @@ func choose_upgrade(i: int) -> void:
 	overclock_step = 0
 	overclock_target = ""
 	list_mode = ""
-	state = pre_upgrade_state
+	resume_after_pick()
 
 
 func overclock_back() -> void:
@@ -3258,15 +3396,26 @@ func overclock_back() -> void:
 func apply_fusion(first_id: String, second_id: String) -> String:
 	# Merge two LV3 entries (plain powers and/or LV3 hybrids) into one hybrid
 	# carrying every component effect. Restarts at LV1, occupies ONE slot.
+	# Guards: distinct entries, both LV3, valid hybrid indices, no shared
+	# components. Returns "" (nothing consumed) when invalid.
+	if first_id == second_id or first_id == "" or second_id == "":
+		return ""
 	var comps: Array = []
 	var consumed: Array = []
 	for entry_id in [first_id, second_id]:
 		if entry_id.begins_with("fused:"):
-			var f: Dictionary = fusions[int(entry_id.trim_prefix("fused:"))]
+			var fi2 = int(entry_id.trim_prefix("fused:"))
+			if fi2 < 0 or fi2 >= fusions.size() or int(fusions[fi2].level) < 3:
+				return ""
+			var f: Dictionary = fusions[fi2]
 			consumed.append(f)
 			for cid in f.comps:
+				if cid in comps:
+					return ""
 				comps.append(cid)
 		else:
+			if upgrades.get(entry_id, 0) != 3 or entry_id in comps:
+				return ""
 			comps.append(entry_id)
 	for f in consumed:
 		fusions.erase(f)
@@ -3285,10 +3434,18 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 	return fused_name(hybrid)
 
 
-func apply_ascension(id: String) -> void:
+func apply_ascension(id: String) -> bool:
 	# Consume the LV3 components: slots freed, evolved form keeps their
 	# merged LV3 effects (player fields) plus the ascension bonus package.
-	for cid in ascension_components(id):
+	if upgrades.get(id, 0) > 0:
+		return false # already owned
+	var comps2 = ascension_components(id)
+	if comps2.is_empty():
+		return false
+	for cid in comps2:
+		if upgrades.get(cid, 0) != 3:
+			return false # every component must be LV3
+	for cid in comps2:
 		upgrades[cid] = 0
 		if not is_ascension_component(cid):
 			ascended_components.append(cid)
@@ -3296,6 +3453,7 @@ func apply_ascension(id: String) -> void:
 	evo_count += 1
 	apply_upgrade(id)
 	add_floater(player.pos + Vector2(0, -58), consumes_text(id), GOLD, 15, 1.8)
+	return true
 
 
 func finish_reactor_pick(banner: String, accent: Color, ceremony = null, big: bool = false) -> void:
@@ -3319,7 +3477,7 @@ func finish_reactor_pick(banner: String, accent: Color, ceremony = null, big: bo
 	overclock_step = 0
 	overclock_target = ""
 	list_mode = ""
-	state = pre_upgrade_state
+	resume_after_pick()
 
 
 func choose_overclock_option(i: int) -> void:
@@ -3329,7 +3487,8 @@ func choose_overclock_option(i: int) -> void:
 	var u: Dictionary = opts[i]
 	if list_mode.begins_with("ascend"):
 		var triple = u.cat == "TRIPLE"
-		apply_ascension(u.id)
+		if not apply_ascension(u.id):
+			return # invalid/already owned: Reactor not consumed
 		hitstop = maxf(hitstop, 0.26 if triple else 0.14)
 		shake = maxf(shake, (12.0 if triple else 7.0) if shake_on else 0.0)
 		rumble(0.7, 1.0, 0.7) if triple else rumble(0.5, 0.85, 0.45)
@@ -3348,6 +3507,8 @@ func choose_overclock_option(i: int) -> void:
 	var second_id: String = u.id
 	if list_mode == "fuse":
 		var hybrid_name = apply_fusion(first_id, second_id)
+		if hybrid_name == "":
+			return # invalid pair: Reactor not consumed
 		hitstop = maxf(hitstop, 0.12)
 		shake = maxf(shake, 6.0 if shake_on else 0.0)
 		rumble(0.55, 0.9, 0.5)
@@ -3364,6 +3525,15 @@ func choose_overclock_option(i: int) -> void:
 	add_floater(player.pos + Vector2(0, -44), power_name(second_id) + " sacrificed", Color(1.0, 0.6, 0.5), 16, 1.4)
 	play_sfx(snd_nova, -3.0, 0.8)
 	finish_reactor_pick("OVERCLOCK: " + power_name(first_id).to_upper() + " LV4", ORANGE, snd_ceremony_oc)
+
+
+func enforce_hull_cap() -> void:
+	# Glass Cannon / GLASS STAR hull cap is persistent: later max-hull
+	# gains (Armor, Bastion, Overclock...) and remove_power floors
+	# can never raise max_hp above it.
+	if player.get("hull_cap", 0.0) > 0.0:
+		player.max_hp = minf(player.max_hp, float(player.hull_cap))
+		player.hp = minf(player.hp, player.max_hp)
 
 
 func remove_power(id: String) -> void:
@@ -3402,6 +3572,8 @@ func remove_power(id: String) -> void:
 			player.crit_mult = maxf(3.0, player.crit_mult - 2.1)
 			if upgrades.get("executioner", 0) > 0 or upgrades.get("homingsun", 0) > 0 or upgrades.get("solar", 0) > 0:
 				player.crit_mult = maxf(player.crit_mult, 6.0)
+			if upgrades.get("clustersun", 0) > 0 or upgrades.get("lanceofdawn", 0) > 0:
+				player.crit_mult = maxf(player.crit_mult, 5.0)
 		"heal":
 			player.max_hp = maxf(100.0, player.max_hp - 45.0)
 			player.hp = minf(player.hp, player.max_hp)
@@ -3412,6 +3584,7 @@ func remove_power(id: String) -> void:
 		"scavenger": player.scavenger = maxi(0, player.scavenger - 3); player.scav_budget = 0.0
 		"detonator": player.detonator = maxi(0, player.detonator - 3)
 		"spite": player.spite = maxi(0, player.spite - 3)
+	enforce_hull_cap()
 
 
 func apply_overclock(id: String) -> void:
@@ -3455,6 +3628,7 @@ func apply_overclock(id: String) -> void:
 		"scavenger": player.scavenger = 4
 		"detonator": player.detonator = 4
 		"spite": player.spite = 4
+	enforce_hull_cap()
 
 
 func apply_upgrade(id: String) -> void:
@@ -3514,10 +3688,10 @@ func apply_upgrade(id: String) -> void:
 			var pool: Array = []
 			for u in UPGRADES:
 				var lvl: int = upgrades.get(u.id, 0)
-				if lvl > 0 and lvl < 3:
+				if lvl > 0 and lvl < 3 and not banished.has(u.id):
 					pool.append(u.id)
 			for i in fusions.size():
-				if int(fusions[i].level) < 3:
+				if int(fusions[i].level) < 3 and not banished.has(hybrid_key(fusions[i])):
 					pool.append("fused:" + str(i))
 			pool.shuffle()
 			var want = randi_range(1, 5)
@@ -3551,8 +3725,10 @@ func apply_upgrade(id: String) -> void:
 		# --- Accessory Ascensions (accessory+accessory)
 		"glasscannon":
 			player.damage *= 1.6; player.crit += 0.2; player.crit_mult += 1.5; player.fire_rate *= 1.15
-			player.max_hp = maxf(60.0, player.max_hp - 40.0); player.hp = minf(player.hp, player.max_hp)
-		"bastion": player.shield += 2; player.max_hp += 30.0; player.hp = minf(player.max_hp, player.hp + 30.0) # recharge+thorns via flags
+			var gc_cap = maxf(60.0, player.max_hp - 40.0)
+			player.hull_cap = gc_cap if player.get("hull_cap", 0.0) <= 0.0 else minf(float(player.hull_cap), gc_cap)
+			player.max_hp = float(player.hull_cap); player.hp = minf(player.hp, player.max_hp)
+		"bastion": player.shield = mini(5, player.shield + 2); player.max_hp += 30.0; player.hp = minf(player.max_hp, player.hp + 30.0) # recharge+thorns via flags
 		"pinball": player.ricochet += 3; player.damage *= 1.4
 		"carrier": player.drones += 2; player.drone_split = 1
 		"overdrive": player.overdrive = 1; player.heat = 0.0; player.heat_shots = 0
@@ -3561,7 +3737,7 @@ func apply_upgrade(id: String) -> void:
 		"bulletstorm": player.fire_rate *= 1.35; player.ricochet += 2; player.damage *= 1.2
 		"clusterrounds": player.projectiles += 1; player.damage *= 1.1 # bigger kill explosions + shrapnel via kill_enemy
 		"carrionplating": player.max_hp += 30.0; player.hp = minf(player.max_hp, player.hp + 30.0) # overheal shield via heal_player
-		"mirrorbastion": player.shield += 2 # blocked-hit nova via damage_player
+		"mirrorbastion": player.shield = mini(5, player.shield + 2) # blocked-hit nova via damage_player
 		# --- Parked cross-mixed Ascensions (removed Dec 23, code inert)
 		"ionstorm": player.chain += 2; player.fire_rate *= 1.25
 		"godslug": player.crit_mult = 6.0; player.damage *= 1.3
@@ -3594,9 +3770,10 @@ func apply_upgrade(id: String) -> void:
 		"glassstar":
 			player.damage *= 2.0; player.crit += 0.25; player.crit_mult += 2.0
 			player.fire_rate *= 1.5; player.bullet_r += 2.0
-			player.max_hp = 70.0; player.hp = minf(player.hp, player.max_hp)
+			player.hull_cap = 70.0 if player.get("hull_cap", 0.0) <= 0.0 else minf(float(player.hull_cap), 70.0)
+			player.max_hp = float(player.hull_cap); player.hp = minf(player.hp, player.max_hp)
 		"eternalbastion":
-			player.shield += 3; player.max_hp += 60.0
+			player.shield = mini(6, player.shield + 3); player.max_hp += 60.0
 			player.hp = minf(player.max_hp, player.hp + 60.0) # recharge+max thorns via flags
 		"carriongod":
 			player.max_hp += 50.0; player.hp = minf(player.max_hp, player.hp + 50.0) # overheal/explosions via flags
@@ -3605,9 +3782,31 @@ func apply_upgrade(id: String) -> void:
 			player.ricochet += 3; player.damage *= 1.2
 		"bloodengine":
 			player.damage *= 1.25; player.blood_heat = 0.5 # kill momentum via kill_enemy/update_player
+	enforce_hull_cap()
 
 
 # ---------------------------------------------------------------- fx
+func add_particle(p: Dictionary) -> void:
+	if particles.size() < particle_cap():
+		particles.append(p)
+
+
+func cap_fx_arrays() -> void:
+	# Pop-front caps so FX arrays can't grow unbounded in kill storms.
+	while bullets.size() > 420:
+		bullets.pop_front()
+	while ebullets.size() > 300:
+		ebullets.pop_front()
+	while rings.size() > 90:
+		rings.pop_front()
+	while flashes.size() > 90:
+		flashes.pop_front()
+	while starbursts.size() > 60:
+		starbursts.pop_front()
+	while pending_blasts.size() > 80:
+		pending_blasts.pop_front()
+
+
 func mk_particle(pos: Vector2, vel: Vector2, color: Color, life: float) -> Dictionary:
 	return {"pos": pos, "vel": vel, "color": color, "life": life, "max": life, "r": 1.0 + randf() * 2.5, "kind": "spark"}
 
@@ -3622,20 +3821,21 @@ func burst(pos: Vector2, color: Color, n: int, speed: float) -> void:
 		var sp = (0.25 + randf()) * speed
 		var p = mk_particle(pos, Vector2.from_angle(a) * sp, color, 0.35 + randf() * 0.45)
 		p.max = 0.8
-		particles.append(p)
+		add_particle(p)
 
 
 func spawn_smoke(pos: Vector2, n: int, spread: float) -> void:
 	n = maxi(1, int(float(n) * fx_scale()))
 	if particles.size() >= particle_cap():
 		return
+	n = mini(n, particle_cap() - particles.size())
 	for i in n:
 		var p = mk_particle(pos + Vector2(randf_range(-spread, spread) * 0.4, randf_range(-spread, spread) * 0.3),
 			Vector2(randf_range(-25, 25), randf_range(-85, -35)),
 			Color(0.47, 0.47, 0.55, 0.55) if randf() < 0.6 else Color(1.0, 0.47, 0.28, 0.7), 0.9 + randf() * 0.5)
 		p.r = 5.0 + randf() * 6.0
 		p.kind = "smoke"
-		particles.append(p)
+		add_particle(p)
 
 
 func spawn_debris(pos: Vector2, color: Color, n: int, speed: float) -> void:
@@ -3661,6 +3861,7 @@ func add_arc(from: Vector2, to: Vector2, color: Color, width: float) -> void:
 
 
 func update_fx(delta: float) -> void:
+	cap_fx_arrays()
 	# Reverse-index remove_at everywhere: duplicate()+erase() was O(n^2)
 	# at 1000+ particles and a prime stutter source in hectic screens.
 	for i in range(death_ghosts.size() - 1, -1, -1):
@@ -3753,16 +3954,37 @@ func persist_save() -> void:
 func _load_best() -> void:
 	var cfg = ConfigFile.new()
 	if cfg.load("user://starfall_save.cfg") == OK:
-		best_score = int(cfg.get_value("best", "score", 0))
-		best_kills = int(cfg.get_value("best", "kills", 0))
-		salvage = int(cfg.get_value("meta", "salvage", 0))
-		meta_unlocks = cfg.get_value("meta", "unlocks", {})
+		best_score = maxi(0, int(cfg.get_value("best", "score", 0)))
+		best_kills = maxi(0, int(cfg.get_value("best", "kills", 0)))
+		salvage = clampi(int(cfg.get_value("meta", "salvage", 0)), 0, 999999)
+		var raw_unlocks = cfg.get_value("meta", "unlocks", {})
+		meta_unlocks = {}
+		if typeof(raw_unlocks) == TYPE_DICTIONARY:
+			var known = {}
+			for node in META_NODES:
+				known[node.id] = true
+			for key in raw_unlocks:
+				if known.has(str(key)) and bool(raw_unlocks[key]):
+					meta_unlocks[str(key)] = true
 		sel_start_weapon = str(cfg.get_value("meta", "sel_start_weapon", ""))
 		sel_start_acc = str(cfg.get_value("meta", "sel_start_acc", ""))
 		sel_trail = str(cfg.get_value("meta", "sel_trail", ""))
 		sel_protocol = str(cfg.get_value("meta", "sel_protocol", ""))
+		# Legacy: start_drone was a WEAPON start pre-rework; it is an
+		# accessory start now, so migrate the saved selection slot.
+		if sel_start_weapon == "start_drone":
+			if sel_start_acc == "":
+				sel_start_acc = "start_drone"
+			sel_start_weapon = ""
+		if sel_start_weapon not in ["", "start_rail", "start_seeker", "start_tesla", "start_chain", "start_flak", "start_saw", "start_mines", "start_meteor"]:
+			sel_start_weapon = ""
+		if sel_start_acc not in ["", "acc_magnet", "acc_dash", "acc_shield", "start_drone"]:
+			sel_start_acc = ""
+		if sel_trail not in ["", "trail_gold", "trail_purple"]:
+			sel_trail = ""
+		if sel_protocol not in ["", "protocol_wide", "protocol_deep"]:
+			sel_protocol = ""
 		shake_on = bool(cfg.get_value("settings", "shake_on", true))
-
 
 # ---------------------------------------------------------------- audio
 # Procedural synthesis, no audio files. 44100 Hz, phase-integrated sweeps,
@@ -3930,14 +4152,24 @@ func _make_audio() -> void:
 		set_music_variant(0, 0.0)
 
 
+func pick_sfx_player(players: Array, idx: int) -> Array:
+	# Prefer a free voice; only steal (round-robin) when all are playing.
+	for k in players.size():
+		var j = (idx + k) % players.size()
+		if not players[j].playing:
+			return [players[j], (j + 1) % players.size()]
+	return [players[idx], (idx + 1) % players.size()]
+
+
 func play_sfx(stream, vol_db: float, pitch = 1.0) -> void:
 	if not sfx_on or stream == null or ui_players.is_empty():
 		return
 	sfx_frame_count += 1
 	if sfx_frame_count > 14:
 		return # per-frame voice budget: hectic screens stay clean, not spammy
-	var p = ui_players[ui_idx]
-	ui_idx = (ui_idx + 1) % ui_players.size()
+	var picked = pick_sfx_player(ui_players, ui_idx)
+	var p = picked[0]
+	ui_idx = picked[1]
 	p.stream = stream
 	p.volume_db = vol_db
 	p.pitch_scale = pitch
@@ -3948,13 +4180,14 @@ func play_sfx_at(stream, vol_db: float, pitch: float, pos: Vector2) -> void:
 	# Positional: distance attenuation + stereo pan from world position.
 	if not sfx_on or stream == null or sfx_players.is_empty():
 		return
+	if pos.distance_squared_to(player.pos) > 1440000.0:
+		return # >1200px away: inaudible; checked before spending budget
 	sfx_frame_count += 1
 	if sfx_frame_count > 14:
 		return
-	if pos.distance_squared_to(player.pos) > 1440000.0:
-		return # >1200px away: inaudible anyway, skip the voice
-	var p = sfx_players[sfx_idx]
-	sfx_idx = (sfx_idx + 1) % sfx_players.size()
+	var picked2 = pick_sfx_player(sfx_players, sfx_idx)
+	var p = picked2[0]
+	sfx_idx = picked2[1]
 	p.stream = stream
 	p.volume_db = vol_db
 	p.pitch_scale = pitch
@@ -5563,14 +5796,7 @@ func draw_boss() -> void:
 			var bcol = RED if (on == (side > 0)) else GOLD
 			glow_disc(self, c + Vector2(side * 96, -96), 14.0, bcol, 0.55)
 			draw_circle(c + Vector2(side * 96, -96), 4.6, bcol)
-		if frac < 0.55 and randf() < 0.6:
-			var sp = mk_particle(c + Vector2(randf_range(-55, 55), -40),
-				Vector2(randf_range(-15, 15), randf_range(-120, -70)),
-				Color(ORANGE, 0.8) if randf() < 0.4 else Color(0.47, 0.47, 0.55, 0.8), 1.1)
-			sp.r = randf_range(5.0, 10.0)
-			sp.kind = "smoke"
-			particles.append(sp)
-		return
+		return # damage smoke spawns in update_boss, not _draw
 	draw_boss_procedural()
 
 
@@ -5706,13 +5932,7 @@ func draw_boss_procedural() -> void:
 		var brow = PackedVector2Array([c + Vector2(side * 34, -26), c + Vector2(side * 8, -15),
 			c + Vector2(side * 12, -26), c + Vector2(side * 30, -34)])
 		grad_poly(self, brow, plate_top, plate_bot, c.y - 36, c.y - 12, 2.6, INK_BOSS)
-	# damage smoke/fire particles
-	if frac < 0.55 and randf() < 0.6:
-		var p = mk_particle(c + Vector2(randf_range(-45, 45), -30), Vector2(randf_range(-15, 15), randf_range(-120, -70)),
-			Color(ORANGE, 0.8) if randf() < 0.4 else Color(0.47, 0.47, 0.55, 0.8), 1.1)
-		p.r = randf_range(5.0, 10.0)
-		p.kind = "smoke"
-		particles.append(p)
+	# damage smoke spawns in update_boss, not _draw
 
 
 func _draw_additive() -> void:
@@ -6003,6 +6223,7 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_circle(spos3, 2.6, Color.WHITE)
 			continue
 		if b.get("slug", false):
+			var spos2: Vector2 = b.pos
 			ci.draw_line(spos2 - dir * 130.0, spos2, Color(1.0, 0.62, 0.25, 0.18), b.r * 2.2, true)
 			ci.draw_line(spos2 - dir * 95.0, spos2, Color(1.0, 0.72, 0.3, 0.42), b.r * 1.3, true)
 			ci.draw_line(spos2 - dir * 64.0, spos2, Color(1, 1, 1, 0.8), b.r * 0.55, true)
@@ -6717,9 +6938,13 @@ func draw_overclock_list() -> void:
 			label += "  LV3"
 		text(label, Vector2(r.position.x + 48, r.position.y + 21), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 		var detail: String = u.get("desc", "")
-		if list_mode == "overclock":
+		if list_mode.begins_with("ascend"):
+			detail = consumes_text(u.id) # the cost must stay visible, not overflow
+		elif list_mode == "overclock":
 			detail = OVERCLOCK_DESC.get(u.id, "") if overclock_step == 1 else "Lose all 3 levels and its effects."
-		text(detail, Vector2(r.position.x + 330, r.position.y + 20), 11, Color(0.75, 0.85, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 240.0)
+		if detail.length() > 64:
+			detail = detail.substr(0, 64)
+		draw_wrapped_text(detail, Vector2(r.position.x + 330, r.position.y + 15), 10, Color(0.75, 0.85, 0.95), 198.0)
 		text("[ %d ]" % (i + 1), Vector2(r.position.x + r.size.x - 44, r.position.y + 21), 14, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
 
 
@@ -6873,7 +7098,7 @@ func draw_meta() -> void:
 		var foot = "ACTIVE" if active else ("OWNED" if owned else "◆ " + str(int(node.cost)))
 		text(foot, r.position + Vector2(8, r.size.y - 10), 13, GOLD if active else (GREEN if owned else (GOLD if afford else Color(1, 0.5, 0.5))),
 			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 16)
-	text("Earn salvage every run, win or lose: kills + shards + 200 for the boss.", Vector2(0, H - 26), 13, Color(0.55, 0.62, 0.75))
+	text("Earn salvage every run, win or lose: kills + shards + 250 for the boss.", Vector2(0, H - 26), 13, Color(0.55, 0.62, 0.75))
 
 
 func draw_pause() -> void:
