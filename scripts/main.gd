@@ -239,7 +239,7 @@ const SHIPS := [
 		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall Command hired you. Commander June Park signed the contract: bring Vespera a sunrise, whatever it takes.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
-		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Captain Sable Rook expects results - and first claim on every fragment.", "special": "LANCEFALL", "special_desc": "Orbital lances rain across the whole screen. Weak vs boss ships."},
+		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Captain Sable Rook expects results - and first claim on every fragment.", "special": "LANCEFALL", "special_desc": "Lances streak through everything in their paths. Weak vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound Covenant", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
 		"loadout": "Aegis + Spite Armor LV1", "perk": "Hull 150 · shield start · thorns", "weak": "22% slower · bigger target.", "demo": false, "story": "Mother Seraphine Vale blessed this hull for the Dawnbound. Its pilot carries a cathedral into the dark.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
@@ -2968,33 +2968,18 @@ func use_special() -> void:
 				else:
 					damage_enemy(e, 99999.0, false)
 			special_boss_chip(0.015)
-		"lancer": # LANCEFALL: orbital lances rain in columns across the screen
+		"lancer": # LANCEFALL: lances streak diagonally through everything in their paths
 			special_flash(Color(0.6, 0.85, 1.0))
-			var cols: Array = []
-			for ci in 8:
-				var cx = cam.x + 60.0 + float(ci) * (W - 120.0) / 7.0
-				cols.append(cx)
-				for ri in 14:
-					burst(Vector2(cx, cam.y + float(ri) * H / 13.0), Color(0.45, 0.7, 0.95), 2, 150.0)
-				rings.append({"pos": Vector2(cx, cam.y + H / 2), "r": 8.0, "grow": 900.0,
-					"life": 0.35, "max": 0.35, "color": Color(0.45, 0.7, 0.95, 0.6)})
-			for e in enemies.duplicate():
-				if not on_screen(e.pos, 40.0):
-					continue
-				var in_col = false
-				for cx in cols:
-					if absf(e.pos.x - cx) < 58.0 + e.r:
-						in_col = true
-						break
-				if not in_col:
-					continue
-				if e.get("mini", false) or e.get("reactor", false):
-					damage_enemy(e, e.max_hp * 0.08, false, true)
-				elif e.get("elite", false):
-					damage_enemy(e, e.max_hp * 0.7, false, true)
-				else:
-					damage_enemy(e, 99999.0, false)
-			special_boss_chip(0.02)
+			var ldir = Vector2(0.5, 1.0).normalized()
+			for li in 10:
+				var sx = cam.x - 260.0 + float(li) * (W + 520.0) / 9.0
+				bullets.append({
+					"pos": Vector2(sx, cam.y - 90.0), "vel": ldir * 2150.0, "r": 27.0,
+					"dmg": 99999.0, "pierce": 999, "ricochet": 0, "life": 1.0, "hit": [],
+					"rail": true, "rail_level": 1, "lance": true, "boss_hit": false,
+					"delay": float(li) * 0.045,
+				})
+			play_sfx(snd_rail_fire, -4.0, 1.25)
 		"bastion": # CATHEDRAL BELL: shockwave, shield, repair
 			special_flash(Color(1.0, 0.92, 0.65))
 			special_ring(player.pos, GOLD)
@@ -3358,6 +3343,15 @@ func update_bullets(delta: float) -> void:
 				continue # bullets pass through entering enemies
 			if b.pos.distance_squared_to(e.pos) < (b.r + e.r) * (b.r + e.r):
 				b.hit.append(e)
+				if b.get("lance", false):
+					burst(e.pos, Color(0.65, 0.9, 1.0), 14, 320.0)
+					if e.get("mini", false) or e.get("reactor", false):
+						damage_enemy(e, e.max_hp * 0.015, false, true)
+					elif e.get("elite", false):
+						damage_enemy(e, e.max_hp * 0.35, false, true)
+					else:
+						damage_enemy(e, 99999.0, false)
+					continue
 				hit_enemy(e, b.dmg, b.pos, b.get("god", false) or b.get("force_crit", false), b.get("cannon", false))
 				if b.get("rail", false) and int(b.get("rail_level", 1)) >= 3:
 					# fully-upgraded orb detonates energy off everything it touches
@@ -3415,7 +3409,7 @@ func update_bullets(delta: float) -> void:
 						last_hit_sfx = time
 						play_sfx_at(snd_enemy_hits[randi() % snd_enemy_hits.size()], -5.0, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05), b.pos)
 				burst(b.pos, Color(0.49, 0.98, 1.0), 6, 170.0)
-				damage_boss(b.dmg * (player.crit_mult if crit else 1.0), b.pos, false, crit, player.crit_mult)
+				damage_boss(boss.max_hp * 0.002 if b.get("lance", false) else b.dmg * (player.crit_mult if crit else 1.0), b.pos, false, crit and not b.get("lance", false), player.crit_mult)
 				if b.get("seeker", false):
 					seeker_explode(b, null, true)
 				if b.get("rail", false):
@@ -7638,6 +7632,25 @@ func draw_fx_layer(ci) -> void:
 		if b.get("delay", 0.0) > 0.0:
 			continue
 		var dir = b.vel.normalized()
+		if b.get("lance", false):
+			var lpos: Vector2 = b.pos
+			var lperp = Vector2(-dir.y, dir.x)
+			ci.draw_line(lpos - dir * 330.0, lpos + dir * 30.0, Color(0.45, 0.75, 1.0, 0.16), 17.0, true)
+			ci.draw_line(lpos - dir * 270.0, lpos + dir * 34.0, Color(0.6, 0.88, 1.0, 0.4), 8.0, true)
+			ci.draw_line(lpos - dir * 210.0, lpos + dir * 38.0, Color(1, 1, 1, 0.9), 3.2, true)
+			ci.draw_colored_polygon(PackedVector2Array([
+				lpos + dir * 52.0, lpos + lperp * 9.0 - dir * 6.0,
+				lpos - dir * 26.0, lpos - lperp * 9.0 - dir * 6.0]), Color(0.85, 0.95, 1.0))
+			glow_disc(ci, lpos, 30.0, Color(0.55, 0.85, 1.0), 0.7)
+			# crackling energy arcs writhing along the lance shaft
+			for arc in 2:
+				var apts = PackedVector2Array()
+				for ai in 9:
+					var at = float(ai) / 8.0
+					var alat = sin(time * 34.0 + at * 15.0 + float(arc) * PI) * (7.0 - at * 4.0)
+					apts.append(lpos + dir * (44.0 - at * 300.0) + lperp * alat)
+				glow_polyline(ci, apts, Color(0.55, 0.9, 1.0), 2.0, 0.8)
+			continue
 		if b.get("rail", false):
 			# charged plasma orb with spiral energy-wisp trail (not a tracer)
 			var b_level = int(b.get("rail_level", 1))
