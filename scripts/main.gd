@@ -28,7 +28,7 @@ const WORLD_CX := 480.0 # corridor center x (== W/2)
 # re-add the UPGRADES + EVOLUTIONS entries to bring them back.
 const UPGRADES := [
 	{"id": "ion", "cat": "WEAPON", "name": "Ion Cannon", "desc": "Constant thick ion beam in your aim direction. Each level: wider, stronger."},
-	{"id": "railgun", "cat": "WEAPON", "name": "Railgun", "desc": "Charged rail slug pierces everything in its path. One slug, whole line."},
+	{"id": "railgun", "cat": "WEAPON", "name": "Railgun", "desc": "Charged plasma orb pierces everything in its path. One shot, whole line."},
 	{"id": "seeker", "cat": "WEAPON", "name": "Seeker Missiles", "desc": "Frequent homing missiles with splash damage. They hunt rogues down."},
 	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Shield", "desc": "Shield bubble shocks everything inside it. Personal space, enforced."},
 	{"id": "rapid", "cat": "WEAPON", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. More bullets, more shredding."},
@@ -52,7 +52,7 @@ const EVOLUTIONS := [
 	["pinball", "Pinball Barrage", "split", "ricochet", "Shots bounce enemy-to-enemy, gaining damage. Pure chaos."],
 	["carrier", "Carrier Wing", "split", "drone", "+2 orbit drones, drones fire split shots. Your squadron."],
 	["ionstorm", "Ion Storm", "ion", "reactor", "Ion arcs jump +2 targets, fire rate +25%."],
-	["godslug", "Godslug", "railgun", "targeting", "Rail slug grows massive and always crits at 6x. Nothing stops it."],
+	["godslug", "Godslug", "railgun", "targeting", "Charged orb grows massive and always crits at 6x. Nothing stops it."],
 	["swarm", "Missile Swarm", "seeker", "split", "+3 seeker launchers. The sky fills with missiles."],
 	["aegisfield", "Aegis Field", "tesla", "shield", "+1 shield, Tesla Shield bubble radius doubles. Nothing touches you."],
 	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%."],
@@ -63,7 +63,7 @@ const EVOLUTIONS := [
 # Overclock LV4 effect text (sacrifice a different LV3 power on a Fusion Reactor)
 const OVERCLOCK_DESC := {
 	"ion": "LV4: UNSTABLE — wider, hotter beam, violent flicker, arcs jump to a nearby rogue.",
-	"railgun": "LV4: UNSTABLE — faster charge, massive violent slug, orange crackle. Whole line, gone.",
+	"railgun": "LV4: UNSTABLE — faster charge, massive violent plasma orb, orange lightning. Whole line, gone.",
 	"seeker": "LV4: +2 bigger missiles, huge unstable splash, fire-and-smoke trails.",
 	"tesla": "LV4: UNSTABLE — huge violent shield bubble, everything inside takes heavy shock damage.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
@@ -432,7 +432,16 @@ func update_graphics_nodes() -> void:
 			idx = _set_light(idx, player.pos + dir * 620.0, 200.0, Color(0.2, 0.8, 1.0), 0.45)
 		if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0:
 			var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
-			idx = _set_light(idx, player.pos + dir * 36.0, 40.0 + frac * 90.0, Color(0.55, 0.9, 1.0), 0.3 + frac * 0.7)
+			var god_c = upgrades.get("godslug", 0) > 0
+			var full_r = rail_orb_radius(rail_level_idx(), god_c)
+			var lcol = Color(1.0, 0.58, 0.2) if oc("railgun") else (Color(1.0, 0.8, 0.35) if god_c else Color(0.4, 0.82, 1.0))
+			idx = _set_light(idx, player.pos + dir * (36.0 + full_r * 0.35),
+				(50.0 + full_r * 2.2) * (0.45 + frac * 0.75), lcol, 0.3 + frac * (0.95 if oc("railgun") else 0.75))
+		# charged plasma orb in flight carries its own light
+		for b in bullets:
+			if b.get("rail", false) and on_screen(b.pos, 180.0):
+				var bcol = Color(1.0, 0.58, 0.2) if b.get("unstable", false) else (Color(1.0, 0.8, 0.35) if b.get("god", false) else Color(0.4, 0.82, 1.0))
+				idx = _set_light(idx, b.pos, b.r * 5.2, bcol, 0.95 if int(b.get("rail_level", 1)) >= 3 else 0.7)
 		if any_overclock():
 			idx = _set_light(idx, player.pos, 130.0, Color(1.0, 0.55, 0.2), randf_range(0.2, 0.4))
 	for f in flashes:
@@ -1290,14 +1299,30 @@ func update_weapons(delta: float) -> void:
 							"dmg": player.damage * (0.95 if oc("drone") else 0.8), "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
 						})
 
-# Railgun: periodic charged shot. Charge telegraph, then a massive slug
-# that pierces EVERYTHING in its path at full damage (no falloff).
+# Railgun: periodic X-Buster-style charged shot. Energy converges into a
+# growing plasma orb at the nose, then the orb itself flies out and pierces
+# EVERYTHING in its path at full damage (no falloff). Hitbox == orb shell,
+# so higher levels carve a wider lane. LV3 is the fully-upgraded look
+# (double shell, spiral wisps, HDR bloom); LV4 overclock is the unstable
+# version (orange, arcing lightning, pulsing/jittering, shedding sparks).
 # Per level [LV1, LV2, LV3, LV4-overclock]: charge time, cooldown after
-# firing, damage multiplier vs player.damage, slug radius.
+# firing, damage multiplier vs player.damage, orb radius.
 const RAIL_CHARGE = [1.0, 0.85, 0.7, 0.5]
 const RAIL_COOLDOWN = [3.6, 3.1, 2.6, 2.0]
 const RAIL_DMG = [10.0, 15.0, 22.0, 32.0] # hardest-hitting single shot; balanced by charge time
-const RAIL_R = [10.0, 12.0, 15.0, 20.0]
+const RAIL_R = [16.0, 22.0, 30.0, 38.0]
+
+
+func rail_orb_radius(idx: int, god: bool) -> float:
+	return RAIL_R[clampi(idx, 0, 3)] * (1.35 if god else 1.0)
+
+
+func rail_shell_color(unstable: bool, god: bool) -> Color:
+	if unstable:
+		return Color(1.0, 0.58, 0.2)
+	if god:
+		return Color(1.0, 0.8, 0.35)
+	return Color(0.4, 0.82, 1.0)
 
 
 func rail_level_idx() -> int:
@@ -1310,20 +1335,34 @@ func update_railgun(delta: float) -> void:
 	var idx = rail_level_idx()
 	if player.rail_charge_t > 0.0:
 		player.rail_charge_t -= delta
-		# converging energy particles + crackle at the nose
+		# energy converges into the growing orb at the nose (X-Buster charge)
 		var dir = Vector2.from_angle(player.angle)
-		var nose = player.pos + dir * 34.0
+		var god = upgrades.get("godslug", 0) > 0
+		var unstable = oc("railgun")
+		var full_r = rail_orb_radius(idx, god)
+		var nose = player.pos + dir * (36.0 + full_r * 0.35)
 		var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
-		for k in 3:
+		var scol = rail_shell_color(unstable, god)
+		var feed = maxi(1, int(round(float(3 + idx + (2 if unstable else 0)) * fx_scale())))
+		for k in feed:
+			if particles.size() >= particle_cap():
+				break
 			var a = randf() * TAU
-			var dist = lerpf(70.0, 18.0, frac) * randf_range(0.7, 1.15)
+			var dist = lerpf(95.0 + full_r, full_r * 0.7, frac) * randf_range(0.7, 1.15)
 			var from = nose + Vector2.from_angle(a) * dist
-			var cp = mk_particle(from, (nose - from) * 6.0, Color(1.0, 0.6, 0.25) if oc("railgun") else Color(0.55, 0.9, 1.0), 0.16)
-			cp.r = randf_range(1.6, 3.2)
+			var cp = mk_particle(from, (nose - from) * 7.5, scol, 0.15)
+			cp.r = randf_range(1.8, 3.4) * (1.25 if idx >= 2 else 1.0)
 			particles.append(cp)
-		if randf() < 0.5:
-			var off = Vector2(-dir.y, dir.x) * randf_range(-26.0, 26.0)
-			add_arc(nose + off, nose, Color(1.0, 0.6, 0.25) if oc("railgun") else Color(0.55, 0.9, 1.0), 2.2)
+		# crackle arcs jump into the orb, more as charge completes
+		if randf() < 0.35 + frac * 0.6:
+			var aa = randf() * TAU
+			var a_from = nose + Vector2.from_angle(aa) * (full_r + randf_range(18.0, 52.0))
+			add_arc(a_from, nose, scol, 2.6 if unstable else 2.0)
+		if unstable and frac > 0.55 and randf() < 0.6:
+			# unstable charge cannot hold it: lightning escapes outward
+			var ea = randf() * TAU
+			add_arc(nose, nose + Vector2.from_angle(ea) * (full_r + randf_range(26.0, 64.0)),
+				Color(1.0, 0.78, 0.4), 2.8)
 		if player.rail_charge_t <= 0.0:
 			fire_railgun(idx)
 			player.rail_timer = RAIL_COOLDOWN[idx]
@@ -1341,16 +1380,19 @@ func fire_railgun(idx: int) -> void:
 	var unstable = oc("railgun")
 	var dir = Vector2.from_angle(player.angle)
 	var nose = player.pos + dir * 36.0
-	var r = RAIL_R[idx] * (1.45 if god else 1.0)
+	var r = rail_orb_radius(idx, god)
+	nose = player.pos + dir * (36.0 + r * 0.35)
 	bullets.append({
 		"pos": nose, "vel": dir * 1500.0, "r": r,
 		"dmg": player.damage * RAIL_DMG[idx], "pierce": 999, "ricochet": 0,
 		"life": 1.2, "hit": [], "rail": true, "god": god, "boss_hit": false,
+		"rail_level": idx + 1, "unstable": unstable,
 	})
 	# muzzle blast, shockwave, recoil, shake, deep boom
-	flashes.append({"pos": nose, "r": r * 4.2, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.65, 0.3) if unstable else Color(0.75, 0.95, 1.0)})
-	rings.append({"pos": nose, "r": 14.0, "grow": 780.0, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.6, 0.25) if unstable else Color(0.55, 0.9, 1.0)})
-	burst(nose, Color(1.0, 0.65, 0.3) if unstable else Color(0.75, 0.95, 1.0), 30 if unstable else 20, 380.0)
+	var scol = rail_shell_color(unstable, god)
+	flashes.append({"pos": nose, "r": r * 3.4, "life": 0.16, "max": 0.16, "color": scol})
+	rings.append({"pos": nose, "r": r * 0.7, "grow": 780.0, "life": 0.34, "max": 0.34, "color": scol})
+	burst(nose, scol, 34 if unstable else (26 if idx >= 2 else 18), 380.0)
 	player.vel -= dir * (190.0 if unstable else 130.0)
 	shake = maxf(shake, (12.0 if unstable else 9.0) if shake_on else 0.0)
 	hitstop = maxf(hitstop, 0.045)
@@ -1737,11 +1779,27 @@ func update_bullets(delta: float) -> void:
 			sm.r = 7.5 if oc_seeker else 4.6; sm.kind = "smoke"
 			particles.append(sm)
 		if b.get("rail", false):
-			for tp in 4:
-				var tp_pos: Vector2 = b.pos - b.vel.normalized() * randf_range(0.0, 60.0) + Vector2(randf_range(-b.r, b.r), randf_range(-b.r, b.r)) * 0.5
-				var rp2 = mk_particle(tp_pos, -b.vel * 0.05 + Vector2(randf_range(-40, 40), randf_range(-40, 40)), Color(1.0, 0.6, 0.25) if oc("railgun") else Color(0.55, 0.9, 1.0), 0.3)
-				rp2.r = randf_range(2.0, 4.5)
+			# spiral energy wisps shed off the orb shell + unstable sparks
+			var bdir = b.vel.normalized()
+			var bperp = Vector2(-bdir.y, bdir.x)
+			var b_unstable = b.get("unstable", false)
+			var bcol = rail_shell_color(b_unstable, b.get("god", false))
+			var wisps = maxi(1, int(round(float(3 + int(b.get("rail_level", 1))) * fx_scale())))
+			for tp in wisps:
+				if particles.size() >= particle_cap():
+					break
+				var wa = time * 14.0 + TAU * float(tp) / float(wisps) + randf_range(-0.5, 0.5)
+				var tp_pos: Vector2 = b.pos + bperp * cos(wa) * b.r * 0.85 - bdir * randf_range(0.0, b.r * 1.6)
+				var rp2 = mk_particle(tp_pos, -b.vel * 0.06 + bperp * sin(wa) * 130.0, bcol, 0.32)
+				rp2.r = randf_range(2.4, 5.0)
 				particles.append(rp2)
+			if b_unstable and particles.size() < particle_cap():
+				var sa = randf() * TAU
+				var sp2 = mk_particle(b.pos + Vector2.from_angle(sa) * b.r,
+					Vector2.from_angle(sa) * randf_range(120.0, 300.0) - b.vel * 0.04,
+					Color(1.0, 0.78, 0.4), 0.22)
+				sp2.r = randf_range(1.6, 3.0)
+				particles.append(sp2)
 		if b.pierce > 0 and randf() < 0.45:
 			var pp = mk_particle(b.pos, -b.vel * 0.08, Color(0.22, 1.0, 0.6), 0.22)
 			pp.r = 2.6; particles.append(pp)
@@ -1781,6 +1839,12 @@ func update_bullets(delta: float) -> void:
 			if b.pos.distance_squared_to(e.pos) < (b.r + e.r) * (b.r + e.r):
 				b.hit.append(e)
 				hit_enemy(e, b.dmg, b.pos, b.get("god", false), b.get("cannon", false))
+				if b.get("rail", false) and int(b.get("rail_level", 1)) >= 3:
+					# fully-upgraded orb detonates energy off everything it touches
+					burst(e.pos, rail_shell_color(b.get("unstable", false), b.get("god", false)), 12, 320.0)
+					if rings.size() < 40:
+						rings.append({"pos": e.pos, "r": b.r * 0.5, "grow": 420.0, "life": 0.24, "max": 0.24,
+							"color": rail_shell_color(b.get("unstable", false), b.get("god", false))})
 				if b.get("seeker", false):
 					seeker_explode(b, e)
 				if b.get("rail", false):
@@ -3729,6 +3793,65 @@ func glow_polyline(ci, pts: PackedVector2Array, col: Color, w: float, alpha: flo
 	ci.draw_polyline(pts, Color(1, 1, 1, alpha * 0.95), w * 0.42, true)
 
 
+# X-Buster charged orb: bright HDR core, energy shell(s), rotating bands,
+# spiral wisps, crackling arcs. LV3+ = double shell; unstable (LV4) =
+# orange, pulsing/jittering, lightning arcing off the shell.
+func draw_plasma_orb(ci, center: Vector2, radius: float, angle: float, level: int, unstable: bool, god: bool) -> void:
+	var shell = rail_shell_color(unstable, god)
+	var deep = Color(1.0, 0.42, 0.1) if unstable else (Color(1.0, 0.62, 0.16) if god else Color(0.16, 0.5, 1.0))
+	var r = radius
+	if unstable:
+		r *= 1.0 + 0.09 * sin(time * 52.0) + randf_range(-0.05, 0.05)
+		center += Vector2(randf_range(-2.4, 2.4), randf_range(-2.4, 2.4))
+	elif level >= 3:
+		r *= 1.0 + 0.035 * sin(time * 17.0)
+	# outer bloom halo (HDR shell color so LV3+ actually blooms)
+	glow_disc(ci, center, r * 2.5, Color(shell.r * 1.5, shell.g * 1.5, shell.b * 1.5), 0.95 if level >= 3 else 0.75)
+	# shells: outer translucent, main shell, inner shell (double shell LV3+)
+	ci.draw_circle(center, r, Color(deep, 0.5))
+	ci.draw_circle(center, r * 0.86, Color(shell.r * 1.35, shell.g * 1.35, shell.b * 1.35, 0.72))
+	if level >= 3:
+		ci.draw_arc(center, r * 0.97, 0, TAU, 44, Color(shell.r * 1.7, shell.g * 1.7, shell.b * 1.7, 0.85), 3.4, true)
+		ci.draw_circle(center, r * 0.64, Color(deep, 0.55))
+	ci.draw_circle(center, r * 0.52, Color(shell.r * 1.6, shell.g * 1.6, shell.b * 1.6, 0.9))
+	# rotating energy bands (squashed ellipses spinning opposite ways)
+	var bands = 3 if level >= 3 else 2
+	for band in bands:
+		var pts = PackedVector2Array()
+		var spin = time * (5.5 if band % 2 == 0 else -4.2) + float(band) * 1.05
+		var br = r * (0.94 - float(band) * 0.17)
+		for i in 29:
+			var a = TAU * float(i) / 28.0
+			pts.append(center + Vector2(cos(a) * br, sin(a) * br * 0.42).rotated(angle + spin))
+		ci.draw_polyline(pts, Color(shell.r * 1.8, shell.g * 1.8, shell.b * 1.8, 0.75), 2.6, true)
+	# spiral wisps wrapping the orb
+	var arms = 3 if level >= 3 else 2
+	for arm in arms:
+		var wpts = PackedVector2Array()
+		for i in 13:
+			var t = float(i) / 12.0
+			var a2 = float(arm) * TAU / float(arms) + t * 2.6 - time * 9.0
+			var wr = r * (1.18 - t * 0.42)
+			wpts.append(center + Vector2(cos(a2) * wr, sin(a2) * wr * 0.8).rotated(angle))
+		glow_polyline(ci, wpts, shell, 3.0 if level >= 3 else 2.2, 0.8)
+	# crackling arcs: core -> shell -> outside (unstable throws them further)
+	var crackle = [5, 3, 2][quality] + (3 if unstable else 0) + (1 if level >= 3 else 0)
+	for k in crackle:
+		var a3 = randf() * TAU
+		var reach = r * (randf_range(1.3, 1.75) if unstable else randf_range(1.05, 1.35))
+		var cpts = PackedVector2Array()
+		for i in 5:
+			var t2 = float(i) / 4.0
+			var cp = center + Vector2.from_angle(a3 + randf_range(-0.22, 0.22)) * lerpf(r * 0.3, reach, t2)
+			if i > 0 and i < 4:
+				cp += Vector2(randf_range(-r, r), randf_range(-r, r)) * 0.16
+			cpts.append(cp)
+		glow_polyline(ci, cpts, Color(1.0, 0.78, 0.4) if unstable else shell, 2.4 if unstable else 1.8, 0.95)
+	# white-hot core (HDR > 1 so bloom picks it up hard)
+	ci.draw_circle(center, r * 0.4, Color(1.9, 1.9, 1.9, 0.95))
+	ci.draw_circle(center, r * 0.24, Color(2.6, 2.6, 2.6, 1.0))
+
+
 # HTML ship-local coords (+x nose) -> world. sx = nose-axis scale, sy = span scale.
 func hp_pt(p: Vector2, pos: Vector2, ang: float, sx: float, sy: float) -> Vector2:
 	return pos + Vector2(p.y * sy, -p.x * sx).rotated(ang + PI / 2)
@@ -4870,19 +4993,26 @@ func draw_fx_layer(ci) -> void:
 	# shield glow ring
 	if player.get("shield", 0) > 0 and alive:
 		ci.draw_arc(player.pos, 32.0, 0, TAU, 48, Color(CYAN, 0.22), 7.0, true)
-	# railgun charge telegraph: shrinking ring, growing nose glow, aim line
+	# railgun charge: plasma orb grows at the nose, ship glow builds, aim line
 	if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0 and state in ["playing", "boss", "warning"]:
 		var rdir = Vector2.from_angle(player.angle)
-		var nose = player.pos + rdir * 34.0
+		var god_ch = upgrades.get("godslug", 0) > 0
+		var unstable_ch = oc("railgun")
+		var full_r = rail_orb_radius(rail_level_idx(), god_ch)
+		var nose = player.pos + rdir * (36.0 + full_r * 0.35)
 		var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
-		var rcol = Color(1.0, 0.6, 0.25) if oc("railgun") else Color(0.55, 0.9, 1.0)
-		var jitter = randf_range(-3.0, 3.0) * frac if oc("railgun") else 0.0
-		glow_disc(ci, nose + Vector2(jitter, jitter), lerpf(10.0, 44.0, frac), rcol, 0.35 + frac * 0.6)
-		ci.draw_circle(nose, lerpf(3.0, 11.0, frac), Color.WHITE)
-		ci.draw_arc(nose, lerpf(64.0, 20.0, frac), 0, TAU, 44, Color(rcol, 0.25 + frac * 0.65), 3.0, true)
+		var rcol = rail_shell_color(unstable_ch, god_ch)
+		# ship glow intensifies with charge (unstable flickers)
+		var ship_glow = (0.2 + frac * 0.55) * (randf_range(0.75, 1.25) if unstable_ch else 1.0)
+		glow_disc(ci, player.pos, 52.0 + full_r * frac, rcol, ship_glow)
+		# converging ring collapses into the orb as charge completes
+		ci.draw_arc(nose, lerpf(full_r + 52.0, full_r * 1.12, frac), 0, TAU, 44,
+			Color(rcol, 0.2 + frac * 0.6), 3.0, true)
+		var orb_r = full_r * lerpf(0.3, 1.0, pow(frac, 0.65))
+		draw_plasma_orb(ci, nose, orb_r, player.angle, rail_level_idx() + 1, unstable_ch, god_ch)
 		for seg in 9:
-			var d0 = 60.0 + float(seg) * 62.0
-			ci.draw_line(player.pos + rdir * d0, player.pos + rdir * (d0 + 30.0), Color(rcol, 0.10 + frac * 0.30), 2.5, true)
+			var d0 = 70.0 + full_r + float(seg) * 62.0
+			ci.draw_line(player.pos + rdir * d0, player.pos + rdir * (d0 + 30.0), Color(rcol, 0.06 + frac * 0.2), 2.5, true)
 	# player bullets: long additive comets, heavy-gold variant
 	var oc_bullets = oc("rapid") or oc("split") or oc("ricochet") or oc("damage") or oc("explosive") or oc("pierce") or oc("torpedo") or oc("reactor")
 	for b in bullets:
@@ -4890,22 +5020,28 @@ func draw_fx_layer(ci) -> void:
 			continue
 		var dir = b.vel.normalized()
 		if b.get("rail", false):
-			var scol = Color(1.0, 0.6, 0.25) if oc("railgun") else Color(0.55, 0.9, 1.0)
+			# charged plasma orb with spiral energy-wisp trail (not a tracer)
+			var b_level = int(b.get("rail_level", 1))
+			var b_unstable = b.get("unstable", false)
+			var b_god = b.get("god", false)
+			var scol = rail_shell_color(b_unstable, b_god)
 			var spos: Vector2 = b.pos
-			if oc("railgun"):
-				spos += Vector2(randf_range(-3.5, 3.5), randf_range(-3.5, 3.5))
-			# thick tracer trail
-			ci.draw_line(spos - dir * 190.0, spos, Color(scol, 0.16), b.r * 2.4, true)
-			ci.draw_line(spos - dir * 150.0, spos, Color(scol, 0.38), b.r * 1.4, true)
-			ci.draw_line(spos - dir * 110.0, spos, Color(1, 1, 1, 0.75), b.r * 0.6, true)
-			glow_disc(ci, spos, b.r * 3.6, scol, 0.75)
-			ci.draw_colored_polygon(ellipse_pts(spos + dir * b.r * 0.7, b.r * 2.3, b.r * 0.72, dir.angle(), 24), Color.WHITE)
-			ci.draw_colored_polygon(ellipse_pts(spos - dir * b.r * 0.4, b.r * 1.5, b.r * 0.5, dir.angle(), 20), Color(scol, 0.9))
-			if oc("railgun"):
-				for k in 5:
-					var base = spos - dir * randf_range(0.0, 130.0)
-					var off = Vector2(-dir.y, dir.x) * randf_range(-2.2, 2.2) * b.r
-					ci.draw_line(base, base + off, Color(1.0, 0.8, 0.45, 0.95), 2.6, true)
+			var perp = Vector2(-dir.y, dir.x)
+			# trailing wisps: sine-spiral ribbons unwinding behind the orb
+			var trail_wisps = [5, 4, 3][quality] if b_level >= 3 else [4, 3, 2][quality]
+			if b_unstable:
+				trail_wisps += 1
+			for w in trail_wisps:
+				var wpts = PackedVector2Array()
+				var phase = TAU * float(w) / float(trail_wisps)
+				for i in 10:
+					var t = float(i) / 9.0
+					var lat = sin(phase + t * 7.0 - time * 16.0) * b.r * (0.75 - t * 0.45)
+					if b_unstable:
+						lat += randf_range(-4.0, 4.0) * t
+					wpts.append(spos - dir * (b.r * 0.5 + t * b.r * 5.2) + perp * lat)
+				glow_polyline(ci, wpts, scol, lerpf(4.2, 1.6, float(w) / float(maxi(1, trail_wisps))), 0.75)
+			draw_plasma_orb(ci, spos, b.r, dir.angle(), b_level, b_unstable, b_god)
 			continue
 		if b.get("slug", false):
 			var spos2: Vector2 = b.pos
