@@ -6529,8 +6529,58 @@ func draw_ship_overlay(pos: Vector2, angle: float, tint: Color, scale_f: float, 
 			draw_circle(hp_pt(Vector2(12, 0), pos, angle, sx, sy), 4.0 * scale_f, Color(1.6, 2.0, 2.2, tint.a))
 
 
+
+# --- Menu presentation (Dec 23): slick dystopian space-anime chrome ---
+# Nebula shows through a lighter veil; gold/cyan hairlines, corner brackets,
+# drifting shards and diagonal speed-lines tie every menu to the game art.
+func draw_menu_backdrop(veil: float = 0.62) -> void:
+	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.045, veil))
+	# diagonal speed-lines, slow drift
+	for i in 14:
+		var sx = fmod(float(i) * 173.0 + time * (14.0 + float(i % 4) * 7.0), W + 320.0) - 160.0
+		var sy = fmod(float(i) * 97.0, H)
+		var ln = 60.0 + float(i % 5) * 26.0
+		draw_line(Vector2(sx, sy), Vector2(sx + ln, sy - ln * 0.22),
+			Color(CYAN, 0.05 + 0.03 * float(i % 3)), 1.4, true)
+	# drifting ember shards
+	for i in 26:
+		var px = fmod(float(i) * 211.0 + sin(time * 0.4 + float(i)) * 18.0, W)
+		var py = H - fmod(float(i) * 149.0 + time * (9.0 + float(i % 5) * 4.0), H + 40.0)
+		var tw = 0.35 + 0.65 * absf(sin(time * 1.7 + float(i) * 2.3))
+		var sc = 2.0 + float(i % 3)
+		ink_poly(self, PackedVector2Array([Vector2(px, py - sc * 2.2), Vector2(px + sc, py),
+			Vector2(px, py + sc * 2.2), Vector2(px - sc, py)]),
+			Color(1.0, 0.72, 0.32, 0.5 * tw), 0.0)
+	# letterbox hairlines + frame brackets
+	draw_line(Vector2(0, 26), Vector2(W, 26), Color(GOLD, 0.35), 1.6)
+	draw_line(Vector2(0, H - 26), Vector2(W, H - 26), Color(GOLD, 0.35), 1.6)
+	draw_corner_brackets(Rect2(14, 14, W - 28, H - 28), Color(CYAN, 0.5), 26.0, 2.2)
+
+
+func draw_corner_brackets(r: Rect2, col: Color, ln: float, w: float) -> void:
+	var c = [r.position, Vector2(r.position.x + r.size.x, r.position.y),
+		Vector2(r.position.x, r.position.y + r.size.y), r.position + r.size]
+	var d = [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
+	for i in 4:
+		draw_line(c[i], c[i] + Vector2(d[i].x * ln, 0), col, w, true)
+		draw_line(c[i], c[i] + Vector2(0, d[i].y * ln), col, w, true)
+
+
+func draw_card_frame(r: Rect2, selected: bool, border: Color, fill: Color) -> void:
+	if selected:
+		var pulse = 0.55 + 0.45 * sin(time * 5.0)
+		ink_poly(self, rounded_pts(r.grow(5.0), 15.0), Color(GOLD, 0.10 + 0.08 * pulse), 0.0)
+	ink_poly(self, rounded_pts(r, 12.0), fill, 3.4 if selected else 1.8,
+		Color.WHITE if selected else border)
+	# top accent bar
+	draw_line(r.position + Vector2(14, 3), r.position + Vector2(r.size.x - 14, 3),
+		Color(border, 0.85 if selected else 0.45), 2.4, true)
+	if selected:
+		draw_corner_brackets(r.grow(3.0), Color(GOLD, 0.9), 18.0, 2.6)
+
+
 func draw_stages() -> void:
-	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.9))
+	draw_menu_backdrop(0.66)
 	text_ink("STAGE SELECT", Vector2(0, 52), 38, GOLD, 7)
 	text("Eight fragments. Five factions. One sun.", Vector2(0, 80), 16, Color(0.87, 0.96, 1.0))
 	text("D-pad choose · A: select stage · B: back" if pad_active else "Arrows/WASD choose · Enter/click: select stage · ESC: back",
@@ -6540,8 +6590,8 @@ func draw_stages() -> void:
 		var r = stage_card_rect(i)
 		var unlocked: bool = st.unlocked
 		var border = GOLD if i == selected_stage else (CYAN if unlocked else Color(1, 1, 1, 0.22))
-		ink_poly(self, rounded_pts(r, 12.0), Color(0.16, 0.12, 0.02, 0.96) if unlocked else Color(0.03, 0.03, 0.08, 0.95),
-			3.4 if i == stage_sel else 1.8, Color.WHITE if i == stage_sel else border)
+		draw_card_frame(r, i == stage_sel, border,
+			Color(0.16, 0.12, 0.02, 0.94) if unlocked else Color(0.03, 0.03, 0.08, 0.93))
 		text("ZONE %d" % (i + 1), r.position + Vector2(8, 34), 13, CYAN if unlocked else Color(0.45, 0.5, 0.62),
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
 		text(st.name, r.position + Vector2(8, 62), 17, Color.WHITE if unlocked else Color(0.55, 0.58, 0.68),
@@ -6557,7 +6607,7 @@ func draw_stages() -> void:
 
 
 func draw_ships() -> void:
-	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.9))
+	draw_menu_backdrop(0.66)
 	text_ink("SHIP SELECT", Vector2(0, 50), 38, GOLD, 7)
 	text("Contract pay \u25c6 %d \u00b7 selected: %s" % [salvage, str(ship_def().name)], Vector2(0, 78), 16, Color(0.87, 0.96, 1.0))
 	text("D-pad choose \u00b7 A: launch / unlock \u00b7 B/Y: back" if pad_active else "Arrows/WAD choose \u00b7 Enter/click: launch / unlock \u00b7 ESC/S: back",
@@ -6570,10 +6620,13 @@ func draw_ships() -> void:
 		var active = selected_ship == ship.id
 		var afford = salvage >= int(ship.cost)
 		var border = GOLD if active else (GREEN if owned else (CYAN if afford and not demo_locked else Color(1, 1, 1, 0.22)))
-		ink_poly(self, rounded_pts(r, 12.0), Color(0.16, 0.12, 0.02, 0.96) if active else Color(0.04, 0.06, 0.14, 0.95),
-			3.4 if i == ship_sel else 1.8, Color.WHITE if i == ship_sel else border)
+		draw_card_frame(r, i == ship_sel, border,
+			Color(0.16, 0.12, 0.02, 0.94) if active else Color(0.04, 0.06, 0.14, 0.93))
 		# Locked hulls are shadow silhouettes until unlocked.
 		var ship_tint = Color.WHITE if owned else Color(0.015, 0.015, 0.04, 0.97)
+		if not owned:
+			# cyan rim-light pass behind the shadow silhouette
+			draw_hero(r.position + Vector2(r.size.x / 2 + 2.5, 41.5), -PI / 2, Color(0.25, 0.75, 1.0, 0.4), 0.66, ship.id)
 		draw_hero(r.position + Vector2(r.size.x / 2, 44), -PI / 2, ship_tint, 0.66, ship.id)
 		text("???" if demo_locked else ship.name, r.position + Vector2(8, 90), 16,
 			Color.WHITE if owned else Color(0.6, 0.64, 0.74), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
@@ -7728,8 +7781,9 @@ func draw_hud() -> void:
 
 func draw_intro() -> void:
 	# Skippable story presentation: wrapped lines inside a panel, never clipped.
-	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.045, 0.82))
-	ink_poly(self, rounded_pts(Rect2(70, 78, W - 140, 452), 16.0), Color(0.02, 0.01, 0.08, 0.88), 1.6, Color(GOLD, 0.45))
+	draw_menu_backdrop(0.55)
+	ink_poly(self, rounded_pts(Rect2(70, 78, W - 140, 452), 16.0), Color(0.02, 0.01, 0.08, 0.82), 1.6, Color(GOLD, 0.45))
+	draw_corner_brackets(Rect2(62, 70, W - 124, 468), Color(GOLD, 0.8), 30.0, 2.6)
 	var elapsed = 8.0 - intro_t
 	var lines = [
 		"Our sun shattered. Its burning heart scattered down the corridor.",
@@ -7748,13 +7802,15 @@ func draw_intro() -> void:
 
 
 func draw_title() -> void:
-	draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.01, 0.07, 0.28))
+	draw_menu_backdrop(0.34)
 	# hero flyby at 1.55x, left to right with sine bob
 	var ft = fmod(time * 0.11, 1.35)
 	var fx = -140.0 + ft * (W + 280.0)
 	var fy = 402.0 + sin(time * 2.0) * 9.0
 	draw_hero(Vector2(fx, fy), 0.0, Color.WHITE, 1.55)
-	# gradient-ink title (3 offset passes)
+	# gradient-ink title (glow + 3 offset passes)
+	for g in 3:
+		text("STARFALL CORRIDOR", Vector2(0, 144), 62 + g * 4, Color(1.0, 0.55, 0.2, 0.10))
 	text_ink("STARFALL CORRIDOR", Vector2(0, 146), 62, Color(1.0, 0.47, 0.28), 9)
 	text("STARFALL CORRIDOR", Vector2(0, 144), 62, GOLD)
 	text("STARFALL CORRIDOR", Vector2(0, 142), 62, Color(1.0, 0.97, 0.9))
@@ -7774,10 +7830,10 @@ func draw_title() -> void:
 	if best_score > 0:
 		text("BEST  score %d   kills %d" % [best_score, best_kills], Vector2(0, 446), 17, GOLD)
 	text_ink("PRESS A — STAGE SELECT" if pad_id >= 0 else "CLICK OR PRESS ENTER — STAGE SELECT", Vector2(0, 532), 24, GOLD, 6)
-	ink_poly(self, rounded_pts(Rect2(110, 556, 340, 40), 10.0), Color(0.04, 0.1, 0.22, 0.9), 2.0, CYAN)
+	draw_card_frame(Rect2(110, 556, 340, 40), false, CYAN, Color(0.04, 0.1, 0.22, 0.9))
 	text(("SHIP SELECT: %s — Y" if pad_id >= 0 else "SHIP SELECT: %s — S / CLICK") % str(ship_def().name),
 		Vector2(110, 582), 15, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
-	ink_poly(self, rounded_pts(Rect2(510, 556, 340, 40), 10.0), Color(0.04, 0.1, 0.22, 0.9), 2.0, GOLD)
+	draw_card_frame(Rect2(510, 556, 340, 40), false, GOLD, Color(0.04, 0.1, 0.22, 0.9))
 	text(("CONTRACT PAY ◆ %d — X: UNLOCKS" if pad_id >= 0 else "CONTRACT PAY ◆ %d — U / CLICK: UNLOCKS") % salvage,
 		Vector2(510, 582), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
 
