@@ -725,9 +725,9 @@ func apply_ship() -> void:
 				var cx = cam.x + 60.0 + float(ci) * (W - 120.0) / 7.0
 				cols.append(cx)
 				for ri in 14:
-					burst(Vector2(cx, cam.y + float(ri) * H / 13.0), Color(0.65, 0.9, 1.0), 4, 190.0)
+					burst(Vector2(cx, cam.y + float(ri) * H / 13.0), Color(0.45, 0.7, 0.95), 2, 150.0)
 				rings.append({"pos": Vector2(cx, cam.y + H / 2), "r": 8.0, "grow": 900.0,
-					"life": 0.4, "max": 0.4, "color": Color(0.65, 0.9, 1.0)})
+					"life": 0.35, "max": 0.35, "color": Color(0.45, 0.7, 0.95, 0.6)})
 			for e in enemies.duplicate():
 				if not on_screen(e.pos, 40.0):
 					continue
@@ -3140,7 +3140,7 @@ func use_special() -> void:
 
 func special_flash(col: Color) -> void:
 	special_flash_col = col
-	special_flash_t = 0.32
+	special_flash_t = 0.2
 	flashes.append({"pos": player.pos, "r": 190.0, "life": 0.24, "max": 0.24, "color": col})
 
 
@@ -7946,7 +7946,7 @@ func draw_sector_card() -> void:
 
 func draw_hud() -> void:
 	if special_flash_t > 0.0:
-		draw_rect(Rect2(0, 0, W, H), Color(special_flash_col, special_flash_t * 1.15))
+		draw_rect(Rect2(0, 0, W, H), Color(special_flash_col, special_flash_t * 0.55))
 	# backing panels
 	ink_poly(self, rounded_pts(Rect2(12, 10, 252, 104), 8.0), Color(0.02, 0.0, 0.08, 0.55), 1.2, Color(CYAN, 0.35))
 	ink_poly(self, rounded_pts(Rect2(W - 264, 10, 252, 58), 8.0), Color(0.02, 0.0, 0.08, 0.55), 1.2, Color(CYAN, 0.35))
