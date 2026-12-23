@@ -81,7 +81,7 @@ procedural synthesis remains as fallback if a file is missing.
   arcs re-hit; Overdrive: rapid+reactor heat, every 10th volley an
   overcharged slug, release to vent a shockwave).
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.
-- Kill-streak banners, shard pickups with crystalline ping, chunky 90s RTS
+- Kill-streak banners, shard pickups with a soft low tick (bell ping removed Dec 23), chunky 90s RTS
   kill boom, Eva-style orchestral march over a driving trance rhythm
   section at 124 BPM (Dm–Bb–Gm–A) with intensity layers that build
   through the run (sparse intro → groove → full → boss), best

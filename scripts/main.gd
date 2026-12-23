@@ -170,6 +170,7 @@ var best_score = 0
 var best_kills = 0
 var pickup_combo = 0
 var pickup_combo_t = 0.0
+var last_ping_sfx = -1.0 # shard tick throttle: max ~8/sec, no bell spam
 var font: Font
 # controller
 var pad_id = -1
@@ -2038,7 +2039,7 @@ func update_pickups(delta: float) -> void:
 		if d < player.r + p.r + 6.0:
 			pickups.remove_at(pi)
 			if pickup_combo_t > 0.0:
-				pickup_combo = mini(pickup_combo + 1, 12)
+				pickup_combo = mini(pickup_combo + 1, 5) # capped low: narrow pitch range, no climbing bell
 			else:
 				pickup_combo = 0
 			pickup_combo_t = 0.9
@@ -2047,10 +2048,13 @@ func update_pickups(delta: float) -> void:
 			elif p.reactor and snd_reactor != null:
 				play_sfx(snd_reactor, -2.5)
 				duck_music(2.0)
-			elif snd_pings.size() > 0:
-				play_sfx(snd_pings[pickup_combo], -2.5)
-			else:
-				play_sfx(snd_ping, -2.5)
+			elif time - last_ping_sfx >= 0.125:
+				# Soft tick only, throttled — vacuum streams must not ring a bell.
+				last_ping_sfx = time
+				if snd_pings.size() > 0:
+					play_sfx(snd_pings[mini(pickup_combo, snd_pings.size() - 1)], -12.0)
+				else:
+					play_sfx(snd_ping, -12.0)
 			burst(p.pos, GREEN if repair_amt > 0.0 else Color(1.0, 0.82, 0.4), 10 if repair_amt > 0.0 else 6, 140.0 if repair_amt > 0.0 else 120.0)
 			if repair_amt > 0.0:
 				heal_player(repair_amt)
@@ -2844,7 +2848,9 @@ func _load_best() -> void:
 const RATE = 44100
 const BAR_DUR = 1.935484 # 124 BPM
 const LOOP_DUR = 15.483871 # 8 bars
-const PING_SCALE = [659.25, 739.99, 830.61, 987.77, 1108.7, 1318.5, 1479.98, 1661.2, 1975.5, 2217.5, 2637.0, 2959.96, 3322.4]
+# Shard tick: low, narrow range (G4-C5). Was a 13-step crystalline bell
+# ladder to 3322 Hz — removed Dec 23, 2026, it rang constantly on vacuum.
+const PING_SCALE = [392.0, 415.3, 440.0, 466.16, 493.88, 523.25]
 const CHORDS = [[293.66, 349.23, 440.0, 587.33], [233.08, 293.66, 349.23, 466.16], [196.0, 233.08, 293.66, 392.0], [220.0, 277.18, 329.63, 440.0]]
 const BASS = [36.71, 29.14, 24.5, 27.5]
 
@@ -3300,12 +3306,11 @@ func _boom_samples(big: bool) -> PackedFloat32Array:
 
 
 func _bake_ping(f: float) -> AudioStreamWAV:
-	var mix = _mix_buf(0.42)
-	add_voice(mix, null, 0.0, 0.34, f * 0.5, f * 1.5, 0, 0.050, 9000.0, 0)
-	add_voice(mix, null, 0.0, 0.30, f, f * 1.335, 0, 0.085, 9000.0, 0)
-	add_voice(mix, null, 0.015, 0.22, f * 2.02, f * 2.7, 0, 0.040, 12000.0, 0)
-	add_voice(mix, null, 0.0, 0.12, f * 3.98, f * 5.3, 3, 0.022, 14000.0, 0)
-	add_voice(mix, null, 0.07, 0.26, f * 1.5, f * 2.0, 0, 0.030, 9000.0, 0)
+	# Soft low tick/thock fallback (matches rendered sfx_ping*.ogg): short,
+	# dark, no bell partials, no long tail.
+	var mix = _mix_buf(0.12)
+	add_voice(mix, null, 0.0, 0.09, f, f * 0.72, 0, 0.020, 1800.0, 0)
+	add_voice(mix, null, 0.0, 0.05, f * 0.5, f * 0.38, 0, 0.014, 900.0, 0)
 	return _wav_mono(mix, false, false)
 
 

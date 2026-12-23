@@ -155,17 +155,16 @@ def zap(variant=0):
 
 
 def ping(freq):
-    dur = 0.65
+    # Shard pickup: soft low tick/thock. Was a 13-step crystalline bell
+    # ladder (to 3322 Hz, long hall tail) that rang constantly when shards
+    # vacuumed in after mass kills — removed Dec 23, 2026 at Christopher's
+    # word. Short, dark, narrow pitch range, no reverb tail.
+    dur = 0.12
     x = buf(dur)
-    layers = [(0.5, 1.5, 0.10, 0.0), (1.0, 1.335, 0.17, 0.0), (2.02, 2.7, 0.08, 0.015),
-              (3.98, 5.3, 0.035, 0.0), (1.5, 2.0, 0.06, 0.07), (2.99, 3.6, 0.025, 0.03)]
-    for mult, glide, g, at in layers:
-        d = dur - at
-        f = freq * mult * (glide / mult) ** (tarr(d) / d) if glide != mult else np.full(int(d * SR), freq * mult)
-        sig = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tarr(d) / 0.16)
-        add(x, at, sig, pan=float(rng.uniform(-0.12, 0.12)), gain=g)
-    add(x, 0, microfade(hp(noise(0.03), 6000) * np.exp(-tarr(0.03) / 0.008)), gain=0.05)
-    return finish(x, 0.55, wet=0.22, max_dur=0.85)
+    add(x, 0, sine(freq, 0.09, slide_to=freq * 0.72) * np.exp(-tarr(0.09) / 0.022), gain=0.5)
+    add(x, 0, sine(freq * 0.5, 0.07, slide_to=freq * 0.38) * np.exp(-tarr(0.07) / 0.016), gain=0.28)
+    add(x, 0, microfade(bp(noise(0.035), 500, 1800) * np.exp(-tarr(0.035) / 0.008)), gain=0.16)
+    return finish(x, 0.38, wet=0.0, max_dur=0.14)
 
 
 def enemy_hit(variant=0):
@@ -455,8 +454,7 @@ def ion_loop():
     return sig * (0.72 / peak)
 
 
-PING_SCALE = [659.25, 739.99, 830.61, 987.77, 1108.7, 1318.5, 1479.98,
-              1661.2, 1975.5, 2217.5, 2637.0, 2959.96, 3322.4]
+PING_SCALE = [392.0, 415.3, 440.0, 466.16, 493.88, 523.25]  # G4-C5, narrow
 
 
 def main():
