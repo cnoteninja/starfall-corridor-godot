@@ -11,8 +11,23 @@
 3. Press **F5** (or the Play button, top right) to run the game.
 4. Click or press Enter on the title screen to launch.
 
-No asset downloads or plugins needed — all art is procedural (`_draw`) and all
-audio is synthesized in code.
+No asset downloads or plugins needed. Audio is synthesized in code.
+
+## Graphics (Dec 23, 2026 pass)
+
+- **Forward+ renderer** with HDR 2D, MSAA 2x, and **bloom** (WorldEnvironment
+  glow tuned so additive FX bloom without washing the HUD).
+- **Painted sprites** in `assets/` (hero, 5 enemy types, mini-boss, Boulder
+  King, drone, 3 asteroids, corridor gate, wreck, nebula matte) — generated
+  sprite sheets sliced + chroma-keyed; procedural `_draw` art remains as
+  fallback if an asset is missing. First editor open imports them; the
+  embedded-PCK export includes them (~3.4 MB).
+- **Pooled 2D point lights** (28 max, no shadows): engine, Tesla bubble, ion
+  beam, muzzle/explosion flashes, reactor pickups, boss core, warning pulse,
+  overclock flicker. CanvasModulate darkens ambient slightly so lights pop.
+- **Hex shield shader** (`assets/shield.gdshader`) for Tesla Shield bubble
+  and Aegis shield; HDR hit-flash tints; death-ghost dissolve sprites.
+- **Parallax nebula** background + GPU engine-trail particles.
 
 ## Controls
 

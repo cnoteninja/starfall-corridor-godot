@@ -7,7 +7,8 @@ extends Node2D
 ## Fusion Reactor (mini-boss squadrons at ~1:40 and ~3:20): Ascend an
 ## authored LV3 pair, Fuse any two LV3 powers into a hybrid (restarts LV1,
 ## frees a slot), Overclock one to LV4 by sacrificing another LV3, or Surge.
-## Everything is procedural: _draw art + synthesized audio, no asset files.
+## Graphics pass Dec 23: painted sprites (assets/, procedural fallback kept),
+## Forward+ renderer, pooled 2D lights, bloom, shield shader, parallax nebula.
 
 const W := 960.0
 const H := 640.0
@@ -196,6 +197,13 @@ var hitstop = 0.0
 var sector_t = 0.0
 var shake_offset = Vector2.ZERO
 var additive = null
+# --- graphics pass: sprites / lights / bloom / shader bubbles
+var sprites = {}
+var light_pool: Array = []
+var shield_poly = null
+var tesla_poly = null
+var engine_fx = null
+var death_ghosts: Array = []
 var last_boom_sfx = -1.0
 var last_hit_sfx = -1.0
 var last_zap_sfx = -1.0
@@ -252,6 +260,192 @@ func _ready() -> void:
 	add_child(additive)
 	if additive.has_signal("draw"):
 		additive.draw.connect(_draw_additive)
+	_setup_graphics()
+
+func _setup_graphics() -> void:
+	# Painted sprites; missing asset -> procedural fallback draws instead.
+	for n in ["hero", "drifter", "dart", "weaver", "bulwark", "mine", "drone",
+			"miniboss", "boss", "asteroid1", "asteroid2", "asteroid3", "gate", "wreck"]:
+		var path = "res://assets/" + n + ".png"
+		if ResourceLoader.exists(path):
+			sprites[n] = load(path)
+	if ResourceLoader.exists("res://assets/nebula.jpg"):
+		sprites["nebula"] = load("res://assets/nebula.jpg")
+	# Slight ambient darkening so pooled point lights pop (HUD included, mild).
+	var cm = CanvasModulate.new()
+	cm.color = Color(0.84, 0.86, 0.98)
+	add_child(cm)
+	# Bloom (Forward+ + HDR 2D). Threshold < 1 so additive FX bloom;
+	# intensity kept modest so HUD text stays readable.
+	var we = WorldEnvironment.new()
+	var env = Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.glow_enabled = true
+	env.glow_intensity = 0.55
+	env.glow_strength = 1.15
+	env.glow_bloom = 0.08
+	env.glow_hdr_threshold = 0.72
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR # keep neon saturation
+	we.environment = env
+	add_child(we)
+	# Pooled point lights (cap 28, no shadows): muzzle/explosion/beam/bubble.
+	var light_tex = null
+	if ResourceLoader.exists("res://assets/light.png"):
+		light_tex = load("res://assets/light.png")
+	for i in 28:
+		var li = PointLight2D.new()
+		li.texture = light_tex
+		li.blend_mode = Light2D.BLEND_MODE_ADD
+		li.shadow_enabled = false
+		li.energy = 0.0
+		li.z_index = 3
+		add_child(li)
+		light_pool.append(li)
+	# Shield / Tesla hex-bubble shader polygons.
+	var shader = null
+	if ResourceLoader.exists("res://assets/shield.gdshader"):
+		shader = load("res://assets/shield.gdshader")
+	for cfg in [["tesla", 4], ["shield", 6]]:
+		var poly = Polygon2D.new()
+		poly.z_index = cfg[1]
+		poly.visible = false
+		if shader != null:
+			var mat = ShaderMaterial.new()
+			mat.shader = shader
+			poly.material = mat
+		add_child(poly)
+		if cfg[0] == "tesla":
+			tesla_poly = poly
+		else:
+			shield_poly = poly
+	# GPU engine trail particles.
+	engine_fx = GPUParticles2D.new()
+	engine_fx.amount = 56
+	engine_fx.lifetime = 0.42
+	engine_fx.local_coords = false
+	engine_fx.z_index = 2
+	engine_fx.texture = light_tex
+	var pm = ParticleProcessMaterial.new()
+	pm.direction = Vector3(-1, 0, 0)
+	pm.spread = 16.0
+	pm.initial_velocity_min = 90.0
+	pm.initial_velocity_max = 170.0
+	pm.gravity = Vector3.ZERO
+	pm.scale_min = 2.0
+	pm.scale_max = 4.5
+	pm.damping_min = 60.0
+	pm.damping_max = 120.0
+	var grad = Gradient.new()
+	grad.set_color(0, Color(0.75, 0.92, 1.0, 0.85))
+	grad.set_color(1, Color(0.2, 0.45, 1.0, 0.0))
+	var ramp = GradientTexture1D.new()
+	ramp.gradient = grad
+	pm.color_ramp = ramp
+	engine_fx.process_material = pm
+	add_child(engine_fx)
+
+
+func _set_light(idx: int, world_pos: Vector2, radius: float, col: Color, energy: float) -> int:
+	if idx >= light_pool.size():
+		return idx
+	var li = light_pool[idx]
+	li.position = world_pos - cam + shake_offset
+	li.texture_scale = radius / 128.0
+	li.color = col
+	li.energy = energy
+	return idx + 1
+
+
+func update_graphics_nodes() -> void:
+	# Lights: player engine, Tesla bubble, ion beam, flashes, boss, warning.
+	var idx = 0
+	var alive = state in ["playing", "boss", "warning"]
+	if alive and not player.is_empty():
+		var dir = Vector2.from_angle(player.angle)
+		idx = _set_light(idx, player.pos - dir * 30.0, 150.0, Color(0.45, 0.72, 1.0), 1.15)
+		idx = _set_light(idx, player.pos, 210.0, Color(1.0, 0.45, 0.8), 0.38)
+		if player.get("tesla", 0) > 0:
+			var oc_t = oc("tesla")
+			idx = _set_light(idx, player.pos, tesla_radius() * 1.55,
+				Color(1.0, 0.6, 0.25) if oc_t else Color(0.1, 0.85, 1.0), 1.0 if oc_t else 0.8)
+		if player.get("ion", 0) > 0:
+			var oc_i = oc("ion")
+			idx = _set_light(idx, player.pos + dir * 300.0, 430.0,
+				Color(1.0, 0.55, 0.2) if oc_i else Color(0.2, 0.8, 1.0), 1.25)
+			idx = _set_light(idx, player.pos + dir * 620.0, 340.0, Color(0.2, 0.8, 1.0), 0.8)
+		if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0:
+			var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
+			idx = _set_light(idx, player.pos + dir * 36.0, 60.0 + frac * 190.0, Color(0.55, 0.9, 1.0), 0.4 + frac * 1.3)
+		if any_overclock():
+			idx = _set_light(idx, player.pos, 260.0, Color(1.0, 0.55, 0.2), randf_range(0.35, 0.75))
+	for f in flashes:
+		if idx >= light_pool.size() - 4:
+			break
+		if on_screen(f.pos, 160.0):
+			var a = clampf(f.life / f.max, 0.0, 1.0)
+			idx = _set_light(idx, f.pos, f.r * 3.4, f.color, 1.5 * a)
+	for p in pickups:
+		if p.reactor and on_screen(p.pos, 120.0):
+			idx = _set_light(idx, p.pos, 190.0, Color(0.72, 0.5, 1.0), 1.0)
+	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
+		idx = _set_light(idx, boss.pos, 460.0, Color(1.0, 0.5, 0.22), 1.35)
+	if state == "warning":
+		idx = _set_light(idx, player.pos, 620.0, Color(1.0, 0.15, 0.25), 0.55 + 0.45 * sin(time * 9.0))
+	for i in range(idx, light_pool.size()):
+		light_pool[i].energy = 0.0
+	# Shader bubbles follow player (screen space = world - cam + shake).
+	_update_bubble(tesla_poly, alive and player.get("tesla", 0) > 0,
+		tesla_radius() if player.get("tesla", 0) > 0 else 0.0,
+		Color(1.0, 0.62, 0.25) if oc("tesla") else Color(0.0, 0.9, 1.0),
+		1.25 if oc("tesla") else 0.9)
+	_update_bubble(shield_poly, alive and player.get("shield", 0) > 0,
+		46.0 if oc("shield") else 36.0,
+		Color(1.0, 0.75, 0.35) if oc("shield") else Color(0.3, 0.95, 1.0), 1.5)
+	# Engine particles.
+	if engine_fx != null:
+		engine_fx.emitting = alive and not paused
+		if alive and not player.is_empty():
+			var dir2 = Vector2.from_angle(player.angle)
+			engine_fx.position = player.pos - dir2 * 34.0 - cam + shake_offset
+			engine_fx.rotation = player.angle + PI
+			engine_fx.amount_ratio = 1.0 if player.dash_time > 0.0 else 0.55
+
+
+func _update_bubble(poly, show: bool, radius: float, col: Color, strength: float) -> void:
+	if poly == null:
+		return
+	poly.visible = show and radius > 1.0
+	if not poly.visible:
+		return
+	poly.position = player.pos - cam + shake_offset
+	var pts = PackedVector2Array()
+	var uvs = PackedVector2Array()
+	for i in 48:
+		var a = TAU * float(i) / 48.0
+		var v = Vector2.from_angle(a)
+		pts.append(v * radius)
+		uvs.append(v * 0.5 + Vector2(0.5, 0.5))
+	poly.polygon = pts
+	poly.uv = uvs
+	if poly.material != null:
+		poly.material.set_shader_parameter("tint", col)
+		poly.material.set_shader_parameter("strength", strength)
+
+
+# Draw a painted sprite: nose-up art rotated to ship angle, length in px.
+# base = current canvas offset (shake-cam in world, ZERO on title screen).
+func draw_sprite(name: String, pos: Vector2, angle: float, length: float, tint: Color, base: Vector2) -> bool:
+	var tex = sprites.get(name, null)
+	if tex == null:
+		return false
+	var ts = tex.get_size()
+	var sc = length / ts.y
+	draw_set_transform(pos + base, angle + PI / 2.0, Vector2(sc, sc))
+	draw_texture(tex, -ts * 0.5, tint)
+	draw_set_transform(base, 0.0, Vector2.ONE)
+	return true
+
 
 func _make_stars() -> void:
 	stars.clear()
@@ -577,6 +771,8 @@ func _process(delta: float) -> void:
 		hurt_flash = maxf(0.0, hurt_flash - delta * 1.6)
 	shake = maxf(0.0, shake - delta * 40.0)
 	shake_offset = Vector2(randf_range(-shake, shake), randf_range(-shake, shake)) if shake > 0.0 else Vector2.ZERO
+	if not player.is_empty():
+		update_graphics_nodes()
 	if state in ["playing", "boss", "warning", "upgrade"]:
 		update_camera(delta)
 	for st in stars:
@@ -1491,6 +1687,9 @@ func kill_enemy(e: Dictionary) -> void:
 		else:
 			play_sfx(snd_boom_big if big else snd_boom, -1.4)
 	flashes.append({"pos": e.pos, "r": 70.0 if big else 44.0, "life": 0.14, "max": 0.14, "color": Color(1.0, 0.95, 0.85)})
+	if death_ghosts.size() < 24:
+		death_ghosts.append({"pos": e.pos, "angle": (player.pos - e.pos).angle(), "type": e.type,
+			"r": e.r, "reactor": e.reactor, "life": 0.32, "max": 0.32})
 	burst(e.pos, Color(1.0, 0.95, 0.69), 26 if big else 14, 340.0 if big else 260.0)
 	burst(e.pos, Color(1.0, 0.47, 0.28), 34 if big else 18, 300.0 if big else 230.0)
 	burst(e.pos, e.color, 44 if big else 24, 380.0 if big else 300.0)
@@ -2219,6 +2418,10 @@ func add_arc(from: Vector2, to: Vector2, color: Color, width: float) -> void:
 
 
 func update_fx(delta: float) -> void:
+	for i in range(death_ghosts.size() - 1, -1, -1):
+		death_ghosts[i].life -= delta
+		if death_ghosts[i].life <= 0.0:
+			death_ghosts.remove_at(i)
 	if particles.size() > 1500:
 		particles = particles.slice(particles.size() - 1500)
 	var damp = pow(0.96, delta * 60.0)
@@ -3167,6 +3370,13 @@ func _draw() -> void:
 		if not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 			# warp-in shimmer while spawn-protected
 			draw_arc(e.pos, e.r + 12.0, -time * 3.0, -time * 3.0 + TAU * 0.65, 24, Color(0.49, 0.98, 1.0, 0.55), 2.0, true)
+	for g in death_ghosts:
+		if on_screen(g.pos, 100.0):
+			var ga = clampf(g.life / g.max, 0.0, 1.0)
+			var gname = "miniboss" if g.reactor else g.type
+			var glen = enemy_sprite_len(g.type, g.r, g.reactor) * (1.0 + (1.0 - ga) * 0.35)
+			draw_sprite(gname, g.pos, g.angle, glen,
+				Color(2.2, 2.0, 1.8, ga * 0.75), shake_offset - cam)
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
 		draw_boss()
 	if state != "dead" and state != "title":
@@ -3220,6 +3430,25 @@ func _draw() -> void:
 
 
 func draw_background() -> void:
+	if sprites.has("nebula"):
+		# Painted nebula matte, slow parallax against camera (two depths:
+		# far layer barely moves, wisps/stars below move faster).
+		var tex = sprites["nebula"]
+		var ts = tex.get_size()
+		var cover = maxf((W + 160.0) / ts.x, (H + 160.0) / ts.y)
+		var dw = ts.x * cover
+		var dh = ts.y * cover
+		var off = Vector2(-fmod(cam.x * 0.06 + 400.0, 80.0) - 40.0,
+			-fmod(cam.y * 0.045 + 400.0, 80.0) - 40.0)
+		draw_texture_rect(tex, Rect2(off + shake_offset, Vector2(dw, dh)), false,
+			Color(0.82, 0.84, 0.95))
+		draw_rect(Rect2(-24, -24, W + 48, H + 48), Color(0.05, 0.02, 0.12, 0.22))
+	else:
+		draw_sky_procedural()
+	draw_background_fx()
+
+
+func draw_sky_procedural() -> void:
 	# 5-stop sky, fine bands (smooth, no stepping)
 	var sky = [Color(0.027, 0.012, 0.07), Color(0.086, 0.039, 0.2), Color(0.2, 0.063, 0.29), Color(0.36, 0.082, 0.25), Color(0.48, 0.12, 0.17)]
 	var sky_t = [0.0, 0.34, 0.62, 0.84, 1.0]
@@ -3247,6 +3476,9 @@ func draw_background() -> void:
 	draw_station_ring()
 	draw_capital_wreck()
 	draw_fleet()
+
+
+func draw_background_fx() -> void:
 	# haze bands
 	for i in 5:
 		var hy = 70.0 + i * 118.0
@@ -3425,6 +3657,13 @@ func draw_corridor() -> void:
 	draw_polygon(wall_r, cols_r)
 	# end caps: corridor terminates in gate structures
 	for cap_y in [0.0, WORLD_H]:
+		if cap_y > y0 - 220.0 and cap_y < y1 + 220.0 and sprites.has("gate"):
+			var gtex = sprites["gate"]
+			var gw = 760.0
+			var gh = gw * gtex.get_size().y / gtex.get_size().x
+			var gy = cap_y - gh * 0.5
+			draw_texture_rect(gtex, Rect2(Vector2(WORLD_CX - gw * 0.5, gy), Vector2(gw, gh)),
+				false, Color(0.9, 0.92, 1.0, 0.96))
 		if cap_y > y0 - 40.0 and cap_y < y1 + 40.0:
 			var half_c = corridor_half(cap_y)
 			draw_line(Vector2(WORLD_CX - half_c, cap_y), Vector2(WORLD_CX + half_c, cap_y), Color(MAGENTA, 0.85), 4.0, true)
@@ -3456,10 +3695,25 @@ func draw_corridor() -> void:
 			var y = float(row) * 150.0 + float(hsh % 90)
 			var x = WORLD_CX + side * (corridor_half(y) + 58.0 + float(hsh % 120))
 			draw_asteroid(Vector2(x, y), 17.0 + float(hsh % 20), hsh % 14)
+		if row % 6 == 3 and sprites.has("wreck"):
+			var wside = 1.0 if (row / 6) % 2 == 0 else -1.0
+			var wy = float(row) * 150.0 + 60.0
+			var wx = WORLD_CX + wside * (corridor_half(wy) + 190.0)
+			draw_sprite("wreck", Vector2(wx, wy), wside * 0.35 - PI / 2.0, 210.0,
+				Color(0.62, 0.66, 0.8, 0.9), shake_offset - cam)
 		row += 1
 
 
 func draw_asteroid(c: Vector2, r: float, seed_i: int) -> void:
+	var aname = "asteroid" + str(seed_i % 3 + 1)
+	if sprites.has(aname):
+		var arot = float(seed_i) * 1.7 + time * 0.05
+		draw_sprite(aname, c, arot - PI / 2.0, r * 2.7, Color(0.88, 0.9, 0.98), shake_offset - cam)
+		return
+	draw_asteroid_procedural(c, r, seed_i)
+
+
+func draw_asteroid_procedural(c: Vector2, r: float, seed_i: int) -> void:
 	var rot = float(seed_i) * 1.7 + time * 0.1
 	var pts = PackedVector2Array()
 	for i in 9:
@@ -3497,6 +3751,31 @@ func draw_asteroid(c: Vector2, r: float, seed_i: int) -> void:
 
 
 func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8) -> void:
+	var base = shake_offset - cam
+	if state == "title":
+		base = shake_offset
+	if sprites.has("hero"):
+		# exhaust plumes behind booms (sprite has no flame)
+		for side in [-1.0, 1.0]:
+			draw_exhaust(pos, angle, scale_f, scale_f, Vector2(-33, side * 13), 30.0, 3.4,
+				Color(0.55, 0.78, 1.0), tint)
+		var hpos = pos
+		var htint = tint
+		if state != "title" and any_overclock():
+			hpos += Vector2(randf_range(-1.6, 1.6), randf_range(-1.6, 1.6))
+			htint = tint.lerp(Color(1.25, 0.85, 0.6, tint.a), randf_range(0.1, 0.4))
+		draw_sprite("hero", hpos, angle, 80.0 * scale_f / 0.8, htint, base)
+		# nav lights at fin tips
+		var phase = int(time * 1000.0 / 420.0) % 2
+		var lp = hp_pt(Vector2(-30, -25.6), pos, angle, scale_f, scale_f)
+		var rp = hp_pt(Vector2(-30, 25.6), pos, angle, scale_f, scale_f)
+		draw_circle(lp, 2.2, tinted(RED if phase == 0 else Color(0.36, 0.07, 0.14), tint))
+		draw_circle(rp, 2.2, tinted(GREEN if phase != 0 else Color(0.07, 0.23, 0.14), tint))
+		return
+	draw_hero_procedural(pos, angle, tint, scale_f)
+
+
+func draw_hero_procedural(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8) -> void:
 	# white twin-boom ship, red tips, "07" — HTML geometry via hp_* transform
 	var s = scale_f
 	var white_top = tinted(Color.WHITE, tint)
@@ -3585,7 +3864,53 @@ func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8) ->
 	draw_circle(rp, 2.2, tinted(GREEN if not red_on else Color(0.07, 0.23, 0.14), tint))
 
 
+func enemy_sprite_len(type: String, r: float, reactor: bool) -> float:
+	if reactor:
+		return 104.0
+	match type:
+		"drifter": return 54.0 * r / 16.0
+		"dart": return 60.0 * r / 11.0
+		"weaver": return 58.0 * r / 15.0
+		"bulwark": return 88.0 * r / 27.0
+		"mine": return 48.0 * r / 13.0
+	return r * 3.4
+
+
 func draw_enemy(e: Dictionary) -> void:
+	var ename = "miniboss" if e.get("reactor", false) else e.type
+	if sprites.has(ename):
+		var pos: Vector2 = e.pos
+		var ang = e.t * 1.2 if e.type == "mine" else (player.pos - pos).angle()
+		# engine glow behind hull
+		if e.type != "mine":
+			var back = pos - Vector2.from_angle(ang) * e.r * 1.15
+			draw_circle(back, e.r * 0.42, Color(0.4, 0.7, 1.0, 0.30))
+			draw_circle(back, e.r * 0.22, Color(0.8, 0.93, 1.0, 0.55))
+		var variant_tints = [Color.WHITE, Color(1.08, 0.96, 0.85), Color(0.9, 1.05, 0.95), Color(1.05, 0.88, 0.95)]
+		var etint = variant_tints[e.get("variant", 0) % 4]
+		if e.flash > 0.0:
+			var f = clampf(e.flash, 0.0, 1.0)
+			etint = etint.lerp(Color(2.4, 2.4, 2.4), f * 0.85)
+		draw_sprite(ename, pos, ang, enemy_sprite_len(e.type, e.r, e.get("reactor", false)),
+			etint, shake_offset - cam)
+		if e.type == "mine":
+			var blink_on = int(time * 1000.0 / 300.0) % 2 == 0
+			if blink_on:
+				draw_circle(pos, e.r * 0.5, Color(1.0, 0.15, 0.25, 0.35))
+		if e.type == "bulwark" and e.hp < e.max_hp:
+			draw_rect(Rect2(pos.x - 26, pos.y - e.r - 16, 52, 6), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(pos.x - 25, pos.y - e.r - 15, 50.0 * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), ORANGE)
+			draw_rect(Rect2(pos.x - 26, pos.y - e.r - 16, 52, 6), INK, false, 1.0)
+		if e.flash > 0.0:
+			var ring = PackedVector2Array()
+			for i in 12:
+				ring.append(pos + Vector2.from_angle(e.t * 4.0 + TAU * float(i) / 12.0) * (e.r + 3.0))
+			outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
+		return
+	draw_enemy_procedural(e)
+
+
+func draw_enemy_procedural(e: Dictionary) -> void:
 	var variant: int = e.get("variant", 0)
 	var palettes = [[Color(0.54, 0.58, 0.72), Color(0.29, 0.32, 0.47), Color(0.14, 0.16, 0.28)],
 		[Color(0.69, 0.53, 0.31), Color(0.43, 0.32, 0.15), Color(0.22, 0.16, 0.06)],
@@ -3746,6 +4071,45 @@ func draw_enemy(e: Dictionary) -> void:
 
 
 func draw_boss() -> void:
+	if sprites.has("boss"):
+		var c: Vector2 = boss.pos
+		var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
+		var sway = sin(time * 0.7) * 0.045
+		var btint = Color.WHITE.lerp(Color(1.2, 0.75, 0.6), (1.0 - frac) * 0.45)
+		draw_sprite("boss", c, -PI / 2.0 + sway, 310.0, btint, shake_offset - cam)
+		# furnace core pulse over painted core
+		var pulse = 20.0 + sin(time * 8.0) * 3.0 + (1.0 - frac) * 6.0
+		draw_circle(c + Vector2(0, 2), pulse, Color(1.0, 0.45, 0.12, 0.30))
+		draw_circle(c + Vector2(0, 2), pulse * 0.55, Color(1.0, 0.8, 0.4, 0.5))
+		# tracking turret barrels + beacons (gameplay readability)
+		for side in [-1.0, 1.0]:
+			var tp = c + Vector2(side * 88, 34)
+			var aim = (player.pos - tp).angle()
+			var barrel = PackedVector2Array()
+			for bp in [Vector2(4, -5.4), Vector2(42, -5.4), Vector2(42, 5.4), Vector2(4, 5.4)]:
+				barrel.append(tp + bp.rotated(aim))
+			grad_poly(self, barrel, Color(0.54, 0.58, 0.67), Color(0.16, 0.19, 0.27), tp.y - 8, tp.y + 8, 2.2, INK_BOSS)
+			draw_circle(tp, 14.0, Color(0.22, 0.25, 0.35))
+			outline_pts(self, ellipse_pts(tp, 14, 14, 0, 28), INK_BOSS, 2.6)
+			var mdot = tp + Vector2.from_angle(aim) * 42.0
+			glow_disc(self, mdot, 11.0, RED, 0.5)
+			draw_circle(mdot, 4.4, RED)
+			var on = int(time * 1000.0 / 300.0) % 2 == 0
+			var bcol = RED if (on == (side > 0)) else GOLD
+			glow_disc(self, c + Vector2(side * 96, -96), 14.0, bcol, 0.55)
+			draw_circle(c + Vector2(side * 96, -96), 4.6, bcol)
+		if frac < 0.55 and randf() < 0.6:
+			var sp = mk_particle(c + Vector2(randf_range(-55, 55), -40),
+				Vector2(randf_range(-15, 15), randf_range(-120, -70)),
+				Color(ORANGE, 0.8) if randf() < 0.4 else Color(0.47, 0.47, 0.55, 0.8), 1.1)
+			sp.r = randf_range(5.0, 10.0)
+			sp.kind = "smoke"
+			particles.append(sp)
+		return
+	draw_boss_procedural()
+
+
+func draw_boss_procedural() -> void:
 	var c: Vector2 = boss.pos
 	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 	var plate_top = Color(0.49, 0.42, 0.35)
@@ -4180,12 +4544,29 @@ func draw_shield_hex() -> void:
 	for i in 6:
 		var rr = (40.0 + randf_range(-6.0, 8.0)) if oc_shield else 30.0
 		pts.append(player.pos + Vector2.from_angle(time * (3.2 if oc_shield else 1.5) + TAU * float(i) / 6.0) * rr)
-	draw_colored_polygon(pts, Color(ORANGE, 0.16) if oc_shield else Color(CYAN, 0.13))
+	draw_colored_polygon(pts, Color(ORANGE, 0.05) if oc_shield else Color(CYAN, 0.04))
 	outline_pts(self, pts, Color(1.0, 0.75, 0.35, 0.95) if oc_shield else Color(0.49, 0.98, 1.0, 0.9), 3.6 if oc_shield else 2.4)
 	draw_arc(player.pos, 24.0, time * 1.5 - 2.4, time * 1.5 - 1.2, 20, Color(1, 1, 1, 0.55), 1.4, true)
 
 
 func draw_drone(pos: Vector2) -> void:
+	if sprites.has("drone"):
+		var oc_d = oc("drone")
+		var dpos = pos
+		if oc_d:
+			dpos += Vector2(randf_range(-2.5, 2.5), randf_range(-2.5, 2.5))
+			for k in 3:
+				var sp = dpos + Vector2(randf_range(-18, 18), randf_range(-14, 14))
+				draw_line(sp, sp + Vector2(randf_range(-13, 13), randf_range(-13, 13)), Color(0.55, 1.0, 0.65, 0.9), 2.0, true)
+		var back = dpos - Vector2.from_angle(player.angle) * 16.0
+		draw_circle(back, 7.0, Color(ORANGE, 0.4) if oc_d else Color(0.35, 0.9, 0.6, 0.35))
+		draw_sprite("drone", dpos, player.angle, 46.0 if oc_d else 36.0,
+			Color(1.15, 0.95, 0.8) if oc_d else Color.WHITE, shake_offset - cam)
+		return
+	draw_drone_procedural(pos)
+
+
+func draw_drone_procedural(pos: Vector2) -> void:
 	var ang = player.angle
 	var oc_drone = oc("drone")
 	var sc = 0.82 if oc_drone else 0.62
