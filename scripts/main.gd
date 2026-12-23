@@ -15,7 +15,7 @@ const ENEMY_CAP := 48
 
 const UPGRADES := [
 	{"id": "ion", "cat": "WEAPON", "name": "Ion Cannon", "desc": "Constant thick ion beam in your aim direction. Each level: wider, stronger."},
-	{"id": "railgun", "cat": "WEAPON", "name": "Railgun", "desc": "Shots pierce +1 enemy and hit 35% harder. One slug, whole line."},
+	{"id": "railgun", "cat": "WEAPON", "name": "Railgun", "desc": "Charged rail slug pierces everything in its path. One slug, whole line."},
 	{"id": "seeker", "cat": "WEAPON", "name": "Seeker Missiles", "desc": "Launch homing missiles every 1.6s that hunt the nearest rogue."},
 	{"id": "gravity", "cat": "WEAPON", "name": "Gravity Well", "desc": "Periodic gravity pulse drags enemies together and crushes them."},
 	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Coil", "desc": "Electric dome zaps enemies that get close. Personal space, enforced."},
@@ -47,7 +47,7 @@ const EVOLUTIONS := [
 	["carrier", "Carrier Wing", "split", "drone", "+2 orbit drones, drones fire split shots. Your squadron."],
 	["executioner", "Executioner", "crit", "damage", "Crits deal 6x, crit chance +15%. Bosses fear you."],
 	["ionstorm", "Ion Storm", "ion", "reactor", "Ion arcs jump +2 targets, fire rate +25%."],
-	["godslug", "Godslug", "railgun", "targeting", "Railgun slugs pierce everything, crits 6x."],
+	["godslug", "Godslug", "railgun", "targeting", "Rail slug grows massive and always crits at 6x. Nothing stops it."],
 	["swarm", "Missile Swarm", "seeker", "split", "+3 seeker launchers. The sky fills with missiles."],
 	["singularity", "Singularity", "gravity", "magnet", "Gravity wells twice as strong, shards from everywhere."],
 	["aegisfield", "Aegis Field", "tesla", "shield", "+1 shield, Tesla dome doubles. Nothing touches you."],
@@ -58,7 +58,7 @@ const EVOLUTIONS := [
 # Overclock LV4 effect text (sacrifice a different LV3 power on a Fusion Reactor)
 const OVERCLOCK_DESC := {
 	"ion": "LV4: UNSTABLE — wider, hotter beam, violent flicker, arcs jump to a nearby rogue.",
-	"railgun": "LV4: slugs pierce +3 more and hit 60% harder. Whole line, gone.",
+	"railgun": "LV4: UNSTABLE — faster charge, massive violent slug, orange crackle. Whole line, gone.",
 	"seeker": "LV4: +2 bigger missiles, fire-and-smoke trails.",
 	"gravity": "LV4: UNSTABLE — warping well, harder pull, heavier crush.",
 	"tesla": "LV4: UNSTABLE — crackling dome, discharge spikes, +2 targets, faster pulses.",
@@ -179,6 +179,8 @@ var snd_launch = null
 var snd_gravity = null
 var snd_ricochet = null
 var snd_nova = null
+var snd_rail_charge = null
+var snd_rail_fire = null
 var snd_streak = null
 var ion_player = null
 var music_players: Array = []
@@ -228,6 +230,7 @@ func reset_player() -> void:
 		"crit": 0.05, "crit_mult": 3.0, "bullet_r": 4.0, "explosive": 0, "pierce": 0,
 		"chain": 0, "drones": 0, "drone_split": 0, "drone_timer": 0.0, "storm_nova": 0,
 		"ion": 0, "ion_tick": 0.0, "seekers": 0, "seeker_timer": 0.0,
+		"railgun": 0, "rail_timer": 0.0, "rail_charge_t": 0.0, "rail_charge_max": 1.0,
 		"gravity": 0, "gravity_timer": 0.0, "tesla": 0, "tesla_timer": 0.0,
 		"dash_cd": 0.0, "dash_cd_max": 1.6, "dash_time": 0.0, "invuln": 0.0, "angle": -PI / 2,
 	}
@@ -574,6 +577,7 @@ func fire_volley(from: Vector2, angle: float) -> void:
 	burst(nose, Color(0.68, 0.97, 1.0), 3, 120.0)
 
 func update_weapons(delta: float) -> void:
+	update_railgun(delta)
 	if player.ion > 0:
 		player.ion_tick -= delta
 		if player.ion_tick <= 0.0:
@@ -677,6 +681,74 @@ func update_weapons(delta: float) -> void:
 							"pos": dp, "vel": Vector2.from_angle(a + 0.16) * 680.0, "r": 4.8 if oc("drone") else 3.5,
 							"dmg": player.damage * (0.95 if oc("drone") else 0.8), "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
 						})
+
+# Railgun: periodic charged shot. Charge telegraph, then a massive slug
+# that pierces EVERYTHING in its path at full damage (no falloff).
+# Per level [LV1, LV2, LV3, LV4-overclock]: charge time, cooldown after
+# firing, damage multiplier vs player.damage, slug radius.
+const RAIL_CHARGE = [1.0, 0.85, 0.7, 0.5]
+const RAIL_COOLDOWN = [3.6, 3.1, 2.6, 2.0]
+const RAIL_DMG = [10.0, 15.0, 22.0, 32.0] # hardest-hitting single shot; balanced by charge time
+const RAIL_R = [10.0, 12.0, 15.0, 20.0]
+
+
+func rail_level_idx() -> int:
+	return clampi(player.railgun - 1, 0, 3)
+
+
+func update_railgun(delta: float) -> void:
+	if player.get("railgun", 0) <= 0:
+		return
+	var idx = rail_level_idx()
+	if player.rail_charge_t > 0.0:
+		player.rail_charge_t -= delta
+		# converging energy particles + crackle at the nose
+		var dir = Vector2.from_angle(player.angle)
+		var nose = player.pos + dir * 34.0
+		var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
+		for k in 3:
+			var a = randf() * TAU
+			var dist = lerpf(70.0, 18.0, frac) * randf_range(0.7, 1.15)
+			var from = nose + Vector2.from_angle(a) * dist
+			var cp = mk_particle(from, (nose - from) * 6.0, Color(1.0, 0.6, 0.25) if oc("railgun") else Color(0.55, 0.9, 1.0), 0.16)
+			cp.r = randf_range(1.6, 3.2)
+			particles.append(cp)
+		if randf() < 0.5:
+			var off = Vector2(-dir.y, dir.x) * randf_range(-26.0, 26.0)
+			add_arc(nose + off, nose, Color(1.0, 0.6, 0.25) if oc("railgun") else Color(0.55, 0.9, 1.0), 2.2)
+		if player.rail_charge_t <= 0.0:
+			fire_railgun(idx)
+			player.rail_timer = RAIL_COOLDOWN[idx]
+	else:
+		player.rail_timer -= delta
+		if player.rail_timer <= 0.0:
+			var god = upgrades.get("godslug", 0) > 0
+			player.rail_charge_max = RAIL_CHARGE[idx] * (0.7 if god else 1.0)
+			player.rail_charge_t = player.rail_charge_max
+			play_sfx(snd_rail_charge, -3.0 if oc("railgun") else -4.5, 0.9 / player.rail_charge_max)
+
+
+func fire_railgun(idx: int) -> void:
+	var god = upgrades.get("godslug", 0) > 0
+	var unstable = oc("railgun")
+	var dir = Vector2.from_angle(player.angle)
+	var nose = player.pos + dir * 36.0
+	var r = RAIL_R[idx] * (1.45 if god else 1.0)
+	bullets.append({
+		"pos": nose, "vel": dir * 1500.0, "r": r,
+		"dmg": player.damage * RAIL_DMG[idx], "pierce": 999, "ricochet": 0,
+		"life": 1.2, "hit": [], "rail": true, "god": god, "boss_hit": false,
+	})
+	# muzzle blast, shockwave, recoil, shake, deep boom
+	flashes.append({"pos": nose, "r": r * 4.2, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.65, 0.3) if unstable else Color(0.75, 0.95, 1.0)})
+	rings.append({"pos": nose, "r": 14.0, "grow": 780.0, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.6, 0.25) if unstable else Color(0.55, 0.9, 1.0)})
+	burst(nose, Color(1.0, 0.65, 0.3) if unstable else Color(0.75, 0.95, 1.0), 30 if unstable else 20, 380.0)
+	player.vel -= dir * (190.0 if unstable else 130.0)
+	shake = maxf(shake, (12.0 if unstable else 9.0) if shake_on else 0.0)
+	hitstop = maxf(hitstop, 0.045)
+	rumble(0.5, 0.9, 0.35)
+	play_sfx(snd_rail_fire, -1.0, 0.82 if unstable else (0.9 if god else 1.0))
+
 
 func drone_pos(i: int) -> Vector2:
 	var a = time * 3.0 + TAU * float(i) / float(maxi(1, player.drones))
@@ -847,6 +919,12 @@ func update_bullets(delta: float) -> void:
 			var sm = mk_particle(b.pos, Vector2(randf_range(-15, 15), 60), Color(0.75, 0.75, 0.82, 0.8), 0.8)
 			sm.r = 7.5 if oc_seeker else 4.6; sm.kind = "smoke"
 			particles.append(sm)
+		if b.get("rail", false):
+			for tp in 4:
+				var tp_pos: Vector2 = b.pos - b.vel.normalized() * randf_range(0.0, 60.0) + Vector2(randf_range(-b.r, b.r), randf_range(-b.r, b.r)) * 0.5
+				var rp2 = mk_particle(tp_pos, -b.vel * 0.05 + Vector2(randf_range(-40, 40), randf_range(-40, 40)), Color(1.0, 0.6, 0.25) if oc("railgun") else Color(0.55, 0.9, 1.0), 0.3)
+				rp2.r = randf_range(2.0, 4.5)
+				particles.append(rp2)
 		if b.pierce > 0 and randf() < 0.45:
 			var pp = mk_particle(b.pos, -b.vel * 0.08, Color(0.22, 1.0, 0.6), 0.22)
 			pp.r = 2.6; particles.append(pp)
@@ -875,15 +953,17 @@ func update_bullets(delta: float) -> void:
 				continue
 			if b.pos.distance_to(e.pos) < b.r + e.r:
 				b.hit.append(e)
-				hit_enemy(e, b.dmg, b.pos)
+				hit_enemy(e, b.dmg, b.pos, b.get("god", false))
+				if b.get("rail", false):
+					continue # pierces EVERYTHING, full damage, no falloff
 				if b.pierce > 0:
 					b.pierce -= 1
 				else:
 					consumed = true
 				break
-		if not consumed and not boss.is_empty() and state == "boss":
+		if not consumed and not boss.is_empty() and state == "boss" and not b.get("boss_hit", false):
 			if b.pos.distance_to(boss.pos) < b.r + boss.r:
-				var crit = randf() < player.crit
+				var crit = b.get("god", false) or randf() < player.crit
 				if crit:
 					starbursts.append({"pos": b.pos, "r": 8.0, "grow": 260.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.82, 0.4)})
 					add_floater(b.pos + Vector2(0, -16), "CRIT " + str(int(b.dmg * player.crit_mult * 10)), Color(1.0, 0.82, 0.4), 24, 0.7)
@@ -895,7 +975,10 @@ func update_bullets(delta: float) -> void:
 						play_sfx(snd_enemy_hit, -1.4, randf_range(0.83, 1.17))
 				burst(b.pos, Color(0.49, 0.98, 1.0), 6, 170.0)
 				damage_boss(b.dmg * (player.crit_mult if crit else 1.0))
-				consumed = true
+				if b.get("rail", false):
+					b.boss_hit = true # slug keeps going through the boss
+				else:
+					consumed = true
 		if consumed:
 			bullets.erase(b)
 	for b in ebullets.duplicate():
@@ -908,8 +991,8 @@ func update_bullets(delta: float) -> void:
 			damage_player(9.0)
 
 
-func hit_enemy(e: Dictionary, dmg: float, at: Vector2) -> void:
-	var crit = randf() < player.crit
+func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false) -> void:
+	var crit = force_crit or randf() < player.crit
 	var total = dmg * (player.crit_mult if crit else 1.0)
 	if crit:
 		add_floater(at + Vector2(0, -16), "CRIT " + str(int(total * 10)), Color(1.0, 0.82, 0.4), 24, 0.7)
@@ -1275,7 +1358,7 @@ func remove_power(id: String) -> void:
 	# separate and stay; ascension components are never eligible sacrifices.
 	match id:
 		"ion": player.ion = maxi(0, player.ion - 3)
-		"railgun": player.pierce = maxi(0, player.pierce - 3); player.damage /= pow(1.35, 3)
+		"railgun": player.railgun = maxi(0, player.railgun - 3); player.rail_charge_t = 0.0; player.rail_timer = 0.0
 		"seeker": player.seekers = maxi(0, player.seekers - 3)
 		"gravity": player.gravity = maxi(0, player.gravity - 3)
 		"tesla": player.tesla = maxi(0, player.tesla - 3)
@@ -1315,7 +1398,7 @@ func apply_overclock(id: String) -> void:
 	# LV4 delta on top of LV3 (upgrades[id] already set to 4).
 	match id:
 		"ion": player.ion = 4
-		"railgun": player.pierce += 3; player.damage *= 1.6
+		"railgun": player.railgun = 4; player.rail_timer = minf(player.rail_timer, 0.4)
 		"seeker": player.seekers += 2
 		"gravity": player.gravity += 2
 		"tesla": player.tesla += 2
@@ -1350,7 +1433,10 @@ func apply_overclock(id: String) -> void:
 func apply_upgrade(id: String) -> void:
 	match id:
 		"ion": player.ion += 1
-		"railgun": player.pierce += 1; player.damage *= 1.35
+		"railgun":
+			player.railgun += 1
+			if player.railgun == 1:
+				player.rail_timer = 0.6
 		"seeker": player.seekers += 1
 		"gravity": player.gravity += 1
 		"tesla": player.tesla += 1
@@ -1401,7 +1487,7 @@ func apply_upgrade(id: String) -> void:
 		"carrier": player.drones += 2; player.drone_split = 1
 		"executioner": player.crit += 0.15; player.crit_mult = 6.0
 		"ionstorm": player.chain += 2; player.fire_rate *= 1.25
-		"godslug": player.pierce += 3; player.crit_mult = 6.0; player.damage *= 1.3
+		"godslug": player.crit_mult = 6.0; player.damage *= 1.3
 		"swarm": player.seekers += 3
 		"singularity": player.gravity += 2; player.magnet += 260.0
 		"aegisfield": player.shield += 1; player.tesla += 2
@@ -1571,6 +1657,8 @@ func _make_audio() -> void:
 	snd_gravity = _bake_gravity()
 	snd_ricochet = _bake_ricochet()
 	snd_nova = _bake_nova()
+	snd_rail_charge = _bake_rail_charge()
+	snd_rail_fire = _bake_rail_fire()
 	snd_streak = _bake_streak()
 	ion_player.stream = _bake_ion_loop()
 	# music: render sparse + full once, derive cymbal/motif/boss variants
@@ -1991,6 +2079,26 @@ func _bake_streak() -> AudioStreamWAV:
 	for i in 3:
 		add_voice(mix, null, float(i) * 0.09, 0.32, notes[i], notes[i], 3, 0.06, 3200.0, 0)
 	return _wav_mono(mix, false, false)
+
+
+func _bake_rail_charge() -> AudioStreamWAV:
+	var mix = _mix_buf(0.95)
+	add_voice(mix, null, 0.0, 0.9, 180.0, 1900.0, 2, 0.055, 3200.0, 0)
+	add_voice(mix, null, 0.0, 0.9, 90.0, 950.0, 0, 0.07, 900.0, 0)
+	add_voice(mix, null, 0.55, 0.35, 1400.0, 2600.0, 3, 0.04, 9000.0, 0)
+	add_noise_hp(mix, 0.35, 0.5, 0.03, 2400.0, 0)
+	return _wav_mono(mix, false, false)
+
+
+func _bake_rail_fire() -> AudioStreamWAV:
+	var boom = _boom_samples(true)
+	var mix = _mix_buf(0.85)
+	for i in mini(boom.size(), mix.size()):
+		mix[i] = boom[i] * 0.9
+	add_voice(mix, null, 0.0, 0.5, 1500.0, 120.0, 2, 0.09, 3200.0, 0)
+	add_voice(mix, null, 0.0, 0.65, 110.0, 38.0, 0, 0.16, 900.0, 0)
+	add_noise_hp(mix, 0.0, 0.22, 0.14, 1200.0, 0)
+	return _wav_mono(mix, false, true)
 
 
 func _bake_ion_loop() -> AudioStreamWAV:
@@ -3181,10 +3289,41 @@ func draw_fx_layer(ci) -> void:
 	# shield glow ring
 	if player.get("shield", 0) > 0 and alive:
 		ci.draw_arc(player.pos, 32.0, 0, TAU, 48, Color(CYAN, 0.22), 7.0, true)
+	# railgun charge telegraph: shrinking ring, growing nose glow, aim line
+	if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0 and state in ["playing", "boss", "warning"]:
+		var rdir = Vector2.from_angle(player.angle)
+		var nose = player.pos + rdir * 34.0
+		var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
+		var rcol = Color(1.0, 0.6, 0.25) if oc("railgun") else Color(0.55, 0.9, 1.0)
+		var jitter = randf_range(-3.0, 3.0) * frac if oc("railgun") else 0.0
+		glow_disc(ci, nose + Vector2(jitter, jitter), lerpf(10.0, 44.0, frac), rcol, 0.35 + frac * 0.6)
+		ci.draw_circle(nose, lerpf(3.0, 11.0, frac), Color.WHITE)
+		ci.draw_arc(nose, lerpf(64.0, 20.0, frac), 0, TAU, 44, Color(rcol, 0.25 + frac * 0.65), 3.0, true)
+		for seg in 9:
+			var d0 = 60.0 + float(seg) * 62.0
+			ci.draw_line(player.pos + rdir * d0, player.pos + rdir * (d0 + 30.0), Color(rcol, 0.10 + frac * 0.30), 2.5, true)
 	# player bullets: long additive comets, heavy-gold variant
-	var oc_bullets = oc("rapid") or oc("split") or oc("ricochet") or oc("damage") or oc("explosive") or oc("pierce") or oc("railgun") or oc("torpedo") or oc("reactor")
+	var oc_bullets = oc("rapid") or oc("split") or oc("ricochet") or oc("damage") or oc("explosive") or oc("pierce") or oc("torpedo") or oc("reactor")
 	for b in bullets:
 		var dir = b.vel.normalized()
+		if b.get("rail", false):
+			var scol = Color(1.0, 0.6, 0.25) if oc("railgun") else Color(0.55, 0.9, 1.0)
+			var spos: Vector2 = b.pos
+			if oc("railgun"):
+				spos += Vector2(randf_range(-3.5, 3.5), randf_range(-3.5, 3.5))
+			# thick tracer trail
+			ci.draw_line(spos - dir * 190.0, spos, Color(scol, 0.16), b.r * 2.4, true)
+			ci.draw_line(spos - dir * 150.0, spos, Color(scol, 0.38), b.r * 1.4, true)
+			ci.draw_line(spos - dir * 110.0, spos, Color(1, 1, 1, 0.75), b.r * 0.6, true)
+			glow_disc(ci, spos, b.r * 3.6, scol, 0.75)
+			ci.draw_colored_polygon(ellipse_pts(spos + dir * b.r * 0.7, b.r * 2.3, b.r * 0.72, dir.angle(), 24), Color.WHITE)
+			ci.draw_colored_polygon(ellipse_pts(spos - dir * b.r * 0.4, b.r * 1.5, b.r * 0.5, dir.angle(), 20), Color(scol, 0.9))
+			if oc("railgun"):
+				for k in 5:
+					var base = spos - dir * randf_range(0.0, 130.0)
+					var off = Vector2(-dir.y, dir.x) * randf_range(-2.2, 2.2) * b.r
+					ci.draw_line(base, base + off, Color(1.0, 0.8, 0.45, 0.95), 2.6, true)
+			continue
 		var r: float = b.r * (1.3 if oc_bullets and not b.get("seeker", false) else 1.0)
 		var bpos: Vector2 = b.pos
 		if oc_bullets or (b.get("seeker", false) and oc("seeker")):
