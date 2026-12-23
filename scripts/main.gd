@@ -2435,8 +2435,7 @@ func boss_enter_phase(new_phase: int) -> void:
 	rumble(0.6, 0.9, 0.45)
 	if snd_boss_roar != null:
 		play_sfx(snd_boss_roar, -2.5, 0.85 + float(new_phase) * 0.08)
-	banner_text = "ARMOR BROKEN — PHASE %d" % new_phase
-	banner_t = 1.8
+	# No phase announcement (Christopher Dec 23): explosion/roar/shell tell it
 	boss.shell_t = 6.0
 	boss.charge_state = ""
 	boss.charge_cd = 6.0
@@ -2486,8 +2485,6 @@ func update_boss(delta: float) -> void:
 	# soft enrage: fight dragging past 90s speeds patterns up
 	if not boss.enraged and boss.fight_t > 90.0:
 		boss.enraged = true
-		banner_text = "BOULDER KING ENRAGED"
-		banner_t = 1.8
 		if snd_boss_roar != null:
 			play_sfx(snd_boss_roar, -2.0, 0.75)
 	# shell: invulnerable while adds live (6s max), then breaks open
@@ -3022,7 +3019,6 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		spawn_debris(e.pos, Color(0.85, 0.87, 0.91), 8, 280.0)
 		rings.append({"pos": e.pos, "r": 16.0, "grow": 460.0, "life": 0.4, "max": 0.4,
 			"color": Color(1.0, 0.82, 0.4)})
-		add_floater(e.pos + Vector2(0, -52), "ARMOR CRACKED", GOLD, 17, 1.1)
 		play_sfx_at(snd_nova, -5.0, 0.8, e.pos)
 	if e.hp <= 0.0:
 		kill_enemy(e, deton_depth)
@@ -7245,19 +7241,7 @@ func draw_hud() -> void:
 				grad_poly(self, seg_pts, Color(1.0, 0.55, 0.3), RED, 42, 58, 1.2)
 			else:
 				ink_poly(self, seg_pts, Color(0.25, 0.12, 0.14, 0.8), 1.2)
-		# phase threshold ticks at 75 / 50 / 25%
-		for th in [0.75, 0.5, 0.25]:
-			var tx = bx + bw * th
-			draw_line(Vector2(tx, 40), Vector2(tx, 60), Color.WHITE, 2.4, true)
-		var phase_label = "PHASE %d / 4" % int(boss.get("phase", 1))
-		if float(boss.get("shell_t", 0.0)) > 0.0:
-			phase_label += "  —  SHELL UP: KILL THE ADDS"
-		elif boss.get("charge_state", "") == "recover":
-			phase_label += "  —  EXPOSED"
-		elif boss.get("enraged", false):
-			phase_label += "  —  ENRAGED"
-		text(phase_label, Vector2(bx, 78), 14, Color(0.68, 0.97, 1.0) if float(boss.get("shell_t", 0.0)) > 0.0 else GOLD,
-			HORIZONTAL_ALIGNMENT_CENTER, bw)
+		# Plain HP bar only — phases are discovered, not announced (Dec 23)
 	if run_time < 26.0 and state == "playing":
 		var hints = ["Left stick move — right stick aim + fire", "A dash through danger",
 			"Powers cap at LV3 — 3 weapons + 3 accessories", "Gold carriers + mini-bosses drop Fusion Reactors"] if pad_active else ["WASD move — mouse aim — hold click fire", "SHIFT / SPACE dash through danger",
