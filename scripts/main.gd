@@ -235,6 +235,34 @@ var music_last_pos = 0.0
 var music_loops = 0
 var music_fade = 0.0
 var music_active = 0
+var music_vol_db = -2.5 # , / . keys adjust
+var music_duck = 0.0 # sidechain-style duck from huge SFX, recovers in update_music
+var music_loop_dur = 15.483871
+var ui_players: Array = []
+var ui_idx = 0
+var audio_listener = null
+var snd_shoots: Array = []
+var snd_enemy_hits: Array = []
+var snd_zaps: Array = []
+var snd_drone_shot = null
+var snd_enemy_shot = null
+var snd_ceremony_asc = null
+var snd_ceremony_fuse = null
+var snd_ceremony_oc = null
+var snd_reactor = null
+var snd_ui_hover = null
+var snd_ui_confirm = null
+var snd_reroll = null
+var snd_banish = null
+var snd_meta_buy = null
+var snd_boss_roar = null
+var snd_mine_beep = null
+var snd_low_hull = null
+var snd_surge_warn = null
+var prev_card_sel = 0
+var prev_meta_sel = 0
+var low_hull_t = 0.0
+var mine_beep_t = 0.0
 
 
 func _ready() -> void:
@@ -550,6 +578,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif k == KEY_ENTER or k == KEY_SPACE:
 				meta_activate(meta_sel)
 		elif state == "title" and (k == KEY_ENTER or k == KEY_SPACE):
+			play_sfx(snd_ui_confirm, -4.0)
 			start_run()
 		elif (state == "dead" or state == "win") and k == KEY_R:
 			start_run()
@@ -572,7 +601,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif k == KEY_M:
 			music_on = not music_on
 			if music_on:
-				set_music_variant(desired_music_variant(), float(music_bar % 4) * 2.068966)
+				set_music_variant(desired_music_variant(), float(music_bar % 8) * BAR_DUR)
 			else:
 				for mp in music_players:
 					mp.stop()
@@ -580,6 +609,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					ion_player.stop()
 		elif k == KEY_V:
 			sfx_on = not sfx_on
+		elif k == KEY_COMMA:
+			music_vol_db = clampf(music_vol_db - 2.0, -24.0, 2.0)
+		elif k == KEY_PERIOD:
+			music_vol_db = clampf(music_vol_db + 2.0, -24.0, 2.0)
 		elif k == KEY_X:
 			shake_on = not shake_on
 			persist_save()
@@ -778,6 +811,25 @@ func _process(delta: float) -> void:
 	for st in stars:
 		st.y = fmod(st.y + st.v * delta, H)
 	update_music(delta)
+	if state == "upgrade" and card_sel != prev_card_sel:
+		play_sfx(snd_ui_hover, -6.0, 1.0 + float(card_sel) * 0.06)
+	prev_card_sel = card_sel
+	if state == "meta" and meta_sel != prev_meta_sel:
+		play_sfx(snd_ui_hover, -6.0)
+	prev_meta_sel = meta_sel
+	if state in ["playing", "boss"] and not player.is_empty() and player.hp > 0.0 and player.hp < player.max_hp * 0.3:
+		low_hull_t -= delta
+		if low_hull_t <= 0.0:
+			low_hull_t = 1.6
+			play_sfx(snd_low_hull, -5.0)
+	if state in ["playing", "boss"] and snd_mine_beep != null:
+		mine_beep_t -= delta
+		if mine_beep_t <= 0.0:
+			mine_beep_t = 0.55
+			for e in enemies:
+				if e.type == "mine" and e.entered and e.pos.distance_to(player.pos) < 300.0:
+					play_sfx_at(snd_mine_beep, -8.0, 1.0, e.pos)
+					break
 	if hitstop > 0.0:
 		hitstop -= delta
 		update_fx(delta * 0.15)
@@ -828,8 +880,8 @@ func _process(delta: float) -> void:
 		elif not want_ion and ion_player.playing:
 			ion_player.stop()
 		if ion_player.playing:
-			ion_player.volume_db = -26.0 + float(player.ion) * 3.0 + (3.0 if oc("ion") else 0.0)
-			ion_player.pitch_scale = 1.28 if oc("ion") else 1.0
+			ion_player.volume_db = -24.0 + float(player.ion) * 2.5 + (3.0 if oc("ion") else 0.0)
+			ion_player.pitch_scale = (0.88 + float(player.ion) * 0.09) * (1.22 if oc("ion") else 1.0)
 	update_fx(delta)
 	if additive != null:
 		additive.position = shake_offset - cam
@@ -899,7 +951,7 @@ func update_player(delta: float) -> void:
 		if time - last_shoot_sfx > 0.05:
 			last_shoot_sfx = time
 			var base = 1180.0 + randf() * 220.0 + float(player.projectiles) * 45.0
-			play_sfx(snd_shoot, -1.4, base / 1250.0 * (1.22 if oc("rapid") or oc("reactor") else 1.0))
+			play_sfx_at(snd_shoots[randi() % snd_shoots.size()], -2.0, base / 1250.0 * (1.22 if oc("rapid") or oc("reactor") else 1.0), player.pos)
 	if mult_timer > 0.0:
 		mult_timer -= delta
 		if mult_timer <= 0.0:
@@ -1053,13 +1105,13 @@ func update_weapons(delta: float) -> void:
 				damage_boss(tick)
 			if (targets.size() > 0 or boss_inside) and time - last_zap_sfx > 0.09:
 				last_zap_sfx = time
-				play_sfx(snd_zap, -5.0 if oc("tesla") else -7.0, randf_range(1.15, 1.45) if oc("tesla") else randf_range(0.9, 1.15))
+				play_sfx_at(snd_zaps[randi() % snd_zaps.size()], -6.0 if oc("tesla") else -8.0, randf_range(1.15, 1.45) if oc("tesla") else randf_range(0.9, 1.15), player.pos)
 	if player.seekers > 0:
 		player.seeker_timer -= delta
 		if player.seeker_timer <= 0.0:
 			var slvl = clampi(effective_level("seeker"), 1, 4)
 			player.seeker_timer = [0.9, 0.75, 0.6, 0.45][slvl - 1]
-			play_sfx(snd_launch, -2.5 if oc("seeker") else -4.0, randf_range(0.72, 0.85) if oc("seeker") else randf_range(0.95, 1.05))
+			play_sfx_at(snd_launch, -3.5 if oc("seeker") else -5.0, randf_range(0.72, 0.85) if oc("seeker") else randf_range(0.95, 1.05), player.pos)
 			flashes.append({"pos": player.pos + Vector2(0, -10), "r": 44.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.7, 0.28)})
 			burst(player.pos, Color(1.0, 0.7, 0.28), 18, 220.0)
 			var sorted_foes = enemies.duplicate()
@@ -1098,6 +1150,8 @@ func update_weapons(delta: float) -> void:
 					burst(dp, Color(0.45, 1.0, 0.6), 3, 150.0)
 				var target = nearest_enemy(dp)
 				if target != null:
+					if snd_drone_shot != null:
+						play_sfx_at(snd_drone_shot, -7.0, randf_range(0.94, 1.08), dp)
 					var a: float = (target.pos - dp).angle()
 					beams.append({"from": dp, "to": dp + Vector2.from_angle(a) * 78.0, "life": 0.14, "max": 0.14, "color": Color(0.22, 1.0, 0.6)})
 					bullets.append({
@@ -1175,7 +1229,8 @@ func fire_railgun(idx: int) -> void:
 	shake = maxf(shake, (12.0 if unstable else 9.0) if shake_on else 0.0)
 	hitstop = maxf(hitstop, 0.045)
 	rumble(0.5, 0.9, 0.35)
-	play_sfx(snd_rail_fire, -1.0, 0.82 if unstable else (0.9 if god else 1.0))
+	play_sfx_at(snd_rail_fire, -1.5, 0.82 if unstable else (0.9 if god else 1.0), player.pos)
+	duck_music(3.5)
 
 
 func drone_pos(i: int) -> Vector2:
@@ -1252,7 +1307,7 @@ func update_spawning(delta: float) -> void:
 			spawn_enemy("dart" if k % 3 == 0 and t > 40.0 else "drifter", pos)
 		banner_text = "SURGE INCOMING"
 		banner_t = 1.4
-		play_sfx(snd_streak, -3.0, 0.7)
+		play_sfx(snd_surge_warn if snd_surge_warn != null else snd_streak, -4.0, 0.9)
 
 
 func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
@@ -1339,6 +1394,8 @@ func update_enemies(delta: float) -> void:
 				if e.fire <= 0.0 and e.entered and on_screen(e.pos, 40.0):
 					e.fire = 2.2 + randf()
 					ebullets.append({"pos": e.pos, "vel": dir * 240.0, "r": 5.0, "life": 4.0})
+					if snd_enemy_shot != null:
+						play_sfx_at(snd_enemy_shot, -8.0, randf_range(0.92, 1.08), e.pos)
 			"bulwark":
 				e.vel = dir * e.speed
 				e.fire -= delta
@@ -1346,6 +1403,8 @@ func update_enemies(delta: float) -> void:
 					e.fire = 2.8
 					for a in [-0.25, 0.0, 0.25]:
 						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 210.0, "r": 5.0, "life": 4.0})
+					if snd_enemy_shot != null:
+						play_sfx_at(snd_enemy_shot, -7.0, 0.78, e.pos)
 			"mine":
 				e.vel = dir * e.speed
 		var slow_t = float(e.get("tesla_slow_t", 0.0))
@@ -1378,7 +1437,10 @@ func spawn_boss() -> void:
 		return
 	warning_t = 2.6
 	state = "warning"
-	play_sfx(snd_warn, -1.4)
+	play_sfx(snd_warn, -2.5)
+	if snd_boss_roar != null:
+		play_sfx(snd_boss_roar, -2.0)
+	duck_music(4.0)
 	if music_on:
 		set_music_variant(4, music_loop_pos())
 	var bhp = 270.0
@@ -1424,7 +1486,8 @@ func damage_boss(amount: float) -> void:
 		rings.append({"pos": boss.pos, "r": 16.0, "grow": 620.0, "life": 0.8, "max": 0.8, "color": Color(1.0, 0.47, 0.28)})
 		shake = maxf(shake, 12.0 if shake_on else 0.0)
 		hitstop = maxf(hitstop, 0.09)
-		play_sfx(snd_boss_down, -1.4)
+		play_sfx(snd_boss_down, -2.0)
+		duck_music(5.0)
 		rumble(0.8, 1.0, 0.7)
 		score += 10000
 		boss = {}
@@ -1438,7 +1501,7 @@ func damage_boss(amount: float) -> void:
 func seeker_explode(b: Dictionary, exclude, skip_boss: bool = false) -> void:
 	var radius: float = b.get("splash_r", 55.0)
 	var sdmg: float = b.dmg * b.get("splash_frac", 0.65)
-	play_sfx(snd_nova, -3.0 if oc("seeker") else -5.0, randf_range(0.72, 0.9) if oc("seeker") else randf_range(0.95, 1.15))
+	play_sfx_at(snd_nova, -4.0 if oc("seeker") else -6.0, randf_range(0.72, 0.9) if oc("seeker") else randf_range(0.95, 1.15), b.pos)
 	burst(b.pos, Color(1.0, 0.47, 0.28), 30, 380.0)
 	burst(b.pos, Color(1.0, 0.82, 0.4), 16, 260.0)
 	flashes.append({"pos": b.pos, "r": radius * 0.55, "life": 0.12, "max": 0.12, "color": Color(1.0, 0.7, 0.28)})
@@ -1523,7 +1586,7 @@ func update_bullets(delta: float) -> void:
 			b.pos.x = W / 2 + signf(b.pos.x - W / 2) * half
 			burst(b.pos, Color(1.0, 0.82, 0.4), 8, 160.0)
 			rings.append({"pos": b.pos, "r": 4.0, "grow": 150.0, "life": 0.2, "max": 0.2, "color": Color(1.0, 0.82, 0.4)})
-			play_sfx(snd_ricochet, -6.0, randf_range(0.9, 1.2))
+			play_sfx_at(snd_ricochet, -7.0, randf_range(0.9, 1.2), b.pos)
 		if b.life <= 0.0 or b.pos.y < -60.0 or b.pos.y > WORLD_H + 60.0 or b.pos.x < -160.0 or b.pos.x > W + 160.0:
 			bullets.erase(b)
 			continue
@@ -1554,7 +1617,7 @@ func update_bullets(delta: float) -> void:
 					add_floater(b.pos + Vector2(0, -14), str(int(b.dmg * 10)), Color(0.87, 0.96, 1.0), 15, 0.65)
 					if time - last_hit_sfx > 0.055:
 						last_hit_sfx = time
-						play_sfx(snd_enemy_hit, -1.4, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05))
+						play_sfx_at(snd_enemy_hits[randi() % snd_enemy_hits.size()], -5.0, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05), e.pos)
 				burst(b.pos, Color(0.49, 0.98, 1.0), 6, 170.0)
 				damage_boss(b.dmg * (player.crit_mult if crit else 1.0))
 				if b.get("seeker", false):
@@ -1590,7 +1653,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 		burst(at, Color(0.49, 0.98, 1.0), 6, 170.0)
 		if time - last_hit_sfx > 0.055:
 			last_hit_sfx = time
-			play_sfx(snd_enemy_hit, -1.4, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05))
+			play_sfx_at(snd_enemy_hits[randi() % snd_enemy_hits.size()], -5.0, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05), e.pos)
 	if player.chain > 0:
 		# Tempest Engine: cannon hits arc further, prefer fresh targets, then
 		# RE-HIT already-arced enemies — the storm feeds itself. Arc cap per
@@ -1629,7 +1692,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 			burst(best.pos, Color(0.85, 0.72, 1.0) if tempest else Color(0.78, 0.57, 1.0), 10, 200.0)
 			if time - last_zap_sfx > 0.09:
 				last_zap_sfx = time
-				play_sfx(snd_zap, -3.5 if oc("chain") or tempest else -5.0, randf_range(1.15, 1.45) if tempest else (randf_range(1.1, 1.4) if oc("chain") else randf_range(0.8, 1.0)))
+				play_sfx_at(snd_zaps[randi() % snd_zaps.size()], -4.5 if oc("chain") or tempest else -6.0, randf_range(1.15, 1.45) if tempest else (randf_range(1.1, 1.4) if oc("chain") else randf_range(0.8, 1.0)), e.pos)
 			if not revisit:
 				visited.append(best)
 			current = best
@@ -1681,9 +1744,10 @@ func kill_enemy(e: Dictionary) -> void:
 	if big or time - last_boom_sfx > 0.07:
 		last_boom_sfx = time
 		if big and snd_booms_big.size() > 0:
-			play_sfx(snd_booms_big[randi() % snd_booms_big.size()], -1.4, ladder * randf_range(0.82, 0.9))
+			play_sfx_at(snd_booms_big[randi() % snd_booms_big.size()], -2.0, ladder * randf_range(0.82, 0.9), e.pos)
+			duck_music(2.5)
 		elif snd_booms.size() > 0:
-			play_sfx(snd_booms[randi() % snd_booms.size()], -1.4, ladder * randf_range(0.98, 1.04))
+			play_sfx_at(snd_booms[randi() % snd_booms.size()], -2.5, ladder * randf_range(0.98, 1.04), e.pos)
 		else:
 			play_sfx(snd_boom_big if big else snd_boom, -1.4)
 	flashes.append({"pos": e.pos, "r": 70.0 if big else 44.0, "life": 0.14, "max": 0.14, "color": Color(1.0, 0.95, 0.85)})
@@ -1770,10 +1834,13 @@ func update_pickups(delta: float) -> void:
 			else:
 				pickup_combo = 0
 			pickup_combo_t = 0.9
-			if snd_pings.size() > 0:
-				play_sfx(snd_pings[pickup_combo], -1.4)
+			if p.reactor and snd_reactor != null:
+				play_sfx(snd_reactor, -2.5)
+				duck_music(2.0)
+			elif snd_pings.size() > 0:
+				play_sfx(snd_pings[pickup_combo], -2.5)
 			else:
-				play_sfx(snd_ping, -1.4)
+				play_sfx(snd_ping, -2.5)
 			burst(p.pos, Color(1.0, 0.82, 0.4), 6, 120.0)
 			if p.reactor:
 				offer_upgrades(true)
@@ -2023,7 +2090,7 @@ func reroll_draft() -> void:
 	rerolls -= 1
 	choices = build_draft_choices()
 	card_sel = 0
-	play_sfx(snd_upgrade, -6.0, 1.3)
+	play_sfx(snd_reroll if snd_reroll != null else snd_upgrade, -4.0, 1.0)
 
 
 func banish_selected() -> void:
@@ -2038,7 +2105,7 @@ func banish_selected() -> void:
 	banished[u.id] = true # gone from the draft pool for this run
 	choices = build_draft_choices()
 	card_sel = 0
-	play_sfx(snd_upgrade, -6.0, 0.7)
+	play_sfx(snd_banish if snd_banish != null else snd_upgrade, -4.0, 1.0)
 
 
 func offer_upgrades(from_reactor: bool) -> void:
@@ -2102,7 +2169,9 @@ func choose_upgrade(i: int) -> void:
 	burst(player.pos, Color(1.0, 0.82, 0.4), 46, 320.0)
 	burst(player.pos, Color(0.49, 0.98, 1.0), 30, 220.0)
 	rings.append({"pos": player.pos, "r": 16.0, "grow": 520.0, "life": 0.45, "max": 0.45, "color": Color(1.0, 0.82, 0.4)})
-	play_sfx(snd_evolution if u.cat == "ASCENSION" else snd_upgrade, -6.0)
+	play_sfx(snd_ceremony_asc if u.cat == "ASCENSION" else snd_upgrade, -3.0)
+	if u.cat == "ASCENSION":
+		duck_music(3.0)
 	choices = []
 	reactor_mode = false
 	overclock_step = 0
@@ -2151,13 +2220,14 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 	return fused_name(hybrid)
 
 
-func finish_reactor_pick(banner: String, accent: Color) -> void:
+func finish_reactor_pick(banner: String, accent: Color, ceremony = null) -> void:
 	banner_text = banner
 	banner_t = 1.8
 	burst(player.pos, accent, 56, 360.0)
 	burst(player.pos, Color(1.0, 0.82, 0.4), 36, 260.0)
 	rings.append({"pos": player.pos, "r": 16.0, "grow": 620.0, "life": 0.5, "max": 0.5, "color": accent})
-	play_sfx(snd_evolution, -6.0)
+	play_sfx(ceremony if ceremony != null else snd_evolution, -3.0)
+	duck_music(3.0)
 	choices = []
 	reactor_mode = false
 	overclock_step = 0
@@ -2178,7 +2248,7 @@ func choose_overclock_option(i: int) -> void:
 		hitstop = maxf(hitstop, 0.14)
 		shake = maxf(shake, 7.0 if shake_on else 0.0)
 		rumble(0.5, 0.85, 0.45)
-		finish_reactor_pick("ASCENSION: " + u.name.to_upper(), GOLD)
+		finish_reactor_pick("ASCENSION: " + u.name.to_upper(), GOLD, snd_ceremony_asc)
 		return
 	if overclock_step == 1:
 		overclock_target = u.id
@@ -2196,7 +2266,7 @@ func choose_overclock_option(i: int) -> void:
 		shake = maxf(shake, 6.0 if shake_on else 0.0)
 		rumble(0.55, 0.9, 0.5)
 		add_floater(player.pos + Vector2(0, -44), "Hybrid LV1 — slot freed", Color(0.78, 0.57, 1.0), 16, 1.4)
-		finish_reactor_pick("FUSION: " + hybrid_name.to_upper(), PURPLE)
+		finish_reactor_pick("FUSION: " + hybrid_name.to_upper(), PURPLE, snd_ceremony_fuse)
 		return
 	# Overclock: sacrifice first (removes all 3 levels, frees slot), then LV4.
 	remove_power(second_id)
@@ -2207,7 +2277,7 @@ func choose_overclock_option(i: int) -> void:
 	rumble(0.6, 0.95, 0.55)
 	add_floater(player.pos + Vector2(0, -44), power_name(second_id) + " sacrificed", Color(1.0, 0.6, 0.5), 16, 1.4)
 	play_sfx(snd_nova, -3.0, 0.8)
-	finish_reactor_pick("OVERCLOCK: " + power_name(first_id).to_upper() + " LV4", ORANGE)
+	finish_reactor_pick("OVERCLOCK: " + power_name(first_id).to_upper() + " LV4", ORANGE, snd_ceremony_oc)
 
 
 func remove_power(id: String) -> void:
@@ -2515,76 +2585,166 @@ func _load_best() -> void:
 # stereo music with baked dotted-8th delay, section/boss variants with
 # bar-boundary crossfade scheduler, ion loop, zap/launch/gravity/nova sounds.
 const RATE = 44100
-const BAR_DUR = 2.068966
-const LOOP_DUR = 8.275862
+const BAR_DUR = 1.935484 # 124 BPM
+const LOOP_DUR = 15.483871 # 8 bars
 const PING_SCALE = [659.25, 739.99, 830.61, 987.77, 1108.7, 1318.5, 1479.98, 1661.2, 1975.5, 2217.5, 2637.0, 2959.96, 3322.4]
 const CHORDS = [[293.66, 349.23, 440.0, 587.33], [233.08, 293.66, 349.23, 466.16], [196.0, 233.08, 293.66, 392.0], [220.0, 277.18, 329.63, 440.0]]
 const BASS = [36.71, 29.14, 24.5, 27.5]
 
 
+func _load_wav(path: String, loop: bool):
+	if not ResourceLoader.exists(path):
+		return null
+	var stream = load(path)
+	if stream == null:
+		return null
+	if loop and stream is AudioStreamWAV:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = int(stream.get_length() * float(stream.mix_rate))
+	elif loop and stream is AudioStreamOggVorbis:
+		stream.loop = true
+	return stream
+
+
 func _make_audio() -> void:
 	for i in 2:
 		var mp = AudioStreamPlayer.new()
-		mp.volume_db = -6.0
+		mp.volume_db = music_vol_db
 		add_child(mp)
 		music_players.append(mp)
 	music_player = music_players[0]
 	ion_player = AudioStreamPlayer.new()
 	ion_player.volume_db = -24.0
 	add_child(ion_player)
-	for i in 16:
-		var p = AudioStreamPlayer.new()
+	# world SFX: positional pool (distance attenuation + panning by position)
+	audio_listener = AudioListener2D.new()
+	add_child(audio_listener)
+	audio_listener.make_current()
+	for i in 24:
+		var p = AudioStreamPlayer2D.new()
+		p.max_distance = 1500.0
+		p.attenuation = 1.1
+		p.panning_strength = 0.85
 		add_child(p)
 		sfx_players.append(p)
-	# booms: baked variants (random noise/rate baked in) + pitch jitter at trigger
+	# UI/global SFX: plain pool, no position
+	for i in 8:
+		var up = AudioStreamPlayer.new()
+		add_child(up)
+		ui_players.append(up)
+	# Rendered SFX (tools/render_sfx.py) first; procedural bakes as fallback.
 	for i in 4:
-		snd_booms.append(_wav_mono(_boom_samples(false), false, true))
-	for i in 2:
-		snd_booms_big.append(_wav_mono(_boom_samples(true), false, true))
+		var sh = _load_wav("res://assets/sfx_shoot%d.ogg" % (i + 1), false)
+		snd_shoots.append(sh if sh != null else _bake_shoot())
+		var bm = _load_wav("res://assets/sfx_boom%d.ogg" % (i + 1), false)
+		snd_booms.append(bm if bm != null else _wav_mono(_boom_samples(false), false, true))
+	for i in 3:
+		var bb = _load_wav("res://assets/sfx_boom_big%d.ogg" % (i + 1), false)
+		snd_booms_big.append(bb if bb != null else _wav_mono(_boom_samples(true), false, true))
+		var eh = _load_wav("res://assets/sfx_enemy_hit%d.ogg" % (i + 1), false)
+		snd_enemy_hits.append(eh if eh != null else _bake_enemy_hit())
+		var zp = _load_wav("res://assets/sfx_zap%d.ogg" % (i + 1), false)
+		snd_zaps.append(zp if zp != null else _bake_zap())
 	snd_boom = snd_booms[0]
 	snd_boom_big = snd_booms_big[0]
-	for f in PING_SCALE:
-		snd_pings.append(_bake_ping(f))
+	snd_shoot = snd_shoots[0]
+	snd_enemy_hit = snd_enemy_hits[0]
+	snd_zap = snd_zaps[0]
+	for i in PING_SCALE.size():
+		var pg = _load_wav("res://assets/sfx_ping%d.ogg" % i, false)
+		snd_pings.append(pg if pg != null else _bake_ping(PING_SCALE[i]))
 	snd_ping = snd_pings[0]
-	snd_shoot = _bake_shoot()
-	snd_enemy_hit = _bake_enemy_hit()
-	snd_crit = _bake_crit()
-	snd_hit = _bake_player_hit()
-	snd_shield = _bake_shield()
-	snd_dash = _bake_dash()
-	snd_warn = _bake_warn()
-	snd_upgrade = _bake_upgrade(false)
-	snd_evolution = _bake_upgrade(true)
-	snd_boss_down = _bake_boss_down()
-	snd_zap = _bake_zap()
-	snd_launch = _bake_launch()
-	snd_gravity = _bake_gravity()
-	snd_ricochet = _bake_ricochet()
-	snd_nova = _bake_nova()
-	snd_rail_charge = _bake_rail_charge()
-	snd_rail_fire = _bake_rail_fire()
-	snd_streak = _bake_streak()
-	ion_player.stream = _bake_ion_loop()
-	# music: render sparse + full once, derive cymbal/motif/boss variants
-	var sparse = _render_music(true)
-	var full = _render_music(false)
-	var cym_mix = full[0].duplicate()
-	var cym_send = full[1].duplicate()
-	_add_cymbal(cym_mix)
-	var mot_mix = full[0].duplicate()
-	var mot_send = full[1].duplicate()
-	_add_motif(mot_mix, mot_send)
-	var boss_mix = full[0].duplicate()
-	var boss_send = full[1].duplicate()
-	_add_boss_layer(boss_mix)
-	var full_done = _finish_music(full[0], full[1], null)
-	music_streams = [_finish_music(sparse[0], sparse[1], null)[0], _finish_music(cym_mix, cym_send, full_done[1])[0],
-		full_done[0], _finish_music(mot_mix, mot_send, null)[0], _finish_music(boss_mix, boss_send, full_done[1])[0]]
+	snd_crit = _load_wav("res://assets/sfx_crit.ogg", false)
+	if snd_crit == null: snd_crit = _bake_crit()
+	snd_hit = _load_wav("res://assets/sfx_player_hit.ogg", false)
+	if snd_hit == null: snd_hit = _bake_player_hit()
+	snd_shield = _load_wav("res://assets/sfx_shield.ogg", false)
+	if snd_shield == null: snd_shield = _bake_shield()
+	snd_dash = _load_wav("res://assets/sfx_dash.ogg", false)
+	if snd_dash == null: snd_dash = _bake_dash()
+	snd_warn = _load_wav("res://assets/sfx_warn.ogg", false)
+	if snd_warn == null: snd_warn = _bake_warn()
+	snd_upgrade = _load_wav("res://assets/sfx_upgrade.ogg", false)
+	if snd_upgrade == null: snd_upgrade = _bake_upgrade(false)
+	snd_evolution = _load_wav("res://assets/sfx_ceremony_ascension.ogg", false)
+	if snd_evolution == null: snd_evolution = _bake_upgrade(true)
+	snd_boss_down = _load_wav("res://assets/sfx_boss_down.ogg", false)
+	if snd_boss_down == null: snd_boss_down = _bake_boss_down()
+	snd_launch = _load_wav("res://assets/sfx_launch.ogg", false)
+	if snd_launch == null: snd_launch = _bake_launch()
+	snd_gravity = _load_wav("res://assets/sfx_gravity.ogg", false)
+	if snd_gravity == null: snd_gravity = _bake_gravity()
+	snd_ricochet = _load_wav("res://assets/sfx_ricochet.ogg", false)
+	if snd_ricochet == null: snd_ricochet = _bake_ricochet()
+	snd_nova = _load_wav("res://assets/sfx_nova.ogg", false)
+	if snd_nova == null: snd_nova = _bake_nova()
+	snd_rail_charge = _load_wav("res://assets/sfx_rail_charge.ogg", false)
+	if snd_rail_charge == null: snd_rail_charge = _bake_rail_charge()
+	snd_rail_fire = _load_wav("res://assets/sfx_rail_fire.ogg", false)
+	if snd_rail_fire == null: snd_rail_fire = _bake_rail_fire()
+	snd_streak = _load_wav("res://assets/sfx_streak.ogg", false)
+	if snd_streak == null: snd_streak = _bake_streak()
+	snd_drone_shot = _load_wav("res://assets/sfx_drone_shot.ogg", false)
+	snd_enemy_shot = _load_wav("res://assets/sfx_enemy_shot.ogg", false)
+	snd_ceremony_asc = snd_evolution
+	snd_ceremony_fuse = _load_wav("res://assets/sfx_ceremony_fusion.ogg", false)
+	if snd_ceremony_fuse == null: snd_ceremony_fuse = snd_evolution
+	snd_ceremony_oc = _load_wav("res://assets/sfx_ceremony_overclock.ogg", false)
+	if snd_ceremony_oc == null: snd_ceremony_oc = snd_evolution
+	snd_reactor = _load_wav("res://assets/sfx_reactor_pickup.ogg", false)
+	snd_ui_hover = _load_wav("res://assets/sfx_ui_hover.ogg", false)
+	snd_ui_confirm = _load_wav("res://assets/sfx_ui_confirm.ogg", false)
+	snd_reroll = _load_wav("res://assets/sfx_reroll.ogg", false)
+	snd_banish = _load_wav("res://assets/sfx_banish.ogg", false)
+	snd_meta_buy = _load_wav("res://assets/sfx_meta_buy.ogg", false)
+	snd_boss_roar = _load_wav("res://assets/sfx_boss_roar.ogg", false)
+	snd_mine_beep = _load_wav("res://assets/sfx_mine_beep.ogg", false)
+	snd_low_hull = _load_wav("res://assets/sfx_low_hull.ogg", false)
+	snd_surge_warn = _load_wav("res://assets/sfx_surge_warn.ogg", false)
+	var ion_wav = _load_wav("res://assets/sfx_ion_loop.wav", true)
+	ion_player.stream = ion_wav if ion_wav != null else _bake_ion_loop()
+	# Music: rendered 8-bar loops (tools/render_music.py) — intro / groove /
+	# full / motif / boss. Procedural march only if files are missing.
+	var rendered: Array = []
+	for name in ["intro", "groove", "full", "motif", "boss"]:
+		rendered.append(_load_wav("res://assets/music_%s.wav" % name, true))
+	if rendered.has(null):
+		var sparse = _render_music(true)
+		var full = _render_music(false)
+		var cym_mix = full[0].duplicate()
+		var cym_send = full[1].duplicate()
+		_add_cymbal(cym_mix)
+		var mot_mix = full[0].duplicate()
+		var mot_send = full[1].duplicate()
+		_add_motif(mot_mix, mot_send)
+		var boss_mix = full[0].duplicate()
+		var boss_send = full[1].duplicate()
+		_add_boss_layer(boss_mix)
+		var full_done = _finish_music(full[0], full[1], null)
+		music_streams = [_finish_music(sparse[0], sparse[1], null)[0], _finish_music(cym_mix, cym_send, full_done[1])[0],
+			full_done[0], _finish_music(mot_mix, mot_send, null)[0], _finish_music(boss_mix, boss_send, full_done[1])[0]]
+		music_loop_dur = BAR_DUR * 4.0
+	else:
+		music_streams = rendered
+		music_loop_dur = LOOP_DUR
 	if music_on:
 		set_music_variant(0, 0.0)
 
 
 func play_sfx(stream, vol_db: float, pitch = 1.0) -> void:
+	if not sfx_on or stream == null or ui_players.is_empty():
+		return
+	var p = ui_players[ui_idx]
+	ui_idx = (ui_idx + 1) % ui_players.size()
+	p.stream = stream
+	p.volume_db = vol_db
+	p.pitch_scale = pitch
+	p.play()
+
+
+func play_sfx_at(stream, vol_db: float, pitch: float, pos: Vector2) -> void:
+	# Positional: distance attenuation + stereo pan from world position.
 	if not sfx_on or stream == null or sfx_players.is_empty():
 		return
 	var p = sfx_players[sfx_idx]
@@ -2592,7 +2752,12 @@ func play_sfx(stream, vol_db: float, pitch = 1.0) -> void:
 	p.stream = stream
 	p.volume_db = vol_db
 	p.pitch_scale = pitch
+	p.global_position = pos
 	p.play()
+
+
+func duck_music(amount_db: float) -> void:
+	music_duck = minf(music_duck, -absf(amount_db))
 
 
 func music_loop_pos() -> float:
@@ -2602,10 +2767,18 @@ func music_loop_pos() -> float:
 
 
 func desired_music_variant() -> int:
+	# Intensity layers follow the run: sparse intro -> groove -> full by
+	# first mini-boss (1:40), motif/full alternating late, boss variant.
 	if state in ["warning", "boss"]:
 		return 4
-	var section = int(music_bar / 16) % 8
-	return [0, 1, 2, 1, 3, 1, 2, 1][section]
+	if state in ["title", "meta", "dead", "win"]:
+		return 0
+	if run_time < 16.0:
+		return 0
+	if run_time < 80.0:
+		return 1
+	var section = int(music_bar / 16) % 2
+	return 3 if section == 1 else 2
 
 
 func set_music_variant(v: int, offset: float) -> void:
@@ -2617,26 +2790,36 @@ func set_music_variant(v: int, offset: float) -> void:
 		nxt = 1 - old
 	var p = music_players[nxt]
 	p.stream = music_streams[v]
-	p.volume_db = -6.0
-	p.play(offset)
+	p.volume_db = music_vol_db if nxt == old else -40.0
+	p.play(fmod(offset, music_loop_dur))
 	music_variant = v
 	music_active = nxt
 	music_player = p
-	music_last_pos = offset
+	music_last_pos = fmod(offset, music_loop_dur)
 	if nxt != old:
-		music_fade = 0.45
+		music_fade = 0.7
 
 
 func update_music(delta: float) -> void:
 	if music_players.is_empty():
 		return
+	# listener rides the camera center so positional SFX pan/attenuate right
+	if audio_listener != null:
+		audio_listener.global_position = cam + Vector2(W, H) * 0.5
+	# sidechain duck recovers over ~0.8s
+	music_duck = minf(0.0, music_duck + delta * 5.0)
+	var base_db = music_vol_db + music_duck
 	if music_fade > 0.0:
 		music_fade -= delta
+		var prog = clampf(1.0 - music_fade / 0.7, 0.0, 1.0)
 		var other = music_players[1 - music_active]
-		other.volume_db = lerpf(-40.0, -6.0, clampf(music_fade / 0.45, 0.0, 1.0))
+		other.volume_db = base_db + linear_to_db(maxf(cos(prog * PI * 0.5), 0.001))
+		music_players[music_active].volume_db = base_db + linear_to_db(maxf(sin(prog * PI * 0.5), 0.001))
 		if music_fade <= 0.0:
 			other.stop()
-			other.volume_db = -6.0
+			music_players[music_active].volume_db = base_db
+	else:
+		music_players[music_active].volume_db = base_db
 	if not music_on:
 		return
 	var p = music_players[music_active]
@@ -2646,13 +2829,13 @@ func update_music(delta: float) -> void:
 	if pos < music_last_pos - 1.0:
 		music_loops += 1
 	music_last_pos = pos
-	var total = float(music_loops) * LOOP_DUR + pos
+	var total = float(music_loops) * music_loop_dur + pos
 	var bar = int(total / BAR_DUR)
 	if bar != music_bar:
 		music_bar = bar
 		var want = desired_music_variant()
 		if want != music_variant:
-			set_music_variant(want, fmod(total, LOOP_DUR))
+			set_music_variant(want, fmod(total, music_loop_dur))
 
 
 # --- synthesis primitives (phase-integrated; never sin(TAU*f(t)*t)) ---
@@ -3033,7 +3216,7 @@ func _bake_ion_loop() -> AudioStreamWAV:
 
 # --- music render (4-bar loops, voice-scheduled, tails wrap) ---
 func _render_music(sparse: bool) -> Array:
-	var total = int(LOOP_DUR * RATE)
+	var total = int(BAR_DUR * 4.0 * RATE)
 	var mix = PackedFloat32Array()
 	mix.resize(total)
 	var send = PackedFloat32Array()
@@ -3126,12 +3309,12 @@ func _add_boss_layer(mix: PackedFloat32Array) -> void:
 
 func _finish_music(mix: PackedFloat32Array, send: PackedFloat32Array, wet_in) -> Array:
 	var total = mix.size()
-	# dotted-8th feedback delay (0.38793s, fb 0.32, wet 0.18), pre-rolled for seam
+	# dotted-8th feedback delay at 124 BPM (0.36290s, fb 0.32, wet 0.18), pre-rolled
 	var wet = wet_in
 	if wet == null:
 		wet = PackedFloat32Array()
 		wet.resize(total)
-		var dlen = int(0.38793 * RATE)
+		var dlen = int(0.36290 * RATE)
 		var buf = PackedFloat32Array()
 		buf.resize(dlen)
 		var pos = 0
@@ -4750,7 +4933,7 @@ func draw_title() -> void:
 		text("Y autofire - Start pause - Back restart (paused) - keyboard/mouse still live", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
 	else:
 		text("WASD move - mouse aim - hold click fire - SHIFT/SPACE dash - 1-3 pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
-		text("F autofire - M music - V sfx - X shake - G fullscreen - P pause", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
+		text("F autofire - M music - ,/. volume - V sfx - X shake - G fullscreen - P pause", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
 	if best_score > 0:
 		text("BEST  score %d   kills %d" % [best_score, best_kills], Vector2(0, 446), 17, GOLD)
 	text_ink("PRESS A TO LAUNCH" if pad_id >= 0 else "CLICK OR PRESS ENTER TO LAUNCH", Vector2(0, 540), 24, GOLD, 6)
@@ -5171,7 +5354,7 @@ func meta_activate(i: int) -> void:
 			return
 		salvage -= int(node.cost)
 		meta_unlocks[node.id] = true
-		play_sfx(snd_evolution, -6.0, 1.2)
+		play_sfx(snd_meta_buy if snd_meta_buy != null else snd_evolution, -4.0, 1.0)
 		rumble(0.4, 0.7, 0.35)
 	# selectable kinds toggle as the active choice for next runs
 	match node.kind:

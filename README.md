@@ -11,7 +11,9 @@
 3. Press **F5** (or the Play button, top right) to run the game.
 4. Click or press Enter on the title screen to launch.
 
-No asset downloads or plugins needed. Audio is synthesized in code.
+No asset downloads or plugins needed. Music/SFX are rendered WAVs in
+`assets/` (regenerate with `tools/render_music.py` / `tools/render_sfx.py`);
+procedural synthesis remains as fallback if a file is missing.
 
 ## Graphics (Dec 23, 2026 pass)
 
@@ -45,6 +47,7 @@ No asset downloads or plugins needed. Audio is synthesized in code.
 | P / Esc | Pause |
 | R | Restart (pause / end screens) |
 | M / V / X / G | Music / SFX / screen-shake / fullscreen |
+| , / . | Music volume down / up |
 
 ## The demo
 
@@ -77,7 +80,9 @@ No asset downloads or plugins needed. Audio is synthesized in code.
   overcharged slug, release to vent a shockwave).
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.
 - Kill-streak banners, shard pickups with crystalline ping, chunky 90s RTS
-  kill boom, Eva-style 116 BPM orchestral march (Dm–Bb–Gm–A), best
+  kill boom, Eva-style orchestral march over a driving trance rhythm
+  section at 124 BPM (Dm–Bb–Gm–A) with intensity layers that build
+  through the run (sparse intro → groove → full → boss), best
   score/kills saved between runs.
 
 ## Project layout
@@ -94,8 +99,15 @@ No asset downloads or plugins needed. Audio is synthesized in code.
 - Art is a procedural approximation of the HTML look (white twin-boom hero
   with red tips and "07", asteroids outside the corridor rails, eclipsed gas
   giant, broken station ring), not a pixel-perfect copy.
-- Music is a synthesized chord-pad/ostinato loop in the same key/tempo, not
-  the full arranged WebAudio score.
+- **Audio (Dec 23, 2026 pass):** five rendered 8-bar music loops
+  (intro/groove/full/motif/boss) — detuned string ostinato, cellos, choir +
+  string pads, brass stabs, timpani, piano motif/counter-melody over
+  four-on-floor kick, offbeat hats, claps, driving synth bass, sidechain
+  pumping, dotted-8th delay + hall reverb, bus compression/limiting.
+  Crossfades at bar boundaries follow run intensity; huge SFX duck the
+  music. SFX are layered rendered WAVs with round-robin variants
+  (shots/booms/hits/zaps/pings), positional panning + distance attenuation
+  for world sounds, shared hall reverb. Procedural bakes remain as fallback.
 
 ## Parked
 
