@@ -53,22 +53,22 @@ procedural synthesis remains as fallback if a file is missing.
 
 - **One zone:** Asteroid Belt — a long scrolling corridor (2000px, camera
   follows) that starts as a manageable trickle and ramps to a flood of converging
-  rogues, packs, ring surges, and elites. **750 kills** summons the Gatekeeper, the **Boulder King** — and he shows
-  up by **5:00** no matter what, so the level always ends. Kill him to
+  rogues, packs, ring surges, and elites. **550 kills** summons the Gatekeeper, the **Boulder King** — and he shows
+  up by **4:00** no matter what, so the level always ends. Kill him to
   clear the demo. Enemies warp in just off-screen with brief spawn
   protection, so waves can't be cleared before they appear.
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
-  3 passive slots**. First draft at 15 kills, then a pick every 48 kills
-  (~15-18 picks/run), drafts weighted toward Ascension partners (synergy
+  3 passive slots**. First draft at 15 kills, then a pick every 40 kills
+  (~14 draft picks/run + 2 Reactor choices), drafts weighted toward Ascension partners (synergy
   labeled on cards), 1 reroll + 1 banish per run.
-- **Fusion Reactors** drop from gold mini-boss squadrons at **~1:40 and
-  ~3:20** (kill-count fallback). Reactor choice: **Ascend** an authored LV3
+- **Fusion Reactors** drop from gold mini-boss squadrons at **~1:20 and
+  ~2:40** (kill-count fallback). Reactor choice: **Ascend** an authored LV3
   pair (9 Ascensions), **Fuse** any two LV3 powers into a hybrid with both
   effects (restarts LV1, frees a slot, chain-fusable; hybrids cannot
   Ascend/Overclock/be sacrificed), **Overclock** one LV3 to LV4 by
   sacrificing another LV3, or **Surge** (randomly level 1-5 powers).
 - **Meta-progression (light):** salvage earned every run win or lose
-  (2/kill + shards + 200 boss), persisted in `user://starfall_save.cfg`.
+  (1/kill + shards/2 + 250 boss), persisted in `user://starfall_save.cfg`.
   16-node unlock screen from the title (U / pad X): starting weapon/accessory
   choices, +reroll/banish, slot protocols (4+2 / 2+4), cosmetic trails.
   Variety/agency only, no stat grind.

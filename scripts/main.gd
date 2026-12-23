@@ -1,10 +1,10 @@
 extends Node2D
 ## Starfall Corridor — Godot 4 port of the HTML5 demo.
 ## Demo scope: ONE zone (Asteroid Belt), big scrolling corridor, Boulder King
-## boss (guaranteed by 5:00). Arena rework Dec 23: longer/wider corridor,
+## boss (guaranteed by 4:00). Arena rework Dec 23: longer/wider corridor,
 ## camera follow, dense converging enemies, spawn-entry protection.
 ## Ball x Pit rules: powers cap LV3, 3 weapon + 3 passive slots (Christopher, Dec 23).
-## Fusion Reactor (mini-boss squadrons at ~1:40 and ~3:20): Ascend an
+## Fusion Reactor (mini-boss squadrons at ~1:20 and ~2:40): Ascend an
 ## authored LV3 pair, Fuse any two LV3 powers into a hybrid (restarts LV1,
 ## frees a slot), Overclock one to LV4 by sacrificing another LV3, or Surge.
 ## Graphics pass Dec 23: painted sprites (assets/, procedural fallback kept),
@@ -12,11 +12,12 @@ extends Node2D
 
 const W := 960.0
 const H := 640.0
-const GOAL := 750 # kill gate for boss (5:00 timer also guarantees it); lowered for trickle opening
-const BOSS_TIME := 300.0 # boss guaranteed by 5:00
-const UPGRADE_EVERY := 48 # still ~16 picks per run with the slower opening
+const GOAL := 550 # kill gate for boss (4:00 timer also guarantees it)
+const BOSS_TIME := 240.0 # boss guaranteed by 4:00 (shorter level 1, more attempts)
+const UPGRADE_EVERY := 40 # ~14 draft picks in a 4:00 run (+2 Reactor choices)
 const FIRST_UPGRADE_AT := 15 # first draft early while the trickle is manageable
-const ENEMY_CAP := 140 # Vampire Survivors density (was 48)
+const ENEMY_CAP := 95 # level-1 peak cap (140 saved for later zones via ZONE_DIFFICULTY)
+const ZONE_DIFFICULTY := 0.68 # 1.0 = old 140-cap flood; level 1 runs thinner
 const WORLD_H := 2000.0 # corridor length (was one 640 screen)
 const WORLD_CX := 480.0 # corridor center x (== W/2)
 
@@ -110,7 +111,7 @@ var best_chain = 0
 var evo_count = 0
 var oc_count = 0
 var spawn_timer = 0.0
-var surge_timer = 115.0 # first surge ~1:55, after first mini-boss
+var surge_timer = 95.0 # first surge ~1:35, after first mini-boss (1:20)
 var cam = Vector2.ZERO # world coord of viewport top-left
 var banner_text = ""
 var banner_t = 0.0
@@ -130,7 +131,7 @@ var fusion_count = 0
 var rerolls = 1
 var banishes = 1
 var banished = {}
-var mini_done = [false, false] # mini-boss squadrons at ~1:40 / ~3:20
+var mini_done = [false, false] # mini-boss squadrons at ~1:20 / ~2:40
 # --- meta-progression (light): one currency, variety/agency unlocks only
 const META_NODES := [
 	{"id": "reroll2", "name": "+1 Reroll", "cost": 240, "desc": "Start runs with 2 draft rerolls.", "kind": "agency"},
@@ -513,7 +514,7 @@ func start_run() -> void:
 	elif sel_protocol == "protocol_deep" and meta_unlocks.has("protocol_deep"):
 		weapon_slots = 2; passive_slots = 4
 	run_banked = false; last_salvage = 0
-	mini_done = [false, false]; list_mode = ""; surge_timer = 115.0
+	mini_done = [false, false]; list_mode = ""; surge_timer = 95.0
 	run_time = 0.0; score = 0; shards = 0; multiplier = 1.0; mult_timer = 0.0
 	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.7 # brief breath before first trickle
 	overclock_step = 0; overclock_target = ""
@@ -849,11 +850,11 @@ func _process(delta: float) -> void:
 				update_pickups(delta)
 				if state == "playing":
 					update_spawning(delta)
-					# Mini-boss squadrons at ~1:40 and ~3:20 (kill fallback if fast)
-					if not mini_done[0] and (run_time >= 100.0 or kills >= 270):
+					# Mini-boss squadrons at ~1:20 and ~2:40 (kill fallback if fast)
+					if not mini_done[0] and (run_time >= 80.0 or kills >= 200):
 						mini_done[0] = true
 						spawn_miniboss_squadron()
-					if not mini_done[1] and (run_time >= 200.0 or kills >= 540):
+					if not mini_done[1] and (run_time >= 160.0 or kills >= 400):
 						mini_done[1] = true
 						spawn_miniboss_squadron()
 					if run_time >= BOSS_TIME:
@@ -1273,24 +1274,28 @@ func spawn_point() -> Vector2:
 # Reusable per-zone difficulty curve (Christopher, Dec 23: "trickle the
 # enemies in at a more manageable pace to begin the levels"). Future zones
 # reuse this shape; tune by passing a different zone length / intensity.
-#   0:00-0:45  trickle: cap ~30, 1 per ~0.9s, drifters/darts, no packs,
-#               no surges, no elites, HP 0.8x, speed 0.82x
-#   0:45-3:30  smooth ramp (smoothstep) to full intensity
-#   3:30+      full: cap 140, batch 7 per 0.16s, packs, surges, elites
-func zone_ramp(t: float) -> Dictionary:
-	var f = smoothstep(40.0, 210.0, t) # 0 during trickle, 1 at full intensity
+#   0:00-0:40  trickle: cap ~30, 1 per ~0.9s, drifters/darts, no packs,
+#               no surges, no elites, HP 0.8x, speed 0.85x
+#   0:40-2:50  smooth ramp (smoothstep) to full level-1 intensity
+#   2:50+      full: cap ~95, batch 5 per 0.24s, packs, surges, elites
+# Difficulty 4-6 (Dec 23): thinner mid-run, slower enemies, 4:00 boss.
+# `difficulty` scales the flood: 1.0 restores the old 140-cap peak for
+# later zones; level 1 runs ZONE_DIFFICULTY (0.68).
+func zone_ramp(t: float, difficulty := ZONE_DIFFICULTY) -> Dictionary:
+	var f = smoothstep(35.0, 170.0, t) # 0 during trickle, 1 at full intensity
+	var peak_cap = int(roundf(140.0 * difficulty)) # 95 at level 1
 	return {
 		"f": f,
-		"cap": int(lerpf(30.0, float(ENEMY_CAP), f)),
-		"interval": lerpf(0.95, 0.16, pow(f, 1.15)), # stays gentle longer, steepens late
-		"batch": 1 + int(f * 6.0), # 1 -> 7
-		"pack_chance": 0.0 if t < 75.0 else lerpf(0.15, 0.30, f),
-		"pack_size": 4 + int(f * 6.0), # 4 -> 10
-		"surge_ok": t >= 90.0,
-		"surge_size": mini(12 + int(maxf(t - 90.0, 0.0) / 12.0), 30),
-		"elite_chance": 0.0 if t < 120.0 else lerpf(0.02, 0.06, f),
-		"hp_scale": lerpf(0.8, 2.45, clampf(t / BOSS_TIME, 0.0, 1.0)),
-		"speed_scale": lerpf(0.82, 1.0, smoothstep(0.0, 120.0, t)),
+		"cap": int(lerpf(30.0, float(peak_cap), f)),
+		"interval": lerpf(0.95, 0.16 / difficulty, pow(f, 1.15)), # floor 0.24s at L1
+		"batch": 1 + int(f * 6.0 * difficulty), # 1 -> 5 at L1 (7 at difficulty 1.0)
+		"pack_chance": 0.0 if t < 60.0 else lerpf(0.12, 0.30 * difficulty + 0.04, f),
+		"pack_size": 3 + int(f * 6.0 * difficulty), # 3 -> 7 at L1
+		"surge_ok": t >= 85.0,
+		"surge_size": mini(8 + int(maxf(t - 85.0, 0.0) / 12.0), int(roundf(30.0 * difficulty))), # 8 -> 20 at L1
+		"elite_chance": 0.0 if t < 95.0 else lerpf(0.015, 0.06 * difficulty + 0.005, f),
+		"hp_scale": lerpf(0.8, 2.2, clampf(t / BOSS_TIME, 0.0, 1.0)),
+		"speed_scale": lerpf(0.85, 1.0, smoothstep(0.0, 100.0, t)),
 	}
 
 
@@ -1303,7 +1308,7 @@ func update_spawning(delta: float) -> void:
 		if randf() < ramp.pack_chance:
 			# pack: same type, clustered, one direction (none in the opening)
 			var anchor = spawn_point()
-			var ptype = ["drifter", "dart", "weaver"][randi() % 3] if t > 90.0 else "drifter"
+			var ptype = ["drifter", "dart", "weaver"][randi() % 3] if t > 75.0 else "drifter"
 			for k in ramp.pack_size:
 				if enemies.size() >= ramp.cap:
 					break
@@ -1313,13 +1318,13 @@ func update_spawning(delta: float) -> void:
 				if enemies.size() >= ramp.cap:
 					break
 				spawn_enemy()
-	# Surge: ring closing in every ~24s, first at ~1:55 (after mini-boss 1)
+	# Surge: ring closing in every ~26s, first at ~1:35 (after mini-boss 1)
 	surge_timer -= delta
 	if surge_timer <= 0.0 and ramp.surge_ok:
-		surge_timer = 24.0
+		surge_timer = 26.0
 		var n = ramp.surge_size
 		for k in n:
-			if enemies.size() >= ramp.cap + 20:
+			if enemies.size() >= ramp.cap + 14:
 				break
 			var a = TAU * float(k) / float(n) + randf_range(-0.08, 0.08)
 			var pos = player.pos + Vector2.from_angle(a) * randf_range(560.0, 640.0)
@@ -1340,11 +1345,11 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		# Type mix follows the ramp: opening is mostly drifters/darts so the
 		# player learns the space; weavers/bulwarks/mines join gradually.
 		var weights = {"drifter": 85.0, "dart": 15.0, "weaver": 0.0, "bulwark": 0.0, "mine": 0.0}
-		if run_time >= 120.0:
+		if run_time >= 95.0:
 			weights = {"drifter": 32.0, "dart": 25.0, "weaver": 20.0, "bulwark": 13.0, "mine": 10.0}
-		elif run_time >= 75.0:
+		elif run_time >= 60.0:
 			weights = {"drifter": 40.0, "dart": 28.0, "weaver": 17.0, "bulwark": 5.0, "mine": 10.0}
-		elif run_time >= 45.0:
+		elif run_time >= 35.0:
 			weights = {"drifter": 45.0, "dart": 30.0, "weaver": 15.0, "bulwark": 0.0, "mine": 10.0}
 		elif run_time >= 20.0:
 			weights = {"drifter": 60.0, "dart": 30.0, "weaver": 0.0, "bulwark": 0.0, "mine": 10.0}
@@ -1362,20 +1367,21 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"entered": false, "grace": 0.0, "elite": false,
 	}
 	match type:
-		"drifter": e.merge({"r": 16.0, "hp": 3.0, "speed": 86.0, "score": 100, "color": Color(1.0, 0.36, 0.88)})
-		"dart": e.merge({"r": 11.0, "hp": 2.0, "speed": 175.0, "score": 150, "color": Color(1.0, 0.82, 0.4)})
-		"weaver": e.merge({"r": 15.0, "hp": 5.0, "speed": 96.0, "score": 250, "color": Color(0.7, 0.53, 1.0)})
-		"bulwark": e.merge({"r": 27.0, "hp": 16.0, "speed": 52.0, "score": 500, "color": Color(1.0, 0.47, 0.28)})
-		"mine": e.merge({"r": 13.0, "hp": 2.0, "speed": 64.0, "score": 100, "color": Color(1.0, 0.22, 0.38)})
+		"drifter": e.merge({"r": 16.0, "hp": 3.0, "speed": 68.0, "score": 100, "color": Color(1.0, 0.36, 0.88)})
+		"dart": e.merge({"r": 11.0, "hp": 2.0, "speed": 145.0, "score": 150, "color": Color(1.0, 0.82, 0.4)})
+		"weaver": e.merge({"r": 15.0, "hp": 5.0, "speed": 79.0, "score": 250, "color": Color(0.7, 0.53, 1.0)})
+		"bulwark": e.merge({"r": 27.0, "hp": 16.0, "speed": 44.0, "score": 500, "color": Color(1.0, 0.47, 0.28)})
+		"mine": e.merge({"r": 13.0, "hp": 2.0, "speed": 52.0, "score": 100, "color": Color(1.0, 0.22, 0.38)})
 	var ramp = zone_ramp(run_time)
-	e.hp = roundf(e.hp * ramp.hp_scale) # 0.8x opening -> 2.45x at boss
+	e.hp = roundf(e.hp * ramp.hp_scale) # 0.8x opening -> 2.2x at boss
 	e.speed *= ramp.speed_scale # gentler approach speed early
-	# Elite variants only once the ramp is well underway (~2:00+)
+	# Elite variants only once the ramp is well underway (~1:35+)
 	if force_type == "" and randf() < ramp.elite_chance:
 		e.elite = true
 		e.hp *= 4.0
 		e.r *= 1.35
 		e.score *= 5
+		e.speed *= 0.95 # elites lumber a touch slower, kiting works
 	e.max_hp = e.hp
 	enemies.append(e)
 	return e
@@ -1418,15 +1424,15 @@ func update_enemies(delta: float) -> void:
 		var perp = Vector2(-dir.y, dir.x)
 		match e.type:
 			"drifter":
-				e.vel = dir * e.speed + perp * sin(e.t * 1.7 + e.seed * 9.0) * 38.0
+				e.vel = dir * e.speed + perp * sin(e.t * 1.7 + e.seed * 9.0) * 32.0
 			"dart":
 				e.vel = dir * e.speed
 			"weaver":
-				e.vel = dir * e.speed + perp * sin(e.t * 2.6) * 120.0
+				e.vel = dir * e.speed + perp * sin(e.t * 2.6) * 100.0
 				e.fire -= delta
 				if e.fire <= 0.0 and e.entered and on_screen(e.pos, 40.0):
 					e.fire = 2.2 + randf()
-					ebullets.append({"pos": e.pos, "vel": dir * 240.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
+					ebullets.append({"pos": e.pos, "vel": dir * 210.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -8.0, randf_range(0.92, 1.08), e.pos)
 			"bulwark":
@@ -1435,7 +1441,7 @@ func update_enemies(delta: float) -> void:
 				if e.fire <= 0.0 and e.entered and on_screen(e.pos, 40.0):
 					e.fire = 2.8
 					for a in [-0.25, 0.0, 0.25]:
-						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 210.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
+						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 185.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -7.0, 0.78, e.pos)
 			"mine":
@@ -1492,13 +1498,13 @@ func update_boss(delta: float) -> void:
 	var hover = player.pos + Vector2(sin(boss.t * 0.45) * 200.0, -295.0 + sin(boss.t * 0.9) * 24.0)
 	hover.x = clampf(hover.x, WORLD_CX - 330.0, WORLD_CX + 330.0)
 	hover.y = clampf(hover.y, 110.0, WORLD_H - 110.0)
-	boss.pos = boss.pos.lerp(hover, minf(1.0, delta * 0.85))
+	boss.pos = boss.pos.lerp(hover, minf(1.0, delta * 0.72))
 	boss.fire -= delta
 	if boss.fire <= 0.0:
 		boss.fire = 1.15 if boss.hp > boss.max_hp * 0.5 else 0.8
 		var base: float = (player.pos - boss.pos).angle()
 		for a in [-0.35, -0.17, 0.0, 0.17, 0.35]:
-			ebullets.append({"pos": boss.pos + Vector2(0, 40), "vel": Vector2.from_angle(base + a) * 225.0, "r": 6.0, "life": 5.0, "dmg": 7.0})
+			ebullets.append({"pos": boss.pos + Vector2(0, 40), "vel": Vector2.from_angle(base + a) * 200.0, "r": 6.0, "life": 5.0, "dmg": 7.0})
 	boss.spawn -= delta
 	if boss.spawn <= 0.0:
 		boss.spawn = 4.5
@@ -1963,7 +1969,7 @@ func spawn_miniboss_squadron() -> void:
 		mb.r = 30.0
 		mb.hp = 90.0
 		mb.max_hp = 90.0
-		mb.speed = 30.0
+		mb.speed = 26.0
 		mb.score = 1000
 		mb.color = Color(1.0, 0.82, 0.4)
 		mb.reactor = true
@@ -2608,7 +2614,7 @@ func save_best() -> void:
 	if not run_banked and state in ["dead", "win"]:
 		# Salvage banks win or lose: kills + shards + boss bonus.
 		run_banked = true
-		last_salvage = int(run_kills * 0.7) + shards / 3 + (200 if state == "win" else 0) # retuned for denser kills
+		last_salvage = int(run_kills * 1.0) + shards / 2 + (250 if state == "win" else 0) # shorter 4:00 run, same earn/run
 		salvage += last_salvage
 	persist_save()
 
@@ -2830,14 +2836,14 @@ func music_loop_pos() -> float:
 
 func desired_music_variant() -> int:
 	# Intensity layers follow the run: sparse intro -> groove -> full by
-	# first mini-boss (1:40), motif/full alternating late, boss variant.
+	# first mini-boss (1:20), motif/full alternating late, boss variant.
 	if state in ["warning", "boss"]:
 		return 4
 	if state in ["title", "meta", "dead", "win"]:
 		return 0
 	if run_time < 16.0:
 		return 0
-	if run_time < 80.0:
+	if run_time < 65.0:
 		return 1
 	var section = int(music_bar / 16) % 2
 	return 3 if section == 1 else 2
@@ -4996,7 +5002,7 @@ func draw_title() -> void:
 	text("Survive the belt: 320 kills summons the Gatekeeper. Kill it to clear the demo.", Vector2(0, 278), 18, Color.WHITE)
 	text("Powers cap at LV3. 3 weapons + 3 passives. Mini-boss squadrons drop Fusion Reactors:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
 	text("Reactor: ASCEND an authored pair, FUSE any two LV3s into a hybrid,", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
-	text("OVERCLOCK one to LV4 by sacrificing another, or SURGE. Mini-bosses ~1:40 / ~3:20.", Vector2(0, 354), 16, ORANGE)
+	text("OVERCLOCK one to LV4 by sacrificing another, or SURGE. Mini-bosses ~1:20 / ~2:40.", Vector2(0, 354), 16, ORANGE)
 	if pad_id >= 0:
 		text("Left stick move - right stick aim + fire - A / RT dash - D-pad + A pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
 		text("Y autofire - Start pause - Back restart (paused) - keyboard/mouse still live", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
