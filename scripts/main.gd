@@ -236,35 +236,38 @@ const META_NODES := [
 const SHIPS := [
 	{"id": "standard07", "name": "EMBER RUNNER", "faction": "Vespera · Planetfall Command", "cost": 0,
 		"tint": Color(1.0, 1.0, 1.0), "sx": 1.0, "sy": 1.0,
-		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall Command hired you. Commander June Park signed the contract: bring Vespera a sunrise, whatever it takes."},
+		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall Command hired you. Commander June Park signed the contract: bring Vespera a sunrise, whatever it takes.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
-		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Captain Sable Rook expects results - and first claim on every fragment."},
+		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Captain Sable Rook expects results - and first claim on every fragment.", "special": "CONCORD LANCE", "special_desc": "Screen-piercing lance along your aim. Weak vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound Covenant", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
-		"loadout": "Aegis + Spite Armor LV1", "perk": "Hull 150 · shield start · thorns", "weak": "22% slower · bigger target.", "demo": false, "story": "Mother Seraphine Vale blessed this hull for the Dawnbound. Its pilot carries a cathedral into the dark."},
+		"loadout": "Aegis + Spite Armor LV1", "perk": "Hull 150 · shield start · thorns", "weak": "22% slower · bigger target.", "demo": false, "story": "Mother Seraphine Vale blessed this hull for the Dawnbound. Its pilot carries a cathedral into the dark.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
 	{"id": "wraith", "name": "WRAITH", "faction": "Wakeborn Fleet", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
-		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": false, "story": "Tamsin Arlo of the Wakeborn Ark hired a ghost. No home, no flag - just a promise of somewhere to land."},
+		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": false, "story": "Tamsin Arlo of the Wakeborn Ark hired a ghost. No home, no flag - just a promise of somewhere to land.", "special": "GHOST WAKE", "special_desc": "Cloak, clear enemy fire, backstab window. Weak vs boss ships."},
 	{"id": "carrier", "name": "CARRIER", "faction": "Helion Combine", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
-		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": false, "story": "Niko Brandt and the Helion Combine bought this carrier outright. Every fragment has a price. So do you."},
+		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": false, "story": "Niko Brandt and the Helion Combine bought this carrier outright. Every fragment has a price. So do you.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Dawnbound splinter", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
-		"loadout": "Flak Cannon LV1", "perk": "Flak/Meteor +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": false, "story": "A Dawnbound splinter sect stole this ship and set it burning. They hired a pilot who wants the sun angry."},
+		"loadout": "Flak Cannon LV1", "perk": "Flak/Meteor +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": false, "story": "A Dawnbound splinter sect stole this ship and set it burning. They hired a pilot who wants the sun angry.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "SCAVENGER", "faction": "Merc Guild", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
-		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Merc Guild hired you on percentage. Salvage rights, hazard pay, and no questions about the cargo."},
+		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Merc Guild hired you on percentage. Salvage rights, hazard pay, and no questions about the cargo.", "special": "SALVAGE SURGE", "special_desc": "Trash becomes shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Independent · Listener-touched", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
-		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": false, "story": "Nobody hired this pilot. The Listener touched the hull, and something on the other side started paying."},
+		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": false, "story": "Nobody hired this pilot. The Listener touched the hull, and something on the other side started paying.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
 ]
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
 var ship_sel = 0
 var stage_sel = 0
 var selected_stage = 0
-var ships_return = "title" # where ship-select Back goes: title or stages
+var ships_return = "title"
+var special_charges = 3 # ship special weapon, 3 uses per run
+var special_flash_t = 0.0
+var special_flash_col = Color.WHITE # where ship-select Back goes: title or stages
 # Stage select (Christopher, Dec 23): title -> stage select -> ship select.
 # Demo: Zone 1 playable, Zones 2-8 locked previews of the full campaign.
 const STAGES := [
@@ -814,6 +817,7 @@ func start_run() -> void:
 	sing_mines.clear(); meteors.clear(); pending_blasts.clear(); crater_glows.clear()
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
+	special_charges = 3; special_flash_t = 0.0
 	kills = 0; run_kills = 0; next_upgrade_at = FIRST_UPGRADE_AT
 	fusions = []; fusion_count = 0; banished = {}; ascended_components = []
 	rerolls = 1 + (1 if meta_unlocks.has("reroll2") else 0) + (1 if meta_unlocks.has("reroll3") else 0)
@@ -1044,6 +1048,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif k == KEY_P or k == KEY_ESCAPE:
 			if state in ["playing", "boss", "warning"]:
 				paused = not paused
+		elif k == KEY_Q:
+			use_special()
 		elif k == KEY_F:
 			autofire = not autofire
 		elif k == KEY_M:
@@ -1198,6 +1204,9 @@ func pad_poll() -> void:
 	var dr = pad_pressed(JOY_BUTTON_DPAD_RIGHT)
 	var du = pad_pressed(JOY_BUTTON_DPAD_UP)
 	var dd = pad_pressed(JOY_BUTTON_DPAD_DOWN)
+	if pad_pressed(JOY_BUTTON_LEFT_SHOULDER) or pad_pressed(JOY_BUTTON_RIGHT_SHOULDER):
+		pad_active = true
+		use_special()
 	if a or b or y or start or dl or dr or du or dd:
 		pad_active = true
 	if y and state in ["playing", "boss", "warning"]:
@@ -1326,6 +1335,7 @@ func _process(delta: float) -> void:
 	time += delta
 	pad_poll()
 	if banner_t > 0.0 and not paused and state in ["playing", "boss"]: # not under pause/upgrade
+		special_flash_t = maxf(0.0, special_flash_t - delta)
 		banner_t -= delta
 	if sector_t > 0.0 and not paused and state == "playing": # zone card must not fade under pause/upgrade
 		sector_t -= delta
@@ -2631,6 +2641,10 @@ func update_enemies(delta: float) -> void:
 		if slow_t > 0.0:
 			e["tesla_slow_t"] = maxf(0.0, slow_t - delta)
 			e.vel *= float(e.get("tesla_slow_factor", 1.0))
+		var frozen_t = float(e.get("frozen_t", 0.0))
+		if frozen_t > 0.0:
+			e["frozen_t"] = maxf(0.0, frozen_t - delta)
+			e.vel *= 0.05 # Listener Scream freeze
 		var kb: Vector2 = e.get("kb", Vector2.ZERO)
 		if kb.length() > 1.0:
 			e.pos += kb * delta
@@ -2917,6 +2931,164 @@ func update_boss(delta: float) -> void:
 #  tick resistance (continuous weapons x0.55) > frontal armor (flank him;
 #  off during charge recovery) > per-hit cap (6% max HP) > armor DPS
 #  budget (sustained cap by phase). from_pos = where the hit came from.
+
+# Ship special weapons (Christopher, Dec 23): unique per ship, 3 charges
+# per run, screen-clearing vs trash, WEAK against boss ships (mini-boss
+# and boss take capped chip damage through their normal defenses).
+func use_special() -> void:
+	if state not in ["playing", "boss", "warning"] or paused:
+		return
+	if special_charges <= 0:
+		play_sfx(snd_hit, -6.0, 0.7)
+		add_floater(player.pos + Vector2(0, -52), "SPECIAL EMPTY", Color(1, 0.5, 0.5), 16, 0.9)
+		return
+	special_charges -= 1
+	var ship = ship_def(str(player.get("ship_id", selected_ship)))
+	banner_text = str(ship.get("special", "SPECIAL"))
+	banner_t = 1.4
+	play_sfx(snd_evolution, -3.0, 0.9)
+	play_sfx(snd_nova, -2.0, 0.62)
+	duck_music(3.0)
+	rumble(0.7, 1.0, 0.5)
+	shake = maxf(shake, 11.0 if shake_on else 0.0)
+	hitstop = maxf(hitstop, 0.06)
+	ebullets.clear() # every special clears enemy fire: breathing room
+	var id = str(ship.id)
+	match id:
+		"standard07": # NOVA BOMB: clear trash, elites/mini/boss only chipped
+			special_flash(Color(1.0, 0.85, 0.5))
+			special_ring(player.pos, Color(1.0, 0.82, 0.4))
+			for e in enemies.duplicate():
+				if not on_screen(e.pos, 60.0):
+					continue
+				if e.get("mini", false) or e.get("reactor", false):
+					damage_enemy(e, e.max_hp * 0.06, false, true)
+				elif e.get("elite", false):
+					damage_enemy(e, e.max_hp * 0.45, false, true)
+				else:
+					damage_enemy(e, 99999.0, false)
+			special_boss_chip(0.015)
+		"lancer": # CONCORD LANCE: piercing beam along aim
+			special_flash(Color(0.6, 0.85, 1.0))
+			var dir = Vector2.from_angle(player.angle)
+			for i in 24:
+				burst(player.pos + dir * float(i) * 46.0, Color(0.65, 0.9, 1.0), 6, 160.0)
+			for e in enemies.duplicate():
+				var rel = e.pos - player.pos
+				if rel.dot(dir) > 0.0 and absf(rel.cross(dir)) < 64.0 + e.r:
+					if e.get("mini", false) or e.get("reactor", false):
+						damage_enemy(e, e.max_hp * 0.08, false, true)
+					elif e.get("elite", false):
+						damage_enemy(e, e.max_hp * 0.6, false, true)
+					else:
+						damage_enemy(e, 99999.0, false)
+			if not boss.is_empty() and absf((boss.pos - player.pos).cross(dir)) < 90.0:
+				special_boss_chip(0.02)
+		"bastion": # CATHEDRAL BELL: shockwave, shield, repair
+			special_flash(Color(1.0, 0.92, 0.65))
+			special_ring(player.pos, GOLD)
+			player.shield = int(player.shield) + 2
+			heal_player(35.0)
+			player.invuln = maxf(player.invuln, 1.6)
+			for e in enemies.duplicate():
+				if e.pos.distance_to(player.pos) < 340.0:
+					if e.get("mini", false) or e.get("reactor", false):
+						damage_enemy(e, e.max_hp * 0.04, false, true)
+					elif e.get("elite", false):
+						damage_enemy(e, e.max_hp * 0.35, false, true)
+					else:
+						damage_enemy(e, 99999.0, false)
+			special_boss_chip(0.01)
+		"wraith": # GHOST WAKE: cloak + backstab window, no direct clear
+			special_flash(Color(0.62, 0.55, 1.0))
+			player.cloak_t = 3.2
+			player.backstab_t = 3.2
+			player.invuln = maxf(player.invuln, 1.2)
+			burst(player.pos, Color(0.62, 0.55, 1.0), 42, 300.0)
+			add_floater(player.pos + Vector2(0, -52), "CLOAKED - BACKSTAB READY", Color(0.78, 0.7, 1.0), 16, 1.2)
+		"carrier": # WINGMATE STRIKE: swarm hits everything on screen
+			special_flash(Color(0.55, 1.0, 0.8))
+			for e in enemies.duplicate():
+				if not on_screen(e.pos, 40.0):
+					continue
+				burst(e.pos, Color(0.55, 1.0, 0.65), 10, 260.0)
+				if e.get("mini", false) or e.get("reactor", false):
+					damage_enemy(e, e.max_hp * 0.07, false, true)
+				elif e.get("elite", false):
+					damage_enemy(e, e.max_hp * 0.55, false, true)
+				else:
+					damage_enemy(e, player.damage * 14.0, false, true)
+			special_boss_chip(0.018)
+		"pyre": # SOLAR FLARE: screen ignites, trash burns away
+			special_flash(Color(1.0, 0.55, 0.25))
+			special_ring(player.pos, ORANGE)
+			player.pyre_heat = 0.0
+			for e in enemies.duplicate():
+				if not on_screen(e.pos, 60.0):
+					continue
+				burst(e.pos, ORANGE, 12, 300.0)
+				if e.get("mini", false) or e.get("reactor", false):
+					damage_enemy(e, e.max_hp * 0.06, false, true)
+				elif e.get("elite", false):
+					damage_enemy(e, e.max_hp * 0.5, false, true)
+				else:
+					damage_enemy(e, 99999.0, false)
+			special_boss_chip(0.015)
+		"scavenger_ship": # SALVAGE SURGE: trash -> shards + hull
+			special_flash(Color(0.65, 1.0, 0.55))
+			special_ring(player.pos, GREEN)
+			var converted = 0
+			for e in enemies.duplicate():
+				if not on_screen(e.pos, 60.0):
+					continue
+				if e.get("mini", false) or e.get("reactor", false):
+					damage_enemy(e, e.max_hp * 0.04, false, true)
+				elif e.get("elite", false):
+					damage_enemy(e, e.max_hp * 0.4, false, true)
+				else:
+					converted += 1
+					damage_enemy(e, 99999.0, false)
+			shards += converted * 2
+			heal_player(minf(30.0, float(converted) * 1.5))
+			special_boss_chip(0.01)
+		"glasswing": # LISTENER SCREAM: shatter trash, freeze survivors
+			special_flash(Color(0.75, 0.95, 1.0))
+			special_ring(player.pos, ICE)
+			for e in enemies.duplicate():
+				if not on_screen(e.pos, 60.0):
+					continue
+				if e.get("mini", false) or e.get("reactor", false):
+					e["frozen_t"] = maxf(float(e.get("frozen_t", 0.0)), 1.2)
+					damage_enemy(e, e.max_hp * 0.05, false, true)
+				elif e.get("elite", false):
+					e["frozen_t"] = maxf(float(e.get("frozen_t", 0.0)), 2.6)
+					damage_enemy(e, e.max_hp * 0.5, false, true)
+				else:
+					damage_enemy(e, 99999.0, false)
+			special_boss_chip(0.015)
+
+
+func special_flash(col: Color) -> void:
+	special_flash_col = col
+	special_flash_t = 0.32
+	flashes.append({"pos": player.pos, "r": 190.0, "life": 0.24, "max": 0.24, "color": col})
+
+
+func special_ring(pos: Vector2, col: Color) -> void:
+	rings.append({"pos": pos, "r": 24.0, "grow": 2600.0, "life": 0.55, "max": 0.55, "color": col})
+	rings.append({"pos": pos, "r": 10.0, "grow": 1700.0, "life": 0.7, "max": 0.7, "color": Color.WHITE})
+	burst(pos, col, 60, 520.0)
+	burst(pos, Color.WHITE, 34, 380.0)
+
+
+func special_boss_chip(frac: float) -> void:
+	# Weak vs boss ships by design: capped chip through normal boss defenses.
+	if boss.is_empty() or state != "boss":
+		return
+	damage_boss(boss.max_hp * frac, player.pos)
+	add_floater(boss.pos + Vector2(0, -96), "SPECIAL RESISTED", Color(0.85, 0.87, 0.91), 14, 0.9)
+
+
 func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = false,
 		crit: bool = false, crit_mult: float = 1.0) -> void:
 	if boss.is_empty() or state != "boss" or amount <= 0.0:
@@ -6639,8 +6811,10 @@ func draw_ships() -> void:
 		sy += draw_wrapped_text(story, Vector2(r.position.x + 10, sy), 9,
 			Color(0.78, 0.84, 0.94) if not demo_locked else Color(0.45, 0.5, 0.6), r.size.x - 20, true)
 		if not demo_locked:
-			draw_wrapped_text(ship.loadout + " - " + ship.perk, Vector2(r.position.x + 10, sy + 4), 9,
+			var py = sy + 4 + draw_wrapped_text(ship.loadout + " - " + ship.perk, Vector2(r.position.x + 10, sy + 4), 9,
 				Color(0.62, 0.95, 0.8), r.size.x - 20, true)
+			draw_wrapped_text("SPECIAL x3: " + str(ship.get("special", "")) + " - " + str(ship.get("special_desc", "")),
+				Vector2(r.position.x + 10, py + 2), 9, GOLD, r.size.x - 20, true)
 			text(ship.weak, r.position + Vector2(8, r.size.y - 30), 10, Color(1.0, 0.72, 0.55),
 				HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
 		var foot = "SELECTED - LAUNCH" if active else ("OWNED - LAUNCH" if owned else ("LOCKED - FOR NOW" if demo_locked else "UNLOCK \u25c6 " + str(int(ship.cost))))
@@ -7701,6 +7875,8 @@ func draw_sector_card() -> void:
 
 
 func draw_hud() -> void:
+	if special_flash_t > 0.0:
+		draw_rect(Rect2(0, 0, W, H), Color(special_flash_col, special_flash_t * 1.15))
 	# backing panels
 	ink_poly(self, rounded_pts(Rect2(12, 10, 252, 104), 8.0), Color(0.02, 0.0, 0.08, 0.55), 1.2, Color(CYAN, 0.35))
 	ink_poly(self, rounded_pts(Rect2(W - 264, 10, 252, 58), 8.0), Color(0.02, 0.0, 0.08, 0.55), 1.2, Color(CYAN, 0.35))
@@ -7736,6 +7912,14 @@ func draw_hud() -> void:
 		draw_rect(Rect2(19, H - 49, 138.0 * heat_f, 8), heat_col)
 		draw_rect(Rect2(18, H - 50, 140, 10), INK, false, 1.2)
 		text("HEAT — RELEASE TO VENT" if heat_f > 0.15 else "HEAT", Vector2(164, H - 41), 12, heat_col, HORIZONTAL_ALIGNMENT_LEFT, 190.0)
+	var spec_ship = ship_def(str(player.get("ship_id", selected_ship)))
+	text("%s  [Q]" % str(spec_ship.get("special", "SPECIAL")), Vector2(18, H - 62), 13,
+		GOLD if special_charges > 0 else Color(0.55, 0.5, 0.45), HORIZONTAL_ALIGNMENT_LEFT, 230.0)
+	for i in 3:
+		var pip = Vector2(26 + i * 24, H - 46)
+		ink_poly(self, PackedVector2Array([pip + Vector2(0, -8), pip + Vector2(7, 0),
+			pip + Vector2(0, 8), pip + Vector2(-7, 0)]),
+			GOLD if i < special_charges else Color(1, 1, 1, 0.14), 1.2)
 	text("DASH READY" if dash_f >= 1.0 else "DASH", Vector2(114, H - 18), 13,
 		ICE if dash_f >= 1.0 else Color(0.8, 0.85, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 110.0)
 	# score / shards / multiplier (trimmed)
@@ -7822,10 +8006,10 @@ func draw_title() -> void:
 	text("Reactor: WEAPON ASCEND (10 pairs) / ACCESSORY ASCEND (11 pairs) — separate tracks,", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
 	text("★★★ TRIPLE: 5 weapon + 5 accessory forms. FUSE / OVERCLOCK / SURGE. Reactors ~0:55-3:20.", Vector2(0, 354), 16, ORANGE)
 	if pad_id >= 0:
-		text("Left stick move - right stick aim + fire - A / RT dash - D-pad + A pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
+		text("Left stick move - right stick aim + fire - A / RT dash - LB/RB special x3", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
 		text("Y autofire - Start pause - Back restart (paused) - keyboard/mouse still live", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
 	else:
-		text("WASD move - mouse aim - hold click fire - SHIFT/SPACE dash - 1-3 pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
+		text("WASD move - mouse aim - hold click fire - SHIFT/SPACE dash - Q special x3", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
 		text("F autofire - M music - ,/. volume - V sfx - X shake - G fullscreen - P pause", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
 	if best_score > 0:
 		text("BEST  score %d   kills %d" % [best_score, best_kills], Vector2(0, 446), 17, GOLD)
