@@ -50,7 +50,8 @@ procedural synthesis remains as fallback if a file is missing.
 | Shift / Space | Dash (i-frames) |
 | 1–4 or click | Pick upgrade card |
 | R / B (draft) | Reroll / banish selected card |
-| U (title) | Salvage unlocks |
+| S / Y (title) | Ship select |
+| U / X (title) | Contract unlocks |
 | Controller | Left stick move, right stick aim+fire, A dash/pick, X reroll, Y banish/autofire, Start pause |
 | F | Autofire toggle |
 | P / Esc | Pause |
@@ -119,6 +120,16 @@ procedural synthesis remains as fallback if a file is missing.
   LV3, or **Surge** (randomly level 1-5 powers).
   Ascend/Fuse/Overclock lists have a **BACK** button (ESC / pad B /
   right-click) returning to the Reactor menu without consuming it.
+- **Ship select (title, S / pad Y / click):** 8 hulls with distinct
+  silhouettes/tints, starting loadouts, perks, weaknesses, and faction ties —
+  **07 Standard** (free, Vespera), **Lancer** ◆600 (Iron Concord, fast/crit,
+  hull 75), **Scavenger** ◆700 (Merc Guild, +35% contract pay/magnet/kill
+  repair), **Bastion** ◆800 (Dawnbound, hull 150, Aegis + Spite start, slow),
+  **Wraith** ◆900 (Wakeborn, cloak dash/backstab crit, hull 70), **Carrier**
+  ◆1000 (Helion, Orbit Drone start/+45% drone damage, weak cannons), **Pyre**
+  ◆1100 (Dawnbound splinter, Flak start, Flak/Meteor +35%, heat/overheat),
+  **Glasswing** ◆1200 (independent, +55% damage/+15% crit, hull 45).
+  Selected ship + unlocks persist in the save; HUD/loadout show the hull.
 - **Meta-progression (light):** contract pay (salvage) earned every run win or lose
   (1/kill + shards/2 + 250 boss), persisted in `user://starfall_save.cfg`.
   20-node unlock screen from the title (U / pad X): starting weapon/accessory

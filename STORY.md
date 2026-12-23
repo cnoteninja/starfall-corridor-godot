@@ -237,6 +237,25 @@ by one, or been hired to keep everyone else away from it.
 Boss and fragment names are **rename candidates**, except Boulder King and
 Gatekeeper Door, which are already established in the game.
 
+## Ships
+
+The player's hull is part of the contract story. Each ship is a faction's
+idea of how a shard-runner should survive the corridor:
+
+| Ship | Faction tie | Identity |
+|---|---|---|
+| **07 Standard** | Vespera / Planetfall Command | Balanced home-planet gunship. |
+| **Lancer** | Iron Concord | Fast crit interceptor; fragile. |
+| **Bastion** | Dawnbound Covenant | Slow armored shrine-ship with Aegis and thorns. |
+| **Wraith** | Wakeborn Fleet | Cloak-dash ark runner; backstab crits. |
+| **Carrier** | Helion Combine | Drone wingmate platform; weak cannons. |
+| **Pyre** | Dawnbound splinter | Flak/meteor furnace ship; heat and overheat. |
+| **Scavenger** | Merc Guild | Magnet, kill repair, and better contract pay. |
+| **Glasswing** | Independent / Listener-touched | Huge damage and crit in a hull that can barely take a hit. |
+
+Ship choice is not allegiance — yet. Flying a faction's hull should color
+comms and offers, but the side choice remains the player's.
+
 ## Rival captains and the race
 
 The rival captains are recurring characters, not random minibosses. They
@@ -347,4 +366,5 @@ Zone 1 demo slice:
 - win screen fragment recovery, Planetfall Command comm, and plural rival
   signals from the Iron Concord, Dawnbound, Helion Combine, and Wakeborn;
 - salvage framed as contract pay;
+- ship select with 8 faction-tied hulls, perks, weaknesses, and unlocks;
 - save file records recovered fragments and future side choice.

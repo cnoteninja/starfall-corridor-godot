@@ -231,6 +231,37 @@ const META_NODES := [
 	{"id": "protocol_wide", "name": "Protocol: Wide", "cost": 1000, "desc": "Option: 4 weapon slots, 2 accessory slots.", "kind": "protocol"},
 	{"id": "protocol_deep", "name": "Protocol: Deep", "cost": 1000, "desc": "Option: 2 weapon slots, 4 accessory slots.", "kind": "protocol"},
 ]
+# Ship select (Christopher, Dec 23: "Do it all"): distinct silhouette/tint,
+# starting loadout, perk, weakness, faction tie, contract-pay unlock.
+const SHIPS := [
+	{"id": "standard07", "name": "07 STANDARD", "faction": "Vespera · Planetfall Command", "cost": 0,
+		"tint": Color(1.0, 1.0, 1.0), "sx": 1.0, "sy": 1.0,
+		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk."},
+	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "cost": 600,
+		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
+		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile."},
+	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound Covenant", "cost": 800,
+		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
+		"loadout": "Aegis + Spite Armor LV1", "perk": "Hull 150 · shield start · thorns", "weak": "22% slower · bigger target."},
+	{"id": "wraith", "name": "WRAITH", "faction": "Wakeborn Fleet", "cost": 900,
+		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
+		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts."},
+	{"id": "carrier", "name": "CARRIER", "faction": "Helion Combine", "cost": 1000,
+		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
+		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90."},
+	{"id": "pyre", "name": "PYRE", "faction": "Dawnbound splinter", "cost": 1100,
+		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
+		"loadout": "Flak Cannon LV1", "perk": "Flak/Meteor +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate."},
+	{"id": "scavenger_ship", "name": "SCAVENGER", "faction": "Merc Guild", "cost": 700,
+		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
+		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90."},
+	{"id": "glasswing", "name": "GLASSWING", "faction": "Independent · Listener-touched", "cost": 1200,
+		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
+		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable."},
+]
+var selected_ship = "standard07"
+var ship_unlocks = {"standard07": true}
+var ship_sel = 0
 var salvage = 0 # contract pay / recovered material, banked win or lose
 var last_salvage = 0
 var fragments_recovered = {} # story progress: {"emberheart": true, ...}
@@ -603,6 +634,18 @@ func draw_sprite(name: String, pos: Vector2, angle: float, length: float, tint: 
 	return true
 
 
+func draw_sprite_scaled(name: String, pos: Vector2, angle: float, length: float, tint: Color, base: Vector2, sx: float, sy: float) -> bool:
+	var tex = sprites.get(name, null)
+	if tex == null:
+		return false
+	var ts = tex.get_size()
+	var sc = length / ts.y
+	draw_set_transform(pos + base, angle + PI / 2.0, Vector2(sc * sy, sc * sx))
+	draw_texture(tex, -ts * 0.5, tint)
+	draw_set_transform(base, 0.0, Vector2.ONE)
+	return true
+
+
 func _make_stars() -> void:
 	stars.clear()
 	for i in 130:
@@ -626,7 +669,81 @@ func reset_player() -> void:
 		"scavenger": 0, "scav_budget": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
 		"spite": 0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
 		"shield_recharge_t": 0.0, "blood_heat": 0.0, "hull_cap": 0.0, # 0 = no cap; Glass Cannon/GLASS STAR set it
+		"ship_id": selected_ship, "ship_salvage_mult": 1.0, "ship_drone_mult": 1.0,
+		"ship_flak_mult": 1.0, "ship_meteor_mult": 1.0, "cloak_t": 0.0, "backstab_t": 0.0,
+		"pyre_heat": 0.0, "pyre_overheat_t": 0.0,
 	}
+
+
+func ship_def(id: String = "") -> Dictionary:
+	var want = selected_ship if id == "" else id
+	for ship in SHIPS:
+		if ship.id == want:
+			return ship
+	return SHIPS[0]
+
+
+func ship_unlocked(id: String) -> bool:
+	return id == "standard07" or bool(ship_unlocks.get(id, false))
+
+
+func apply_start_power(id: String) -> void:
+	if upgrades.get(id, 0) <= 0:
+		apply_upgrade(id)
+		upgrades[id] = 1
+
+
+func apply_ship() -> void:
+	if not ship_unlocked(selected_ship):
+		selected_ship = "standard07"
+	player.ship_id = selected_ship
+	match selected_ship:
+		"lancer":
+			player.max_hp = 75.0; player.hp = 75.0; player.speed *= 1.18
+			player.dash_cd_max *= 0.65; player.crit += 0.10
+		"bastion":
+			player.max_hp = 150.0; player.hp = 150.0; player.speed *= 0.78; player.r = 16.0
+			player.shield += 1
+			apply_start_power("spite")
+		"wraith":
+			player.max_hp = 70.0; player.hp = 70.0; player.speed *= 1.12; player.dash_cd_max *= 0.8
+		"carrier":
+			player.max_hp = 90.0; player.hp = 90.0; player.speed *= 0.95; player.damage *= 0.75
+			player.ship_drone_mult = 1.45
+			apply_start_power("drone")
+		"pyre":
+			player.max_hp = 80.0; player.hp = 80.0
+			player.ship_flak_mult = 1.35; player.ship_meteor_mult = 1.35
+			apply_start_power("flak")
+		"scavenger_ship":
+			player.max_hp = 90.0; player.hp = 90.0; player.damage *= 0.9
+			player.magnet += 260.0; player.ship_salvage_mult = 1.35
+			apply_start_power("scavenger")
+		"glasswing":
+			player.max_hp = 45.0; player.hp = 45.0; player.speed *= 1.08; player.r = 12.0
+			player.damage *= 1.55; player.crit += 0.15
+
+
+func ship_card_rect(i: int) -> Rect2:
+	return Rect2(28 + (i % 4) * 228, 118 + (i / 4) * 214, 212, 198)
+
+
+func activate_ship(i: int) -> void:
+	if i < 0 or i >= SHIPS.size():
+		return
+	ship_sel = i
+	var ship: Dictionary = SHIPS[i]
+	if not ship_unlocked(ship.id):
+		if salvage < int(ship.cost):
+			play_sfx(snd_hit, -6.0, 0.7)
+			return
+		salvage -= int(ship.cost)
+		ship_unlocks[ship.id] = true
+		play_sfx(snd_meta_buy if snd_meta_buy != null else snd_evolution, -4.0, 1.0)
+		rumble(0.4, 0.7, 0.35)
+	selected_ship = ship.id
+	play_sfx(snd_ui_confirm, -4.0)
+	persist_save()
 
 
 func start_run() -> void:
@@ -654,14 +771,14 @@ func start_run() -> void:
 	overclock_step = 0; overclock_target = ""
 	banner_text = ""; banner_t = 0.0; sector_t = 3.4
 	paused = false
+	apply_ship()
 	if meta_unlocks.has("magnet_qol"):
 		player.magnet += 90.0
 	var start_map = {"start_rail": "railgun", "start_seeker": "seeker", "start_tesla": "tesla",
 		"start_chain": "chain", "start_flak": "flak", "start_saw": "saw",
 		"start_mines": "singmines", "start_meteor": "meteor"}
 	if start_map.has(sel_start_weapon) and meta_unlocks.has(sel_start_weapon):
-		apply_upgrade(start_map[sel_start_weapon])
-		upgrades[start_map[sel_start_weapon]] = 1
+		apply_start_power(start_map[sel_start_weapon])
 	# acc_magnet/acc_dash ids kept for save compat (repurposed Dec 23);
 	# start_drone was a weapon start pre-rework, so also check the legacy
 	# weapon-selection slot for an accessory start.
@@ -669,8 +786,7 @@ func start_run() -> void:
 		"start_drone": "drone"}
 	for sel in [sel_start_acc, sel_start_weapon]:
 		if acc_map.has(sel) and meta_unlocks.has(sel):
-			apply_upgrade(acc_map[sel])
-			upgrades[acc_map[sel]] = 1
+			apply_start_power(acc_map[sel])
 			break
 	update_camera(0.0, true)
 	state = "playing"
@@ -793,6 +909,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif state == "title" and k == KEY_U:
 			state = "meta"
 			meta_sel = 0
+		elif state == "title" and k == KEY_S:
+			state = "ships"
+			ship_sel = maxi(0, SHIPS.find(ship_def()))
+		elif state == "ships":
+			if k == KEY_ESCAPE or k == KEY_S:
+				state = "title"
+			elif k == KEY_LEFT or k == KEY_A:
+				ship_sel = maxi(0, ship_sel - 1)
+			elif k == KEY_RIGHT or k == KEY_D:
+				ship_sel = mini(SHIPS.size() - 1, ship_sel + 1)
+			elif k == KEY_UP or k == KEY_W:
+				ship_sel = maxi(0, ship_sel - 4)
+			elif k == KEY_DOWN:
+				ship_sel = mini(SHIPS.size() - 1, ship_sel + 4)
+			elif k == KEY_ENTER or k == KEY_SPACE:
+				activate_ship(ship_sel)
+			elif k >= KEY_1 and k <= KEY_8:
+				activate_ship(k - KEY_1)
 		elif state == "meta":
 			if k == KEY_ESCAPE or k == KEY_U:
 				state = "title"
@@ -867,6 +1001,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if state == "upgrade" and overclock_step > 0:
 			pad_active = false
 			overclock_back()
+	if event is InputEventMouseMotion and state == "ships":
+		var hmp: Vector2 = get_global_mouse_position()
+		for i in SHIPS.size():
+			if ship_card_rect(i).has_point(hmp):
+				ship_sel = i
+				break
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		pad_active = false
 		var mp: Vector2 = get_global_mouse_position()
@@ -878,9 +1018,21 @@ func _unhandled_input(event: InputEvent) -> void:
 					meta_sel = i
 					meta_activate(i)
 					break
-		elif state == "title" and Rect2(W / 2 - 170, 556, 340, 40).has_point(mp):
+		elif state == "ships":
+			var clicked_ship = false
+			for i in SHIPS.size():
+				if ship_card_rect(i).has_point(mp):
+					activate_ship(i)
+					clicked_ship = true
+					break
+			if not clicked_ship:
+				state = "title"
+		elif state == "title" and Rect2(510, 556, 340, 40).has_point(mp):
 			state = "meta"
 			meta_sel = 0
+		elif state == "title" and Rect2(110, 556, 340, 40).has_point(mp):
+			state = "ships"
+			ship_sel = maxi(0, SHIPS.find(ship_def()))
 		elif state == "title":
 			start_run()
 		elif state == "upgrade":
@@ -978,8 +1130,24 @@ func pad_poll() -> void:
 			if x_btn:
 				state = "meta"
 				meta_sel = 0
+			elif y:
+				state = "ships"
+				ship_sel = maxi(0, SHIPS.find(ship_def()))
 			elif a or start:
 				start_run()
+		"ships":
+			if b or y or start:
+				state = "title"
+			elif dl:
+				ship_sel = maxi(0, ship_sel - 1)
+			elif dr:
+				ship_sel = mini(SHIPS.size() - 1, ship_sel + 1)
+			elif du:
+				ship_sel = maxi(0, ship_sel - 4)
+			elif dd:
+				ship_sel = mini(SHIPS.size() - 1, ship_sel + 4)
+			elif a:
+				activate_ship(ship_sel)
 		"meta":
 			if b or start:
 				state = "title"
@@ -1204,6 +1372,9 @@ func update_player(delta: float) -> void:
 			player.angle = (mouse + cam - player.pos).angle()
 	player.dash_cd = maxf(0.0, player.dash_cd - delta)
 	player.invuln = maxf(0.0, player.invuln - delta)
+	player.cloak_t = maxf(0.0, float(player.get("cloak_t", 0.0)) - delta)
+	player.backstab_t = maxf(0.0, float(player.get("backstab_t", 0.0)) - delta)
+	player.pyre_overheat_t = maxf(0.0, float(player.get("pyre_overheat_t", 0.0)) - delta)
 	player.blood_heat = maxf(0.0, player.blood_heat - delta * 0.12)
 	var shield_cap = 6 if upgrades.get("eternalbastion", 0) > 0 else (5 if upgrades.get("bastion", 0) > 0 else 0) # Bastion: LV3 Aegis +2
 	if shield_cap > 0 and player.shield < shield_cap:
@@ -1220,6 +1391,10 @@ func update_player(delta: float) -> void:
 	if dashing and player.dash_cd <= 0.0 and dir != Vector2.ZERO:
 		player.dash_time = 0.18
 		player.dash_cd = player.dash_cd_max
+		if player.get("ship_id", "") == "wraith":
+			player.cloak_t = 1.4
+			player.backstab_t = 1.4
+			add_floater(player.pos + Vector2(0, -42), "CLOAKED — BACKSTAB READY", Color(0.78, 0.57, 1.0), 15, 0.9)
 		player.vel = dir.normalized() * player.speed * 3.4
 		play_sfx(snd_dash, -1.4)
 		burst(player.pos, Color(0.49, 0.98, 1.0), 10, 150.0)
@@ -1248,11 +1423,21 @@ func update_player(delta: float) -> void:
 		elif player.heat > 0.0:
 			player.heat = maxf(0.0, player.heat - delta * 1.5)
 	player.was_firing = firing
+	if player.get("ship_id", "") == "pyre":
+		if firing and player.pyre_overheat_t <= 0.0:
+			player.pyre_heat = minf(1.0, float(player.pyre_heat) + delta / 3.2)
+			if player.pyre_heat >= 1.0:
+				player.pyre_heat = 0.0
+				player.pyre_overheat_t = 2.0
+				add_floater(player.pos + Vector2(0, -46), "PYRE OVERHEAT!", Color(1.0, 0.47, 0.28), 18, 1.0)
+				burst(player.pos, Color(1.0, 0.47, 0.28), 28, 300.0)
+		else:
+			player.pyre_heat = maxf(0.0, float(player.pyre_heat) - delta * 0.55)
 	if firing and player.fire_timer <= 0.0:
 		var heat_mult = 1.0 + 0.9 * player.heat if player.get("overdrive", 0) > 0 else 1.0
 		if upgrades.get("bloodengine", 0) > 0:
 			heat_mult *= 1.0 + 0.6 * player.blood_heat
-		player.fire_timer = 1.0 / (player.fire_rate * heat_mult)
+		player.fire_timer = 1.0 / (player.fire_rate * heat_mult * (0.5 if float(player.get("pyre_overheat_t", 0.0)) > 0.0 else 1.0))
 		fire_volley(player.pos, player.angle)
 		if time - last_shoot_sfx > 0.05:
 			last_shoot_sfx = time
@@ -1273,6 +1458,10 @@ func update_player(delta: float) -> void:
 
 func fire_volley(from: Vector2, angle: float) -> void:
 	var n: int = player.projectiles
+	var backstab = float(player.get("backstab_t", 0.0)) > 0.0
+	if backstab:
+		player.backstab_t = 0.0
+		player.cloak_t = 0.0
 	var slug_volley = false
 	if player.get("overdrive", 0) > 0:
 		player.heat_shots += 1
@@ -1296,8 +1485,8 @@ func fire_volley(from: Vector2, angle: float) -> void:
 			bullets.append({
 				"pos": from + Vector2.from_angle(a) * 18.0,
 				"vel": Vector2.from_angle(a) * 720.0,
-				"r": player.bullet_r, "dmg": player.damage, "pierce": player.pierce,
-				"ricochet": player.ricochet, "life": 1.4, "hit": [], "cannon": true,
+				"r": player.bullet_r, "dmg": player.damage * (2.2 if backstab else 1.0), "pierce": player.pierce,
+				"ricochet": player.ricochet, "life": 1.4, "hit": [], "cannon": true, "force_crit": backstab,
 			})
 	var nose = from + Vector2.from_angle(angle) * 38.0
 	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0))
@@ -1550,12 +1739,12 @@ func update_weapons(delta: float) -> void:
 					beams.append({"from": dp, "to": dp + Vector2.from_angle(a) * 78.0, "life": 0.14, "max": 0.14, "color": Color(0.22, 1.0, 0.6)})
 					bullets.append({
 						"pos": dp, "vel": Vector2.from_angle(a) * 680.0, "r": 4.8 if oc("drone") else 3.5,
-						"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0), "pierce": 0, "ricochet": player.ricochet if upgrades.get("swarmsovereign", 0) > 0 else 0, "life": 1.2, "hit": [],
+						"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0) * float(player.get("ship_drone_mult", 1.0)), "pierce": 0, "ricochet": player.ricochet if upgrades.get("swarmsovereign", 0) > 0 else 0, "life": 1.2, "hit": [],
 					})
 					if player.drone_split > 0:
 						bullets.append({
 							"pos": dp, "vel": Vector2.from_angle(a + 0.16) * 680.0, "r": 4.8 if oc("drone") else 3.5,
-							"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0), "pierce": 0, "ricochet": player.ricochet if upgrades.get("swarmsovereign", 0) > 0 else 0, "life": 1.2, "hit": [],
+							"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0) * float(player.get("ship_drone_mult", 1.0)), "pierce": 0, "ricochet": player.ricochet if upgrades.get("swarmsovereign", 0) > 0 else 0, "life": 1.2, "hit": [],
 						})
 
 # ---------------------------------------------------------------- new roster weapons (Dec 23, 2026)
@@ -1753,7 +1942,7 @@ func update_new_weapons(delta: float) -> void:
 				var fuse = maxf(0.28, dist / 560.0)
 				bullets.append({"pos": player.pos + Vector2.from_angle(player.angle) * 20.0,
 					"vel": (aim_at - player.pos).normalized() * 560.0, "r": 7.0,
-					"dmg": player.damage * float(fp.dmg_mult), "pierce": 0, "ricochet": 0,
+					"dmg": player.damage * float(fp.dmg_mult) * float(player.get("ship_flak_mult", 1.0)) * (1.0 + 0.5 * float(player.get("pyre_heat", 0.0))), "pierce": 0, "ricochet": 0,
 					"life": fuse + 0.05, "hit": [], "flak": true, "fuse": fuse,
 					"blast_r": float(fp.radius), "shrapnel_n": int(fp.shrapnel)})
 			burst(player.pos + Vector2.from_angle(player.angle) * 30.0, Color(1.0, 0.62, 0.25), 8, 200.0)
@@ -1867,7 +2056,7 @@ func update_new_weapons(delta: float) -> void:
 				at.x = clampf(at.x, 50.0, W - 50.0)
 				at.y = clampf(at.y, 50.0, WORLD_H - 50.0)
 				placed.append(at)
-				spawn_meteor(at, float(mp2.radius), player.damage * float(mp2.dmg_mult),
+				spawn_meteor(at, float(mp2.radius), player.damage * float(mp2.dmg_mult) * float(player.get("ship_meteor_mult", 1.0)) * (1.0 + 0.5 * float(player.get("pyre_heat", 0.0))),
 					0.85 + float(i) * 0.16, judge, freeze)
 	# --- pending meteors + bomblets
 	for i in range(meteors.size() - 1, -1, -1):
@@ -2856,7 +3045,7 @@ func update_bullets(delta: float) -> void:
 				continue # bullets pass through entering enemies
 			if b.pos.distance_squared_to(e.pos) < (b.r + e.r) * (b.r + e.r):
 				b.hit.append(e)
-				hit_enemy(e, b.dmg, b.pos, b.get("god", false), b.get("cannon", false))
+				hit_enemy(e, b.dmg, b.pos, b.get("god", false) or b.get("force_crit", false), b.get("cannon", false))
 				if b.get("rail", false) and int(b.get("rail_level", 1)) >= 3:
 					# fully-upgraded orb detonates energy off everything it touches
 					burst(e.pos, rail_shell_color(b.get("unstable", false), b.get("god", false)), 12, 320.0)
@@ -2900,7 +3089,7 @@ func update_bullets(delta: float) -> void:
 				break
 		if not consumed and not boss.is_empty() and state == "boss" and not b.get("boss_hit", false):
 			if b.pos.distance_to(boss.pos) < b.r + boss.r:
-				var crit = b.get("god", false) or randf() < player.crit
+				var crit = b.get("god", false) or b.get("force_crit", false) or randf() < player.crit
 				if crit:
 					starbursts.append({"pos": b.pos, "r": 8.0, "grow": 260.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.82, 0.4)})
 					add_floater(b.pos + Vector2(0, -16), "CRIT " + str(int(b.dmg * player.crit_mult * 10)), Color(1.0, 0.82, 0.4), 24, 0.7)
@@ -4374,7 +4563,7 @@ func save_best() -> void:
 	if not run_banked and state in ["dead", "win"]:
 		# Salvage banks win or lose: kills + shards + boss bonus.
 		run_banked = true
-		last_salvage = int(run_kills * 1.0) + shards / 2 + (250 if state == "win" else 0) # shorter 4:00 run, same earn/run
+		last_salvage = int(roundf((float(run_kills) + float(shards) / 2.0 + (250.0 if state == "win" else 0.0)) * float(player.get("ship_salvage_mult", 1.0))))
 		salvage += last_salvage
 	persist_save()
 
@@ -4392,6 +4581,8 @@ func persist_save() -> void:
 	cfg.set_value("settings", "shake_on", shake_on)
 	cfg.set_value("story", "fragments_recovered", fragments_recovered)
 	cfg.set_value("story", "side_choice", side_choice)
+	cfg.set_value("ships", "selected", selected_ship)
+	cfg.set_value("ships", "unlocks", ship_unlocks)
 	cfg.save("user://starfall_save.cfg")
 
 
@@ -4438,6 +4629,16 @@ func _load_best() -> void:
 		side_choice = str(cfg.get_value("story", "side_choice", ""))
 		if side_choice not in ["", "vespera", "iron_concord", "dawnbound", "helion", "wakeborn", "independent"]:
 			side_choice = ""
+		var raw_ships = cfg.get_value("ships", "unlocks", {})
+		ship_unlocks = {"standard07": true}
+		if typeof(raw_ships) == TYPE_DICTIONARY:
+			for ship in SHIPS:
+				if bool(raw_ships.get(ship.id, false)):
+					ship_unlocks[ship.id] = true
+		selected_ship = str(cfg.get_value("ships", "selected", "standard07"))
+		if not ship_unlocked(selected_ship):
+			selected_ship = "standard07"
+		ship_sel = maxi(0, SHIPS.find(ship_def()))
 
 # ---------------------------------------------------------------- audio
 # Procedural synthesis, no audio files. 44100 Hz, phase-integrated sweeps,
@@ -4663,7 +4864,7 @@ func desired_music_variant() -> int:
 	# first mini-boss (1:20), motif/full alternating late, boss variant.
 	if state in ["warning", "boss"]:
 		return 4
-	if state in ["title", "meta", "dead", "win"]:
+	if state in ["intro", "title", "ships", "meta", "dead", "win"]:
 		return 0
 	if run_time < 16.0:
 		return 0
@@ -5756,7 +5957,7 @@ func _draw() -> void:
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
 		draw_boss()
 		draw_boss_defenses()
-	if state != "dead" and state != "title" and state != "intro":
+	if state not in ["dead", "title", "intro", "ships", "meta"]:
 		var blink: bool = player.invuln > 0.0 and int(time * 14.0) % 2 == 0
 		if not blink:
 			draw_hero(player.pos, player.angle, Color.WHITE, 0.8)
@@ -5790,6 +5991,7 @@ func _draw() -> void:
 	match state:
 		"intro": draw_intro()
 		"title": draw_title()
+		"ships": draw_ships()
 		"meta": draw_meta()
 		"upgrade": draw_upgrade()
 		"warning":
@@ -6134,21 +6336,27 @@ func draw_asteroid_procedural(c: Vector2, r: float, seed_i: int) -> void:
 	draw_polyline(rim, Color(1.0, 0.59, 0.31, 0.85), 1.8, true)
 
 
-func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8) -> void:
+func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8, ship_id: String = "") -> void:
+	var ship = ship_def(ship_id if ship_id != "" else str(player.get("ship_id", selected_ship)))
 	var base = shake_offset - cam
-	if state == "title":
+	if state in ["title", "ships", "intro", "meta"]:
 		base = shake_offset
+	var ship_tint: Color = ship.tint
+	var vtint = Color(tint.r * ship_tint.r, tint.g * ship_tint.g, tint.b * ship_tint.b, tint.a)
+	if ship.id == "wraith" and state in ["playing", "boss", "warning"] and float(player.get("cloak_t", 0.0)) > 0.0:
+		vtint.a *= 0.45
 	if sprites.has("hero"):
 		# exhaust plumes behind booms (sprite has no flame)
 		for side in [-1.0, 1.0]:
-			draw_exhaust(pos, angle, scale_f, scale_f, Vector2(-33, side * 13), 30.0, 3.4,
-				Color(0.55, 0.78, 1.0), tint)
+			draw_exhaust(pos, angle, scale_f * float(ship.sx), scale_f * float(ship.sy), Vector2(-33, side * 13), 30.0, 3.4,
+				Color(0.55, 0.78, 1.0), vtint)
 		var hpos = pos
-		var htint = tint
-		if state != "title" and any_overclock():
+		var htint = vtint
+		if state not in ["title", "ships"] and any_overclock():
 			hpos += Vector2(randf_range(-1.6, 1.6), randf_range(-1.6, 1.6))
-			htint = tint.lerp(Color(1.25, 0.85, 0.6, tint.a), randf_range(0.1, 0.4))
-		draw_sprite("hero", hpos, angle, 80.0 * scale_f / 0.8, htint, base)
+			htint = vtint.lerp(Color(1.25, 0.85, 0.6, vtint.a), randf_range(0.1, 0.4))
+		draw_sprite_scaled("hero", hpos, angle, 80.0 * scale_f / 0.8, htint, base, float(ship.sx), float(ship.sy))
+		draw_ship_overlay(hpos, angle, vtint, scale_f, ship)
 		# nav lights at fin tips
 		var phase = int(time * 1000.0 / 420.0) % 2
 		var lp = hp_pt(Vector2(-30, -25.6), pos, angle, scale_f, scale_f)
@@ -6156,7 +6364,75 @@ func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8) ->
 		draw_circle(lp, 2.2, tinted(RED if phase == 0 else Color(0.36, 0.07, 0.14), tint))
 		draw_circle(rp, 2.2, tinted(GREEN if phase != 0 else Color(0.07, 0.23, 0.14), tint))
 		return
-	draw_hero_procedural(pos, angle, tint, scale_f)
+	draw_hero_procedural(pos, angle, vtint, scale_f)
+	draw_ship_overlay(pos, angle, vtint, scale_f, ship)
+
+
+func draw_ship_overlay(pos: Vector2, angle: float, tint: Color, scale_f: float, ship: Dictionary) -> void:
+	# Distinct silhouette add-ons over the painted hero sprite: spear, armor
+	# plates, crescent wings, carrier pods, furnace fins, cargo scoops, crystal wings.
+	var sx = scale_f * float(ship.sx)
+	var sy = scale_f * float(ship.sy)
+	var accent = Color(ship.tint.r, ship.tint.g, ship.tint.b, tint.a)
+	match ship.id:
+		"lancer":
+			hp_poly([Vector2(58, 0), Vector2(34, -4), Vector2(38, 0), Vector2(34, 4)], pos, angle, sx, sy, CYAN, 1.6, INK)
+			for side in [-1.0, 1.0]:
+				hp_poly([Vector2(8, side * 10), Vector2(-30, side * 30), Vector2(-38, side * 28), Vector2(-12, side * 8)], pos, angle, sx, sy, Color(0.35, 0.65, 1.0, tint.a), 1.6, INK)
+		"bastion":
+			for side in [-1.0, 1.0]:
+				hp_poly([Vector2(24, side * 8), Vector2(4, side * 30), Vector2(-28, side * 30), Vector2(-34, side * 10)], pos, angle, sx, sy, Color(0.95, 0.78, 0.38, 0.92 * tint.a), 2.0, INK)
+				hp_poly([Vector2(12, side * 14), Vector2(-2, side * 26), Vector2(-22, side * 24), Vector2(-18, side * 12)], pos, angle, sx, sy, Color(0.72, 0.58, 0.3, tint.a), 1.4, INK)
+			draw_arc(pos, 42.0 * scale_f, time * 1.4, time * 1.4 + TAU * 0.82, 36, Color(GOLD, 0.55 * tint.a), 2.4, true)
+		"wraith":
+			for side in [-1.0, 1.0]:
+				hp_poly([Vector2(18, side * 7), Vector2(-6, side * 34), Vector2(-34, side * 38), Vector2(-24, side * 12), Vector2(-2, side * 8)], pos, angle, sx, sy, Color(0.42, 0.25, 0.72, 0.88 * tint.a), 1.6, INK)
+			draw_circle(hp_pt(Vector2(8, 0), pos, angle, sx, sy), 5.0 * scale_f, Color(0.85, 0.65, 1.0, tint.a))
+		"carrier":
+			for side in [-1.0, 1.0]:
+				hp_poly([Vector2(16, side * 22), Vector2(-24, side * 26), Vector2(-34, side * 18), Vector2(-18, side * 12), Vector2(12, side * 13)], pos, angle, sx, sy, Color(0.25, 0.72, 0.68, tint.a), 1.8, INK)
+				draw_circle(hp_pt(Vector2(-4, side * 20), pos, angle, sx, sy), 4.5 * scale_f, Color(GREEN, tint.a))
+			draw_arc(pos, 46.0 * scale_f, -time * 2.0, -time * 2.0 + TAU * 0.7, 36, Color(GREEN, 0.5 * tint.a), 2.0, true)
+		"pyre":
+			for side in [-1.0, 1.0]:
+				hp_poly([Vector2(2, side * 9), Vector2(-28, side * 32), Vector2(-40, side * 24), Vector2(-20, side * 7)], pos, angle, sx, sy, Color(1.0, 0.42, 0.16, tint.a), 1.7, INK)
+			draw_circle(hp_pt(Vector2(-2, 0), pos, angle, sx, sy), 8.0 * scale_f, Color(2.2, 0.9, 0.3, tint.a))
+			draw_circle(hp_pt(Vector2(-2, 0), pos, angle, sx, sy), 4.0 * scale_f, Color(1, 1, 1, tint.a))
+		"scavenger_ship":
+			for side in [-1.0, 1.0]:
+				hp_poly([Vector2(22, side * 16), Vector2(-18, side * 28), Vector2(-36, side * 20), Vector2(-24, side * 10)], pos, angle, sx, sy, Color(0.48, 0.72, 0.34, tint.a), 1.7, INK)
+				hp_rect(-16, side * 18 - 4, 18, 8, pos, angle, sx, sy, Color(0.72, 0.55, 0.28, tint.a), 1.3, INK)
+			hp_poly([Vector2(48, -12), Vector2(36, 0), Vector2(48, 12), Vector2(42, 0)], pos, angle, sx, sy, Color(0.65, 0.9, 0.45, tint.a), 1.5, INK)
+		"glasswing":
+			for side in [-1.0, 1.0]:
+				hp_poly([Vector2(16, side * 6), Vector2(-12, side * 42), Vector2(-30, side * 36), Vector2(-8, side * 8)], pos, angle, sx, sy, Color(0.65, 0.95, 1.0, 0.55 * tint.a), 1.6, Color(WHITE, tint.a))
+				hp_poly([Vector2(2, side * 8), Vector2(-24, side * 30), Vector2(-34, side * 22), Vector2(-14, side * 7)], pos, angle, sx, sy, Color(0.85, 0.65, 1.0, 0.42 * tint.a), 1.2, Color(WHITE, tint.a))
+			draw_circle(hp_pt(Vector2(12, 0), pos, angle, sx, sy), 4.0 * scale_f, Color(1.6, 2.0, 2.2, tint.a))
+
+
+func draw_ships() -> void:
+	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.9))
+	text_ink("SHIP SELECT", Vector2(0, 52), 38, GOLD, 7)
+	text("Contract pay ◆ %d · selected: %s" % [salvage, str(ship_def().name)], Vector2(0, 80), 16, Color(0.87, 0.96, 1.0))
+	text("Arrows/D-pad + Enter/A: buy/select · mouse click · ESC/B: back" if pad_active else "Arrows/WASD + Enter: buy/select · click a ship · ESC/S: back",
+		Vector2(0, 102), 13, Color(0.55, 0.62, 0.75))
+	for i in SHIPS.size():
+		var ship: Dictionary = SHIPS[i]
+		var r = ship_card_rect(i)
+		var owned = ship_unlocked(ship.id)
+		var active = selected_ship == ship.id
+		var afford = salvage >= int(ship.cost)
+		var border = GOLD if active else (GREEN if owned else (CYAN if afford else Color(1, 1, 1, 0.25)))
+		ink_poly(self, rounded_pts(r, 12.0), Color(0.16, 0.12, 0.02, 0.96) if active else Color(0.04, 0.06, 0.14, 0.95),
+			3.4 if i == ship_sel else 1.8, Color.WHITE if i == ship_sel else border)
+		draw_hero(r.position + Vector2(r.size.x / 2, 48), -PI / 2, Color(1, 1, 1, 1.0 if owned else 0.45), 0.72, ship.id)
+		text(ship.name, r.position + Vector2(8, 96), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		text(ship.faction, r.position + Vector2(8, 114), 10, CYAN, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		draw_wrapped_text(ship.loadout + " — " + ship.perk, r.position + Vector2(10, 128), 10, Color(0.82, 0.9, 0.98), r.size.x - 20)
+		text(ship.weak, r.position + Vector2(8, r.size.y - 28), 10, Color(1.0, 0.72, 0.55), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		var foot = "SELECTED" if active else ("OWNED — SELECT" if owned else "UNLOCK ◆ " + str(int(ship.cost)))
+		text(foot, r.position + Vector2(8, r.size.y - 10), 12, GOLD if active else (GREEN if owned else (GOLD if afford else Color(1, 0.5, 0.5))),
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
 
 
 func draw_hero_procedural(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8) -> void:
@@ -7212,7 +7488,7 @@ func draw_sector_card() -> void:
 
 func draw_hud() -> void:
 	# backing panels
-	ink_poly(self, rounded_pts(Rect2(12, 10, 252, 86), 8.0), Color(0.02, 0.0, 0.08, 0.55), 1.2, Color(CYAN, 0.35))
+	ink_poly(self, rounded_pts(Rect2(12, 10, 252, 104), 8.0), Color(0.02, 0.0, 0.08, 0.55), 1.2, Color(CYAN, 0.35))
 	ink_poly(self, rounded_pts(Rect2(W - 264, 10, 252, 58), 8.0), Color(0.02, 0.0, 0.08, 0.55), 1.2, Color(CYAN, 0.35))
 	var frac = clampf(player.hp / player.max_hp, 0.0, 1.0)
 	draw_rect(Rect2(18, 16, 240, 16), Color(0.13, 0.13, 0.13, 0.9))
@@ -7230,6 +7506,9 @@ func draw_hud() -> void:
 		text("AEGIS x%d" % player.shield, Vector2(18, 76), 15, ICE, HORIZONTAL_ALIGNMENT_LEFT, 240.0)
 	if player.get("overheal", 0.0) > 0.0:
 		text("CARRION SHIELD %d" % int(player.overheal), Vector2(130, 76), 15, GREEN, HORIZONTAL_ALIGNMENT_LEFT, 180.0)
+	text("SHIP  " + str(ship_def(str(player.get("ship_id", selected_ship))).name), Vector2(18, 96), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 240.0)
+	if player.get("ship_id", "") == "pyre":
+		text("HEAT %d%%" % int(float(player.get("pyre_heat", 0.0)) * 100.0), Vector2(150, 96), 13, ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 110.0)
 	# dash bar + ready glow
 	draw_rect(Rect2(18, H - 26, 90, 8), Color(0, 0, 0, 0.55))
 	var dash_f = 1.0 - player.dash_cd / player.dash_cd_max
@@ -7329,10 +7608,13 @@ func draw_title() -> void:
 		text("F autofire - M music - ,/. volume - V sfx - X shake - G fullscreen - P pause", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
 	if best_score > 0:
 		text("BEST  score %d   kills %d" % [best_score, best_kills], Vector2(0, 446), 17, GOLD)
-	text_ink("PRESS A TO LAUNCH" if pad_id >= 0 else "CLICK OR PRESS ENTER TO LAUNCH", Vector2(0, 540), 24, GOLD, 6)
-	ink_poly(self, rounded_pts(Rect2(W / 2 - 170, 556, 340, 40), 10.0), Color(0.04, 0.1, 0.22, 0.9), 2.0, GOLD)
+	text_ink("PRESS A TO LAUNCH" if pad_id >= 0 else "CLICK OR PRESS ENTER TO LAUNCH", Vector2(0, 532), 24, GOLD, 6)
+	ink_poly(self, rounded_pts(Rect2(110, 556, 340, 40), 10.0), Color(0.04, 0.1, 0.22, 0.9), 2.0, CYAN)
+	text(("SHIP: %s — Y: CHANGE" if pad_id >= 0 else "SHIP: %s — S / CLICK: CHANGE") % str(ship_def().name),
+		Vector2(110, 582), 15, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
+	ink_poly(self, rounded_pts(Rect2(510, 556, 340, 40), 10.0), Color(0.04, 0.1, 0.22, 0.9), 2.0, GOLD)
 	text(("CONTRACT PAY ◆ %d — X: UNLOCKS" if pad_id >= 0 else "CONTRACT PAY ◆ %d — U / CLICK: UNLOCKS") % salvage,
-		Vector2(W / 2 - 170, 582), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
+		Vector2(510, 582), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
 
 
 func draw_warning() -> void:
@@ -7754,7 +8036,7 @@ func draw_wrapped_text(s: String, pos: Vector2, size: int, color: Color, width: 
 func draw_loadout() -> void:
 	var y = 462.0
 	ink_poly(self, rounded_pts(Rect2(70, y, W - 140, 150), 12.0), Color(0.024, 0.012, 0.086, 0.9), 1.6, Color(0.49, 0.98, 1.0, 0.4))
-	text("YOUR SHIP", Vector2(90, y + 28), 15, ICE, HORIZONTAL_ALIGNMENT_LEFT, 200.0)
+	text("YOUR SHIP — " + str(ship_def(str(player.get("ship_id", selected_ship))).name), Vector2(90, y + 28), 15, ICE, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 	text("Hull %d/%d   DMG %.1f   Fire %.1f/s   Crit %d%%" % [
 		int(player.hp), int(player.max_hp), player.damage, player.fire_rate, int(player.crit * 100.0)],
 		Vector2(250, y + 28), 12, Color(0.56, 0.72, 0.85), HORIZONTAL_ALIGNMENT_LEFT, 560.0)
