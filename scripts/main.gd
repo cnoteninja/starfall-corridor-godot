@@ -13,9 +13,10 @@ const BOSS_TIME := 300.0 # boss guaranteed by 5:00
 const UPGRADE_EVERY := 25
 const ENEMY_CAP := 48
 
-# Parked Dec 23, 2026 at Christopher's word: Gravity Well ("remove this one for now") + Nova Torpedoes ("remove 6"),
-# Singularity ascension (gravity+magnet). Gameplay code left inert below; re-add the UPGRADES +
-# EVOLUTIONS entries to bring them back.
+# Parked Dec 23, 2026 at Christopher's word: Gravity Well ("remove this one for now") + Nova Torpedoes ("remove 6")
+# + Singularity/Supernova ascensions; Lance Rounds, Heavy Pulse, Nova Rounds ("lance, heavy and nova rounds
+# can all be removed") + Railstorm/Executioner/Storm Nova ascensions. Gameplay code left inert below;
+# re-add the UPGRADES + EVOLUTIONS entries to bring them back.
 const UPGRADES := [
 	{"id": "ion", "cat": "WEAPON", "name": "Ion Cannon", "desc": "Constant thick ion beam in your aim direction. Each level: wider, stronger."},
 	{"id": "railgun", "cat": "WEAPON", "name": "Railgun", "desc": "Charged rail slug pierces everything in its path. One slug, whole line."},
@@ -24,9 +25,6 @@ const UPGRADES := [
 	{"id": "rapid", "cat": "WEAPON", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. More bullets, more shredding."},
 	{"id": "split", "cat": "WEAPON", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan."},
 	{"id": "ricochet", "cat": "WEAPON", "name": "Ricochet Rounds", "desc": "Shots bounce off corridor walls, +45% damage per bounce."},
-	{"id": "damage", "cat": "WEAPON", "name": "Heavy Pulse", "desc": "+85% damage and bigger glowing slugs."},
-	{"id": "explosive", "cat": "WEAPON", "name": "Nova Rounds", "desc": "Every hit detonates, splashing nearby enemies."},
-	{"id": "pierce", "cat": "WEAPON", "name": "Lance Rounds", "desc": "Shots punch straight through enemies. Line them up."},
 	{"id": "chain", "cat": "WEAPON", "name": "Chain Lightning", "desc": "Hits arc purple lightning to +1 nearby enemy, 80% damage."},
 	{"id": "drone", "cat": "WEAPON", "name": "Orbit Drone", "desc": "A drone orbits your ship and auto-fires at the nearest enemy."},
 	{"id": "reactor", "cat": "PASSIVE", "name": "Reactor Core", "desc": "+18% fire rate and +10% damage."},
@@ -43,10 +41,7 @@ const UPGRADES := [
 # Evolutions/fusions: [id, name, component_a, component_b, desc]
 const EVOLUTIONS := [
 	["pinball", "Pinball Barrage", "split", "ricochet", "Shots bounce enemy-to-enemy, gaining damage. Pure chaos."],
-	["stormnova", "Storm Nova", "explosive", "chain", "Nova explosions arc lightning onward. Every kill starts a storm."],
-	["railstorm", "Railstorm", "pierce", "rapid", "Piercing shots 45% faster, 40% harder. A river of lances."],
 	["carrier", "Carrier Wing", "split", "drone", "+2 orbit drones, drones fire split shots. Your squadron."],
-	["executioner", "Executioner", "crit", "damage", "Crits deal 6x, crit chance +15%. Bosses fear you."],
 	["ionstorm", "Ion Storm", "ion", "reactor", "Ion arcs jump +2 targets, fire rate +25%."],
 	["godslug", "Godslug", "railgun", "targeting", "Rail slug grows massive and always crits at 6x. Nothing stops it."],
 	["swarm", "Missile Swarm", "seeker", "split", "+3 seeker launchers. The sky fills with missiles."],
@@ -63,9 +58,6 @@ const OVERCLOCK_DESC := {
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
 	"ricochet": "LV4: +2 bounces, each bounce hits 70% harder.",
-	"damage": "LV4: +120% damage, huge glowing slugs.",
-	"explosive": "LV4: splash +2 steps. Every hit is a bomb.",
-	"pierce": "LV4: shots pierce +3 more enemies.",
 	"chain": "LV4: UNSTABLE — thicker arcs, branching sparks, +2 jumps.",
 	"drone": "LV4: +2 sparking overdrive drones. Your own escort wing.",
 	"reactor": "LV4: +35% fire rate and +25% damage.",

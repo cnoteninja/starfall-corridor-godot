@@ -39,8 +39,8 @@ audio is synthesized in code.
   mini-boss squadrons every 100 kills (or take Fission for random level-ups).
 - Weapons include the constant thick **Ion Cannon** beam, purple **Chain
   Lightning**, the **Tesla Shield** shock bubble, seekers,
-  orbit drones, ricochet/split/pierce/nova rounds — 13 weapons, 9 passives,
-  11 ascensions.
+  orbit drones, ricochet/split rounds — 9 weapons, 9 passives,
+  7 ascensions.
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.
 - Kill-streak banners, shard pickups with crystalline ping, chunky 90s RTS
   kill boom, Eva-style 116 BPM orchestral march (Dm–Bb–Gm–A), best
@@ -65,6 +65,8 @@ audio is synthesized in code.
   the full arranged WebAudio score.
 
 ## Parked
+
+- **Lance Rounds, Heavy Pulse, Nova Rounds + Railstorm/Executioner/Storm Nova ascensions** — parked Dec 23, 2026 at Christopher's word ("lance, heavy and nova rounds can all be removed"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
 
 - **Nova Torpedoes + Supernova ascension** — parked Dec 23, 2026 at Christopher's word ("remove 6"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
 - **Gravity Well + Singularity ascension** — parked Dec 23, 2026 at Christopher's word ("remove this one for now"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
