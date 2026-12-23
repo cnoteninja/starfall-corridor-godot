@@ -11,3 +11,4 @@ Thumbs.db
 
 # generated sprite source sheets (sliced into assets/)
 assets_src/
+__pycache__/
