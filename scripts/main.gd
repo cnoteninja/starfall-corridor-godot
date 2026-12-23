@@ -1426,7 +1426,7 @@ func update_enemies(delta: float) -> void:
 				e.fire -= delta
 				if e.fire <= 0.0 and e.entered and on_screen(e.pos, 40.0):
 					e.fire = 2.2 + randf()
-					ebullets.append({"pos": e.pos, "vel": dir * 240.0, "r": 5.0, "life": 4.0})
+					ebullets.append({"pos": e.pos, "vel": dir * 240.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -8.0, randf_range(0.92, 1.08), e.pos)
 			"bulwark":
@@ -1435,7 +1435,7 @@ func update_enemies(delta: float) -> void:
 				if e.fire <= 0.0 and e.entered and on_screen(e.pos, 40.0):
 					e.fire = 2.8
 					for a in [-0.25, 0.0, 0.25]:
-						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 210.0, "r": 5.0, "life": 4.0})
+						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 210.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -7.0, 0.78, e.pos)
 			"mine":
@@ -1462,7 +1462,12 @@ func update_enemies(delta: float) -> void:
 			if e.type == "mine":
 				burst(e.pos, e.color, 26, 300.0)
 				enemies.erase(e)
-			damage_player(14.0 if e.type == "bulwark" else 10.0)
+			var contact_dmg = 5.0
+			if e.type == "bulwark": contact_dmg = 7.0
+			if e.type == "mine": contact_dmg = 7.0
+			if e.get("elite", false): contact_dmg = 8.0
+			if e.reactor: contact_dmg = 10.0 # mini-boss contact still chunks
+			damage_player(contact_dmg)
 
 
 func spawn_boss() -> void:
@@ -1493,7 +1498,7 @@ func update_boss(delta: float) -> void:
 		boss.fire = 1.15 if boss.hp > boss.max_hp * 0.5 else 0.8
 		var base: float = (player.pos - boss.pos).angle()
 		for a in [-0.35, -0.17, 0.0, 0.17, 0.35]:
-			ebullets.append({"pos": boss.pos + Vector2(0, 40), "vel": Vector2.from_angle(base + a) * 225.0, "r": 6.0, "life": 5.0})
+			ebullets.append({"pos": boss.pos + Vector2(0, 40), "vel": Vector2.from_angle(base + a) * 225.0, "r": 6.0, "life": 5.0, "dmg": 7.0})
 	boss.spawn -= delta
 	if boss.spawn <= 0.0:
 		boss.spawn = 4.5
@@ -1501,7 +1506,7 @@ func update_boss(delta: float) -> void:
 		spawn_enemy("dart")
 		spawn_enemy("drifter")
 	if boss.pos.distance_to(player.pos) < boss.r + player.r:
-		damage_player(18.0)
+		damage_player(10.0)
 
 
 func damage_boss(amount: float) -> void:
@@ -1668,7 +1673,7 @@ func update_bullets(delta: float) -> void:
 			ebullets.erase(b)
 		elif b.pos.distance_to(player.pos) < b.r + player.r * 0.8:
 			ebullets.erase(b)
-			damage_player(9.0)
+			damage_player(float(b.get("dmg", 5.0)))
 
 
 func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false, from_cannon: bool = false) -> void:
@@ -1804,9 +1809,14 @@ func kill_enemy(e: Dictionary) -> void:
 	multiplier = minf(9.0, multiplier + 0.25)
 	mult_timer = 3.0
 	if e.reactor:
-		pickups.append({"pos": e.pos, "vel": Vector2(0, 26), "r": 13.0, "reactor": true})
+		pickups.append({"pos": e.pos, "vel": Vector2(0, 26), "r": 13.0, "reactor": true, "repair": 0.0})
+		# Mini-boss also drops a big repair (+35) beside the Fusion Reactor
+		pickups.append({"pos": e.pos + Vector2(34, 10), "vel": Vector2(20, 30), "r": 11.0, "reactor": false, "repair": 35.0})
+	elif e.get("elite", false):
+		# Elites always drop repair (+20)
+		pickups.append({"pos": e.pos, "vel": Vector2(0, 30), "r": 10.0, "reactor": false, "repair": 20.0})
 	elif randf() < 0.55:
-		pickups.append({"pos": e.pos, "vel": Vector2(randf_range(-30, 30), 40), "r": 5.0, "reactor": false})
+		pickups.append({"pos": e.pos, "vel": Vector2(randf_range(-30, 30), 40), "r": 5.0, "reactor": false, "repair": 0.0})
 	if state == "playing":
 		kills += 1
 		if kills >= GOAL:
@@ -1814,6 +1824,17 @@ func kill_enemy(e: Dictionary) -> void:
 		elif kills >= next_upgrade_at:
 			next_upgrade_at += UPGRADE_EVERY
 			offer_upgrades(false)
+
+func heal_player(amount: float, show_floater: bool = true) -> float:
+	var healed = minf(amount, player.max_hp - player.hp)
+	if healed <= 0.0:
+		return 0.0
+	player.hp += healed
+	if show_floater:
+		add_floater(player.pos + Vector2(0, -40), "+" + str(int(roundf(healed))) + " HULL", GREEN, 18, 1.0)
+	burst(player.pos, GREEN, 14, 170.0)
+	return healed
+
 
 func damage_player(amount: float) -> void:
 	if player.invuln > 0.0 or player.dash_time > 0.0 or state in ["dead", "win"]:
@@ -1829,7 +1850,7 @@ func damage_player(amount: float) -> void:
 		return
 	play_sfx(snd_hit, -1.4)
 	player.hp -= amount
-	player.invuln = 0.8
+	player.invuln = 1.0 # survivability: swarm cannot touch-chain delete you
 	hurt_flash = 1.0
 	rumble(0.45, 0.7, 0.22)
 	multiplier = 1.0
@@ -1852,9 +1873,11 @@ func damage_player(amount: float) -> void:
 func update_pickups(delta: float) -> void:
 	for p in pickups.duplicate():
 		var d: float = p.pos.distance_to(player.pos)
-		if d < player.magnet:
+		var repair_amt = float(p.get("repair", 0.0))
+		var magnet_r = maxf(player.magnet, 240.0) if repair_amt > 0.0 else player.magnet
+		if d < magnet_r:
 			# Vacuum: shards accelerate as they close in (snap, not drift)
-			var pull = 380.0 + (1.0 - clampf(d / maxf(player.magnet, 1.0), 0.0, 1.0)) * 780.0
+			var pull = 380.0 + (1.0 - clampf(d / maxf(magnet_r, 1.0), 0.0, 1.0)) * 780.0
 			p.vel = p.vel.lerp((player.pos - p.pos).normalized() * pull, minf(1.0, delta * 9.0))
 			if player.magnet > 150.0 and randf() < 0.5:
 				var gp = mk_particle(p.pos, Vector2(randf_range(-20, 20), randf_range(-20, 20)), Color(1.0, 0.82, 0.4), 0.3)
@@ -1867,21 +1890,25 @@ func update_pickups(delta: float) -> void:
 			else:
 				pickup_combo = 0
 			pickup_combo_t = 0.9
-			if p.reactor and snd_reactor != null:
+			if repair_amt > 0.0:
+				play_sfx(snd_upgrade, -3.0, 1.25)
+			elif p.reactor and snd_reactor != null:
 				play_sfx(snd_reactor, -2.5)
 				duck_music(2.0)
 			elif snd_pings.size() > 0:
 				play_sfx(snd_pings[pickup_combo], -2.5)
 			else:
 				play_sfx(snd_ping, -2.5)
-			burst(p.pos, Color(1.0, 0.82, 0.4), 6, 120.0)
-			if p.reactor:
+			burst(p.pos, GREEN if repair_amt > 0.0 else Color(1.0, 0.82, 0.4), 10 if repair_amt > 0.0 else 6, 140.0 if repair_amt > 0.0 else 120.0)
+			if repair_amt > 0.0:
+				heal_player(repair_amt)
+			elif p.reactor:
 				offer_upgrades(true)
 			else:
 				shards += 1
-		elif p.reactor and d > 850.0:
-			p.vel = (player.pos - p.pos).normalized() * 320.0 # reactor never gets lost
-		elif not p.reactor and p.pos.distance_to(player.pos) > 1300.0:
+		elif (p.reactor or repair_amt > 0.0) and d > 850.0:
+			p.vel = (player.pos - p.pos).normalized() * 320.0 # reactor/repair never gets lost
+		elif not p.reactor and repair_amt <= 0.0 and p.pos.distance_to(player.pos) > 1300.0:
 			pickups.erase(p)
 
 func power_cat(id: String) -> String:
@@ -2197,6 +2224,7 @@ func choose_upgrade(i: int) -> void:
 		upgrades[u.id] = upgrades.get(u.id, 0) + 1
 	if u.cat in ["ASCENSION", "SURGE"]:
 		rumble(0.5, 0.85, 0.45)
+	heal_player(4.0) # small draft-pick repair
 	banner_text = u.name.to_upper()
 	banner_t = 1.6
 	burst(player.pos, Color(1.0, 0.82, 0.4), 46, 320.0)
@@ -2254,6 +2282,7 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 
 
 func finish_reactor_pick(banner: String, accent: Color, ceremony = null) -> void:
+	heal_player(4.0) # small reactor-pick repair
 	banner_text = banner
 	banner_t = 1.8
 	burst(player.pos, accent, 56, 360.0)
@@ -4808,7 +4837,14 @@ func draw_drone_procedural(pos: Vector2) -> void:
 
 
 func draw_pickup(p: Dictionary) -> void:
-	if p.reactor:
+	if float(p.get("repair", 0.0)) > 0.0:
+		var pulse = 1.0 + sin(time * 6.0) * 0.12
+		draw_circle(p.pos, 13.0 * pulse, Color(0.02, 0.16, 0.07, 0.92))
+		draw_arc(p.pos, 13.0 * pulse, 0, TAU, 32, GREEN, 2.6, true)
+		draw_rect(Rect2(p.pos + Vector2(-3, -9) * pulse, Vector2(6, 18) * pulse), GREEN)
+		draw_rect(Rect2(p.pos + Vector2(-9, -3) * pulse, Vector2(18, 6) * pulse), GREEN)
+		text_ink("+" + str(int(p.repair)), p.pos + Vector2(-30, 30), 11, GREEN, 4, HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+	elif p.reactor:
 		var pulse = 1.0 + sin(time * 7.0) * 0.14
 		draw_circle(p.pos, 15.0 * pulse, Color(0.16, 0.06, 0.26))
 		draw_arc(p.pos, 15.0 * pulse, 0, TAU, 36, PURPLE, 3.0, true)
