@@ -718,64 +718,15 @@ func apply_ship() -> void:
 		selected_ship = "standard07"
 	player.ship_id = selected_ship
 	match selected_ship:
-		"lancer": # LANCEFALL: orbital lances rain in columns across the screen
-			special_flash(Color(0.6, 0.85, 1.0))
-			var cols: Array = []
-			for ci in 8:
-				var cx = cam.x + 60.0 + float(ci) * (W - 120.0) / 7.0
-				cols.append(cx)
-				for ri in 14:
-					burst(Vector2(cx, cam.y + float(ri) * H / 13.0), Color(0.45, 0.7, 0.95), 2, 150.0)
-				rings.append({"pos": Vector2(cx, cam.y + H / 2), "r": 8.0, "grow": 900.0,
-					"life": 0.35, "max": 0.35, "color": Color(0.45, 0.7, 0.95, 0.6)})
-			for e in enemies.duplicate():
-				if not on_screen(e.pos, 40.0):
-					continue
-				var in_col = false
-				for cx in cols:
-					if absf(e.pos.x - cx) < 58.0 + e.r:
-						in_col = true
-						break
-				if not in_col:
-					continue
-				if e.get("mini", false) or e.get("reactor", false):
-					damage_enemy(e, e.max_hp * 0.08, false, true)
-				elif e.get("elite", false):
-					damage_enemy(e, e.max_hp * 0.7, false, true)
-				else:
-					damage_enemy(e, 99999.0, false)
-			special_boss_chip(0.02)
+		"lancer":
+			player.max_hp = 75.0; player.hp = 75.0; player.speed *= 1.18
+			player.dash_cd_max *= 0.65; player.crit += 0.10
 		"bastion":
 			player.max_hp = 150.0; player.hp = 150.0; player.speed *= 0.78; player.r = 16.0
 			apply_start_power("shield") # Aegis LV1 occupies a passive slot like Spite
 			apply_start_power("spite")
-		"wraith": # VOID BLOSSOM: one press, blink-strike chain, no setup
-			special_flash(Color(0.62, 0.55, 1.0))
-			var targets: Array = []
-			for e in enemies:
-				if on_screen(e.pos, 40.0):
-					targets.append(e)
-			targets.sort_custom(func(a, b): return a.pos.distance_squared_to(player.pos) < b.pos.distance_squared_to(player.pos))
-			var struck = 0
-			var prev = player.pos
-			for e in targets:
-				if struck >= 16:
-					break
-				struck += 1
-				afterimages.append({"pos": e.pos, "angle": (e.pos - prev).angle(), "life": 0.45})
-				ghosts.append({"pos": e.pos, "angle": (e.pos - prev).angle(), "life": 0.4, "max": 0.4})
-				burst(e.pos, Color(0.72, 0.62, 1.0), 18, 340.0)
-				prev = e.pos
-				if e.get("mini", false) or e.get("reactor", false):
-					damage_enemy(e, e.max_hp * 0.07, false, true)
-				elif e.get("elite", false):
-					damage_enemy(e, e.max_hp * 0.65, false, true)
-				else:
-					damage_enemy(e, 99999.0, false)
-			player.invuln = maxf(player.invuln, 1.4)
-			player.cloak_t = maxf(float(player.get("cloak_t", 0.0)), 1.4)
-			add_floater(player.pos + Vector2(0, -52), "VOID BLOSSOM x%d" % struck, Color(0.78, 0.7, 1.0), 17, 1.1)
-			special_boss_chip(0.015)
+		"wraith":
+			player.max_hp = 70.0; player.hp = 70.0; player.speed *= 1.12; player.dash_cd_max *= 0.8
 		"carrier":
 			player.max_hp = 90.0; player.hp = 90.0; player.speed *= 0.95; player.ship_cannon_mult = 0.75 # cannons only: drone keeps its +45%
 			player.ship_drone_mult = 1.45
@@ -784,31 +735,10 @@ func apply_ship() -> void:
 			player.max_hp = 80.0; player.hp = 80.0
 			player.ship_flak_mult = 1.35; player.ship_meteor_mult = 1.35
 			apply_start_power("flak")
-		"scavenger_ship": # SCRAP STORM: vortex drags trash in, shreds it, pays out
-			special_flash(Color(0.65, 1.0, 0.55))
-			special_ring(player.pos, GREEN)
-			rings.append({"pos": player.pos, "r": 320.0, "grow": -900.0, "life": 0.5,
-				"max": 0.5, "color": Color(0.55, 1.0, 0.65)})
-			var converted = 0
-			for e in enemies.duplicate():
-				if not on_screen(e.pos, 80.0):
-					continue
-				# everything gets dragged toward the Jackal first
-				e.pos = e.pos.lerp(player.pos, 0.55 if not e.get("mini", false) else 0.12)
-				burst(e.pos, Color(0.65, 1.0, 0.55), 8, 240.0)
-				if e.get("mini", false) or e.get("reactor", false):
-					damage_enemy(e, e.max_hp * 0.05, false, true)
-				elif e.get("elite", false):
-					damage_enemy(e, e.max_hp * 0.5, false, true)
-				else:
-					converted += 1
-					damage_enemy(e, 99999.0, false)
-			for pk in pickups:
-				pk.pos = pk.pos.lerp(player.pos, 0.8) # vacuum every pickup too
-			shards += converted * 3
-			heal_player(minf(40.0, float(converted) * 2.0))
-			add_floater(player.pos + Vector2(0, -52), "SCRAP STORM +%d SHARDS" % (converted * 3), GREEN, 16, 1.1)
-			special_boss_chip(0.01)
+		"scavenger_ship":
+			player.max_hp = 90.0; player.hp = 90.0; player.damage *= 0.9
+			player.magnet += 260.0; player.ship_salvage_mult = 1.35
+			apply_start_power("scavenger")
 		"glasswing":
 			player.max_hp = 45.0; player.hp = 45.0; player.speed *= 1.08; player.r = 12.0
 			player.damage *= 1.55; player.crit += 0.15
@@ -1404,8 +1334,8 @@ func _process(delta: float) -> void:
 	update_perf(delta)
 	time += delta
 	pad_poll()
+	special_flash_t = maxf(0.0, special_flash_t - delta)
 	if banner_t > 0.0 and not paused and state in ["playing", "boss"]: # not under pause/upgrade
-		special_flash_t = maxf(0.0, special_flash_t - delta)
 		banner_t -= delta
 	if sector_t > 0.0 and not paused and state == "playing": # zone card must not fade under pause/upgrade
 		sector_t -= delta
@@ -3038,22 +2968,33 @@ func use_special() -> void:
 				else:
 					damage_enemy(e, 99999.0, false)
 			special_boss_chip(0.015)
-		"lancer": # CONCORD LANCE: piercing beam along aim
+		"lancer": # LANCEFALL: orbital lances rain in columns across the screen
 			special_flash(Color(0.6, 0.85, 1.0))
-			var dir = Vector2.from_angle(player.angle)
-			for i in 24:
-				burst(player.pos + dir * float(i) * 46.0, Color(0.65, 0.9, 1.0), 6, 160.0)
+			var cols: Array = []
+			for ci in 8:
+				var cx = cam.x + 60.0 + float(ci) * (W - 120.0) / 7.0
+				cols.append(cx)
+				for ri in 14:
+					burst(Vector2(cx, cam.y + float(ri) * H / 13.0), Color(0.45, 0.7, 0.95), 2, 150.0)
+				rings.append({"pos": Vector2(cx, cam.y + H / 2), "r": 8.0, "grow": 900.0,
+					"life": 0.35, "max": 0.35, "color": Color(0.45, 0.7, 0.95, 0.6)})
 			for e in enemies.duplicate():
-				var rel = e.pos - player.pos
-				if rel.dot(dir) > 0.0 and absf(rel.cross(dir)) < 64.0 + e.r:
-					if e.get("mini", false) or e.get("reactor", false):
-						damage_enemy(e, e.max_hp * 0.08, false, true)
-					elif e.get("elite", false):
-						damage_enemy(e, e.max_hp * 0.6, false, true)
-					else:
-						damage_enemy(e, 99999.0, false)
-			if not boss.is_empty() and absf((boss.pos - player.pos).cross(dir)) < 90.0:
-				special_boss_chip(0.02)
+				if not on_screen(e.pos, 40.0):
+					continue
+				var in_col = false
+				for cx in cols:
+					if absf(e.pos.x - cx) < 58.0 + e.r:
+						in_col = true
+						break
+				if not in_col:
+					continue
+				if e.get("mini", false) or e.get("reactor", false):
+					damage_enemy(e, e.max_hp * 0.08, false, true)
+				elif e.get("elite", false):
+					damage_enemy(e, e.max_hp * 0.7, false, true)
+				else:
+					damage_enemy(e, 99999.0, false)
+			special_boss_chip(0.02)
 		"bastion": # CATHEDRAL BELL: shockwave, shield, repair
 			special_flash(Color(1.0, 0.92, 0.65))
 			special_ring(player.pos, GOLD)
@@ -3069,13 +3010,33 @@ func use_special() -> void:
 					else:
 						damage_enemy(e, 99999.0, false)
 			special_boss_chip(0.01)
-		"wraith": # GHOST WAKE: cloak + backstab window, no direct clear
+		"wraith": # VOID BLOSSOM: one press, blink-strike chain, no setup
 			special_flash(Color(0.62, 0.55, 1.0))
-			player.cloak_t = 3.2
-			player.backstab_t = 3.2
-			player.invuln = maxf(player.invuln, 1.2)
-			burst(player.pos, Color(0.62, 0.55, 1.0), 42, 300.0)
-			add_floater(player.pos + Vector2(0, -52), "CLOAKED - BACKSTAB READY", Color(0.78, 0.7, 1.0), 16, 1.2)
+			var targets: Array = []
+			for e in enemies:
+				if on_screen(e.pos, 40.0):
+					targets.append(e)
+			targets.sort_custom(func(a, b): return a.pos.distance_squared_to(player.pos) < b.pos.distance_squared_to(player.pos))
+			var struck = 0
+			var prev = player.pos
+			for e in targets:
+				if struck >= 16:
+					break
+				struck += 1
+				afterimages.append({"pos": e.pos, "angle": (e.pos - prev).angle(), "life": 0.45})
+				ghosts.append({"pos": e.pos, "angle": (e.pos - prev).angle(), "life": 0.4, "max": 0.4})
+				burst(e.pos, Color(0.72, 0.62, 1.0), 18, 340.0)
+				prev = e.pos
+				if e.get("mini", false) or e.get("reactor", false):
+					damage_enemy(e, e.max_hp * 0.07, false, true)
+				elif e.get("elite", false):
+					damage_enemy(e, e.max_hp * 0.65, false, true)
+				else:
+					damage_enemy(e, 99999.0, false)
+			player.invuln = maxf(player.invuln, 1.4)
+			player.cloak_t = maxf(float(player.get("cloak_t", 0.0)), 1.4)
+			add_floater(player.pos + Vector2(0, -52), "VOID BLOSSOM x%d" % struck, Color(0.78, 0.7, 1.0), 17, 1.1)
+			special_boss_chip(0.015)
 		"carrier": # WINGMATE STRIKE: swarm hits everything on screen
 			special_flash(Color(0.55, 1.0, 0.8))
 			for e in enemies.duplicate():
@@ -3104,22 +3065,30 @@ func use_special() -> void:
 				else:
 					damage_enemy(e, 99999.0, false)
 			special_boss_chip(0.015)
-		"scavenger_ship": # SALVAGE SURGE: trash -> shards + hull
+		"scavenger_ship": # SCRAP STORM: vortex drags trash in, shreds it, pays out
 			special_flash(Color(0.65, 1.0, 0.55))
 			special_ring(player.pos, GREEN)
+			rings.append({"pos": player.pos, "r": 320.0, "grow": -900.0, "life": 0.5,
+				"max": 0.5, "color": Color(0.55, 1.0, 0.65)})
 			var converted = 0
 			for e in enemies.duplicate():
-				if not on_screen(e.pos, 60.0):
+				if not on_screen(e.pos, 80.0):
 					continue
+				# everything gets dragged toward the Jackal first
+				e.pos = e.pos.lerp(player.pos, 0.55 if not e.get("mini", false) else 0.12)
+				burst(e.pos, Color(0.65, 1.0, 0.55), 8, 240.0)
 				if e.get("mini", false) or e.get("reactor", false):
-					damage_enemy(e, e.max_hp * 0.04, false, true)
+					damage_enemy(e, e.max_hp * 0.05, false, true)
 				elif e.get("elite", false):
-					damage_enemy(e, e.max_hp * 0.4, false, true)
+					damage_enemy(e, e.max_hp * 0.5, false, true)
 				else:
 					converted += 1
 					damage_enemy(e, 99999.0, false)
-			shards += converted * 2
-			heal_player(minf(30.0, float(converted) * 1.5))
+			for pk in pickups:
+				pk.pos = pk.pos.lerp(player.pos, 0.8) # vacuum every pickup too
+			shards += converted * 3
+			heal_player(minf(40.0, float(converted) * 2.0))
+			add_floater(player.pos + Vector2(0, -52), "SCRAP STORM +%d SHARDS" % (converted * 3), GREEN, 16, 1.1)
 			special_boss_chip(0.01)
 		"glasswing": # LISTENER SCREAM: shatter trash, freeze survivors
 			special_flash(Color(0.75, 0.95, 1.0))
