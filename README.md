@@ -58,7 +58,17 @@ procedural synthesis remains as fallback if a file is missing.
   clear the demo. Enemies warp in just off-screen with brief spawn
   protection, so waves can't be cleared before they appear.
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
-  3 passive slots**. First draft at 10 kills, then a pick every 30 kills
+  3 accessory slots**. Roster (Dec 23, 2026 rework): **9 weapons** (Ion
+  Cannon, **Orbital Blaster** — formerly Railgun, Seeker Missiles, Tesla
+  Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
+  Meteor Caller**) + **11 accessories** (Overclocked Cannons, Split Shot,
+  Ricochet Rounds, Orbit Drone, Reactor Core, Armor Plating, Crit Core,
+  Aegis Shield, **Scavenger Core, Detonator Rounds, Spite Armor**).
+  Reactor Core is the damage accessory, Overclocked Cannons the fire-rate
+  one; Crit Core covers crit chance + crit damage. Armor Plating merged
+  with Repair Nanites; shard magnet is generous base QoL (Wide Scoop meta
+  unlock widens it further); Ion Thrusters / Dash Capacitor / Targeting
+  Computer were cut from the draft. First draft at 10 kills, then a pick every 30 kills
   (~19 draft picks/run + 4 Reactor choices), drafts weighted hard toward
   finishing LV3s and Ascension partners (synergy labeled on cards),
   1 reroll + 1 banish per run.
@@ -66,10 +76,15 @@ procedural synthesis remains as fallback if a file is missing.
   **~0:55 and ~3:20**, mini-boss squadrons at **~1:20 and ~2:40**
   (kill-count fallbacks), 4 per run. Reactor choice: **Ascend** an authored LV3
   pair (9 Ascensions — **consumes both components**, slots freed, evolved
-  form keeps their merged effects + bonus; consumed powers can't re-draft),
-  **Triple Ascend** three LV3 weapons (4 run-defining forms: ZEUS PROTOCOL
-  Ion+Chain+Tesla, SOLAR ECLIPSE Railgun+Seekers+Split, BULLET CATHEDRAL
-  Cannons+Ricochet+Drone, EVENT HORIZON Ion+Railgun+Tesla — consumes all 3),
+  form keeps their merged effects + bonus; consumed powers can't re-draft;
+  15 Ascensions incl. Cluster Cathedral Flak+Split, Buzzsaw Halo
+  Saw+Rapid, Fortress Mines Mines+Armor, Orbital Judgement Meteor+Crit,
+  Blood Debt Scavenger+Spite, Chain Reaction Detonator+Chain),
+  **Triple Ascend** three LV3 weapons (5 run-defining forms: ZEUS PROTOCOL
+  Ion+Chain+Tesla, SOLAR ECLIPSE Orbital Blaster+Seekers+Flak, EVENT
+  HORIZON Ion+Orbital Blaster+Tesla, SKYFALL PROTOCOL Ion+Flak+Meteor,
+  ABSOLUTE ZERO Tesla+Chain+Meteor — consumes all 3; BULLET CATHEDRAL
+  removed Dec 23, its components are accessories now),
   **Fuse** any two LV3 powers into a hybrid with both
   effects (restarts LV1, frees a slot, chain-fusable; hybrids cannot
   Ascend/Overclock/be sacrificed), **Overclock** one LV3 to LV4 by
@@ -78,15 +93,19 @@ procedural synthesis remains as fallback if a file is missing.
   right-click) returning to the Reactor menu without consuming it.
 - **Meta-progression (light):** salvage earned every run win or lose
   (1/kill + shards/2 + 250 boss), persisted in `user://starfall_save.cfg`.
-  16-node unlock screen from the title (U / pad X): starting weapon/accessory
+  20-node unlock screen from the title (U / pad X): starting weapon/accessory
   choices, +reroll/banish, slot protocols (4+2 / 2+4), cosmetic trails.
   Variety/agency only, no stat grind.
-- Weapons include the constant thick **Ion Cannon** beam, purple **Chain
-  Lightning**, the **Tesla Shield** shock bubble, seekers,
-  orbit drones, ricochet/split rounds — 9 weapons, 9 passives,
-  9 ascensions (incl. Tempest Engine: chain+rapid lightning guns whose
-  arcs re-hit; Overdrive: rapid+reactor heat, every 10th volley an
-  overcharged slug, release to vent a shockwave).
+- Weapons include the constant thick **Ion Cannon** beam, the charged
+  piercing **Orbital Blaster** orb, purple **Chain Lightning**, the
+  **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
+  with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
+  **Singularity Mines**, and telegraphed **Meteor Caller** impacts —
+  9 weapons, 11 accessories, 15 ascensions, 5 triples (incl. Tempest
+  Engine: chain+rapid lightning guns whose arcs re-hit; Overdrive:
+  rapid+reactor heat, every 10th volley an overcharged slug, release to
+  vent a shockwave). Spite Armor reflects contact (hull) damage only —
+  Aegis blocks, i-frames, and enemy bullets never reflect.
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.
 - Kill-streak banners, shard pickups with a soft low tick (bell ping removed Dec 23), chunky 90s RTS
   kill boom, Eva-style orchestral march over a driving trance rhythm
@@ -124,3 +143,4 @@ procedural synthesis remains as fallback if a file is missing.
 
 - **Nova Torpedoes + Supernova ascension** — parked Dec 23, 2026 at Christopher's word ("remove 6"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
 - **Gravity Well + Singularity ascension** — parked Dec 23, 2026 at Christopher's word ("remove this one for now"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
+- **Shard Vacuum / Ion Thrusters / Dash Capacitor / Targeting Computer / Repair Nanites** — cut Dec 23, 2026 ("those are good cuts"): magnet is base QoL, Armor Plating absorbed Repair Nanites, Crit Core absorbed Targeting. Code parked inert in `main.gd`. Old meta node ids kept for save compat (`acc_magnet` now starts Scavenger Core, `acc_dash` now starts Split Shot, `start_drone` is an accessory start).

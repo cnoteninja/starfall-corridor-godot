@@ -466,6 +466,49 @@ def ion_loop():
     return sig * (0.72 / peak)
 
 
+# --- roster rework Dec 23, 2026: low thock/crunch only, NO bells/high partials
+def _thock(f0, f1, dur, noise_fc=700, noise_gain=0.35, sub_gain=0.5):
+    x = buf(dur + 0.15)
+    add(x, 0, microfade(lp(noise(0.05), noise_fc) * np.exp(-tarr(0.05) / 0.012)), gain=noise_gain)
+    add(x, 0, sine(f0, dur, slide_to=f1) * np.exp(-tarr(dur) / (dur * 0.38)), gain=0.62)
+    add(x, 0, sine(f0 * 0.5, dur, slide_to=f1 * 0.7) * np.exp(-tarr(dur) / (dur * 0.45)), gain=sub_gain)
+    add(x, 0.01, lp(noise(dur), 480) * np.exp(-tarr(dur) / (dur * 0.3)), gain=0.28)
+    return finish(np.tanh(x * 1.2), 0.82, wet=0.10, max_dur=dur + 0.35)
+
+
+def flak():
+    # lobbed shell launch: deep mortar thock
+    return _thock(185, 62, 0.30, noise_fc=650, noise_gain=0.42, sub_gain=0.6)
+
+
+def saw_grind():
+    # blade contact grind: short low crunch, throttled in game
+    x = buf(0.22)
+    add(x, 0, microfade(bp(noise(0.09), 240, 1100) * np.exp(-tarr(0.09) / 0.03)), gain=0.5)
+    add(x, 0, sweep_saw(300, 120, 0.16, 900, 300) * np.exp(-tarr(0.16) / 0.055), gain=0.30)
+    add(x, 0, sine(140, 0.16, slide_to=70) * np.exp(-tarr(0.16) / 0.06), gain=0.4)
+    return finish(np.tanh(x * 1.2), 0.78, wet=0.06, max_dur=0.4)
+
+
+def mine_drop():
+    # singularity mine clunk as it leaves the ship
+    return _thock(145, 52, 0.24, noise_fc=520, noise_gain=0.3, sub_gain=0.55)
+
+
+def meteor():
+    # impact: big boom body + falling rumble tail, all low
+    x = buf(1.15)
+    add(x, 0, boom(True), gain=0.95)
+    add(x, 0, sine(95, 0.9, slide_to=30) * np.exp(-tarr(0.9) / 0.32), gain=0.55)
+    add(x, 0.03, lp(noise(0.8), 420) * np.exp(-tarr(0.8) / 0.3), gain=0.4)
+    return finish(np.tanh(x * 1.2), 0.9, wet=0.22, max_dur=1.5)
+
+
+def spite():
+    # reflected-hit thock: armor ringing low, no bell partials
+    return _thock(255, 88, 0.22, noise_fc=800, noise_gain=0.38, sub_gain=0.45)
+
+
 PING_SCALE = [392.0, 415.3, 440.0, 466.16, 493.88, 523.25]  # G4-C5, narrow
 
 
@@ -514,7 +557,16 @@ def main():
         "mine_beep": mine_beep(),
         "low_hull": low_hull(),
         "ion_loop": ion_loop(),
+        "flak": flak(),
+        "saw": saw_grind(),
+        "mine_drop": mine_drop(),
+        "meteor": meteor(),
+        "spite": spite(),
     })
+    # optional argv filter: render only named sounds (e.g. new roster SFX)
+    only = set(sys.argv[1:])
+    if only:
+        sounds = {k: v for k, v in sounds.items() if k in only}
     total = 0
     for name, data in sorted(sounds.items()):
         if name == "ion_loop":
