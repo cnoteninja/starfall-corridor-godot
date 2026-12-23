@@ -13,7 +13,7 @@ const BOSS_TIME := 300.0 # boss guaranteed by 5:00
 const UPGRADE_EVERY := 25
 const ENEMY_CAP := 48
 
-# Parked Dec 23, 2026 at Christopher's word ("remove this one for now"): Gravity Well weapon +
+# Parked Dec 23, 2026 at Christopher's word: Gravity Well ("remove this one for now") + Nova Torpedoes ("remove 6"),
 # Singularity ascension (gravity+magnet). Gameplay code left inert below; re-add the UPGRADES +
 # EVOLUTIONS entries to bring them back.
 const UPGRADES := [
@@ -21,7 +21,6 @@ const UPGRADES := [
 	{"id": "railgun", "cat": "WEAPON", "name": "Railgun", "desc": "Charged rail slug pierces everything in its path. One slug, whole line."},
 	{"id": "seeker", "cat": "WEAPON", "name": "Seeker Missiles", "desc": "Frequent homing missiles with splash damage. They hunt rogues down."},
 	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Shield", "desc": "Shield bubble shocks everything inside it. Personal space, enforced."},
-	{"id": "torpedo", "cat": "WEAPON", "name": "Nova Torpedoes", "desc": "Hits detonate bigger. Splash damage up, crowds evaporate."},
 	{"id": "rapid", "cat": "WEAPON", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. More bullets, more shredding."},
 	{"id": "split", "cat": "WEAPON", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan."},
 	{"id": "ricochet", "cat": "WEAPON", "name": "Ricochet Rounds", "desc": "Shots bounce off corridor walls, +45% damage per bounce."},
@@ -52,7 +51,6 @@ const EVOLUTIONS := [
 	["godslug", "Godslug", "railgun", "targeting", "Rail slug grows massive and always crits at 6x. Nothing stops it."],
 	["swarm", "Missile Swarm", "seeker", "split", "+3 seeker launchers. The sky fills with missiles."],
 	["aegisfield", "Aegis Field", "tesla", "shield", "+1 shield, Tesla Shield bubble radius doubles. Nothing touches you."],
-	["supernova", "Supernova", "torpedo", "explosive", "Every hit is a star going off. Splash +2, damage +30%."],
 	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%."],
 ]
 
@@ -62,7 +60,6 @@ const OVERCLOCK_DESC := {
 	"railgun": "LV4: UNSTABLE — faster charge, massive violent slug, orange crackle. Whole line, gone.",
 	"seeker": "LV4: +2 bigger missiles, huge unstable splash, fire-and-smoke trails.",
 	"tesla": "LV4: UNSTABLE — huge violent shield bubble, everything inside takes heavy shock damage.",
-	"torpedo": "LV4: splash +2 steps, bigger slugs. Crowds evaporate.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
 	"ricochet": "LV4: +2 bounces, each bounce hits 70% harder.",

@@ -66,4 +66,5 @@ audio is synthesized in code.
 
 ## Parked
 
+- **Nova Torpedoes + Supernova ascension** — parked Dec 23, 2026 at Christopher's word ("remove 6"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
 - **Gravity Well + Singularity ascension** — parked Dec 23, 2026 at Christopher's word ("remove this one for now"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
