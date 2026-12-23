@@ -239,22 +239,22 @@ const SHIPS := [
 		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall Command hired you. Commander June Park signed the contract: bring Vespera a sunrise, whatever it takes.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
-		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Captain Sable Rook expects results - and first claim on every fragment.", "special": "CONCORD LANCE", "special_desc": "Screen-piercing lance along your aim. Weak vs boss ships."},
+		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Captain Sable Rook expects results - and first claim on every fragment.", "special": "LANCEFALL", "special_desc": "Orbital lances rain across the whole screen. Weak vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound Covenant", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
 		"loadout": "Aegis + Spite Armor LV1", "perk": "Hull 150 · shield start · thorns", "weak": "22% slower · bigger target.", "demo": false, "story": "Mother Seraphine Vale blessed this hull for the Dawnbound. Its pilot carries a cathedral into the dark.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
 	{"id": "wraith", "name": "WRAITH", "faction": "Wakeborn Fleet", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
-		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": false, "story": "Tamsin Arlo of the Wakeborn Ark hired a ghost. No home, no flag - just a promise of somewhere to land.", "special": "GHOST WAKE", "special_desc": "Cloak, clear enemy fire, backstab window. Weak vs boss ships."},
+		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": false, "story": "Tamsin Arlo of the Wakeborn Ark hired a ghost. No home, no flag - just a promise of somewhere to land.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
 	{"id": "carrier", "name": "CARRIER", "faction": "Helion Combine", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
 		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": false, "story": "Niko Brandt and the Helion Combine bought this carrier outright. Every fragment has a price. So do you.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Dawnbound splinter", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
 		"loadout": "Flak Cannon LV1", "perk": "Flak/Meteor +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": false, "story": "A Dawnbound splinter sect stole this ship and set it burning. They hired a pilot who wants the sun angry.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
-	{"id": "scavenger_ship", "name": "SCAVENGER", "faction": "Merc Guild", "cost": 700,
+	{"id": "scavenger_ship", "name": "JACKAL", "faction": "Merc Guild", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
-		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Merc Guild hired you on percentage. Salvage rights, hazard pay, and no questions about the cargo.", "special": "SALVAGE SURGE", "special_desc": "Trash becomes shards + hull. Weak vs boss ships."},
+		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Merc Guild hired you on percentage. Salvage rights, hazard pay, and no questions about the cargo.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Independent · Listener-touched", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
 		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": false, "story": "Nobody hired this pilot. The Listener touched the hull, and something on the other side started paying.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
@@ -718,15 +718,64 @@ func apply_ship() -> void:
 		selected_ship = "standard07"
 	player.ship_id = selected_ship
 	match selected_ship:
-		"lancer":
-			player.max_hp = 75.0; player.hp = 75.0; player.speed *= 1.18
-			player.dash_cd_max *= 0.65; player.crit += 0.10
+		"lancer": # LANCEFALL: orbital lances rain in columns across the screen
+			special_flash(Color(0.6, 0.85, 1.0))
+			var cols: Array = []
+			for ci in 8:
+				var cx = cam.x + 60.0 + float(ci) * (W - 120.0) / 7.0
+				cols.append(cx)
+				for ri in 14:
+					burst(Vector2(cx, cam.y + float(ri) * H / 13.0), Color(0.65, 0.9, 1.0), 4, 190.0)
+				rings.append({"pos": Vector2(cx, cam.y + H / 2), "r": 8.0, "grow": 900.0,
+					"life": 0.4, "max": 0.4, "color": Color(0.65, 0.9, 1.0)})
+			for e in enemies.duplicate():
+				if not on_screen(e.pos, 40.0):
+					continue
+				var in_col = false
+				for cx in cols:
+					if absf(e.pos.x - cx) < 58.0 + e.r:
+						in_col = true
+						break
+				if not in_col:
+					continue
+				if e.get("mini", false) or e.get("reactor", false):
+					damage_enemy(e, e.max_hp * 0.08, false, true)
+				elif e.get("elite", false):
+					damage_enemy(e, e.max_hp * 0.7, false, true)
+				else:
+					damage_enemy(e, 99999.0, false)
+			special_boss_chip(0.02)
 		"bastion":
 			player.max_hp = 150.0; player.hp = 150.0; player.speed *= 0.78; player.r = 16.0
 			apply_start_power("shield") # Aegis LV1 occupies a passive slot like Spite
 			apply_start_power("spite")
-		"wraith":
-			player.max_hp = 70.0; player.hp = 70.0; player.speed *= 1.12; player.dash_cd_max *= 0.8
+		"wraith": # VOID BLOSSOM: one press, blink-strike chain, no setup
+			special_flash(Color(0.62, 0.55, 1.0))
+			var targets: Array = []
+			for e in enemies:
+				if on_screen(e.pos, 40.0):
+					targets.append(e)
+			targets.sort_custom(func(a, b): return a.pos.distance_squared_to(player.pos) < b.pos.distance_squared_to(player.pos))
+			var struck = 0
+			var prev = player.pos
+			for e in targets:
+				if struck >= 16:
+					break
+				struck += 1
+				afterimages.append({"pos": e.pos, "angle": (e.pos - prev).angle(), "life": 0.45})
+				ghosts.append({"pos": e.pos, "angle": (e.pos - prev).angle(), "life": 0.4, "max": 0.4})
+				burst(e.pos, Color(0.72, 0.62, 1.0), 18, 340.0)
+				prev = e.pos
+				if e.get("mini", false) or e.get("reactor", false):
+					damage_enemy(e, e.max_hp * 0.07, false, true)
+				elif e.get("elite", false):
+					damage_enemy(e, e.max_hp * 0.65, false, true)
+				else:
+					damage_enemy(e, 99999.0, false)
+			player.invuln = maxf(player.invuln, 1.4)
+			player.cloak_t = maxf(float(player.get("cloak_t", 0.0)), 1.4)
+			add_floater(player.pos + Vector2(0, -52), "VOID BLOSSOM x%d" % struck, Color(0.78, 0.7, 1.0), 17, 1.1)
+			special_boss_chip(0.015)
 		"carrier":
 			player.max_hp = 90.0; player.hp = 90.0; player.speed *= 0.95; player.ship_cannon_mult = 0.75 # cannons only: drone keeps its +45%
 			player.ship_drone_mult = 1.45
@@ -735,10 +784,31 @@ func apply_ship() -> void:
 			player.max_hp = 80.0; player.hp = 80.0
 			player.ship_flak_mult = 1.35; player.ship_meteor_mult = 1.35
 			apply_start_power("flak")
-		"scavenger_ship":
-			player.max_hp = 90.0; player.hp = 90.0; player.damage *= 0.9
-			player.magnet += 260.0; player.ship_salvage_mult = 1.35
-			apply_start_power("scavenger")
+		"scavenger_ship": # SCRAP STORM: vortex drags trash in, shreds it, pays out
+			special_flash(Color(0.65, 1.0, 0.55))
+			special_ring(player.pos, GREEN)
+			rings.append({"pos": player.pos, "r": 320.0, "grow": -900.0, "life": 0.5,
+				"max": 0.5, "color": Color(0.55, 1.0, 0.65)})
+			var converted = 0
+			for e in enemies.duplicate():
+				if not on_screen(e.pos, 80.0):
+					continue
+				# everything gets dragged toward the Jackal first
+				e.pos = e.pos.lerp(player.pos, 0.55 if not e.get("mini", false) else 0.12)
+				burst(e.pos, Color(0.65, 1.0, 0.55), 8, 240.0)
+				if e.get("mini", false) or e.get("reactor", false):
+					damage_enemy(e, e.max_hp * 0.05, false, true)
+				elif e.get("elite", false):
+					damage_enemy(e, e.max_hp * 0.5, false, true)
+				else:
+					converted += 1
+					damage_enemy(e, 99999.0, false)
+			for pk in pickups:
+				pk.pos = pk.pos.lerp(player.pos, 0.8) # vacuum every pickup too
+			shards += converted * 3
+			heal_player(minf(40.0, float(converted) * 2.0))
+			add_floater(player.pos + Vector2(0, -52), "SCRAP STORM +%d SHARDS" % (converted * 3), GREEN, 16, 1.1)
+			special_boss_chip(0.01)
 		"glasswing":
 			player.max_hp = 45.0; player.hp = 45.0; player.speed *= 1.08; player.r = 12.0
 			player.damage *= 1.55; player.crit += 0.15
