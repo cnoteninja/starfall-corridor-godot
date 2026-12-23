@@ -52,13 +52,13 @@ procedural synthesis remains as fallback if a file is missing.
 ## The demo
 
 - **One zone:** Asteroid Belt — a long scrolling corridor (2000px, camera
-  follows) flooded with converging rogues, packs, ring surges, and elites.
-  **900 kills** summons the Gatekeeper, the **Boulder King** — and he shows
+  follows) that starts as a manageable trickle and ramps to a flood of converging
+  rogues, packs, ring surges, and elites. **750 kills** summons the Gatekeeper, the **Boulder King** — and he shows
   up by **5:00** no matter what, so the level always ends. Kill him to
   clear the demo. Enemies warp in just off-screen with brief spawn
   protection, so waves can't be cleared before they appear.
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
-  3 passive slots**. First draft at 25 kills, then a pick every 55 kills
+  3 passive slots**. First draft at 15 kills, then a pick every 48 kills
   (~15-18 picks/run), drafts weighted toward Ascension partners (synergy
   labeled on cards), 1 reroll + 1 banish per run.
 - **Fusion Reactors** drop from gold mini-boss squadrons at **~1:40 and

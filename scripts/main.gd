@@ -12,10 +12,10 @@ extends Node2D
 
 const W := 960.0
 const H := 640.0
-const GOAL := 900 # kill gate for boss (5:00 timer also guarantees it)
+const GOAL := 750 # kill gate for boss (5:00 timer also guarantees it); lowered for trickle opening
 const BOSS_TIME := 300.0 # boss guaranteed by 5:00
-const UPGRADE_EVERY := 55 # denser kills now; still ~16 picks per run
-const FIRST_UPGRADE_AT := 25 # first draft well under 30s
+const UPGRADE_EVERY := 48 # still ~16 picks per run with the slower opening
+const FIRST_UPGRADE_AT := 15 # first draft early while the trickle is manageable
 const ENEMY_CAP := 140 # Vampire Survivors density (was 48)
 const WORLD_H := 2000.0 # corridor length (was one 640 screen)
 const WORLD_CX := 480.0 # corridor center x (== W/2)
@@ -110,7 +110,7 @@ var best_chain = 0
 var evo_count = 0
 var oc_count = 0
 var spawn_timer = 0.0
-var surge_timer = 26.0
+var surge_timer = 115.0 # first surge ~1:55, after first mini-boss
 var cam = Vector2.ZERO # world coord of viewport top-left
 var banner_text = ""
 var banner_t = 0.0
@@ -513,9 +513,9 @@ func start_run() -> void:
 	elif sel_protocol == "protocol_deep" and meta_unlocks.has("protocol_deep"):
 		weapon_slots = 2; passive_slots = 4
 	run_banked = false; last_salvage = 0
-	mini_done = [false, false]; list_mode = ""; surge_timer = 26.0
+	mini_done = [false, false]; list_mode = ""; surge_timer = 115.0
 	run_time = 0.0; score = 0; shards = 0; multiplier = 1.0; mult_timer = 0.0
-	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.0
+	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.7 # brief breath before first trickle
 	overclock_step = 0; overclock_target = ""
 	banner_text = ""; banner_t = 0.0; sector_t = 2.2
 	paused = false
@@ -850,10 +850,10 @@ func _process(delta: float) -> void:
 				if state == "playing":
 					update_spawning(delta)
 					# Mini-boss squadrons at ~1:40 and ~3:20 (kill fallback if fast)
-					if not mini_done[0] and (run_time >= 100.0 or kills >= 330):
+					if not mini_done[0] and (run_time >= 100.0 or kills >= 270):
 						mini_done[0] = true
 						spawn_miniboss_squadron()
-					if not mini_done[1] and (run_time >= 200.0 or kills >= 640):
+					if not mini_done[1] and (run_time >= 200.0 or kills >= 540):
 						mini_done[1] = true
 						spawn_miniboss_squadron()
 					if run_time >= BOSS_TIME:
@@ -1270,59 +1270,90 @@ func spawn_point() -> Vector2:
 	return pos
 
 
+# Reusable per-zone difficulty curve (Christopher, Dec 23: "trickle the
+# enemies in at a more manageable pace to begin the levels"). Future zones
+# reuse this shape; tune by passing a different zone length / intensity.
+#   0:00-0:45  trickle: cap ~30, 1 per ~0.9s, drifters/darts, no packs,
+#               no surges, no elites, HP 0.8x, speed 0.82x
+#   0:45-3:30  smooth ramp (smoothstep) to full intensity
+#   3:30+      full: cap 140, batch 7 per 0.16s, packs, surges, elites
+func zone_ramp(t: float) -> Dictionary:
+	var f = smoothstep(40.0, 210.0, t) # 0 during trickle, 1 at full intensity
+	return {
+		"f": f,
+		"cap": int(lerpf(30.0, float(ENEMY_CAP), f)),
+		"interval": lerpf(0.95, 0.16, pow(f, 1.15)), # stays gentle longer, steepens late
+		"batch": 1 + int(f * 6.0), # 1 -> 7
+		"pack_chance": 0.0 if t < 75.0 else lerpf(0.15, 0.30, f),
+		"pack_size": 4 + int(f * 6.0), # 4 -> 10
+		"surge_ok": t >= 90.0,
+		"surge_size": mini(12 + int(maxf(t - 90.0, 0.0) / 12.0), 30),
+		"elite_chance": 0.0 if t < 120.0 else lerpf(0.02, 0.06, f),
+		"hp_scale": lerpf(0.8, 2.45, clampf(t / BOSS_TIME, 0.0, 1.0)),
+		"speed_scale": lerpf(0.82, 1.0, smoothstep(0.0, 120.0, t)),
+	}
+
+
 func update_spawning(delta: float) -> void:
 	spawn_timer -= delta
-	# Ramp: gentle first 20s, then a flood. Batch size grows with time.
 	var t = run_time
-	var interval = clampf(0.62 - t * 0.0016, 0.16, 0.62)
-	if spawn_timer <= 0.0 and enemies.size() < ENEMY_CAP:
-		spawn_timer = interval
-		var batch = 2 + int(t / 55.0) # 2 early -> 7 late
-		if randf() < 0.30 and t > 25.0:
-			# pack: same type, clustered, one direction
+	var ramp = zone_ramp(t)
+	if spawn_timer <= 0.0 and enemies.size() < ramp.cap:
+		spawn_timer = ramp.interval
+		if randf() < ramp.pack_chance:
+			# pack: same type, clustered, one direction (none in the opening)
 			var anchor = spawn_point()
-			var ptype = ["drifter", "dart", "weaver"][randi() % 3] if t > 50.0 else "drifter"
-			for k in 5 + int(t / 60.0):
-				if enemies.size() >= ENEMY_CAP:
+			var ptype = ["drifter", "dart", "weaver"][randi() % 3] if t > 90.0 else "drifter"
+			for k in ramp.pack_size:
+				if enemies.size() >= ramp.cap:
 					break
 				spawn_enemy(ptype, anchor + Vector2(randf_range(-70, 70), randf_range(-70, 70)))
 		else:
-			for k in batch:
-				if enemies.size() >= ENEMY_CAP:
+			for k in ramp.batch:
+				if enemies.size() >= ramp.cap:
 					break
 				spawn_enemy()
-	# Surge: ring closing in from all sides every ~24s after 0:26
+	# Surge: ring closing in every ~24s, first at ~1:55 (after mini-boss 1)
 	surge_timer -= delta
-	if surge_timer <= 0.0:
+	if surge_timer <= 0.0 and ramp.surge_ok:
 		surge_timer = 24.0
-		var n = mini(16 + int(t / 18.0), 30)
+		var n = ramp.surge_size
 		for k in n:
-			if enemies.size() >= ENEMY_CAP + 20:
+			if enemies.size() >= ramp.cap + 20:
 				break
 			var a = TAU * float(k) / float(n) + randf_range(-0.08, 0.08)
 			var pos = player.pos + Vector2.from_angle(a) * randf_range(560.0, 640.0)
 			var half = corridor_half(pos.y) - 30.0
 			pos.x = clampf(pos.x, WORLD_CX - half, WORLD_CX + half)
 			pos.y = clampf(pos.y, 30.0, WORLD_H - 30.0)
-			spawn_enemy("dart" if k % 3 == 0 and t > 40.0 else "drifter", pos)
+			spawn_enemy("dart" if k % 3 == 0 else "drifter", pos)
 		banner_text = "SURGE INCOMING"
 		banner_t = 1.4
 		play_sfx(snd_surge_warn if snd_surge_warn != null else snd_streak, -4.0, 0.9)
 
 
 func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
-	var roll = randf()
 	var type = "drifter"
 	if force_type != "":
 		type = force_type
-	elif run_time >= 90.0 and roll < 0.13:
-		type = "bulwark"
-	elif run_time >= 45.0 and roll < 0.33:
-		type = "weaver"
-	elif run_time >= 15.0 and roll < 0.58:
-		type = "dart"
-	elif roll < 0.68:
-		type = "mine"
+	else:
+		# Type mix follows the ramp: opening is mostly drifters/darts so the
+		# player learns the space; weavers/bulwarks/mines join gradually.
+		var weights = {"drifter": 85.0, "dart": 15.0, "weaver": 0.0, "bulwark": 0.0, "mine": 0.0}
+		if run_time >= 120.0:
+			weights = {"drifter": 32.0, "dart": 25.0, "weaver": 20.0, "bulwark": 13.0, "mine": 10.0}
+		elif run_time >= 75.0:
+			weights = {"drifter": 40.0, "dart": 28.0, "weaver": 17.0, "bulwark": 5.0, "mine": 10.0}
+		elif run_time >= 45.0:
+			weights = {"drifter": 45.0, "dart": 30.0, "weaver": 15.0, "bulwark": 0.0, "mine": 10.0}
+		elif run_time >= 20.0:
+			weights = {"drifter": 60.0, "dart": 30.0, "weaver": 0.0, "bulwark": 0.0, "mine": 10.0}
+		var roll = randf() * 100.0
+		for key in weights:
+			roll -= weights[key]
+			if roll <= 0.0:
+				type = key
+				break
 	var pos = at if at != Vector2.INF else spawn_point()
 	var e = {
 		"pos": pos, "vel": Vector2.ZERO,
@@ -1336,9 +1367,11 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"weaver": e.merge({"r": 15.0, "hp": 5.0, "speed": 96.0, "score": 250, "color": Color(0.7, 0.53, 1.0)})
 		"bulwark": e.merge({"r": 27.0, "hp": 16.0, "speed": 52.0, "score": 500, "color": Color(1.0, 0.47, 0.28)})
 		"mine": e.merge({"r": 13.0, "hp": 2.0, "speed": 64.0, "score": 100, "color": Color(1.0, 0.22, 0.38)})
-	e.hp = roundf(e.hp * (1.1 + run_time * 0.0045))
-	# Elite variants mixed in after the first minute
-	if force_type == "" and run_time > 60.0 and randf() < 0.06:
+	var ramp = zone_ramp(run_time)
+	e.hp = roundf(e.hp * ramp.hp_scale) # 0.8x opening -> 2.45x at boss
+	e.speed *= ramp.speed_scale # gentler approach speed early
+	# Elite variants only once the ramp is well underway (~2:00+)
+	if force_type == "" and randf() < ramp.elite_chance:
 		e.elite = true
 		e.hp *= 4.0
 		e.r *= 1.35
