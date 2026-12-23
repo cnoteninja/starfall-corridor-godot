@@ -1116,10 +1116,10 @@ func _process(delta: float) -> void:
 					# gold carrier ~0:55, mini-bosses 1:20 / 2:40, carrier ~3:20.
 					if not carrier_done[0] and (run_time >= 55.0 or kills >= 90):
 						carrier_done[0] = true
-						spawn_reactor_carrier(55.0, 20.0)
+						spawn_reactor_carrier(70.0, 20.0)
 					if not carrier_done[1] and (run_time >= 200.0 or kills >= 470):
 						carrier_done[1] = true
-						spawn_reactor_carrier(115.0, 35.0)
+						spawn_reactor_carrier(150.0, 35.0)
 					# Mini-boss squadrons at ~1:20 and ~2:40 (kill fallback if fast)
 					if not mini_done[0] and (run_time >= 80.0 or kills >= 200):
 						mini_done[0] = true
@@ -1425,7 +1425,7 @@ func update_weapons(delta: float) -> void:
 				var rel2: Vector2 = boss.pos - player.pos
 				var along2 = rel2.dot(dir)
 				if along2 > 0.0 and along2 < 760.0 and absf(rel2.cross(dir)) < width + boss.r:
-					damage_boss(player.damage * (0.55 + player.ion * 0.45))
+					damage_boss(player.damage * (0.55 + player.ion * 0.45), player.pos, true)
 	if player.tesla > 0:
 		# Tesla Shield: continuous shock ticks to EVERYTHING inside the bubble.
 		var radius = tesla_radius()
@@ -1465,7 +1465,7 @@ func update_weapons(delta: float) -> void:
 			if boss_inside:
 				add_arc(arc_from, boss.pos, Color(1.0, 0.62, 0.25) if oc("tesla") else Color(0.0, 0.9, 1.0), 6.0 if oc("tesla") else 3.2)
 				burst(boss.pos, Color(0.68, 0.97, 1.0), 10, 220.0)
-				damage_boss(tick)
+				damage_boss(tick, player.pos, true)
 			if (targets.size() > 0 or boss_inside) and time - last_zap_sfx > 0.09:
 				last_zap_sfx = time
 				play_sfx_at(snd_zaps[randi() % snd_zaps.size()], -6.0 if oc("tesla") else -8.0, randf_range(1.15, 1.45) if oc("tesla") else randf_range(0.9, 1.15), player.pos)
@@ -1547,7 +1547,8 @@ func update_weapons(delta: float) -> void:
 func aoe_damage(pos: Vector2, radius: float, dmg: float, force_crit: bool = false, depth: int = 0, freeze: bool = false, allow_crit: bool = true) -> int:
 	# One crit roll per explosion (not per enemy): readable, no floater spam.
 	var total = dmg
-	if allow_crit and (force_crit or randf() < player.crit):
+	var aoe_crit = allow_crit and (force_crit or randf() < player.crit)
+	if aoe_crit:
 		total = dmg * player.crit_mult
 		starbursts.append({"pos": pos, "r": 10.0, "grow": 300.0, "life": 0.24, "max": 0.24, "color": Color(1.0, 0.82, 0.4)})
 		add_floater(pos + Vector2(0, -20), "CRIT " + str(int(total * 10)), Color(1.0, 0.82, 0.4), 22, 0.7)
@@ -1563,10 +1564,10 @@ func aoe_damage(pos: Vector2, radius: float, dmg: float, force_crit: bool = fals
 			if freeze:
 				e["tesla_slow_t"] = 1.6
 				e["tesla_slow_factor"] = 0.35
-			damage_enemy(e, total, true, true, depth)
+			damage_enemy(e, total, true, true, depth, pos)
 	if not boss.is_empty() and state == "boss" and boss.pos.distance_to(pos) < radius + boss.r:
 		hits += 1
-		damage_boss(total)
+		damage_boss(total, pos, false, aoe_crit, player.crit_mult)
 	return hits
 
 
@@ -1759,7 +1760,7 @@ func update_new_weapons(delta: float) -> void:
 				if not boss.is_empty() and state == "boss" and boss.pos.distance_to(bp) < float(sp.blade_r) + boss.r:
 					touched = true
 					burst(bp, Color(1.0, 0.82, 0.4), 6, 260.0)
-					damage_boss(tick_dmg)
+					damage_boss(tick_dmg, bp, true)
 				if touched and player.saw_sfx_t <= 0.0:
 					player.saw_sfx_t = 0.2
 					play_sfx_at(snd_saw, -6.0, randf_range(0.9, 1.1), bp)
@@ -2299,6 +2300,23 @@ func update_enemies(delta: float) -> void:
 						play_sfx_at(snd_enemy_shot, -7.0, 0.78, e.pos)
 			"mine":
 				e.vel = dir * e.speed
+		if e.get("mini", false):
+			# mini-boss facing turns slowly: flank for full damage
+			var want_face = to_player.angle()
+			var cur_face = float(e.get("face", want_face))
+			e["face"] = cur_face + clampf(angle_difference(cur_face, want_face), -0.85 * delta, 0.85 * delta)
+			if int(e.get("phase", 1)) >= 2 and e.entered and e.grace <= 0.0:
+				e["radial_t"] = float(e.get("radial_t", 5.0)) - delta
+				if float(e["radial_t"]) <= 0.0:
+					e["radial_t"] = 5.0
+					var gap_a = to_player.angle()
+					for bi in 12:
+						var ba = TAU * float(bi) / 12.0 + e.t
+						if absf(angle_difference(ba, gap_a)) < 0.42:
+							continue
+						ebullets.append({"pos": e.pos + Vector2.from_angle(ba) * 30.0,
+							"vel": Vector2.from_angle(ba) * 175.0, "r": 5.0, "life": 4.5, "dmg": 5.0})
+					burst(e.pos, Color(1.0, 0.82, 0.4), 14, 260.0)
 		var slow_t = float(e.get("tesla_slow_t", 0.0))
 		if slow_t > 0.0:
 			e["tesla_slow_t"] = maxf(0.0, slow_t - delta)
@@ -2312,7 +2330,7 @@ func update_enemies(delta: float) -> void:
 		e.pos.x = clampf(e.pos.x, WORLD_CX - half, WORLD_CX + half)
 		e.pos.y = clampf(e.pos.y, 24.0, WORLD_H - 24.0)
 		# Left far behind: recycle to a fresh spawn edge, keep pressure on
-		if e.pos.distance_squared_to(player.pos) > 2250000.0:
+		if not e.get("mini", false) and e.pos.distance_squared_to(player.pos) > 2250000.0:
 			e.pos = spawn_point()
 			e.entered = false
 			e.grace = 0.0
@@ -2330,7 +2348,30 @@ func update_enemies(delta: float) -> void:
 			damage_player(contact_dmg, e)
 
 
-func spawn_boss() -> void:
+# ---------------------------------------------------------------- bosses
+# Reusable boss framework (Christopher, Dec 23: "completely crush the boss
+# ... give these end level bosses some challenge, some defense against us").
+# Future zone bosses add a BOSS_DEFS entry + attack pattern tweaks; phases,
+# frontal armor, shell summons, per-hit cap, crit/tick resistance and the
+# armor DPS budget are shared. Boulder King tuning: HP 1400 (was 270),
+# fight target ~45-75s with a decent build, ~35s+ even for a triple build
+# (armor budget caps sustained DPS, shells add add-clear time). Level 1
+# stays beatable: telegraphs are fair, phase transitions clear bullets,
+# charge recovery drops frontal armor entirely (dodge = damage window).
+const BOSS_DEFS := {
+	"boulder_king": {"name": "BOULDER KING", "hp": 1400.0, "r": 58.0,
+		"contact": 10.0, "charge_contact": 14.0, "bullet_dmg": 7.0,
+		"hit_cap_frac": 0.06, # no single hit > 6% max HP (sun orb included)
+		"armor_dps": [30.0, 36.0, 42.0, 50.0], # sustained-DPS budget by phase
+		"front_factor": [0.35, 0.45, 0.55, 0.65]}, # frontal damage taken, armor breaks
+}
+
+
+func boss_def() -> Dictionary:
+	return BOSS_DEFS[boss.get("def_id", "boulder_king")]
+
+
+func spawn_boss(def_id: String = "boulder_king") -> void:
 	if state in ["boss", "warning", "dead", "win", "upgrade"]:
 		return
 	warning_t = 2.6
@@ -2341,32 +2382,219 @@ func spawn_boss() -> void:
 	duck_music(4.0)
 	if music_on:
 		set_music_variant(4, music_loop_pos())
-	var bhp = 270.0
-	boss = {"pos": Vector2(clampf(player.pos.x, 200.0, 760.0), clampf(player.pos.y - 430.0, 130.0, WORLD_H - 300.0)), "r": 58.0, "hp": bhp, "max_hp": bhp, "t": 0.0, "fire": 1.5, "spawn": 3.0, "is_boss": true}
+	var def = BOSS_DEFS[def_id]
+	var bhp = float(def.hp)
+	boss = {"def_id": def_id,
+		"pos": Vector2(clampf(player.pos.x, 200.0, 760.0), clampf(player.pos.y - 430.0, 130.0, WORLD_H - 300.0)),
+		"r": float(def.r), "hp": bhp, "max_hp": bhp, "t": 0.0, "fight_t": 0.0,
+		"phase": 1, "face": PI / 2.0, "fire": 1.5, "spawn": 3.5,
+		"radial_t": 4.6, "spiral_t": 0.0, "spiral_a": 0.0, "charge_cd": 6.0,
+		"charge_state": "", "charge_t": 0.0, "charge_dir": Vector2.DOWN,
+		"shell_t": 0.0, "armor_budget": float(def.armor_dps[0]) * 1.6,
+		"armor_note_t": 0.0, "shell_note_t": 0.0, "dmg_acc": 0.0, "dmg_acc_t": 0.0,
+		"enraged": false, "flash": 0.0, "is_boss": true}
+
+
+func boss_adds_alive() -> int:
+	var n = 0
+	for e in enemies:
+		if e.get("boss_add", false) and not e.get("dead", false):
+			n += 1
+	return n
+
+
+func boss_spawn_adds(n: int) -> void:
+	var types = ["drifter", "dart", "weaver", "drifter", "dart", "bulwark"]
+	for i in n:
+		if enemies.size() >= ENEMY_CAP or boss_adds_alive() >= 8:
+			break
+		var a = TAU * float(i) / float(maxi(1, n)) + randf_range(-0.3, 0.3)
+		var at = boss.pos + Vector2.from_angle(a) * randf_range(120.0, 190.0)
+		at.x = clampf(at.x, 60.0, W - 60.0)
+		at.y = clampf(at.y, 60.0, WORLD_H - 60.0)
+		var e = spawn_enemy(types[i % types.size()], at)
+		e["boss_add"] = true
+		e.entered = true
+		e.grace = 0.35
+		burst(at, Color(1.0, 0.62, 0.25), 10, 240.0)
+
+
+func boss_enter_phase(new_phase: int) -> void:
+	boss.phase = new_phase
+	# Armor break: plate explosion, bullet clear (fair reset), then the
+	# invulnerable shell goes up while he summons — kill adds to break it.
+	ebullets.clear()
+	burst(boss.pos, Color(1.0, 0.82, 0.4), 55, 420.0)
+	burst(boss.pos, Color(0.85, 0.87, 0.91), 34, 360.0)
+	spawn_debris(boss.pos, Color(0.62, 0.66, 0.74), 18, 340.0)
+	spawn_smoke(boss.pos, 12, 80.0)
+	flashes.append({"pos": boss.pos, "r": 190.0, "life": 0.2, "max": 0.2, "color": Color(1.0, 0.8, 0.45)})
+	rings.append({"pos": boss.pos, "r": 30.0, "grow": 760.0, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.82, 0.4)})
+	shake = maxf(shake, 10.0 if shake_on else 0.0)
+	hitstop = maxf(hitstop, 0.06)
+	rumble(0.6, 0.9, 0.45)
+	if snd_boss_roar != null:
+		play_sfx(snd_boss_roar, -2.5, 0.85 + float(new_phase) * 0.08)
+	banner_text = "ARMOR BROKEN — PHASE %d" % new_phase
+	banner_t = 1.8
+	boss.shell_t = 6.0
+	boss.charge_state = ""
+	boss.charge_cd = 6.0
+	boss.radial_t = 4.6
+	boss_spawn_adds(2 + new_phase) # 4 / 5 / 6 adds by phase
+	add_floater(boss.pos + Vector2(0, -92), "SHELL UP — KILL THE ADDS", Color(0.68, 0.97, 1.0), 19, 1.4)
+
+
+func boss_radial_burst() -> void:
+	var n = [0, 18, 22, 26][int(boss.phase) - 1]
+	if n <= 0:
+		return
+	var gap_a = (player.pos - boss.pos).angle() # gap faces the player: dodge lane
+	var start_a = randf() * TAU
+	for i in n:
+		var a = start_a + TAU * float(i) / float(n)
+		if absf(angle_difference(a, gap_a)) < 0.38:
+			continue
+		ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 52.0,
+			"vel": Vector2.from_angle(a) * 185.0, "r": 6.0, "life": 5.0,
+			"dmg": float(boss_def().bullet_dmg) + (2.0 if boss.enraged else 0.0)})
+	burst(boss.pos, Color(1.0, 0.47, 0.28), 22, 300.0)
+	play_sfx_at(snd_nova, -5.0, 0.72, boss.pos)
 
 
 func update_boss(delta: float) -> void:
 	if boss.is_empty():
 		return
+	var def = boss_def()
+	var phase = int(boss.phase)
 	boss.t += delta
-	var hover = player.pos + Vector2(sin(boss.t * 0.45) * 200.0, -295.0 + sin(boss.t * 0.9) * 24.0)
-	hover.x = clampf(hover.x, WORLD_CX - 330.0, WORLD_CX + 330.0)
-	hover.y = clampf(hover.y, 110.0, WORLD_H - 110.0)
-	boss.pos = boss.pos.lerp(hover, minf(1.0, delta * 0.72))
-	boss.fire -= delta
-	if boss.fire <= 0.0:
-		boss.fire = 1.15 if boss.hp > boss.max_hp * 0.5 else 0.8
-		var base: float = (player.pos - boss.pos).angle()
-		for a in [-0.35, -0.17, 0.0, 0.17, 0.35]:
-			ebullets.append({"pos": boss.pos + Vector2(0, 40), "vel": Vector2.from_angle(base + a) * 200.0, "r": 6.0, "life": 5.0, "dmg": 7.0})
+	boss.fight_t += delta
+	boss.flash = maxf(0.0, float(boss.flash) - delta * 5.0)
+	# armor budget refills: sustained DPS cap, burst allowance 1.6s worth
+	var dps_cap = float(def.armor_dps[phase - 1])
+	boss.armor_budget = minf(dps_cap * 1.6, float(boss.armor_budget) + dps_cap * delta)
+	boss.armor_note_t = maxf(0.0, float(boss.armor_note_t) - delta)
+	boss.shell_note_t = maxf(0.0, float(boss.shell_note_t) - delta)
+	# accumulated damage floater (actual damage after defenses)
+	boss.dmg_acc_t -= delta
+	if boss.dmg_acc_t <= 0.0:
+		boss.dmg_acc_t = 0.3
+		if float(boss.dmg_acc) >= 1.0:
+			add_floater(boss.pos + Vector2(randf_range(-30, 30), -76),
+				str(int(float(boss.dmg_acc) * 10.0)), Color(1.0, 0.9, 0.65), 16, 0.55)
+		boss.dmg_acc = 0.0
+	# soft enrage: fight dragging past 90s speeds patterns up
+	if not boss.enraged and boss.fight_t > 90.0:
+		boss.enraged = true
+		banner_text = "BOULDER KING ENRAGED"
+		banner_t = 1.8
+		if snd_boss_roar != null:
+			play_sfx(snd_boss_roar, -2.0, 0.75)
+	# shell: invulnerable while adds live (6s max), then breaks open
+	if float(boss.shell_t) > 0.0:
+		boss.shell_t = float(boss.shell_t) - delta
+		if boss_adds_alive() == 0 or float(boss.shell_t) <= 0.0:
+			boss.shell_t = 0.0
+			burst(boss.pos, Color(0.68, 0.97, 1.0), 36, 380.0)
+			rings.append({"pos": boss.pos, "r": 40.0, "grow": 640.0, "life": 0.42, "max": 0.42,
+				"color": Color(0.68, 0.97, 1.0)})
+			add_floater(boss.pos + Vector2(0, -92), "SHELL BROKEN — FLANK HIM", GOLD, 19, 1.3)
+			play_sfx_at(snd_nova, -4.0, 0.85, boss.pos)
+	# facing turns toward the player slowly enough to flank (dash around
+	# him, or bait the charge and shoot his back during recovery)
+	if boss.charge_state != "charge":
+		var want_face = (player.pos - boss.pos).angle()
+		var turn = [0.55, 0.62, 0.72, 0.85][phase - 1] * delta
+		boss.face = float(boss.face) + clampf(angle_difference(float(boss.face), want_face), -turn, turn)
+	# --- movement / charge state machine
+	if boss.charge_state == "windup":
+		boss.charge_t = float(boss.charge_t) - delta
+		if randf() < 0.7:
+			burst(boss.pos + Vector2(randf_range(-50, 50), randf_range(-50, 50)),
+				Color(1.0, 0.62, 0.25), 2, 160.0)
+		if float(boss.charge_t) <= 0.0:
+			boss.charge_state = "charge"
+			boss.charge_t = 0.85
+			play_sfx_at(snd_boss_roar, -4.0, 1.15, boss.pos)
+			shake = maxf(shake, 6.0 if shake_on else 0.0)
+	elif boss.charge_state == "charge":
+		boss.charge_t = float(boss.charge_t) - delta
+		boss.pos += boss.charge_dir * 640.0 * delta
+		boss.face = boss.charge_dir.angle()
+		if particles.size() < particle_cap():
+			var tp = mk_particle(boss.pos + Vector2(randf_range(-46, 46), randf_range(-46, 46)),
+				-boss.charge_dir * 120.0, Color(1.0, 0.62, 0.25), 0.4)
+			tp.r = randf_range(4.0, 8.0)
+			add_particle(tp)
+		var hit_wall = boss.pos.x < 90.0 or boss.pos.x > W - 90.0 or boss.pos.y < 90.0 or boss.pos.y > WORLD_H - 90.0
+		boss.pos.x = clampf(boss.pos.x, 80.0, W - 80.0)
+		boss.pos.y = clampf(boss.pos.y, 80.0, WORLD_H - 80.0)
+		if float(boss.charge_t) <= 0.0 or hit_wall:
+			boss.charge_state = "recover"
+			boss.charge_t = 1.15
+			add_floater(boss.pos + Vector2(0, -84), "EXPOSED!", Color(0.49, 0.98, 1.0), 20, 1.0)
+			shake = maxf(shake, 8.0 if shake_on else 0.0)
+			burst(boss.pos, Color(0.85, 0.87, 0.91), 24, 320.0)
+	elif boss.charge_state == "recover":
+		boss.charge_t = float(boss.charge_t) - delta
+		if float(boss.charge_t) <= 0.0:
+			boss.charge_state = ""
+			boss.charge_cd = 5.5 if phase >= 4 else 7.0
+	else:
+		var hover = player.pos + Vector2(sin(boss.t * 0.45) * 200.0, -295.0 + sin(boss.t * 0.9) * 24.0)
+		hover.x = clampf(hover.x, WORLD_CX - 330.0, WORLD_CX + 330.0)
+		hover.y = clampf(hover.y, 110.0, WORLD_H - 110.0)
+		var track = [0.72, 0.8, 0.9, 1.05][phase - 1]
+		if float(boss.shell_t) > 0.0:
+			track *= 0.45
+		boss.pos = boss.pos.lerp(hover, minf(1.0, delta * track))
+	# --- attacks (paused while shell is up or charging)
+	if float(boss.shell_t) <= 0.0 and boss.charge_state == "":
+		var rate_mult = 0.8 if boss.enraged else 1.0
+		boss.fire -= delta
+		if boss.fire <= 0.0:
+			boss.fire = [1.15, 1.0, 0.9, 0.75][phase - 1] * rate_mult
+			var base: float = (player.pos - boss.pos).angle()
+			var spread = [[-0.35, -0.17, 0.0, 0.17, 0.35],
+				[-0.42, -0.28, -0.14, 0.0, 0.14, 0.28, 0.42],
+				[-0.42, -0.28, -0.14, 0.0, 0.14, 0.28, 0.42],
+				[-0.48, -0.36, -0.24, -0.12, 0.0, 0.12, 0.24, 0.36, 0.48]][phase - 1]
+			for a in spread:
+				ebullets.append({"pos": boss.pos + Vector2.from_angle(float(boss.face)) * 46.0,
+					"vel": Vector2.from_angle(base + a) * 200.0, "r": 6.0, "life": 5.0,
+					"dmg": float(def.bullet_dmg) + (2.0 if boss.enraged else 0.0)})
+		if phase >= 2:
+			boss.radial_t = float(boss.radial_t) - delta
+			if float(boss.radial_t) <= 0.0:
+				boss.radial_t = [0.0, 4.6, 4.0, 3.4][phase - 1] * rate_mult
+				boss_radial_burst()
+		if phase >= 3:
+			boss.spiral_t = float(boss.spiral_t) - delta
+			if float(boss.spiral_t) <= 0.0:
+				boss.spiral_t = 0.14 * rate_mult
+				boss.spiral_a = float(boss.spiral_a) + 0.42
+				var arms = 3 if phase >= 4 else 2
+				for arm in arms:
+					var a = float(boss.spiral_a) + TAU * float(arm) / float(arms)
+					ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 52.0,
+						"vel": Vector2.from_angle(a) * 185.0, "r": 6.0, "life": 5.0,
+						"dmg": float(def.bullet_dmg)})
+			boss.charge_cd = float(boss.charge_cd) - delta
+			if float(boss.charge_cd) <= 0.0:
+				boss.charge_state = "windup"
+				boss.charge_t = 0.8
+				boss.charge_dir = (player.pos - boss.pos).normalized()
+				boss.face = boss.charge_dir.angle()
+				add_floater(boss.pos + Vector2(0, -84), "CHARGE INCOMING", RED, 19, 0.9)
+				play_sfx_at(snd_warn, -5.0, 1.2, boss.pos)
+	# add trickle, capped alive
 	boss.spawn -= delta
 	if boss.spawn <= 0.0:
-		boss.spawn = 4.5
-		for add_type in ["drifter", "dart", "drifter"]:
-			if enemies.size() < ENEMY_CAP: # adds respect the cap
-				spawn_enemy(add_type)
+		boss.spawn = [5.5, 5.0, 6.0, 6.5][phase - 1]
+		if boss_adds_alive() < 6:
+			boss_spawn_adds(2)
+	# damage smoke + fire as phases break down
 	if boss.hp < boss.max_hp * 0.55 and randf() < 0.6:
-		# damage smoke (was spawned in _draw: frame-rate dependent, uncapped)
 		var bsp = mk_particle(boss.pos + Vector2(randf_range(-55, 55), -40),
 			Vector2(randf_range(-15, 15), randf_range(-120, -70)),
 			Color(ORANGE, 0.8) if randf() < 0.4 else Color(0.47, 0.47, 0.55, 0.8), 1.1)
@@ -2374,13 +2602,63 @@ func update_boss(delta: float) -> void:
 		bsp.kind = "smoke"
 		add_particle(bsp)
 	if boss.pos.distance_to(player.pos) < boss.r + player.r:
-		damage_player(10.0, boss)
+		damage_player(float(def.charge_contact) if boss.charge_state == "charge" else float(def.contact), boss)
 
 
-func damage_boss(amount: float) -> void:
-	if boss.is_empty() or state != "boss":
+# Boss defenses, applied to every damage source:
+#  shell (invulnerable) > crit resistance (crit bonus cut 60%) >
+#  tick resistance (continuous weapons x0.55) > frontal armor (flank him;
+#  off during charge recovery) > per-hit cap (6% max HP) > armor DPS
+#  budget (sustained cap by phase). from_pos = where the hit came from.
+func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = false,
+		crit: bool = false, crit_mult: float = 1.0) -> void:
+	if boss.is_empty() or state != "boss" or amount <= 0.0:
 		return
-	boss.hp -= amount
+	var def = boss_def()
+	if float(boss.shell_t) > 0.0:
+		if float(boss.shell_note_t) <= 0.0:
+			boss.shell_note_t = 0.9
+			add_floater(boss.pos + Vector2(0, -84), "SHELL — KILL THE ADDS", Color(0.68, 0.97, 1.0), 16, 0.8)
+		burst(boss.pos + Vector2(randf_range(-50, 50), randf_range(-50, 50)),
+			Color(0.68, 0.97, 1.0), 3, 200.0)
+		return
+	var dmg = amount
+	if crit and crit_mult > 1.0:
+		dmg = dmg / crit_mult * (1.0 + (crit_mult - 1.0) * 0.4)
+	if tick:
+		dmg *= 0.55
+	var src = player.pos if from_pos == Vector2.INF else from_pos
+	var to_src = (src - boss.pos).normalized()
+	var frontal = to_src.dot(Vector2.from_angle(float(boss.face))) > 0.42
+	if frontal and boss.charge_state != "recover":
+		dmg *= float(def.front_factor[int(boss.phase) - 1])
+		if float(boss.armor_note_t) <= 0.0 and amount >= 4.0:
+			boss.armor_note_t = 4.0
+			add_floater(boss.pos + Vector2(0, -84), "FRONT ARMOR — FLANK HIM", Color(0.85, 0.87, 0.91), 15, 1.0)
+	dmg = minf(dmg, boss.max_hp * float(def.hit_cap_frac))
+	# armor DPS budget: triples can't melt him, sustained fire still counts
+	var allowed = minf(dmg, float(boss.armor_budget))
+	if allowed < dmg * 0.6 and float(boss.armor_note_t) <= 0.0 and amount >= 8.0:
+		boss.armor_note_t = 3.0
+		add_floater(boss.pos + Vector2(0, -84), "ARMOR ABSORBS IT", Color(0.85, 0.87, 0.91), 15, 0.9)
+	boss.armor_budget = float(boss.armor_budget) - allowed
+	dmg = allowed
+	if dmg <= 0.0:
+		return
+	boss.hp -= dmg
+	boss.flash = 1.0
+	boss.dmg_acc = float(boss.dmg_acc) + dmg
+	# phase thresholds 75 / 50 / 25%
+	var frac = boss.hp / boss.max_hp
+	var want_phase = 1
+	if frac <= 0.25:
+		want_phase = 4
+	elif frac <= 0.5:
+		want_phase = 3
+	elif frac <= 0.75:
+		want_phase = 2
+	if boss.hp > 0.0 and want_phase > int(boss.phase):
+		boss_enter_phase(want_phase)
 	if boss.hp <= 0.0:
 		burst(boss.pos, Color(1.0, 0.95, 0.69), 90, 420.0)
 		burst(boss.pos, Color(1.0, 0.47, 0.28), 70, 340.0)
@@ -2408,6 +2686,7 @@ func damage_boss(amount: float) -> void:
 		if music_on:
 			set_music_variant(desired_music_variant(), music_loop_pos())
 
+
 func seeker_explode(b: Dictionary, exclude, skip_boss: bool = false) -> void:
 	var radius: float = b.get("splash_r", 55.0)
 	var sdmg: float = b.dmg * b.get("splash_frac", 0.65)
@@ -2423,7 +2702,7 @@ func seeker_explode(b: Dictionary, exclude, skip_boss: bool = false) -> void:
 			damage_enemy(e, sdmg, false, true)
 	if not skip_boss and not boss.is_empty() and state == "boss":
 		if boss.pos.distance_to(b.pos) < radius + boss.r:
-			damage_boss(sdmg)
+			damage_boss(sdmg, b.pos)
 
 
 func update_bullets(delta: float) -> void:
@@ -2617,7 +2896,7 @@ func update_bullets(delta: float) -> void:
 						last_hit_sfx = time
 						play_sfx_at(snd_enemy_hits[randi() % snd_enemy_hits.size()], -5.0, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05), b.pos)
 				burst(b.pos, Color(0.49, 0.98, 1.0), 6, 170.0)
-				damage_boss(b.dmg * (player.crit_mult if crit else 1.0))
+				damage_boss(b.dmg * (player.crit_mult if crit else 1.0), b.pos, false, crit, player.crit_mult)
 				if b.get("seeker", false):
 					seeker_explode(b, null, true)
 				if b.get("rail", false):
@@ -2717,15 +2996,34 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 					add_arc(at, other.pos, Color(0.78, 0.57, 1.0), 2.5)
 	damage_enemy(e, total, false)
 
-func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: bool = false, deton_depth: int = 0) -> void:
+func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: bool = false, deton_depth: int = 0, from_pos: Vector2 = Vector2.INF) -> void:
 	if e.get("dead", false):
 		return
 	if not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 		return # spawn protection: no off-screen clearing
+	var dmg = amount
+	if e.get("mini", false):
+		# mini-boss light defenses: frontal armor (flank him), per-hit cap
+		var src = player.pos if from_pos == Vector2.INF else from_pos
+		var to_src = (src - e.pos).normalized()
+		if to_src.dot(Vector2.from_angle(float(e.get("face", 0.0)))) > 0.42:
+			dmg *= 0.6 if int(e.get("phase", 1)) == 1 else 0.75
+		dmg = minf(dmg, e.max_hp * 0.12)
 	if show_number:
-		add_floater(e.pos + Vector2(0, -e.r - 6), str(int(amount * 10)), Color(0.87, 0.96, 1.0), 14, 0.6)
-	e.hp -= amount
+		add_floater(e.pos + Vector2(0, -e.r - 6), str(int(dmg * 10)), Color(0.87, 0.96, 1.0), 14, 0.6)
+	e.hp -= dmg
 	e.flash = 1.0
+	if e.get("mini", false) and e.hp > 0.0 and int(e.get("phase", 1)) == 1 and e.hp <= e.max_hp * 0.5:
+		# mini phase 2 at 50%: armor cracks, speed + radial bursts
+		e["phase"] = 2
+		e["radial_t"] = 2.2
+		e.speed *= 1.45
+		burst(e.pos, Color(1.0, 0.82, 0.4), 30, 340.0)
+		spawn_debris(e.pos, Color(0.85, 0.87, 0.91), 8, 280.0)
+		rings.append({"pos": e.pos, "r": 16.0, "grow": 460.0, "life": 0.4, "max": 0.4,
+			"color": Color(1.0, 0.82, 0.4)})
+		add_floater(e.pos + Vector2(0, -52), "ARMOR CRACKED", GOLD, 17, 1.1)
+		play_sfx_at(snd_nova, -5.0, 0.8, e.pos)
 	if e.hp <= 0.0:
 		kill_enemy(e, deton_depth)
 
@@ -3069,6 +3367,9 @@ func spawn_reactor_carrier(hp: float, repair_amt: float) -> void:
 	c.score = 750
 	c.color = Color(1.0, 0.82, 0.4)
 	c.reactor = true
+	c["mini"] = true
+	c["phase"] = 1
+	c["face"] = (player.pos - at).angle()
 	c.repair_drop = repair_amt
 	banner_text = "REACTOR CARRIER"
 	banner_t = 1.6
@@ -3083,9 +3384,12 @@ func spawn_miniboss_squadron() -> void:
 		at.y = clampf(at.y, 60.0, WORLD_H - 60.0)
 		var mb = spawn_enemy("bulwark", at)
 		mb.r = 30.0
-		mb.hp = 90.0
-		mb.max_hp = 90.0
+		mb.hp = 140.0
+		mb.max_hp = 140.0
 		mb.speed = 26.0
+		mb["mini"] = true
+		mb["phase"] = 1
+		mb["face"] = (player.pos - at).angle()
 		mb.score = 1000
 		mb.color = Color(1.0, 0.82, 0.4)
 		mb.reactor = k == 0 # one Reactor per squadron; carriers spread the rest
@@ -5404,6 +5708,12 @@ func _draw() -> void:
 		if not on_screen(e.pos, 90.0):
 			continue # cull off-screen draws (density perf)
 		draw_enemy(e)
+		if e.get("mini", false):
+			# frontal armor arc: gold = armored side, flank for full damage
+			var mface = float(e.get("face", 0.0))
+			var mcol = Color(1.0, 0.82, 0.4, 0.9) if int(e.get("phase", 1)) == 1 else Color(1.0, 0.55, 0.25, 0.75)
+			draw_arc(e.pos, e.r + 11.0, mface - 1.13, mface + 1.13, 30, mcol, 5.0, true)
+			draw_arc(e.pos, e.r + 11.0, mface - 1.13, mface + 1.13, 30, Color(1, 1, 1, 0.5), 1.6, true)
 		if e.get("elite", false):
 			draw_arc(e.pos, e.r + 7.0, time * 2.2, time * 2.2 + TAU * 0.8, 28, Color(1.0, 0.82, 0.4, 0.9), 2.4, true)
 		if not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
@@ -5418,6 +5728,7 @@ func _draw() -> void:
 				Color(2.2, 2.0, 1.8, ga * 0.75), shake_offset - cam)
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
 		draw_boss()
+		draw_boss_defenses()
 	if state != "dead" and state != "title":
 		var blink: bool = player.invuln > 0.0 and int(time * 14.0) % 2 == 0
 		if not blink:
@@ -6113,6 +6424,69 @@ func draw_enemy_procedural(e: Dictionary) -> void:
 			ring.append(pos + Vector2.from_angle(e.t * 4.0 + TAU * float(i) / 12.0) * (r + 3.0))
 		outline_pts(self, ring, INK, 3.4)
 		outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
+
+
+# Boss defense readability: frontal armor plates (gold arc = armored
+# side), invulnerable shell hex bubble, charge telegraph lane, radial
+# burst warning ring, exposed flash during charge recovery.
+func draw_boss_defenses() -> void:
+	if boss.is_empty():
+		return
+	var c: Vector2 = boss.pos
+	var face = float(boss.get("face", PI / 2.0))
+	var phase = int(boss.get("phase", 1))
+	# charge telegraph lane
+	if boss.get("charge_state", "") == "windup":
+		var dir: Vector2 = boss.charge_dir
+		var perp = dir.orthogonal()
+		var lane = PackedVector2Array([c + perp * 62.0, c + dir * 720.0 + perp * 62.0,
+			c + dir * 720.0 - perp * 62.0, c - perp * 62.0])
+		var blink = 0.16 + 0.14 * sin(time * 22.0)
+		draw_colored_polygon(lane, Color(1.0, 0.15, 0.2, blink))
+		draw_line(c, c + dir * 720.0, Color(1.0, 0.3, 0.3, 0.75), 3.0, true)
+		for k in 7:
+			var d0 = 110.0 + float(k) * 88.0
+			draw_line(c + dir * d0 - perp * 62.0, c + dir * d0 + perp * 62.0,
+				Color(1.0, 0.3, 0.3, 0.4), 2.4, true)
+	# frontal armor plates: segmented gold arc on the facing side.
+	# Segments crack away as phases break (4 -> 1 plate groups).
+	if boss.get("charge_state", "") != "recover":
+		var plates = 5 - phase
+		for i in plates:
+			var a0 = face - 1.13 + (2.26 * float(i) / float(maxi(1, plates)))
+			var a1 = face - 1.13 + (2.26 * float(i + 1) / float(maxi(1, plates))) - 0.07
+			draw_arc(c, boss.r + 30.0, a0, a1, 22, Color(0.45, 0.48, 0.56, 0.95), 13.0, true)
+			draw_arc(c, boss.r + 30.0, a0, a1, 22, Color(1.0, 0.82, 0.4, 0.95), 4.5, true)
+			var mid_a = (a0 + a1) * 0.5
+			draw_circle(c + Vector2.from_angle(mid_a) * (boss.r + 30.0), 3.4, Color(0.9, 0.92, 0.96))
+	else:
+		# exposed: pulsing cyan ring, armor is down
+		draw_arc(c, boss.r + 26.0, 0, TAU, 48,
+			Color(0.49, 0.98, 1.0, 0.55 + 0.35 * sin(time * 14.0)), 4.0, true)
+	# invulnerable shell: rotating hex bubble, unmistakable
+	if float(boss.get("shell_t", 0.0)) > 0.0:
+		var sr = boss.r + 52.0 + sin(time * 6.0) * 4.0
+		draw_circle(c, sr, Color(0.4, 0.9, 1.0, 0.08))
+		for ring_i in 2:
+			var rr = sr * (1.0 if ring_i == 0 else 0.82)
+			var rot = time * (0.9 if ring_i == 0 else -0.65)
+			var hex_pts = PackedVector2Array()
+			for i in 7:
+				var ha = rot + TAU * float(i % 6) / 6.0
+				hex_pts.append(c + Vector2.from_angle(ha) * rr)
+			draw_polyline(hex_pts, Color(0.68, 0.97, 1.0, 0.9), 3.4, true)
+		for k in 6:
+			var ka = time * 0.9 + TAU * float(k) / 6.0
+			draw_circle(c + Vector2.from_angle(ka) * sr, 4.2, Color(0.85, 0.99, 1.0))
+	# radial burst warning: ring contracts onto the boss in the last 0.45s
+	if phase >= 2 and float(boss.get("shell_t", 0.0)) <= 0.0 and boss.get("charge_state", "") == "":
+		var rt = float(boss.get("radial_t", 9.0))
+		if rt < 0.45:
+			var rr2 = lerpf(boss.r + 95.0, boss.r + 34.0, 1.0 - rt / 0.45)
+			draw_arc(c, rr2, 0, TAU, 48, Color(1.0, 0.4, 0.25, 0.85), 3.6, true)
+	# hit flash
+	if float(boss.get("flash", 0.0)) > 0.0:
+		draw_circle(c, boss.r + 8.0, Color(1, 1, 1, float(boss.flash) * 0.18))
 
 
 func draw_boss() -> void:
@@ -6871,6 +7245,19 @@ func draw_hud() -> void:
 				grad_poly(self, seg_pts, Color(1.0, 0.55, 0.3), RED, 42, 58, 1.2)
 			else:
 				ink_poly(self, seg_pts, Color(0.25, 0.12, 0.14, 0.8), 1.2)
+		# phase threshold ticks at 75 / 50 / 25%
+		for th in [0.75, 0.5, 0.25]:
+			var tx = bx + bw * th
+			draw_line(Vector2(tx, 40), Vector2(tx, 60), Color.WHITE, 2.4, true)
+		var phase_label = "PHASE %d / 4" % int(boss.get("phase", 1))
+		if float(boss.get("shell_t", 0.0)) > 0.0:
+			phase_label += "  —  SHELL UP: KILL THE ADDS"
+		elif boss.get("charge_state", "") == "recover":
+			phase_label += "  —  EXPOSED"
+		elif boss.get("enraged", false):
+			phase_label += "  —  ENRAGED"
+		text(phase_label, Vector2(bx, 78), 14, Color(0.68, 0.97, 1.0) if float(boss.get("shell_t", 0.0)) > 0.0 else GOLD,
+			HORIZONTAL_ALIGNMENT_CENTER, bw)
 	if run_time < 26.0 and state == "playing":
 		var hints = ["Left stick move — right stick aim + fire", "A dash through danger",
 			"Powers cap at LV3 — 3 weapons + 3 accessories", "Gold carriers + mini-bosses drop Fusion Reactors"] if pad_active else ["WASD move — mouse aim — hold click fire", "SHIFT / SPACE dash through danger",

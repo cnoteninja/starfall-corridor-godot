@@ -57,6 +57,17 @@ procedural synthesis remains as fallback if a file is missing.
   up by **4:00** no matter what, so the level always ends. Kill him to
   clear the demo. Enemies warp in just off-screen with brief spawn
   protection, so waves can't be cleared before they appear.
+- **Boulder King boss fight (Dec 23 rework):** 1400 HP, 4 phases at
+  75/50/25%. Frontal armor plates (gold arc) cut damage from the front —
+  flank him; plates crack away each phase. Phase breaks raise an
+  invulnerable shell while he summons adds (kill them to break it).
+  Per-hit cap 6% max HP, crit bonus cut 60%, tick weapons x0.55, and an
+  armor budget caps sustained DPS by phase, so even Triple builds can't
+  melt him in seconds. Patterns: aimed spreads, radial bursts with a
+  dodge gap (P2+), rotating bullet spirals + telegraphed charge/ram
+  (P3+, recovery = EXPOSED, no frontal armor), enrage past 90s.
+  Mini-bosses/carriers get the light version: frontal armor, per-hit
+  cap, phase 2 at 50% (faster + radial bursts).
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
   3 accessory slots**. Roster (Dec 23, 2026 rework): **9 weapons** (Ion
   Cannon, **Orbital Blaster** — formerly Railgun, Seeker Missiles, Tesla
