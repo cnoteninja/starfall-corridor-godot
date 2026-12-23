@@ -1,8 +1,9 @@
 extends Node2D
 ## Starfall Corridor — Godot 4 port of the HTML5 demo.
 ## Demo scope: ONE zone (Asteroid Belt), 320 kills, Boulder King boss (guaranteed by 5:00).
-## Ball x Pit rules: powers cap LV3, 4 weapon + 4 passive slots,
-## evolutions only via Fusion Reactor dropped by mini-boss squadrons.
+## Ball x Pit rules: powers cap LV3, 4 weapon + 4 passive slots.
+## Fusion Reactor (mini-boss squadrons): Ascend two LV3 powers, or
+## Overclock one power to LV4 by sacrificing a different LV3 power.
 ## Everything is procedural: _draw art + synthesized audio, no asset files.
 
 const W := 960.0
@@ -54,6 +55,33 @@ const EVOLUTIONS := [
 	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%."],
 ]
 
+# Overclock LV4 effect text (sacrifice a different LV3 power on a Fusion Reactor)
+const OVERCLOCK_DESC := {
+	"ion": "LV4: UNSTABLE — wider, hotter beam, violent flicker, arcs jump to a nearby rogue.",
+	"railgun": "LV4: slugs pierce +3 more and hit 60% harder. Whole line, gone.",
+	"seeker": "LV4: +2 bigger missiles, fire-and-smoke trails.",
+	"gravity": "LV4: UNSTABLE — warping well, harder pull, heavier crush.",
+	"tesla": "LV4: UNSTABLE — crackling dome, discharge spikes, +2 targets, faster pulses.",
+	"torpedo": "LV4: splash +2 steps, bigger slugs. Crowds evaporate.",
+	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
+	"split": "LV4: +2 projectiles per volley.",
+	"ricochet": "LV4: +2 bounces, each bounce hits 70% harder.",
+	"damage": "LV4: +120% damage, huge glowing slugs.",
+	"explosive": "LV4: splash +2 steps. Every hit is a bomb.",
+	"pierce": "LV4: shots pierce +3 more enemies.",
+	"chain": "LV4: UNSTABLE — thicker arcs, branching sparks, +2 jumps.",
+	"drone": "LV4: +2 sparking overdrive drones. Your own escort wing.",
+	"reactor": "LV4: +35% fire rate and +25% damage.",
+	"armor": "LV4: +60 max hull and repair 60.",
+	"targeting": "LV4: +20% crit chance, crits at least 4.5x.",
+	"speed": "LV4: +35% move speed. Untouchable.",
+	"magnet": "LV4: shards fly in from anywhere in the corridor.",
+	"shield": "LV4: +2 Aegis charges.",
+	"dash": "LV4: dash recharges 60% faster again.",
+	"crit": "LV4: +35% crit chance, crits at least 5x.",
+	"heal": "LV4: restore 100 hull, +40 max hull.",
+}
+
 var state = "title" # title / playing / upgrade / warning / boss / dead / win
 var paused = false
 var player = {}
@@ -82,6 +110,7 @@ var streak = 0
 var streak_t = 0.0
 var best_chain = 0
 var evo_count = 0
+var oc_count = 0
 var spawn_timer = 0.0
 var banner_text = ""
 var banner_t = 0.0
@@ -93,6 +122,8 @@ var autofire = false
 var music_on = true
 var sfx_on = true
 var reactor_mode = false
+var overclock_step = 0 # 0 off, 1 pick target, 2 pick sacrifice
+var overclock_target = ""
 var pre_upgrade_state = "playing"
 var time = 0.0
 var best_score = 0
@@ -211,7 +242,8 @@ func start_run() -> void:
 	boss = {}; choices = []; upgrades = {}
 	kills = 0; run_kills = 0; next_upgrade_at = UPGRADE_EVERY
 	run_time = 0.0; score = 0; shards = 0; multiplier = 1.0; mult_timer = 0.0
-	streak = 0; best_chain = 0; evo_count = 0; spawn_timer = 0.0
+	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.0
+	overclock_step = 0; overclock_target = ""
 	banner_text = ""; banner_t = 0.0; sector_t = 2.2
 	paused = false
 	state = "playing"
@@ -233,7 +265,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			start_run()
 		elif (state == "dead" or state == "win") and k == KEY_R:
 			start_run()
-		elif state == "upgrade" and k >= KEY_1 and k <= KEY_3:
+		elif state == "upgrade" and overclock_step > 0:
+			if k == KEY_ESCAPE or k == KEY_BACKSPACE:
+				overclock_back()
+			elif k >= KEY_1 and k <= KEY_8:
+				choose_overclock_option(k - KEY_1)
+		elif state == "upgrade" and k >= KEY_1 and k <= KEY_4:
 			choose_upgrade(k - KEY_1)
 		elif k == KEY_P or k == KEY_ESCAPE:
 			if state in ["playing", "boss", "warning"]:
@@ -264,10 +301,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if state == "title":
 			start_run()
 		elif state == "upgrade":
-			for i in choices.size():
-				if card_rect(i).has_point(mp):
-					choose_upgrade(i)
-					break
+			if overclock_step > 0:
+				for i in overclock_options().size():
+					if overclock_row_rect(i).has_point(mp):
+						choose_overclock_option(i)
+						break
+			else:
+				for i in choices.size():
+					if card_rect(i).has_point(mp):
+						choose_upgrade(i)
+						break
 		elif state in ["dead", "win"]:
 			start_run()
 
@@ -323,7 +366,9 @@ func pad_poll() -> void:
 	var start = pad_pressed(JOY_BUTTON_START)
 	var dl = pad_pressed(JOY_BUTTON_DPAD_LEFT)
 	var dr = pad_pressed(JOY_BUTTON_DPAD_RIGHT)
-	if a or b or y or start or dl or dr:
+	var du = pad_pressed(JOY_BUTTON_DPAD_UP)
+	var dd = pad_pressed(JOY_BUTTON_DPAD_DOWN)
+	if a or b or y or start or dl or dr or du or dd:
 		pad_active = true
 	if y and state in ["playing", "boss", "warning"]:
 		autofire = not autofire
@@ -342,24 +387,41 @@ func pad_poll() -> void:
 			if a or start:
 				start_run()
 		"upgrade":
-			if dl:
+			if overclock_step > 0:
+				var n_opts = overclock_options().size()
+				if du or dl:
+					card_sel = maxi(0, card_sel - 1)
+				if dd or dr:
+					card_sel = mini(n_opts - 1, card_sel + 1)
+				if b:
+					overclock_back()
+				elif a:
+					choose_overclock_option(card_sel)
+			elif dl:
 				card_sel = maxi(0, card_sel - 1)
-			if dr:
-				card_sel = mini(choices.size() - 1, card_sel + 1)
-			# left stick flick also moves selection (edge via prev sign)
-			var sx = pad_axis(JOY_AXIS_LEFT_X)
-			var sign_now = 1 if sx > 0.6 else (-1 if sx < -0.6 else 0)
-			if sign_now != 0 and pad_prev.get("stick_x", 0) == 0:
-				card_sel = clampi(card_sel + sign_now, 0, choices.size() - 1)
-				pad_active = true
-			pad_prev["stick_x"] = sign_now
-			if a:
-				choose_upgrade(card_sel)
+			else:
+				if dr:
+					card_sel = mini(choices.size() - 1, card_sel + 1)
+				# left stick flick also moves selection (edge via prev sign)
+				var sx = pad_axis(JOY_AXIS_LEFT_X)
+				var sign_now = 1 if sx > 0.6 else (-1 if sx < -0.6 else 0)
+				if sign_now != 0 and pad_prev.get("stick_x", 0) == 0:
+					card_sel = clampi(card_sel + sign_now, 0, choices.size() - 1)
+					pad_active = true
+				pad_prev["stick_x"] = sign_now
+				if a:
+					choose_upgrade(card_sel)
 
 
 
 func card_rect(i: int) -> Rect2:
+	if choices.size() > 3:
+		return Rect2(35 + i * 228, 178, 212, 272)
 	return Rect2(70 + i * 285, 178, 260, 272)
+
+
+func overclock_row_rect(i: int) -> Rect2:
+	return Rect2(190, 138 + i * 36, 580, 32)
 
 
 # ---------------------------------------------------------------- update
@@ -420,7 +482,8 @@ func _process(delta: float) -> void:
 		elif not want_ion and ion_player.playing:
 			ion_player.stop()
 		if ion_player.playing:
-			ion_player.volume_db = -26.0 + float(player.ion) * 3.0
+			ion_player.volume_db = -26.0 + float(player.ion) * 3.0 + (3.0 if oc("ion") else 0.0)
+			ion_player.pitch_scale = 1.28 if oc("ion") else 1.0
 	update_fx(delta)
 	if additive != null:
 		additive.position = shake_offset
@@ -479,7 +542,7 @@ func update_player(delta: float) -> void:
 		if time - last_shoot_sfx > 0.05:
 			last_shoot_sfx = time
 			var base = 1180.0 + randf() * 220.0 + float(player.projectiles) * 45.0
-			play_sfx(snd_shoot, -1.4, base / 1250.0)
+			play_sfx(snd_shoot, -1.4, base / 1250.0 * (1.22 if oc("rapid") or oc("reactor") else 1.0))
 	if mult_timer > 0.0:
 		mult_timer -= delta
 		if mult_timer <= 0.0:
@@ -516,14 +579,29 @@ func update_weapons(delta: float) -> void:
 		if player.ion_tick <= 0.0:
 			player.ion_tick = 0.1
 			var dir = Vector2.from_angle(player.angle)
-			var width = [10.0, 23.0, 37.0][clampi(player.ion - 1, 0, 2)]
+			var width = [10.0, 23.0, 37.0, 52.0][clampi(player.ion - 1, 0, 3)]
+			var ion_hits: Array = []
 			for e in enemies.duplicate():
 				var rel: Vector2 = e.pos - player.pos
 				var along = rel.dot(dir)
 				if along > 0.0 and along < 760.0 and absf(rel.cross(dir)) < width + e.r:
 					if randf() < 0.6:
 						burst(e.pos, Color(0.68, 0.97, 1.0), 2, 140.0)
+					ion_hits.append(e.pos)
 					damage_enemy(e, player.damage * (0.55 + player.ion * 0.45), false, true)
+			if upgrades.get("ion", 0) >= 4 and ion_hits.size() > 0:
+				# LV4: beam arcs jump from a struck rogue to a nearby one
+				var arc_from: Vector2 = ion_hits[0]
+				var arc_best = null
+				var arc_bd = 190.0
+				for other in enemies:
+					var od: float = other.pos.distance_to(arc_from)
+					if od > 1.0 and od < arc_bd:
+						arc_bd = od
+						arc_best = other
+				if arc_best != null:
+					add_arc(arc_from, arc_best.pos, Color(0.49, 0.98, 1.0), 5.5)
+					damage_enemy(arc_best, player.damage * 0.9, true, true)
 			if not boss.is_empty():
 				var rel2: Vector2 = boss.pos - player.pos
 				var along2 = rel2.dot(dir)
@@ -536,8 +614,8 @@ func update_weapons(delta: float) -> void:
 			rings.append({"pos": player.pos, "r": 26.0, "grow": 260.0, "life": 0.55, "max": 0.55, "color": Color(0.0, 0.9, 1.0, 0.8)})
 		player.tesla_timer -= delta
 		if player.tesla_timer <= 0.0:
-			player.tesla_timer = 0.32
-			var radius = 150.0 + player.tesla * 30.0
+			player.tesla_timer = 0.22 if upgrades.get("tesla", 0) >= 4 else 0.32
+			var radius = 150.0 + player.tesla * 30.0 + (40.0 if upgrades.get("tesla", 0) >= 4 else 0.0)
 			var targets: Array = []
 			for e in enemies:
 				if e.pos.distance_to(player.pos) < radius + e.r:
@@ -545,23 +623,23 @@ func update_weapons(delta: float) -> void:
 			targets.sort_custom(func(a, b): return a.pos.distance_to(player.pos) < b.pos.distance_to(player.pos))
 			for i in mini(targets.size(), 1 + player.tesla):
 				var e = targets[i]
-				add_arc(player.pos, e.pos, Color(0.0, 0.9, 1.0), 3.0)
+				add_arc(player.pos, e.pos, Color(0.0, 0.9, 1.0), 6.0 if oc("tesla") else 3.0)
 				burst(e.pos, Color(0.68, 0.97, 1.0), 8, 180.0)
 				if time - last_zap_sfx > 0.09:
 					last_zap_sfx = time
-					play_sfx(snd_zap, -7.0, randf_range(0.9, 1.15))
+					play_sfx(snd_zap, -5.0 if oc("tesla") else -7.0, randf_range(1.15, 1.45) if oc("tesla") else randf_range(0.9, 1.15))
 				damage_enemy(e, player.damage * 1.1, false, true)
 	if player.seekers > 0:
 		player.seeker_timer -= delta
 		if player.seeker_timer <= 0.0:
 			player.seeker_timer = 1.6
-			play_sfx(snd_launch, -4.0, randf_range(0.95, 1.05))
+			play_sfx(snd_launch, -2.5 if oc("seeker") else -4.0, randf_range(0.72, 0.85) if oc("seeker") else randf_range(0.95, 1.05))
 			flashes.append({"pos": player.pos + Vector2(0, -10), "r": 44.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.7, 0.28)})
 			burst(player.pos, Color(1.0, 0.7, 0.28), 18, 220.0)
 			for i in player.seekers:
 				bullets.append({
 					"pos": player.pos, "vel": Vector2.from_angle(player.angle + randf_range(-0.7, 0.7)) * 260.0,
-					"r": 6.0, "dmg": player.damage * 2.2, "pierce": 0, "ricochet": 0,
+					"r": 9.5 if oc("seeker") else 6.0, "dmg": player.damage * (2.9 if oc("seeker") else 2.2), "pierce": 0, "ricochet": 0,
 					"life": 3.0, "hit": [], "seeker": true,
 				})
 	if player.gravity > 0:
@@ -569,14 +647,14 @@ func update_weapons(delta: float) -> void:
 		if player.gravity_timer <= 0.0:
 			player.gravity_timer = 3.2
 			var center = player.pos + Vector2.from_angle(player.angle) * 240.0
-			play_sfx(snd_gravity, -2.0)
-			vortices.append({"pos": center, "r": 215.0, "life": 1.25, "max": 1.25})
+			play_sfx(snd_gravity, -0.5 if oc("gravity") else -2.0, 0.78 if oc("gravity") else 1.0)
+			vortices.append({"pos": center, "r": 265.0 if upgrades.get("gravity", 0) >= 4 else 215.0, "life": 1.25, "max": 1.25})
 			rings.append({"pos": center, "r": 240.0, "grow": -230.0, "life": 1.1, "max": 1.1, "color": Color(0.49, 0.23, 0.93)})
 			rings.append({"pos": player.pos, "r": 20.0, "grow": 900.0, "life": 0.5, "max": 0.5, "color": Color(0.7, 0.53, 1.0)})
 			for e in enemies.duplicate():
 				var d: float = e.pos.distance_to(center)
-				if d < 230.0:
-					e.pos = e.pos.lerp(center, 0.45)
+				if d < (285.0 if upgrades.get("gravity", 0) >= 4 else 230.0):
+					e.pos = e.pos.lerp(center, 0.68 if upgrades.get("gravity", 0) >= 4 else 0.45)
 					damage_enemy(e, player.damage * (1.2 + player.gravity), false, true)
 	if player.drones > 0:
 		player.drone_timer -= delta
@@ -584,18 +662,20 @@ func update_weapons(delta: float) -> void:
 			player.drone_timer = 0.55
 			for i in player.drones:
 				var dp = drone_pos(i)
+				if oc("drone"):
+					burst(dp, Color(0.45, 1.0, 0.6), 3, 150.0)
 				var target = nearest_enemy(dp)
 				if target != null:
 					var a: float = (target.pos - dp).angle()
 					beams.append({"from": dp, "to": dp + Vector2.from_angle(a) * 78.0, "life": 0.14, "max": 0.14, "color": Color(0.22, 1.0, 0.6)})
 					bullets.append({
-						"pos": dp, "vel": Vector2.from_angle(a) * 680.0, "r": 3.5,
-						"dmg": player.damage * 0.8, "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
+						"pos": dp, "vel": Vector2.from_angle(a) * 680.0, "r": 4.8 if oc("drone") else 3.5,
+						"dmg": player.damage * (0.95 if oc("drone") else 0.8), "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
 					})
 					if player.drone_split > 0:
 						bullets.append({
-							"pos": dp, "vel": Vector2.from_angle(a + 0.16) * 680.0, "r": 3.5,
-							"dmg": player.damage * 0.8, "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
+							"pos": dp, "vel": Vector2.from_angle(a + 0.16) * 680.0, "r": 4.8 if oc("drone") else 3.5,
+							"dmg": player.damage * (0.95 if oc("drone") else 0.8), "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
 						})
 
 func drone_pos(i: int) -> Vector2:
@@ -759,9 +839,13 @@ func update_bullets(delta: float) -> void:
 			if target != null:
 				var want: Vector2 = (target.pos - b.pos).normalized() * 430.0
 				b.vel = b.vel.lerp(want, minf(1.0, delta * 5.0))
-			particles.append(mk_particle(b.pos, -b.vel * 0.12 + Vector2(randf_range(-20, 20), randf_range(-20, 20)), Color(1.0, 0.7, 0.28) if randf() < 0.5 else Color(1.0, 0.47, 0.28), 0.5))
+			var oc_seeker = oc("seeker")
+			for tp in (3 if oc_seeker else 1):
+				var fp = mk_particle(b.pos, -b.vel * 0.12 + Vector2(randf_range(-34, 34), randf_range(-34, 34)), Color(1.0, 0.7, 0.28) if randf() < 0.5 else Color(1.0, 0.4, 0.16), 0.55)
+				fp.r = randf_range(2.6, 4.6) if oc_seeker else fp.r
+				particles.append(fp)
 			var sm = mk_particle(b.pos, Vector2(randf_range(-15, 15), 60), Color(0.75, 0.75, 0.82, 0.8), 0.8)
-			sm.r = 4.6; sm.kind = "smoke"
+			sm.r = 7.5 if oc_seeker else 4.6; sm.kind = "smoke"
 			particles.append(sm)
 		if b.pierce > 0 and randf() < 0.45:
 			var pp = mk_particle(b.pos, -b.vel * 0.08, Color(0.22, 1.0, 0.6), 0.22)
@@ -777,7 +861,7 @@ func update_bullets(delta: float) -> void:
 		if absf(b.pos.x - W / 2) > half and b.ricochet > 0:
 			b.ricochet -= 1
 			b.vel.x = -b.vel.x
-			b.dmg *= 1.45
+			b.dmg *= 1.7 if upgrades.get("ricochet", 0) >= 4 else 1.45
 			b.pos.x = W / 2 + signf(b.pos.x - W / 2) * half
 			burst(b.pos, Color(1.0, 0.82, 0.4), 8, 160.0)
 			rings.append({"pos": b.pos, "r": 4.0, "grow": 150.0, "life": 0.2, "max": 0.2, "color": Color(1.0, 0.82, 0.4)})
@@ -855,18 +939,18 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2) -> void:
 					best = other
 			if best == null:
 				break
-			add_arc(from, best.pos, Color(0.78, 0.57, 1.0), 3.5)
+			add_arc(from, best.pos, Color(0.78, 0.57, 1.0), 6.5 if oc("chain") else 3.5)
 			rings.append({"pos": best.pos, "r": 6.0, "grow": 190.0, "life": 0.25, "max": 0.25, "color": Color(0.78, 0.57, 1.0)})
 			burst(best.pos, Color(0.78, 0.57, 1.0), 10, 200.0)
 			if time - last_zap_sfx > 0.09:
 				last_zap_sfx = time
-				play_sfx(snd_zap, -5.0, randf_range(0.8, 1.0))
+				play_sfx(snd_zap, -3.5 if oc("chain") else -5.0, randf_range(1.1, 1.4) if oc("chain") else randf_range(0.8, 1.0))
 			chained.append(best)
 			from = best.pos
 			damage_enemy(best, total * 0.8, true)
 	if player.explosive > 0:
 		var radius = 55.0 + player.explosive * 28.0
-		play_sfx(snd_nova, -6.0, randf_range(0.9, 1.1))
+		play_sfx(snd_nova, -4.0 if oc("explosive") or oc("torpedo") else -6.0, randf_range(0.72, 0.9) if oc("explosive") or oc("torpedo") else randf_range(0.9, 1.1))
 		burst(at, Color(1.0, 0.47, 0.28), 44, 420.0)
 		burst(at, Color(1.0, 0.82, 0.4), 22, 300.0)
 		flashes.append({"pos": at, "r": radius * 0.55, "life": 0.12, "max": 0.12, "color": Color(1.0, 0.7, 0.28)})
@@ -1024,9 +1108,52 @@ func owned_count(cat: String) -> int:
 func available_evolutions() -> Array:
 	var out: Array = []
 	for ev in EVOLUTIONS:
-		if upgrades.get(ev[0], 0) == 0 and upgrades.get(ev[2], 0) >= 3 and upgrades.get(ev[3], 0) >= 3:
+		if upgrades.get(ev[0], 0) == 0 and upgrades.get(ev[2], 0) == 3 and upgrades.get(ev[3], 0) == 3:
 			out.append({"id": ev[0], "cat": "ASCENSION", "name": "ASCENSION: " + ev[1], "desc": ev[4]})
 	return out
+
+
+func oc(id: String) -> bool:
+	return upgrades.get(id, 0) >= 4
+
+
+func any_overclock() -> bool:
+	for u in UPGRADES:
+		if oc(u.id):
+			return true
+	return false
+
+
+func ascension_locked(id: String) -> bool:
+	# Components of an owned Ascension are final: cannot overclock/sacrifice.
+	for ev in EVOLUTIONS:
+		if upgrades.get(ev[0], 0) > 0 and (ev[2] == id or ev[3] == id):
+			return true
+	return false
+
+
+func overclock_eligible() -> Array:
+	var out: Array = []
+	for u in UPGRADES:
+		if upgrades.get(u.id, 0) == 3 and not ascension_locked(u.id):
+			out.append(u)
+	return out
+
+
+func overclock_options() -> Array:
+	var out: Array = []
+	for u in overclock_eligible():
+		if overclock_step == 2 and u.id == overclock_target:
+			continue
+		out.append(u)
+	return out
+
+
+func power_name(id: String) -> String:
+	for u in UPGRADES:
+		if u.id == id:
+			return u.name
+	return id
 
 
 func offer_upgrades(from_reactor: bool) -> void:
@@ -1037,14 +1164,17 @@ func offer_upgrades(from_reactor: bool) -> void:
 		pre_upgrade_state = state
 	ebullets.clear()
 	if from_reactor:
-		choices = [{"id": "fission", "cat": "ASCENSION", "name": "FISSION",
-			"desc": "REACTOR: randomly level up 3 of your weapons/passives (max LV3)."}]
 		var evos = available_evolutions()
 		evos.shuffle()
-		choices.append_array(evos.slice(0, 2))
+		choices = evos.slice(0, 2)
+		if overclock_eligible().size() >= 2:
+			choices.append({"id": "overclock", "cat": "OVERCLOCK", "name": "OVERCLOCK",
+				"desc": "Push one LV3 power to LV4 by sacrificing a different LV3 power. You choose both."})
+		choices.append({"id": "fission", "cat": "ASCENSION", "name": "FISSION",
+			"desc": "REACTOR: randomly level up 3 of your weapons/passives (max LV3)."})
 		while choices.size() < 3:
 			choices.append({"id": "salvage_r", "cat": "ASCENSION", "name": "Salvage",
-				"desc": "No ascension ready — combine two LV3 powers to unlock one. +50 hull, +2000 score."})
+				"desc": "No ascension ready — combine two LV3 powers, or overclock one to LV4 by sacrificing another LV3. +50 hull, +2000 score."})
 	else:
 		var pool: Array = []
 		for u in UPGRADES:
@@ -1069,6 +1199,12 @@ func choose_upgrade(i: int) -> void:
 	if i < 0 or i >= choices.size():
 		return
 	var u: Dictionary = choices[i]
+	if u.id == "overclock":
+		overclock_step = 1
+		overclock_target = ""
+		card_sel = 0
+		play_sfx(snd_upgrade, -6.0)
+		return
 	apply_upgrade(u.id)
 	upgrades[u.id] = upgrades.get(u.id, 0) + 1
 	if u.cat == "ASCENSION":
@@ -1082,7 +1218,133 @@ func choose_upgrade(i: int) -> void:
 	play_sfx(snd_evolution if u.cat == "ASCENSION" else snd_upgrade, -6.0)
 	choices = []
 	reactor_mode = false
+	overclock_step = 0
+	overclock_target = ""
 	state = pre_upgrade_state
+
+
+func overclock_back() -> void:
+	if overclock_step == 2:
+		overclock_step = 1
+		overclock_target = ""
+	elif overclock_step == 1:
+		overclock_step = 0
+	card_sel = 0
+
+
+func choose_overclock_option(i: int) -> void:
+	var opts = overclock_options()
+	if i < 0 or i >= opts.size():
+		return
+	var u: Dictionary = opts[i]
+	if overclock_step == 1:
+		overclock_target = u.id
+		overclock_step = 2
+		card_sel = 0
+		play_sfx(snd_upgrade, -6.0)
+		return
+	if overclock_step != 2 or overclock_target == "" or u.id == overclock_target:
+		return
+	var target_id = overclock_target
+	var sacrifice_id: String = u.id
+	# Sacrifice first (removes all 3 levels of effects, frees the slot),
+	# then push the target past the cap.
+	remove_power(sacrifice_id)
+	upgrades[sacrifice_id] = 0
+	upgrades[target_id] = 4
+	apply_overclock(target_id)
+	oc_count += 1
+	rumble(0.6, 0.95, 0.55)
+	banner_text = "OVERCLOCK: " + power_name(target_id).to_upper() + " LV4"
+	banner_t = 1.8
+	burst(player.pos, Color(1.0, 0.47, 0.28), 52, 360.0)
+	burst(player.pos, Color(1.0, 0.82, 0.4), 36, 260.0)
+	rings.append({"pos": player.pos, "r": 16.0, "grow": 620.0, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.47, 0.28)})
+	add_floater(player.pos + Vector2(0, -44), power_name(sacrifice_id) + " sacrificed", Color(1.0, 0.6, 0.5), 16, 1.4)
+	play_sfx(snd_evolution, -6.0)
+	play_sfx(snd_nova, -3.0, 0.8)
+	choices = []
+	reactor_mode = false
+	overclock_step = 0
+	overclock_target = ""
+	state = pre_upgrade_state
+
+
+func remove_power(id: String) -> void:
+	# Reverse exactly 3 levels of apply_upgrade(id). Ascension bonuses are
+	# separate and stay; ascension components are never eligible sacrifices.
+	match id:
+		"ion": player.ion = maxi(0, player.ion - 3)
+		"railgun": player.pierce = maxi(0, player.pierce - 3); player.damage /= pow(1.35, 3)
+		"seeker": player.seekers = maxi(0, player.seekers - 3)
+		"gravity": player.gravity = maxi(0, player.gravity - 3)
+		"tesla": player.tesla = maxi(0, player.tesla - 3)
+		"torpedo": player.explosive = maxi(0, player.explosive - 3); player.bullet_r = maxf(4.0, player.bullet_r - 3.0)
+		"rapid": player.fire_rate /= pow(1.55, 3)
+		"split": player.projectiles = maxi(1, player.projectiles - 3)
+		"ricochet": player.ricochet = maxi(0, player.ricochet - 3)
+		"damage": player.damage /= pow(1.85, 3); player.bullet_r = maxf(4.0, player.bullet_r - 6.0)
+		"explosive": player.explosive = maxi(0, player.explosive - 3)
+		"pierce": player.pierce = maxi(0, player.pierce - 3)
+		"chain": player.chain = maxi(0, player.chain - 3)
+		"drone": player.drones = maxi(0, player.drones - 3)
+		"reactor": player.fire_rate /= pow(1.18, 3); player.damage /= pow(1.10, 3)
+		"armor":
+			player.max_hp = maxf(100.0, player.max_hp - 90.0)
+			player.hp = minf(player.hp, player.max_hp)
+		"targeting": player.crit = maxf(0.0, player.crit - 0.36)
+		"speed": player.speed /= pow(1.2, 3)
+		"magnet": player.magnet = maxf(70.0, player.magnet - 510.0)
+		"shield": player.shield = maxi(0, player.shield - 3)
+		"dash":
+			player.dash_cd_max /= pow(0.55, 3)
+			player.dash_cd = minf(player.dash_cd, player.dash_cd_max)
+		"crit":
+			player.crit = maxf(0.0, player.crit - 0.75)
+			player.crit_mult = 3.0
+			if upgrades.get("targeting", 0) >= 4:
+				player.crit_mult = 4.5
+			if upgrades.get("executioner", 0) > 0 or upgrades.get("godslug", 0) > 0:
+				player.crit_mult = 6.0
+		"heal":
+			player.max_hp = maxf(100.0, player.max_hp - 45.0)
+			player.hp = minf(player.hp, player.max_hp)
+
+
+func apply_overclock(id: String) -> void:
+	# LV4 delta on top of LV3 (upgrades[id] already set to 4).
+	match id:
+		"ion": player.ion = 4
+		"railgun": player.pierce += 3; player.damage *= 1.6
+		"seeker": player.seekers += 2
+		"gravity": player.gravity += 2
+		"tesla": player.tesla += 2
+		"torpedo": player.explosive += 2; player.bullet_r += 2.0
+		"rapid": player.fire_rate *= 1.9
+		"split": player.projectiles += 2
+		"ricochet": player.ricochet += 2
+		"damage": player.damage *= 2.2; player.bullet_r += 3.0
+		"explosive": player.explosive += 2
+		"pierce": player.pierce += 3
+		"chain": player.chain += 2
+		"drone": player.drones += 2
+		"reactor": player.fire_rate *= 1.35; player.damage *= 1.25
+		"armor":
+			player.max_hp += 60.0
+			player.hp = minf(player.max_hp, player.hp + 60.0)
+		"targeting":
+			player.crit += 0.20
+			player.crit_mult = maxf(player.crit_mult, 4.5)
+		"speed": player.speed *= 1.35
+		"magnet": player.magnet += 300.0
+		"shield": player.shield += 2
+		"dash": player.dash_cd_max *= 0.4
+		"crit":
+			player.crit += 0.35
+			player.crit_mult = maxf(player.crit_mult, 5.0)
+		"heal":
+			player.max_hp += 40.0
+			player.hp = minf(player.max_hp, player.hp + 100.0)
 
 
 func apply_upgrade(id: String) -> void:
@@ -2810,6 +3072,12 @@ func draw_fx_layer(ci) -> void:
 		glow_disc(ci, boss.pos + Vector2(0, 2), 58.0, Color(1.0, 0.24, 0.35), 0.5 + (1.0 - frac) * 0.3)
 	# player aura + engine wash
 	if alive and state != "upgrade":
+		if any_overclock():
+			# overclocked hardware barely holding together: orange flicker + sparks
+			glow_disc(ci, player.pos, randf_range(95.0, 150.0), ORANGE, randf_range(0.25, 0.5))
+			for k in 5:
+				var sp = player.pos + Vector2(randf_range(-34, 34), randf_range(-30, 30))
+				ci.draw_line(sp, sp + Vector2(randf_range(-16, 16), randf_range(-16, 16)), Color(1.0, 0.75, 0.3, randf_range(0.4, 0.95)), 2.0, true)
 		glow_disc(ci, player.pos, 110.0, MAGENTA, 0.34)
 		var dir = Vector2.from_angle(player.angle)
 		glow_disc(ci, player.pos - dir * 34.0, 64.0, Color(0.55, 0.78, 1.0), 0.5)
@@ -2834,17 +3102,24 @@ func draw_fx_layer(ci) -> void:
 	# gravity vortices: 3 spiral arms + black core + accretion ellipse
 	for v in vortices:
 		var a = clampf(v.life / v.max, 0.0, 1.0)
-		for arm in 3:
+		var oc_grav = oc("gravity")
+		var arms = 5 if oc_grav else 3
+		for arm in arms:
 			var pts = PackedVector2Array()
 			for i in 14:
 				var t = float(i) / 13.0
-				var ang = float(arm) * TAU / 3.0 + t * 4.6 + time * 12.0
-				var rr = v.r * (1.0 - t * 0.92)
+				var ang = float(arm) * TAU / float(arms) + t * (6.2 if oc_grav else 4.6) + time * (22.0 if oc_grav else 12.0)
+				var rr = v.r * (1.0 - t * 0.92) * (randf_range(0.88, 1.14) if oc_grav else 1.0)
 				pts.append(v.pos + Vector2(cos(ang) * rr, sin(ang) * rr * 0.72))
-			glow_polyline(ci, pts, Color(0.91, 0.84, 1.0) if arm == 0 else PURPLE,
-				3.4 if arm == 0 else 2.4, a)
-		ci.draw_circle(v.pos, 26.0, Color(0.08, 0.02, 0.16, 0.9 * a))
-		ci.draw_circle(v.pos, 13.0, Color(0, 0, 0, a))
+			glow_polyline(ci, pts, Color(1.0, 0.75, 0.45) if oc_grav and arm == 0 else (Color(0.91, 0.84, 1.0) if arm == 0 else PURPLE),
+				(5.0 if arm == 0 else 3.4) if oc_grav else (3.4 if arm == 0 else 2.4), a)
+		if oc_grav:
+			for k in 8:
+				var da = randf() * TAU
+				var d0 = v.pos + Vector2.from_angle(da) * v.r * randf_range(0.75, 1.1)
+				ci.draw_line(d0, d0.lerp(v.pos, 0.45), Color(0.91, 0.84, 1.0, 0.75 * a), 2.4, true)
+		ci.draw_circle(v.pos, (38.0 + randf_range(-7.0, 9.0)) if oc_grav else 26.0, Color(0.08, 0.02, 0.16, 0.9 * a))
+		ci.draw_circle(v.pos, 19.0 if oc_grav else 13.0, Color(0, 0, 0, a))
 		var acc = ellipse_pts(v.pos, 20, 7, 0.3, 32)
 		acc.append(acc[0])
 		ci.draw_polyline(acc, Color(0.91, 0.84, 1.0, a), 2.0, true)
@@ -2853,20 +3128,34 @@ func draw_fx_layer(ci) -> void:
 		var dir = Vector2.from_angle(player.angle)
 		var start_p = player.pos + dir * 26.0
 		var end_p = player.pos + dir * 760.0
-		var bw = [10.0, 23.0, 37.0][clampi(player.ion - 1, 0, 2)] * (0.85 + randf() * 0.3)
-		ci.draw_line(start_p, end_p, Color(0.0, 0.55, 1.0, 0.16), bw * 2.6, true)
-		ci.draw_line(start_p, end_p, Color(0.0, 0.78, 1.0, 0.32), bw * 1.7, true)
-		ci.draw_line(start_p, end_p, Color(0.47, 0.92, 1.0, 0.75), bw, true)
-		ci.draw_line(start_p, end_p, Color(1, 1, 1, 0.95), bw * 0.42, true)
-		glow_disc(ci, start_p, bw * 1.6, CYAN, 0.8)
+		var oc_ion = oc("ion")
+		var bw = [10.0, 23.0, 37.0, 52.0][clampi(player.ion - 1, 0, 3)] * (randf_range(0.62, 1.5) if oc_ion else (0.85 + randf() * 0.3))
+		if oc_ion:
+			# UNSTABLE: segmented beam, violent perpendicular jitter, orange-hot core
+			var perp = Vector2(-dir.y, dir.x)
+			var seg_pts = PackedVector2Array()
+			for i in 13:
+				var t = float(i) / 12.0
+				var jitter = randf_range(-1.0, 1.0) * bw * 0.55 * sin(t * PI)
+				seg_pts.append(start_p.lerp(end_p, t) + perp * jitter)
+			ci.draw_polyline(seg_pts, Color(1.0, 0.45, 0.12, 0.30), bw * 2.7, true)
+			ci.draw_polyline(seg_pts, Color(0.0, 0.78, 1.0, 0.42), bw * 1.8, true)
+			ci.draw_polyline(seg_pts, Color(0.55, 0.95, 1.0, 0.85), bw, true)
+			ci.draw_polyline(seg_pts, Color(1.0, 0.92, 0.75, 0.98), bw * 0.45, true)
+		else:
+			ci.draw_line(start_p, end_p, Color(0.0, 0.55, 1.0, 0.16), bw * 2.6, true)
+			ci.draw_line(start_p, end_p, Color(0.0, 0.78, 1.0, 0.32), bw * 1.7, true)
+			ci.draw_line(start_p, end_p, Color(0.47, 0.92, 1.0, 0.75), bw, true)
+			ci.draw_line(start_p, end_p, Color(1, 1, 1, 0.95), bw * 0.42, true)
+		glow_disc(ci, start_p, bw * (2.1 if oc_ion else 1.6), ORANGE if oc_ion else CYAN, 0.85)
 		glow_disc(ci, player.pos + dir * 560.0, bw * 2.2, CYAN, 0.65)
-		for k in 3:
+		for k in (11 if oc_ion else 3):
 			var base = player.pos + dir * randf_range(60.0, 520.0)
 			var off = Vector2(-dir.y, dir.x) * randf_range(-1.7, 1.7) * bw
-			ci.draw_line(base, base + off + dir * randf_range(-24.0, 24.0), Color(0.75, 0.96, 1.0, 0.85), 1.8, true)
+			ci.draw_line(base, base + off + dir * randf_range(-24.0, 24.0), Color(1.0, 0.8, 0.45, 0.95) if oc_ion else Color(0.75, 0.96, 1.0, 0.85), 2.6 if oc_ion else 1.8, true)
 	# tesla dome: rim-lit bubble, dashed rotating rim, surface crackle
 	if player.get("tesla", 0) > 0 and state in ["playing", "boss", "warning"]:
-		var radius = 150.0 + player.tesla * 30.0
+		var radius = 150.0 + player.tesla * 30.0 + (40.0 if upgrades.get("tesla", 0) >= 4 else 0.0)
 		ci.draw_circle(player.pos, radius, Color(0.0, 0.9, 1.0, 0.035))
 		ci.draw_circle(player.pos, radius * 0.95, Color(0.0, 0.9, 1.0, 0.03))
 		ci.draw_arc(player.pos, radius * 0.97, 0, TAU, 72, Color(0.0, 0.9, 1.0, 0.20), radius * 0.07, true)
@@ -2874,28 +3163,46 @@ func draw_fx_layer(ci) -> void:
 		for i in 28:
 			var a0 = dash_off + TAU * float(i) / 28.0
 			ci.draw_arc(player.pos, radius, a0, a0 + TAU / 28.0 * 0.58, 8, Color(0.0, 0.9, 1.0, 0.6), 2.2, true)
-		for k in 3:
+		var oc_tesla = oc("tesla")
+		for k in (9 if oc_tesla else 3):
 			var a0 = randf() * TAU
 			var span = randf_range(0.5, 1.3)
 			var p0 = player.pos + Vector2.from_angle(a0) * radius
 			var p1 = player.pos + Vector2.from_angle(a0 + span) * radius
 			var mid = player.pos + Vector2.from_angle(a0 + span * 0.5) * (radius - randf_range(16.0, 38.0))
-			glow_polyline(ci, PackedVector2Array([p0, mid, p1]), Color(0.71, 0.96, 1.0), 1.8, 0.8)
+			glow_polyline(ci, PackedVector2Array([p0, mid, p1]), Color(1.0, 0.85, 0.5) if oc_tesla else Color(0.71, 0.96, 1.0), 3.0 if oc_tesla else 1.8, 0.9)
+		if oc_tesla:
+			for k in 10:
+				var sa = randf() * TAU
+				var s0 = player.pos + Vector2.from_angle(sa) * radius
+				var s1 = player.pos + Vector2.from_angle(sa + randf_range(-0.14, 0.14)) * radius * randf_range(1.12, 1.34)
+				var smid = s0.lerp(s1, 0.5) + Vector2(randf_range(-14, 14), randf_range(-14, 14))
+				ci.draw_polyline(PackedVector2Array([s0, smid, s1]), Color(0.75, 0.98, 1.0, 0.95), 3.2, true)
 	# shield glow ring
 	if player.get("shield", 0) > 0 and alive:
 		ci.draw_arc(player.pos, 32.0, 0, TAU, 48, Color(CYAN, 0.22), 7.0, true)
 	# player bullets: long additive comets, heavy-gold variant
+	var oc_bullets = oc("rapid") or oc("split") or oc("ricochet") or oc("damage") or oc("explosive") or oc("pierce") or oc("railgun") or oc("torpedo") or oc("reactor")
 	for b in bullets:
 		var dir = b.vel.normalized()
-		var r: float = b.r
+		var r: float = b.r * (1.3 if oc_bullets and not b.get("seeker", false) else 1.0)
+		var bpos: Vector2 = b.pos
+		if oc_bullets or (b.get("seeker", false) and oc("seeker")):
+			bpos += Vector2(randf_range(-2.6, 2.6), randf_range(-2.6, 2.6))
 		var col = Color(1.0, 0.59, 0.27) if b.get("seeker", false) else (Color(1.0, 0.75, 0.31) if r > 5.0 else Color(0.24, 0.88, 1.0))
+		if oc_bullets and not b.get("seeker", false):
+			glow_disc(ci, bpos, r * randf_range(3.2, 4.6), ORANGE, 0.5)
+		if b.get("seeker", false) and oc("seeker"):
+			var flame_len = randf_range(34.0, 58.0)
+			ci.draw_colored_polygon(ellipse_pts(bpos - dir * flame_len * 0.5, flame_len * 0.55, r * 0.85, dir.angle(), 18), Color(1.0, 0.45, 0.14, 0.75))
+			glow_disc(ci, bpos, r * 3.4, ORANGE, 0.7)
 		for k in 4:
 			var f = float(k) / 3.0
-			var c = b.pos - dir * r * (6.0 - f * 4.5)
+			var c = bpos - dir * r * (6.0 - f * 4.5)
 			ci.draw_colored_polygon(ellipse_pts(c, r * (5.0 - f * 2.6), r * 0.8, dir.angle(), 20),
 				Color(col, 0.10 + f * 0.30))
-		glow_disc(ci, b.pos, r * 2.6, col, 0.55)
-		ci.draw_colored_polygon(ellipse_pts(b.pos + dir * r * 0.6, r * 1.9, r * 0.5, dir.angle(), 20), Color.WHITE)
+		glow_disc(ci, bpos, r * 2.6, col, 0.55)
+		ci.draw_colored_polygon(ellipse_pts(bpos + dir * r * 0.6, r * 1.9, r * 0.5, dir.angle(), 20), Color.WHITE)
 	# enemy bullet halos
 	for b in ebullets:
 		glow_disc(ci, b.pos, b.r * 2.4, PINK, 0.4)
@@ -2908,15 +3215,15 @@ func draw_fx_layer(ci) -> void:
 			var t = float(i) / 7.0
 			var p = a.from.lerp(a.to, t)
 			if i > 0 and i < 7:
-				p += perp * randf_range(-13.0, 13.0) + Vector2(randf_range(-5, 5), randf_range(-5, 5))
+				p += perp * randf_range(-13.0, 13.0) * (a.width / 3.5) + Vector2(randf_range(-5, 5), randf_range(-5, 5))
 			pts.append(p)
 		glow_polyline(ci, pts, a.color, a.width, alpha)
-		for bt in [0.3, 0.5, 0.7]:
+		for bt in ([0.18, 0.34, 0.5, 0.66, 0.82] if a.width > 4.5 else [0.3, 0.5, 0.7]):
 			var base = a.from.lerp(a.to, bt)
 			var endp = base + Vector2(randf_range(-55, 55), randf_range(-55, 55))
 			var midp = base.lerp(endp, 0.5) + Vector2(randf_range(-10, 10), randf_range(-10, 10))
 			ci.draw_polyline(PackedVector2Array([base, midp, endp]), Color(a.color, 0.8 * alpha), 2.0, true)
-		glow_disc(ci, a.to, 34.0, a.color, 0.6 * alpha)
+		glow_disc(ci, a.to, 52.0 if a.width > 4.5 else 34.0, a.color, 0.6 * alpha)
 	# rings: 3-stroke shockwaves
 	for r in rings:
 		var alpha = clampf(r.life / r.max, 0.0, 1.0)
@@ -2931,7 +3238,7 @@ func draw_fx_layer(ci) -> void:
 	# drone beams
 	for bm in beams:
 		var alpha = clampf(bm.life / bm.max, 0.0, 1.0)
-		ci.draw_line(bm.from, bm.to, Color(bm.color, alpha), 8.0, true)
+		ci.draw_line(bm.from, bm.to, Color(ORANGE, alpha * 0.7) if oc("drone") else Color(bm.color, alpha), 14.0 if oc("drone") else 8.0, true)
 		ci.draw_line(bm.from, bm.to, Color(1, 1, 1, alpha), 3.0, true)
 	# crit starbursts
 	for sb in starbursts:
@@ -2940,7 +3247,7 @@ func draw_fx_layer(ci) -> void:
 			var a = time * 4.0 + TAU * float(i) / 8.0
 			ci.draw_line(sb.pos + Vector2.from_angle(a) * sb.r * 0.35,
 				sb.pos + Vector2.from_angle(a) * sb.r, Color(sb.color, alpha), 2.6, true)
-		glow_disc(ci, sb.pos, sb.r * 0.7, sb.color, 0.5 * alpha)
+		glow_disc(ci, sb.pos, sb.r * (1.25 if oc("crit") or oc("targeting") else 0.7), sb.color, 0.5 * alpha)
 	# hot particles (sparks/fire) additive; smoke handled in main pass
 	for p in particles:
 		if p.get("kind", "spark") == "smoke":
@@ -2960,21 +3267,29 @@ func draw_ebullet(b: Dictionary) -> void:
 
 
 func draw_shield_hex() -> void:
+	var oc_shield = oc("shield")
 	var pts = PackedVector2Array()
 	for i in 6:
-		pts.append(player.pos + Vector2.from_angle(time * 1.5 + TAU * float(i) / 6.0) * 30.0)
-	draw_colored_polygon(pts, Color(CYAN, 0.13))
-	outline_pts(self, pts, Color(0.49, 0.98, 1.0, 0.9), 2.4)
+		var rr = (40.0 + randf_range(-6.0, 8.0)) if oc_shield else 30.0
+		pts.append(player.pos + Vector2.from_angle(time * (3.2 if oc_shield else 1.5) + TAU * float(i) / 6.0) * rr)
+	draw_colored_polygon(pts, Color(ORANGE, 0.16) if oc_shield else Color(CYAN, 0.13))
+	outline_pts(self, pts, Color(1.0, 0.75, 0.35, 0.95) if oc_shield else Color(0.49, 0.98, 1.0, 0.9), 3.6 if oc_shield else 2.4)
 	draw_arc(player.pos, 24.0, time * 1.5 - 2.4, time * 1.5 - 1.2, 20, Color(1, 1, 1, 0.55), 1.4, true)
 
 
 func draw_drone(pos: Vector2) -> void:
 	var ang = player.angle
-	var sc = 0.62
-	var fl = 10.0 + randf() * 8.0
+	var oc_drone = oc("drone")
+	var sc = 0.82 if oc_drone else 0.62
+	var fl = (22.0 + randf() * 26.0) if oc_drone else (10.0 + randf() * 8.0)
+	if oc_drone:
+		pos += Vector2(randf_range(-2.5, 2.5), randf_range(-2.5, 2.5))
+		for k in 3:
+			var sp = pos + Vector2(randf_range(-18, 18), randf_range(-14, 14))
+			draw_line(sp, sp + Vector2(randf_range(-13, 13), randf_range(-13, 13)), Color(0.55, 1.0, 0.65, 0.9), 2.0, true)
 	var flame = [Vector2(-12, -4), Vector2(-14 - fl, 0), Vector2(-12, 4)]
 	var fw = hp_pts(flame, pos, ang, sc, sc)
-	draw_polygon(fw, PackedColorArray([Color(GREEN, 0.9), Color(GREEN, 0.0), Color(GREEN, 0.9)]))
+	draw_polygon(fw, PackedColorArray([Color(ORANGE, 0.95), Color(ORANGE, 0.0), Color(ORANGE, 0.95)]) if oc_drone else PackedColorArray([Color(GREEN, 0.9), Color(GREEN, 0.0), Color(GREEN, 0.9)]))
 	for side in [-1.0, 1.0]:
 		hp_poly([Vector2(2, side * 4), Vector2(-16, side * 19), Vector2(-10, side * 4)],
 			pos, ang, sc, sc, Color(0.12, 0.62, 0.39), 2.4)
@@ -3131,6 +3446,7 @@ func draw_title() -> void:
 	text("Survive the belt: 320 kills summons the Gatekeeper. Kill it to clear the demo.", Vector2(0, 278), 18, Color.WHITE)
 	text("Powers cap at LV3. 4 weapons + 4 passives. Mini-boss squadrons drop Fusion Reactors:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
 	text("Combine two LV3 powers + a Fusion Reactor = ASCENSION.", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
+	text("Or Overclock: sacrifice one LV3 power to push another to LV4.", Vector2(0, 354), 16, ORANGE)
 	if pad_id >= 0:
 		text("Left stick move - right stick aim + fire - A / RT dash - D-pad + A pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
 		text("Y autofire - Start pause - Back restart (paused) - keyboard/mouse still live", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
@@ -3288,6 +3604,9 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			ink_poly(self, ellipse_pts(center, 30 * sc, 14 * sc, -0.4, 28), AMBER, 2.6)
 			icon_poly(center + Vector2(-24, 10) * sc, sc, [Vector2(0, 0), Vector2(-14, -12), Vector2(-8, 6), Vector2(-16, 14)], ORANGE, 2.0)
 			draw_circle(center + Vector2(16, -7) * sc, 6.0 * sc, RED)
+		"overclock":
+			ink_poly(self, star_pts(center, 36 * sc, 16 * sc, 8, time * 0.6), ORANGE, 2.6)
+			icon_poly(center, sc, [Vector2(8, -26), Vector2(-14, 4), Vector2(-2, 4), Vector2(-10, 28), Vector2(16, -6), Vector2(3, -6)], Color.WHITE)
 		"reactor", "fission":
 			draw_circle(center, 24.0 * sc, Color(0.16, 0.06, 0.26))
 			draw_arc(center, 24.0 * sc, 0, TAU, 36, PURPLE, 3.5 * sc, true)
@@ -3317,8 +3636,13 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 
 func draw_upgrade() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.72))
+	if overclock_step > 0:
+		draw_overclock_list()
+		draw_loadout()
+		return
 	text_ink("FUSION REACTOR" if reactor_mode else "CHOOSE AN UPGRADE", Vector2(0, 64), 36, ICE, 7)
-	text("D-pad + A to pick. Powers cap at LV3." if pad_active else "Pick 1-3 or click. Powers cap at LV3.", Vector2(0, 92), 16, Color(0.75, 0.94, 1.0))
+	var sub = "Ascend two LV3 powers, or Overclock one to LV4 by sacrificing another LV3." if reactor_mode else "Powers cap at LV3."
+	text(("D-pad + A to pick. " if pad_active else "Pick 1-4 or click. ") + sub, Vector2(0, 92), 15, Color(0.75, 0.94, 1.0))
 	var mouse = get_global_mouse_position()
 	for i in choices.size():
 		var u: Dictionary = choices[i]
@@ -3334,6 +3658,9 @@ func draw_upgrade() -> void:
 		elif u.cat == "ASCENSION":
 			cat_color = GOLD
 			fill = Color(0.31, 0.22, 0.0, 0.95)
+		elif u.cat == "OVERCLOCK":
+			cat_color = ORANGE
+			fill = Color(0.34, 0.13, 0.02, 0.95)
 		if hover:
 			glow_disc(self, r.get_center(), r.size.x * 0.62, cat_color, 0.28)
 		ink_poly(self, rounded_pts(r, 16.0), fill, 4.5 if hover else 3.0, Color.WHITE if hover else cat_color)
@@ -3349,6 +3676,33 @@ func draw_upgrade() -> void:
 		draw_wrapped_text(u.desc, r.position + Vector2(16, 206), 14, Color(0.75, 0.94, 1.0), r.size.x - 32, true)
 		text("[ %d ]" % (i + 1), r.position + Vector2(0, r.size.y - 16), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	draw_loadout()
+
+
+func draw_overclock_list() -> void:
+	var opts = overclock_options()
+	var mouse = get_global_mouse_position()
+	if overclock_step == 1:
+		text_ink("OVERCLOCK — CHOOSE POWER", Vector2(0, 64), 34, ORANGE, 7)
+		text("Push one LV3 power to LV4. Next, you sacrifice a different LV3 power.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
+	else:
+		text_ink("CHOOSE SACRIFICE", Vector2(0, 64), 34, ORANGE, 7)
+		text(power_name(overclock_target) + " goes to LV4. The sacrificed power is lost entirely, slot freed.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
+	text("D-pad + A pick, B back." if pad_active else "Click or press 1-8. ESC / Backspace to go back.", Vector2(0, 118), 13, Color(0.55, 0.62, 0.75))
+	for i in opts.size():
+		var u: Dictionary = opts[i]
+		var r = overclock_row_rect(i)
+		var hover = r.has_point(mouse) or (pad_active and i == card_sel)
+		var accent = ORANGE if overclock_step == 1 else RED
+		if hover:
+			glow_disc(self, r.get_center(), r.size.x * 0.4, accent, 0.22)
+		ink_poly(self, rounded_pts(r, 9.0), Color(0.2, 0.07, 0.02, 0.94) if hover else Color(0.04, 0.05, 0.12, 0.92),
+			3.0 if hover else 1.6, Color.WHITE if hover else accent)
+		draw_upgrade_icon(u.id, Vector2(r.position.x + 24, r.get_center().y), 0.42)
+		var label = u.name + ("  LV3 -> LV4" if overclock_step == 1 else "  LV3 — SACRIFICE")
+		text(label, Vector2(r.position.x + 48, r.position.y + 21), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+		var detail: String = OVERCLOCK_DESC.get(u.id, "") if overclock_step == 1 else "Lose all 3 levels and its effects."
+		text(detail, Vector2(r.position.x + 330, r.position.y + 20), 11, Color(0.75, 0.85, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 240.0)
+		text("[ %d ]" % (i + 1), Vector2(r.position.x + r.size.x - 44, r.position.y + 21), 14, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
 
 
 func draw_wrapped_text(s: String, pos: Vector2, size: int, color: Color, width: float, centered: bool = false) -> void:
@@ -3390,7 +3744,7 @@ func draw_loadout() -> void:
 		text("★ ASCENSION READY: " + ", ".join(PackedStringArray(names)),
 			Vector2(90, y + 140), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 	else:
-		text("◇ Ascension: combine two LV3 powers + a Fusion Reactor from a mini-boss squadron.",
+		text("◇ Fusion Reactor: Ascend two LV3 powers, or Overclock one to LV4 by sacrificing another LV3.",
 			Vector2(90, y + 140), 12, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 
 
@@ -3407,17 +3761,20 @@ func draw_slots(cat: String, y: float) -> void:
 		if i < owned.size():
 			var u: Dictionary = owned[i]
 			var lvl: int = upgrades[u.id]
-			ink_poly(self, rounded_pts(rect, 9.0), Color(1, 1, 1, 0.07), 2.0, GOLD if lvl >= 3 else cat_color)
+			ink_poly(self, rounded_pts(rect, 9.0), Color(1, 1, 1, 0.07), 2.0, ORANGE if lvl >= 4 else (GOLD if lvl >= 3 else cat_color))
 			draw_upgrade_icon(u.id, Vector2(x + 20, y + 19), 0.42)
 			var label: String = u.name
 			if label.length() > 15:
 				label = label.substr(0, 15)
 			text(label, Vector2(x + 38, y + 17), 11, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 124.0)
-			for p in 3:
+			for p in (4 if lvl >= 4 else 3):
 				var pc = Vector2(x + 46 + p * 15, y + 29)
-				draw_circle(pc, 4.4, (GOLD if lvl >= 3 else cat_color) if p < lvl else Color(1, 1, 1, 0.18))
+				var pip_color = ORANGE if p >= 3 else (GOLD if lvl >= 3 else cat_color)
+				draw_circle(pc, 4.4, pip_color if p < lvl else Color(1, 1, 1, 0.18))
 				outline_pts(self, ellipse_pts(pc, 4.4, 4.4, 0, 14), Color(INK, 0.6), 1.0)
-			if lvl >= 3:
+			if lvl >= 4:
+				text("LV4", Vector2(x + 112, y + 33), 10, ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 50.0)
+			elif lvl >= 3:
 				text("MAX", Vector2(x + 96, y + 33), 10, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 50.0)
 		else:
 			ink_poly(self, rounded_pts(rect, 9.0), Color(1, 1, 1, 0.02), 1.4, Color(1, 1, 1, 0.16))
@@ -3444,5 +3801,5 @@ func draw_end(won: bool) -> void:
 	text("Score %d · Kills %d · Time %d:%02d · Shards ◆ %d" % [score, run_kills, int(run_time) / 60, int(run_time) % 60, shards],
 		Vector2(0, 306), 21, Color.WHITE)
 	text("Best score %d    Best kills %d" % [best_score, best_kills], Vector2(0, 340), 17, GOLD)
-	text("Best chain x%d    Ascensions %d" % [best_chain, evo_count], Vector2(0, 368), 15, Color(0.85, 0.87, 0.95))
+	text("Best chain x%d    Ascensions %d    Overclocks %d" % [best_chain, evo_count, oc_count], Vector2(0, 368), 15, Color(0.85, 0.87, 0.95))
 	text_ink("PRESS A TO FLY AGAIN" if pad_active else "PRESS R OR CLICK TO FLY AGAIN", Vector2(0, 424), 22, GOLD, 6)
