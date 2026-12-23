@@ -731,15 +731,15 @@ func ship_card_rect(i: int) -> Rect2:
 	return Rect2(28 + (i % 4) * 228, 118 + (i / 4) * 214, 212, 198)
 
 
-func activate_ship(i: int) -> void:
+func activate_ship(i: int) -> bool:
 	if i < 0 or i >= SHIPS.size():
-		return
+		return false
 	ship_sel = i
 	var ship: Dictionary = SHIPS[i]
 	if not ship_unlocked(ship.id):
 		if salvage < int(ship.cost):
 			play_sfx(snd_hit, -6.0, 0.7)
-			return
+			return false
 		salvage -= int(ship.cost)
 		ship_unlocks[ship.id] = true
 		play_sfx(snd_meta_buy if snd_meta_buy != null else snd_evolution, -4.0, 1.0)
@@ -749,6 +749,20 @@ func activate_ship(i: int) -> void:
 		player.ship_id = selected_ship # title flyby matches the pick immediately
 	play_sfx(snd_ui_confirm, -4.0)
 	persist_save()
+	return true
+
+
+func confirm_ship(i: int) -> void:
+	# Owned ship: select + launch. Locked ship: first press buys/selects,
+	# second press launches — so a purchase never throws you into a run.
+	var was_owned = i >= 0 and i < SHIPS.size() and ship_unlocked(SHIPS[i].id)
+	if activate_ship(i) and was_owned:
+		start_run()
+
+
+func open_ship_select() -> void:
+	state = "ships"
+	ship_sel = maxi(0, SHIPS.find(ship_def()))
 
 
 func start_run() -> void:
@@ -915,8 +929,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			state = "meta"
 			meta_sel = 0
 		elif state == "title" and k == KEY_S:
-			state = "ships"
-			ship_sel = maxi(0, SHIPS.find(ship_def()))
+			open_ship_select()
 		elif state == "ships":
 			if k == KEY_ESCAPE or k == KEY_S:
 				state = "title"
@@ -929,9 +942,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif k == KEY_DOWN:
 				ship_sel = mini(SHIPS.size() - 1, ship_sel + 4)
 			elif k == KEY_ENTER or k == KEY_SPACE:
-				activate_ship(ship_sel)
+				confirm_ship(ship_sel)
 			elif k >= KEY_1 and k <= KEY_8:
-				activate_ship(k - KEY_1)
+				confirm_ship(k - KEY_1)
 		elif state == "meta":
 			if k == KEY_ESCAPE or k == KEY_U:
 				state = "title"
@@ -947,7 +960,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				meta_activate(meta_sel)
 		elif state == "title" and (k == KEY_ENTER or k == KEY_SPACE):
 			play_sfx(snd_ui_confirm, -4.0)
-			start_run()
+			open_ship_select() # launch goes through ship select
 		elif (state == "dead" or state == "win") and k == KEY_R:
 			start_run()
 		elif state == "upgrade" and overclock_step > 0:
@@ -1027,7 +1040,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var clicked_ship = false
 			for i in SHIPS.size():
 				if ship_card_rect(i).has_point(mp):
-					activate_ship(i)
+					confirm_ship(i)
 					clicked_ship = true
 					break
 			if not clicked_ship:
@@ -1036,10 +1049,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			state = "meta"
 			meta_sel = 0
 		elif state == "title" and Rect2(110, 556, 340, 40).has_point(mp):
-			state = "ships"
-			ship_sel = maxi(0, SHIPS.find(ship_def()))
+			open_ship_select()
 		elif state == "title":
-			start_run()
+			open_ship_select() # click to launch goes through ship select
 		elif state == "upgrade":
 			if overclock_step == 0 and not reactor_mode and reroll_rect().has_point(mp):
 				reroll_draft()
@@ -1137,10 +1149,9 @@ func pad_poll() -> void:
 				state = "meta"
 				meta_sel = 0
 			elif y:
-				state = "ships"
-				ship_sel = maxi(0, SHIPS.find(ship_def()))
+				open_ship_select()
 			elif a or start:
-				start_run()
+				open_ship_select() # launch goes through ship select
 		"ships":
 			if b or y or start:
 				state = "title"
@@ -1153,7 +1164,7 @@ func pad_poll() -> void:
 			elif dd:
 				ship_sel = mini(SHIPS.size() - 1, ship_sel + 4)
 			elif a:
-				activate_ship(ship_sel)
+				confirm_ship(ship_sel)
 		"meta":
 			if b or start:
 				state = "title"
@@ -5490,13 +5501,25 @@ const PURPLE = Color(0.78, 0.57, 1.0)
 const DEEP_PURPLE = Color(0.49, 0.23, 0.93)
 
 
+func fit_text_size(s: String, size: int, width: float) -> int:
+	# draw_string clips overflow instead of wrapping — shrink to fit so
+	# story/title/card words are never cut off at the edge.
+	if width <= 0.0 or s.length() * float(size) * 0.42 <= width:
+		return size
+	var w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	if w <= width:
+		return size
+	return maxi(8, int(floor(float(size) * width / w)))
+
+
 func text(s: String, pos: Vector2, size: int, color: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, width: float = W) -> void:
-	draw_string(font, pos, s, align, width, size, color)
+	draw_string(font, pos, s, align, width, fit_text_size(s, size, width), color)
 
 
 func text_ink(s: String, pos: Vector2, size: int, color: Color, outline: int = 6, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, width: float = W) -> void:
-	draw_string_outline(font, pos, s, align, width, size, outline, Color(INK, color.a))
-	draw_string(font, pos, s, align, width, size, color)
+	var fs = fit_text_size(s, size, width)
+	draw_string_outline(font, pos, s, align, width, fs, outline, Color(INK, color.a))
+	draw_string(font, pos, s, align, width, fs, color)
 
 
 func tinted(c: Color, tint: Color) -> Color:
@@ -6426,7 +6449,7 @@ func draw_ships() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.9))
 	text_ink("SHIP SELECT", Vector2(0, 52), 38, GOLD, 7)
 	text("Contract pay ◆ %d · selected: %s" % [salvage, str(ship_def().name)], Vector2(0, 80), 16, Color(0.87, 0.96, 1.0))
-	text("D-pad + A: buy/select · B/Y: back" if pad_active else "Arrows/WAD + Enter: buy/select · click a ship · ESC/S: back",
+	text("D-pad choose · A: launch / unlock · B/Y: back" if pad_active else "Arrows/WAD choose · Enter/click: launch / unlock · ESC/S: back",
 		Vector2(0, 102), 13, Color(0.55, 0.62, 0.75))
 	for i in SHIPS.size():
 		var ship: Dictionary = SHIPS[i]
@@ -6442,7 +6465,7 @@ func draw_ships() -> void:
 		text(ship.faction, r.position + Vector2(8, 114), 10, CYAN, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
 		draw_wrapped_text(ship.loadout + " — " + ship.perk, r.position + Vector2(10, 128), 10, Color(0.82, 0.9, 0.98), r.size.x - 20)
 		text(ship.weak, r.position + Vector2(8, r.size.y - 28), 10, Color(1.0, 0.72, 0.55), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		var foot = "SELECTED" if active else ("OWNED — SELECT" if owned else "UNLOCK ◆ " + str(int(ship.cost)))
+		var foot = "SELECTED — LAUNCH" if active else ("OWNED — LAUNCH" if owned else "UNLOCK ◆ " + str(int(ship.cost)))
 		text(foot, r.position + Vector2(8, r.size.y - 10), 12, GOLD if active else (GREEN if owned else (GOLD if afford else Color(1, 0.5, 0.5))),
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
 
@@ -7578,8 +7601,9 @@ func draw_hud() -> void:
 
 
 func draw_intro() -> void:
-	# Skippable story crawl: any key / click / pad button goes to title.
-	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.045, 0.78))
+	# Skippable story presentation: wrapped lines inside a panel, never clipped.
+	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.045, 0.82))
+	ink_poly(self, rounded_pts(Rect2(70, 78, W - 140, 452), 16.0), Color(0.02, 0.01, 0.08, 0.88), 1.6, Color(GOLD, 0.45))
 	var elapsed = 8.0 - intro_t
 	var lines = [
 		"Our sun shattered. Its burning heart scattered down the corridor.",
@@ -7587,10 +7611,13 @@ func draw_intro() -> void:
 		"But empires, cults, corporations, and the homeless are racing for the fragments too.",
 		"Eight fragments. Five factions. One sun. Choose whose future you carry.",
 	]
-	text("STARFALL CORRIDOR", Vector2(0, 150), 22, GOLD)
+	text_ink("STARFALL CORRIDOR", Vector2(90, 142), 34, GOLD, 7, HORIZONTAL_ALIGNMENT_CENTER, W - 180.0)
+	draw_line(Vector2(W / 2 - 180, 162), Vector2(W / 2 + 180, 162), Color(GOLD, 0.65), 2.0)
+	var y = 214.0
 	for i in lines.size():
 		var a = clampf((elapsed - float(i) * 1.15) * 1.4, 0.0, 1.0)
-		text(lines[i], Vector2(70, 230 + i * 54), 21, Color(0.92, 0.94, 1.0, a), HORIZONTAL_ALIGNMENT_CENTER, W - 140.0)
+		var col = GOLD if i == lines.size() - 1 else Color(0.92, 0.94, 1.0)
+		y += draw_wrapped_text(lines[i], Vector2(130, y), 21, Color(col, a), W - 260.0, true) + 26.0
 	text("PRESS ANY KEY TO SKIP", Vector2(0, H - 54), 14, Color(0.65, 0.72, 0.85, 0.75 + sin(time * 4.0) * 0.2))
 
 
@@ -7620,9 +7647,9 @@ func draw_title() -> void:
 		text("F autofire - M music - ,/. volume - V sfx - X shake - G fullscreen - P pause", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
 	if best_score > 0:
 		text("BEST  score %d   kills %d" % [best_score, best_kills], Vector2(0, 446), 17, GOLD)
-	text_ink("PRESS A TO LAUNCH" if pad_id >= 0 else "CLICK OR PRESS ENTER TO LAUNCH", Vector2(0, 532), 24, GOLD, 6)
+	text_ink("PRESS A — SHIP SELECT" if pad_id >= 0 else "CLICK OR PRESS ENTER — SHIP SELECT", Vector2(0, 532), 24, GOLD, 6)
 	ink_poly(self, rounded_pts(Rect2(110, 556, 340, 40), 10.0), Color(0.04, 0.1, 0.22, 0.9), 2.0, CYAN)
-	text(("SHIP: %s — Y: CHANGE" if pad_id >= 0 else "SHIP: %s — S / CLICK: CHANGE") % str(ship_def().name),
+	text(("SHIP SELECT: %s — Y" if pad_id >= 0 else "SHIP SELECT: %s — S / CLICK") % str(ship_def().name),
 		Vector2(110, 582), 15, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
 	ink_poly(self, rounded_pts(Rect2(510, 556, 340, 40), 10.0), Color(0.04, 0.1, 0.22, 0.9), 2.0, GOLD)
 	text(("CONTRACT PAY ◆ %d — X: UNLOCKS" if pad_id >= 0 else "CONTRACT PAY ◆ %d — U / CLICK: UNLOCKS") % salvage,
@@ -8023,7 +8050,7 @@ func draw_overclock_list() -> void:
 		text("[ %d ]" % (i + 1), Vector2(r.position.x + r.size.x - 44, r.position.y + 21), 14, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
 
 
-func draw_wrapped_text(s: String, pos: Vector2, size: int, color: Color, width: float, centered: bool = false) -> void:
+func draw_wrapped_text(s: String, pos: Vector2, size: int, color: Color, width: float, centered: bool = false) -> float:
 	var words = s.split(" ")
 	var lines: Array = []
 	var line = ""
@@ -8043,6 +8070,7 @@ func draw_wrapped_text(s: String, pos: Vector2, size: int, color: Color, width: 
 		else:
 			text(ln, Vector2(pos.x, y), size, color, HORIZONTAL_ALIGNMENT_LEFT, width)
 		y += size + 5
+	return y - pos.y
 
 
 func draw_loadout() -> void:
