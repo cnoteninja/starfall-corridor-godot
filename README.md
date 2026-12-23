@@ -74,21 +74,29 @@ procedural synthesis remains as fallback if a file is missing.
   1 reroll + 1 banish per run.
 - **Fusion Reactors** are spread across the run — gold carriers at
   **~0:55 and ~3:20**, mini-boss squadrons at **~1:20 and ~2:40**
-  (kill-count fallbacks), 4 per run. Reactor choice: **Ascend** an authored LV3
-  pair (9 Ascensions — **consumes both components**, slots freed, evolved
-  form keeps their merged effects + bonus; consumed powers can't re-draft;
-  15 Ascensions incl. Cluster Cathedral Flak+Split, Buzzsaw Halo
-  Saw+Rapid, Fortress Mines Mines+Armor, Orbital Judgement Meteor+Crit,
-  Blood Debt Scavenger+Spite, Chain Reaction Detonator+Chain),
-  **Triple Ascend** three LV3 weapons (5 run-defining forms: ZEUS PROTOCOL
-  Ion+Chain+Tesla, SOLAR ECLIPSE Orbital Blaster+Seekers+Flak, EVENT
-  HORIZON Ion+Orbital Blaster+Tesla, SKYFALL PROTOCOL Ion+Flak+Meteor,
-  ABSOLUTE ZERO Tesla+Chain+Meteor — consumes all 3; BULLET CATHEDRAL
-  removed Dec 23, its components are accessories now),
-  **Fuse** any two LV3 powers into a hybrid with both
-  effects (restarts LV1, frees a slot, chain-fusable; hybrids cannot
-  Ascend/Overclock/be sacrificed), **Overclock** one LV3 to LV4 by
-  sacrificing another LV3, or **Surge** (randomly level 1-5 powers).
+  (kill-count fallbacks), 4 per run. Reactor menu (triples first):
+  **★★★ Triple Ascend** (5 weapon forms: ZEUS PROTOCOL Ion+Chain+Tesla,
+  SOLAR ECLIPSE Orbital Blaster+Seekers+Flak, EVENT HORIZON
+  Ion+Orbital Blaster+Tesla, SKYFALL PROTOCOL Ion+Flak+Meteor, ABSOLUTE
+  ZERO Tesla+Chain+Meteor; **5 accessory forms**: GLASS STAR
+  Reactor+Crit+Rapid, ETERNAL BASTION Armor+Aegis+Spite, CARRION GOD
+  Scavenger+Detonator+Armor, SWARM SOVEREIGN Drone+Split+Ricochet,
+  BLOOD ENGINE Scavenger+Rapid+Detonator — consumes all 3),
+  **Weapon Ascend** (10 weapon+weapon pairs: Tempest Beam, Storm Field,
+  Homing Sun, Cluster Sun, Skyfall Swarm, Razor Storm, Judgement Storm,
+  Minefield Barrage, Grinder Field, Lance of Dawn),
+  **Accessory Ascend** (11 accessory+accessory pairs: Glass Cannon,
+  Bastion, Pinball Barrage, Carrier Wing, Overdrive, Blood Debt, Hive
+  Carrier, Bullet Storm, Cluster Rounds, Carrion Plating, Mirror
+  Bastion) — **separate tracks, never cross-mixed** (Christopher, Dec 23,
+  2026; cross recipes like Godslug/Tempest Engine removed, code parked).
+  Ascending **consumes both components**, slots freed, evolved form keeps
+  merged effects + bonus; consumed powers can't re-draft.
+  **Fuse** any two LV3 powers into a hybrid with both effects (restarts
+  LV1, frees a slot, chain-fusable; hybrids cannot
+  Ascend/Overclock/be sacrificed — Fuse stays cross-category, it's fusion
+  not Ascension), **Overclock** one LV3 to LV4 by sacrificing another
+  LV3, or **Surge** (randomly level 1-5 powers).
   Ascend/Fuse/Overclock lists have a **BACK** button (ESC / pad B /
   right-click) returning to the Reactor menu without consuming it.
 - **Meta-progression (light):** salvage earned every run win or lose
@@ -101,10 +109,10 @@ procedural synthesis remains as fallback if a file is missing.
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and telegraphed **Meteor Caller** impacts —
-  9 weapons, 11 accessories, 15 ascensions, 5 triples (incl. Tempest
-  Engine: chain+rapid lightning guns whose arcs re-hit; Overdrive:
-  rapid+reactor heat, every 10th volley an overcharged slug, release to
-  vent a shockwave). Spite Armor reflects contact (hull) damage only —
+  9 weapons, 11 accessories, 21 ascensions (10 weapon + 11 accessory,
+  separate tracks), 10 triples (5 weapon + 5 accessory). Overdrive
+  (rapid+reactor): heat, every 10th volley an overcharged slug, release
+  to vent a shockwave. Spite Armor reflects contact (hull) damage only —
   Aegis blocks, i-frames, and enemy bullets never reflect.
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.
 - Kill-streak banners, shard pickups with a soft low tick (bell ping removed Dec 23), chunky 90s RTS

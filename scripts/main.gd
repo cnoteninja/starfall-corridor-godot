@@ -4,8 +4,11 @@ extends Node2D
 ## boss (guaranteed by 4:00). Arena rework Dec 23: longer/wider corridor,
 ## camera follow, dense converging enemies, spawn-entry protection.
 ## Ball x Pit rules: powers cap LV3, 3 weapon + 3 accessory slots (Christopher, Dec 23).
-## Roster rework Dec 23, 2026: 9 weapons + 11 accessories, 15 Ascensions,
-## 5 Triple Ascensions. Railgun renamed Orbital Blaster (id "railgun" kept).
+## Roster rework Dec 23, 2026: 9 weapons + 11 accessories. Railgun renamed
+## Orbital Blaster (id "railgun" kept). Separate Ascension tracks Dec 23:
+## 10 weapon+weapon + 11 accessory+accessory Ascensions, 5 weapon Triples
+## + 5 accessory Triples. Cross-mixed recipes removed (code parked inert).
+## Fuse stays cross-category (fusion, not Ascension).
 ## Rapid/Split/Ricochet/Drone reclassified to accessories; Flak Cannon,
 ## Plasma Saw, Singularity Mines, Meteor Caller weapons added; Scavenger
 ## Core / Detonator Rounds / Spite Armor accessories added. Cuts same day:
@@ -13,8 +16,8 @@ extends Node2D
 ## Dash Capacitor / Targeting Computer removed from draft (code parked).
 ## Fusion Reactors spread across the run (gold carriers ~0:55 and ~3:20,
 ## mini-boss squadrons ~1:20 and ~2:40 — 4/run): Ascend an authored LV3
-## pair (CONSUMES both components, slots freed, evolved form keeps their
-## merged effects + bonus), Triple-Ascend three LV3 weapons into a
+## pair on its own track (CONSUMES both, slots freed, evolved form keeps
+## merged effects + bonus), Triple-Ascend three LV3 weapons OR accessories into a
 ## run-defining form, Fuse any two LV3 powers into a hybrid (restarts
 ## LV1, frees a slot), Overclock one to LV4 by sacrificing another LV3,
 ## or Surge.
@@ -59,37 +62,57 @@ const UPGRADES := [
 	{"id": "spite", "cat": "PASSIVE", "name": "Spite Armor", "desc": "Contact damage reflects back at the attacker with knockback. Hull hits only."},
 ]
 
-# Ascensions: [id, name, component_a, component_b, desc]. Ascending
-# CONSUMES both LV3 components (Christopher, Dec 23): their slots free up
-# for new drafts, the evolved form keeps their merged LV3 effects plus
-# the ascension bonus, and consumed powers cannot be re-drafted to stack.
+# Ascensions: [id, name, component_a, component_b, desc, track].
+# SEPARATE TRACKS (Christopher, Dec 23, 2026): weapon Ascensions consume
+# weapon+weapon, accessory Ascensions consume accessory+accessory — never
+# cross-mixed. Ascending CONSUMES both LV3 components: slots free up for
+# new drafts, evolved form keeps merged LV3 effects plus the bonus, and
+# consumed powers cannot be re-drafted to stack. Cross recipes removed
+# this day (Ion Storm, Godslug, Aegis Field, Tempest Engine, Missile
+# Swarm, Cluster Cathedral, Buzzsaw Halo, Fortress Mines, Orbital
+# Judgement, Chain Reaction): their effect code is parked inert below.
 const EVOLUTIONS := [
-	["pinball", "Pinball Barrage", "split", "ricochet", "Shots bounce enemy-to-enemy, gaining damage. Pure chaos."],
-	["carrier", "Carrier Wing", "split", "drone", "+2 orbit drones, drones fire split shots. Your squadron."],
-	["ionstorm", "Ion Storm", "ion", "reactor", "Ion arcs jump +2 targets, fire rate +25%."],
-	["godslug", "Godslug", "railgun", "crit", "Orbital Blaster orb grows massive and always crits at 6x. Nothing stops it."],
-	["swarm", "Missile Swarm", "seeker", "split", "+3 seeker launchers. The sky fills with missiles."],
-	["aegisfield", "Aegis Field", "tesla", "shield", "+1 shield, Tesla Shield bubble radius doubles. Nothing touches you."],
-	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%."],
-	["tempest", "Tempest Engine", "chain", "rapid", "Cannons fire lightning. Every hit arcs, and the storm feeds itself."],
-	["overdrive", "Overdrive", "rapid", "reactor", "Hold fire to build heat. Every 10th shot is an overcharged slug. Release to vent."],
-	["clustercat", "Cluster Cathedral", "flak", "split", "Flak shells burst into bomblets that detonate again. A cathedral of clusters."],
-	["buzzsaw", "Buzzsaw Halo", "saw", "rapid", "Extra saw blade: bigger, faster halo of plasma. Nothing gets close."],
-	["fortress", "Fortress Mines", "singmines", "armor", "Armored singularity mines: huge pull radius, faster drops, bigger blasts."],
-	["judgement", "Orbital Judgement", "meteor", "crit", "Meteors always crit and hunt elites first. Judgement from orbit."],
-	["blooddebt", "Blood Debt", "scavenger", "spite", "Reflected contact damage heals you. Every hit they land, they pay for."],
-	["chainreaction", "Chain Reaction", "detonator", "chain", "Kill explosions arc lightning to nearby rogues. The chain feeds itself."],
+	# --- WEAPON track (weapon + weapon)
+	["tempestbeam", "Tempest Beam", "ion", "chain", "LV4 ion beam; cannons fire lightning that arcs and re-hits. The storm feeds itself.", "WEAPON"],
+	["stormfield", "Storm Field", "ion", "tesla", "LV4 beam inside a giant Tesla bubble. Nothing enters, nothing leaves.", "WEAPON"],
+	["homingsun", "Homing Sun", "railgun", "seeker", "Gold always-crit orb, bigger; +2 seekers that hit harder. A sun with escorts.", "WEAPON"],
+	["clustersun", "Cluster Sun", "railgun", "flak", "Orb crits at 5x; flak bursts into bomblets that detonate again.", "WEAPON"],
+	["skyfallswarm", "Skyfall Swarm", "seeker", "meteor", "+3 seekers, +1 meteor per call. The sky is full of falling things.", "WEAPON"],
+	["razorstorm", "Razor Storm", "tesla", "saw", "Extra faster saw blade inside a harder-shocking Tesla bubble.", "WEAPON"],
+	["judgementstorm", "Judgement Storm", "chain", "meteor", "Meteors always crit and hunt elites; chain arcs jump +2.", "WEAPON"],
+	["minefield", "Minefield Barrage", "flak", "singmines", "Bomblet flak over armored creeping mines with huge pull. No safe ground.", "WEAPON"],
+	["grinderfield", "Grinder Field", "saw", "singmines", "Faster saw halo over armored creeping mines. Pulled in, ground up.", "WEAPON"],
+	["lanceofdawn", "Lance of Dawn", "ion", "railgun", "LV4 beam AND unstable orb, crits at 5x. Dawn breaks the line.", "WEAPON"],
+	# --- ACCESSORY track (accessory + accessory)
+	["glasscannon", "Glass Cannon", "reactor", "crit", "Huge damage and crit, hull capped low. Kill first or die.", "PASSIVE"],
+	["bastion", "Bastion", "armor", "shield", "+2 Aegis, shield recharges, contact thorns. A flying fortress.", "PASSIVE"],
+	["pinball", "Pinball Barrage", "split", "ricochet", "Shots bounce enemy-to-enemy, gaining damage. Pure chaos.", "PASSIVE"],
+	["carrier", "Carrier Wing", "split", "drone", "+2 orbit drones, drones fire split shots. Your squadron.", "PASSIVE"],
+	["overdrive", "Overdrive", "rapid", "reactor", "Hold fire to build heat. Every 10th shot is an overcharged slug. Release to vent.", "PASSIVE"],
+	["blooddebt", "Blood Debt", "scavenger", "spite", "Reflected contact damage heals you. Every hit they land, they pay for.", "PASSIVE"],
+	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%.", "PASSIVE"],
+	["bulletstorm", "Bullet Storm", "rapid", "ricochet", "Fire rate +35%, +2 bounces, bounces hit 60% harder.", "PASSIVE"],
+	["clusterrounds", "Cluster Rounds", "detonator", "split", "+1 projectile; kill explosions are bigger and spray shrapnel.", "PASSIVE"],
+	["carrionplating", "Carrion Plating", "armor", "scavenger", "Overheal becomes an ablative shield. Death feeds the hull.", "PASSIVE"],
+	["mirrorbastion", "Mirror Bastion", "spite", "shield", "+2 Aegis; blocked hits reflect as a nova. Hit the mirror, break.", "PASSIVE"],
 ]
 
-# Triple Ascensions: [id, name, weapon_a, weapon_b, weapon_c, desc].
-# All three weapon slots at LV3, consumed into one run-defining form.
-# Late-run payoff (~3:20 Reactor): deliberately broken-amazing.
+# Triple Ascensions: [id, name, comp_a, comp_b, comp_c, desc, track].
+# Three LV3s on ONE track (all weapons or all accessories), consumed
+# into one run-defining form. Late-run payoff: deliberately broken-amazing.
 const TRIPLE_ASCENSIONS := [
-	["zeus", "ZEUS PROTOCOL", "ion", "chain", "tesla", "Storm god: LV4 ion beam, giant Tesla bubble, lightning strikes hammer the whole screen."],
-	["solar", "SOLAR ECLIPSE", "railgun", "seeker", "flak", "A miniature sun: colossal always-crit Orbital Blaster orb that detonates on contact, missile swarm and bomblet flak behind it."],
-	["horizon", "EVENT HORIZON", "ion", "railgun", "tesla", "A walking singularity: unstable Orbital Blaster orb, LV4 beam, and gravity pulses that drag rogues in and crush them."],
-	["skyfall", "SKYFALL PROTOCOL", "ion", "flak", "meteor", "The sky falls: LV4 ion beam, rapid bomblet flak, and periodic meteor barrages across the screen."],
-	["abszero", "ABSOLUTE ZERO", "tesla", "chain", "meteor", "Frozen storm: LV4 Tesla bubble, meteors freeze and shatter rogues, frost novas slow everything nearby."],
+	# --- WEAPON triples
+	["zeus", "ZEUS PROTOCOL", "ion", "chain", "tesla", "Storm god: LV4 ion beam, giant Tesla bubble, lightning strikes hammer the whole screen.", "WEAPON"],
+	["solar", "SOLAR ECLIPSE", "railgun", "seeker", "flak", "A miniature sun: colossal always-crit Orbital Blaster orb that detonates on contact, missile swarm and bomblet flak behind it.", "WEAPON"],
+	["horizon", "EVENT HORIZON", "ion", "railgun", "tesla", "A walking singularity: unstable Orbital Blaster orb, LV4 beam, and gravity pulses that drag rogues in and crush them.", "WEAPON"],
+	["skyfall", "SKYFALL PROTOCOL", "ion", "flak", "meteor", "The sky falls: LV4 ion beam, rapid bomblet flak, and periodic meteor barrages across the screen.", "WEAPON"],
+	["abszero", "ABSOLUTE ZERO", "tesla", "chain", "meteor", "Frozen storm: LV4 Tesla bubble, meteors freeze and shatter rogues, frost novas slow everything nearby.", "WEAPON"],
+	# --- ACCESSORY triples (Christopher, Dec 23: three accessories, crazy ones)
+	["glassstar", "GLASS STAR", "reactor", "crit", "rapid", "Damage, crit and fire rate through the roof, hull capped at 70. A star that shatters or shines.", "PASSIVE"],
+	["eternalbastion", "ETERNAL BASTION", "armor", "shield", "spite", "Recharging Aegis, max thorns, huge hull. Near-unkillable.", "PASSIVE"],
+	["carriongod", "CARRION GOD", "scavenger", "detonator", "armor", "Kills heal, explode and build overheal shield. Death itself feeds you.", "PASSIVE"],
+	["swarmsovereign", "SWARM SOVEREIGN", "drone", "split", "ricochet", "Drone fleet firing split ricochet shots everywhere. Bullet cathedral, accessory edition.", "PASSIVE"],
+	["bloodengine", "BLOOD ENGINE", "scavenger", "rapid", "detonator", "Kill chains heal, explode and spin the cannons faster. Momentum is life.", "PASSIVE"],
 ]
 
 # Overclock LV4 effect text (sacrifice a different LV3 power on a Fusion Reactor)
@@ -483,7 +506,7 @@ func update_graphics_nodes() -> void:
 			idx = _set_light(idx, player.pos + dir * 620.0, 200.0, Color(0.2, 0.8, 1.0), 0.45)
 		if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0:
 			var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
-			var god_c = upgrades.get("godslug", 0) > 0 or upgrades.get("solar", 0) > 0
+			var god_c = upgrades.get("homingsun", 0) > 0 or upgrades.get("solar", 0) > 0
 			var full_r = rail_orb_radius(rail_level_idx(), god_c)
 			var lcol = Color(1.0, 0.58, 0.2) if oc("railgun") else (Color(1.0, 0.8, 0.35) if god_c else Color(0.4, 0.82, 1.0))
 			idx = _set_light(idx, player.pos + dir * (36.0 + full_r * 0.35),
@@ -576,7 +599,8 @@ func reset_player() -> void:
 		"flak": 0, "flak_timer": 0.0, "saw": 0, "saw_angle": 0.0, "saw_tick": 0.0, "saw_sfx_t": 0.0,
 		"singmines": 0, "mines_timer": 0.0, "meteor": 0, "meteor_timer": 0.0,
 		"scavenger": 0, "scav_budget": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
-		"spite": 0, "skyfall_t": 0.0, "abszero_t": 0.0,
+		"spite": 0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
+		"shield_recharge_t": 0.0, "blood_heat": 0.0,
 	}
 
 
@@ -768,7 +792,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			reroll_draft()
 		elif state == "upgrade" and not reactor_mode and k == KEY_B:
 			banish_selected()
-		elif state == "upgrade" and k >= KEY_1 and k <= KEY_4:
+		elif state == "upgrade" and k >= KEY_1 and k <= KEY_6:
 			choose_upgrade(k - KEY_1)
 		elif k == KEY_P or k == KEY_ESCAPE:
 			if state in ["playing", "boss", "warning"]:
@@ -960,9 +984,11 @@ func pad_poll() -> void:
 
 
 func card_rect(i: int) -> Rect2:
-	if choices.size() > 3:
-		return Rect2(35 + i * 228, 178, 212, 272)
-	return Rect2(70 + i * 285, 178, 260, 272)
+	var n = choices.size()
+	if n <= 3:
+		return Rect2(70 + i * 285, 178, 260, 272)
+	var w = (W - 56.0 - float(n - 1) * 10.0) / float(n) # Reactor menu: up to 6 cards
+	return Rect2(28 + i * (w + 10.0), 178, w, 272)
 
 
 func overclock_row_rect(i: int) -> Rect2:
@@ -1110,6 +1136,16 @@ func update_player(delta: float) -> void:
 			player.angle = (mouse + cam - player.pos).angle()
 	player.dash_cd = maxf(0.0, player.dash_cd - delta)
 	player.invuln = maxf(0.0, player.invuln - delta)
+	player.blood_heat = maxf(0.0, player.blood_heat - delta * 0.12)
+	var shield_cap = 6 if upgrades.get("eternalbastion", 0) > 0 else (4 if upgrades.get("bastion", 0) > 0 else 0)
+	if shield_cap > 0 and player.shield < shield_cap:
+		player.shield_recharge_t += delta
+		var recharge_time = 6.0 if upgrades.get("eternalbastion", 0) > 0 else 12.0
+		if player.shield_recharge_t >= recharge_time:
+			player.shield_recharge_t = 0.0
+			player.shield += 1
+			add_floater(player.pos + Vector2(0, -40), "AEGIS RECHARGED", ICE, 15, 0.9)
+			burst(player.pos, Color(0.49, 0.98, 1.0), 18, 220.0)
 	var dashing: bool = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_SPACE) or pad_btn(JOY_BUTTON_A) or pad_axis(JOY_AXIS_TRIGGER_RIGHT) > 0.4 or pad_axis(JOY_AXIS_TRIGGER_LEFT) > 0.4
 	if dashing and player.dash_cd <= 0.0 and dir != Vector2.ZERO:
 		player.dash_time = 0.18
@@ -1144,6 +1180,8 @@ func update_player(delta: float) -> void:
 	player.was_firing = firing
 	if firing and player.fire_timer <= 0.0:
 		var heat_mult = 1.0 + 0.9 * player.heat if player.get("overdrive", 0) > 0 else 1.0
+		if upgrades.get("bloodengine", 0) > 0:
+			heat_mult *= 1.0 + 0.6 * player.blood_heat
 		player.fire_timer = 1.0 / (player.fire_rate * heat_mult)
 		fire_volley(player.pos, player.angle)
 		if time - last_shoot_sfx > 0.05:
@@ -1384,7 +1422,7 @@ func update_weapons(delta: float) -> void:
 		player.seeker_timer -= delta
 		if player.seeker_timer <= 0.0:
 			var slvl = clampi(effective_level("seeker"), 1, 4)
-			player.seeker_timer = [0.9, 0.75, 0.6, 0.45][slvl - 1] * (0.55 if upgrades.get("solar", 0) > 0 else 1.0)
+			player.seeker_timer = [0.9, 0.75, 0.6, 0.45][slvl - 1] * (0.55 if upgrades.get("solar", 0) > 0 else (0.7 if upgrades.get("homingsun", 0) > 0 or upgrades.get("skyfallswarm", 0) > 0 else 1.0))
 			play_sfx_at(snd_launch, -3.5 if oc("seeker") else -5.0, randf_range(0.72, 0.85) if oc("seeker") else randf_range(0.95, 1.05), player.pos)
 			flashes.append({"pos": player.pos + Vector2(0, -10), "r": 44.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.7, 0.28)})
 			burst(player.pos, Color(1.0, 0.7, 0.28), 18, 220.0)
@@ -1403,7 +1441,7 @@ func update_weapons(delta: float) -> void:
 					tgt = sorted_foes[i % sorted_foes.size()]
 				bullets.append({
 					"pos": player.pos, "vel": Vector2.from_angle(player.angle + randf_range(-0.7, 0.7)) * 260.0,
-					"r": 9.5 if oc("seeker") else 6.0, "dmg": player.damage * (3.4 if oc("seeker") else 2.6) * (1.5 if upgrades.get("solar", 0) > 0 else 1.0), "pierce": 0, "ricochet": 0,
+					"r": 9.5 if oc("seeker") else 6.0, "dmg": player.damage * (3.4 if oc("seeker") else 2.6) * (1.5 if upgrades.get("solar", 0) > 0 else (1.3 if upgrades.get("homingsun", 0) > 0 else 1.0)), "pierce": 0, "ricochet": 0,
 					"life": 3.5, "hit": [], "seeker": true, "delay": float(i) * 0.07, "target": tgt,
 					"splash_r": [55.0, 70.0, 85.0, 120.0][slvl - 1] * (1.7 if upgrades.get("solar", 0) > 0 else 1.0), "splash_frac": 0.65,
 				})
@@ -1424,7 +1462,7 @@ func update_weapons(delta: float) -> void:
 	if player.drones > 0:
 		player.drone_timer -= delta
 		if player.drone_timer <= 0.0:
-			player.drone_timer = 0.55
+			player.drone_timer = 0.35 if upgrades.get("swarmsovereign", 0) > 0 else 0.55
 			for i in player.drones:
 				var dp = drone_pos(i)
 				if oc("drone"):
@@ -1437,12 +1475,12 @@ func update_weapons(delta: float) -> void:
 					beams.append({"from": dp, "to": dp + Vector2.from_angle(a) * 78.0, "life": 0.14, "max": 0.14, "color": Color(0.22, 1.0, 0.6)})
 					bullets.append({
 						"pos": dp, "vel": Vector2.from_angle(a) * 680.0, "r": 4.8 if oc("drone") else 3.5,
-						"dmg": player.damage * (0.95 if oc("drone") else 0.8), "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
+						"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0), "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
 					})
 					if player.drone_split > 0:
 						bullets.append({
 							"pos": dp, "vel": Vector2.from_angle(a + 0.16) * 680.0, "r": 4.8 if oc("drone") else 3.5,
-							"dmg": player.damage * (0.95 if oc("drone") else 0.8), "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
+							"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0), "pierce": 0, "ricochet": 0, "life": 1.2, "hit": [],
 						})
 
 # ---------------------------------------------------------------- new roster weapons (Dec 23, 2026)
@@ -1522,7 +1560,7 @@ func flak_params() -> Dictionary:
 
 func explode_flak(b: Dictionary) -> void:
 	var radius: float = float(b.get("blast_r", 78.0))
-	var bomblets = upgrades.get("clustercat", 0) > 0 or upgrades.get("solar", 0) > 0 or upgrades.get("skyfall", 0) > 0
+	var bomblets = upgrades.get("clustersun", 0) > 0 or upgrades.get("minefield", 0) > 0 or upgrades.get("solar", 0) > 0 or upgrades.get("skyfall", 0) > 0
 	if upgrades.get("solar", 0) > 0:
 		radius *= 1.5
 	var dmg = float(b.dmg)
@@ -1550,7 +1588,7 @@ func explode_flak(b: Dictionary) -> void:
 
 func saw_params() -> Dictionary:
 	var lvl = clampi(effective_level("saw"), 1, 4)
-	var buzz = upgrades.get("buzzsaw", 0) > 0
+	var buzz = upgrades.get("razorstorm", 0) > 0 or upgrades.get("grinderfield", 0) > 0
 	return {"lvl": lvl, "count": [1, 1, 2, 2][lvl - 1] + (1 if buzz else 0),
 		"orbit_r": [72.0, 82.0, 92.0, 110.0][lvl - 1] + (18.0 if buzz else 0.0),
 		"orbit_speed": [2.6, 3.1, 3.6, 4.6][lvl - 1] * (1.45 if buzz else 1.0),
@@ -1565,7 +1603,7 @@ func saw_blade_pos(i: int, sp: Dictionary) -> Vector2:
 
 func mine_params() -> Dictionary:
 	var lvl = clampi(effective_level("singmines"), 1, 4)
-	var fort = upgrades.get("fortress", 0) > 0
+	var fort = (upgrades.get("minefield", 0) > 0 or upgrades.get("grinderfield", 0) > 0)
 	return {"lvl": lvl, "interval": [2.6, 2.2, 1.8, 1.3][lvl - 1] * (0.75 if fort else 1.0),
 		"cap": [4, 5, 6, 8][lvl - 1], "pull_r": [130.0, 160.0, 195.0, 260.0][lvl - 1] * (1.9 if fort else 1.0),
 		"pull_speed": [95.0, 120.0, 150.0, 205.0][lvl - 1] * (1.5 if fort else 1.0),
@@ -1589,7 +1627,7 @@ func meteor_params() -> Dictionary:
 	var lvl = clampi(effective_level("meteor"), 1, 4)
 	var sky = upgrades.get("skyfall", 0) > 0
 	return {"lvl": lvl, "interval": [3.4, 3.0, 2.6, 2.0][lvl - 1] * (0.6 if sky else 1.0),
-		"count": [1, 2, 3, 5][lvl - 1] + (1 if upgrades.get("judgement", 0) > 0 else 0) + (2 if sky else 0),
+		"count": [1, 2, 3, 5][lvl - 1] + (1 if upgrades.get("judgementstorm", 0) > 0 or upgrades.get("skyfallswarm", 0) > 0 else 0) + (2 if sky else 0),
 		"radius": [85.0, 100.0, 118.0, 155.0][lvl - 1] * (1.35 if sky else 1.0),
 		"dmg_mult": [5.0, 6.5, 8.0, 12.0][lvl - 1]}
 
@@ -1619,6 +1657,8 @@ func update_new_weapons(delta: float) -> void:
 			var interval: float = fp.interval
 			if upgrades.get("solar", 0) > 0 or upgrades.get("skyfall", 0) > 0:
 				interval *= 0.55
+			elif upgrades.get("clustersun", 0) > 0 or upgrades.get("minefield", 0) > 0:
+				interval *= 0.75
 			player.flak_timer = interval
 			var target = cluster_target_pos(640.0, 120.0)
 			if target == null:
@@ -1700,7 +1740,7 @@ func update_new_weapons(delta: float) -> void:
 						if d < nearest_d:
 							nearest_d = d
 							nearest_pos = e.pos
-				if upgrades.get("fortress", 0) > 0 and nearest_d < pull_r:
+				if (upgrades.get("minefield", 0) > 0 or upgrades.get("grinderfield", 0) > 0) and nearest_d < pull_r:
 					m.pos = m.pos.lerp(nearest_pos, 0.03) # fortress mines creep toward prey
 				if float(m.arm_t) <= 0.0 and float(m.fuse_t) < 0.0:
 					var boss_close = not boss.is_empty() and state == "boss" and boss.pos.distance_to(m.pos) < 95.0 + boss.r
@@ -1724,7 +1764,7 @@ func update_new_weapons(delta: float) -> void:
 		if player.meteor_timer <= 0.0:
 			var mp2 = meteor_params()
 			player.meteor_timer = float(mp2.interval)
-			var judge = upgrades.get("judgement", 0) > 0
+			var judge = upgrades.get("judgementstorm", 0) > 0
 			var freeze = upgrades.get("abszero", 0) > 0
 			var placed: Array = []
 			for i in int(mp2.count):
@@ -1813,6 +1853,8 @@ const RAIL_R = [16.0, 22.0, 30.0, 38.0]
 
 func rail_orb_radius(idx: int, god: bool) -> float:
 	var mult = 1.35 if god else 1.0
+	if upgrades.get("homingsun", 0) > 0:
+		mult *= 1.2 # Homing Sun: bigger gold orb
 	if upgrades.get("solar", 0) > 0:
 		mult *= 1.45 # SOLAR ECLIPSE: a miniature sun
 	elif upgrades.get("horizon", 0) > 0:
@@ -1840,7 +1882,7 @@ func update_railgun(delta: float) -> void:
 		player.rail_charge_t -= delta
 		# energy converges into the growing orb at the nose (X-Buster charge)
 		var dir = Vector2.from_angle(player.angle)
-		var god = upgrades.get("godslug", 0) > 0 or upgrades.get("solar", 0) > 0
+		var god = upgrades.get("homingsun", 0) > 0 or upgrades.get("solar", 0) > 0
 		var unstable = oc("railgun") or upgrades.get("horizon", 0) > 0
 		var full_r = rail_orb_radius(idx, god)
 		var nose = player.pos + dir * (36.0 + full_r * 0.35)
@@ -1879,7 +1921,7 @@ func update_railgun(delta: float) -> void:
 
 
 func fire_railgun(idx: int) -> void:
-	var god = upgrades.get("godslug", 0) > 0 or upgrades.get("solar", 0) > 0
+	var god = upgrades.get("homingsun", 0) > 0 or upgrades.get("solar", 0) > 0
 	var unstable = oc("railgun") or upgrades.get("horizon", 0) > 0
 	var dir = Vector2.from_angle(player.angle)
 	var nose = player.pos + dir * 36.0
@@ -2336,7 +2378,7 @@ func update_bullets(delta: float) -> void:
 		if absf(b.pos.x - W / 2) > half and b.ricochet > 0:
 			b.ricochet -= 1
 			b.vel.x = -b.vel.x
-			b.dmg *= 1.7 if upgrades.get("ricochet", 0) >= 4 else 1.45
+			b.dmg *= 1.7 if upgrades.get("ricochet", 0) >= 4 else (1.6 if upgrades.get("bulletstorm", 0) > 0 or upgrades.get("swarmsovereign", 0) > 0 else 1.45)
 			b.pos.x = W / 2 + signf(b.pos.x - W / 2) * half
 			burst(b.pos, Color(1.0, 0.82, 0.4), 8, 160.0)
 			rings.append({"pos": b.pos, "r": 4.0, "grow": 150.0, "life": 0.2, "max": 0.2, "color": Color(1.0, 0.82, 0.4)})
@@ -2561,23 +2603,39 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 	var scav_lvl = effective_level("scavenger")
 	if scav_lvl > 0 and player.hp > 0.0:
 		var per_kill: float = [0.35, 0.6, 0.9, 1.5][clampi(scav_lvl, 1, 4) - 1]
-		var healed = minf(per_kill, minf(player.scav_budget, player.max_hp - player.hp))
+		if upgrades.get("carriongod", 0) > 0 or upgrades.get("bloodengine", 0) > 0:
+			per_kill *= 1.8
+		var want = minf(per_kill, player.scav_budget)
+		var healed = minf(want, player.max_hp - player.hp)
+		if want > healed and overheal_cap() > 0.0:
+			player.overheal = minf(overheal_cap(), player.overheal + (want - healed))
+			healed = want
 		if healed > 0.0:
 			player.scav_budget -= healed
-			player.hp += healed
+			player.hp = minf(player.max_hp, player.hp + healed)
 			if randf() < 0.25:
 				burst(player.pos, GREEN, 3, 120.0)
+	if upgrades.get("bloodengine", 0) > 0:
+		player.blood_heat = minf(1.0, player.blood_heat + 0.08) # BLOOD ENGINE momentum
 	# Detonator Rounds: kill explosion, chains with depth + perf caps
 	var deton_lvl = effective_level("detonator")
 	if deton_lvl > 0 and deton_depth < 3 and player.deton_count < 12:
 		player.deton_count += 1
 		var dr: float = [62.0, 78.0, 95.0, 130.0][clampi(deton_lvl, 1, 4) - 1]
 		var ddmg = player.damage * [1.6, 2.4, 3.4, 5.5][clampi(deton_lvl, 1, 4) - 1]
+		if upgrades.get("clusterrounds", 0) > 0 or upgrades.get("carriongod", 0) > 0 or upgrades.get("bloodengine", 0) > 0:
+			dr *= 1.35; ddmg *= 1.5
 		play_sfx_at(snd_nova, -7.5, randf_range(0.95, 1.1), e.pos)
 		burst(e.pos, Color(1.0, 0.47, 0.28), 20, 340.0)
 		flashes.append({"pos": e.pos, "r": dr * 0.55, "life": 0.11, "max": 0.11, "color": Color(1.0, 0.6, 0.3)})
 		rings.append({"pos": e.pos, "r": 10.0, "grow": dr / 0.18, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.47, 0.28)})
 		aoe_damage(e.pos, dr, ddmg, false, deton_depth + 1, false, false)
+		if upgrades.get("clusterrounds", 0) > 0 and deton_depth == 0:
+			for i in 6: # Cluster Rounds shrapnel spray
+				var sa = TAU * float(i) / 6.0 + randf_range(-0.2, 0.2)
+				bullets.append({"pos": e.pos, "vel": Vector2.from_angle(sa) * 620.0,
+					"r": 3.2, "dmg": player.damage * 0.6, "pierce": 0, "ricochet": player.ricochet,
+					"life": 0.4, "hit": [], "shrapnel": true})
 		if upgrades.get("chainreaction", 0) > 0:
 			var arc_n = 0
 			for other in enemies_near(e.pos, 254.0):
@@ -2598,8 +2656,19 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 			next_upgrade_at += UPGRADE_EVERY
 			offer_upgrades(false)
 
+func overheal_cap() -> float:
+	if upgrades.get("carriongod", 0) > 0:
+		return 120.0
+	if upgrades.get("carrionplating", 0) > 0:
+		return 60.0
+	return 0.0
+
+
 func heal_player(amount: float, show_floater: bool = true) -> float:
 	var healed = minf(amount, player.max_hp - player.hp)
+	if healed < amount and overheal_cap() > 0.0:
+		# Carrion Plating / CARRION GOD: overflow becomes ablative shield
+		player.overheal = minf(overheal_cap(), player.overheal + (amount - healed))
 	if healed <= 0.0:
 		return 0.0
 	player.hp += healed
@@ -2620,12 +2689,31 @@ func damage_player(amount: float, attacker = null) -> void:
 		rings.append({"pos": player.pos, "r": 20.0, "grow": 620.0, "life": 0.35, "max": 0.35, "color": Color(0.49, 0.98, 1.0)})
 		add_floater(player.pos + Vector2(0, -34), "AEGIS!", Color(0.49, 0.98, 1.0), 20, 0.9)
 		play_sfx(snd_shield, -1.4)
+		if upgrades.get("mirrorbastion", 0) > 0 or upgrades.get("eternalbastion", 0) > 0:
+			# Mirror Bastion / ETERNAL BASTION: blocked hit reflects as nova
+			var nova_r = 230.0 if upgrades.get("eternalbastion", 0) > 0 else 180.0
+			rings.append({"pos": player.pos, "r": 24.0, "grow": nova_r / 0.3, "life": 0.4, "max": 0.4, "color": Color(1.0, 0.36, 0.88)})
+			burst(player.pos, Color(1.0, 0.36, 0.88), 30, 380.0)
+			for e in enemies_near(player.pos, nova_r + 44.0).duplicate():
+				if e.get("dead", false) or not e.get("entered", true):
+					continue
+				if e.pos.distance_to(player.pos) < nova_r + e.r:
+					var away2: Vector2 = (e.pos - player.pos).normalized()
+					e["kb"] = (away2 if away2 != Vector2.ZERO else Vector2.UP) * 520.0
+					damage_enemy(e, player.damage * 4.0, true, true)
+			play_sfx(snd_nova, -4.0, 1.1)
 		return
 	play_sfx(snd_hit, -1.4)
 	# Spite Armor: reflect contact damage to the attacker + knockback.
 	# Hull damage only — Aegis blocks and i-frames above return first,
 	# and enemy bullets pass no attacker, so they never reflect.
 	var spite_lvl = effective_level("spite")
+	if upgrades.get("eternalbastion", 0) > 0:
+		spite_lvl = maxi(spite_lvl, 4) # ETERNAL BASTION max thorns
+	elif upgrades.get("mirrorbastion", 0) > 0:
+		spite_lvl = maxi(spite_lvl, 3)
+	elif upgrades.get("bastion", 0) > 0:
+		spite_lvl = maxi(spite_lvl, 2) # Bastion thorns
 	if spite_lvl > 0 and attacker != null and typeof(attacker) == TYPE_DICTIONARY:
 		var reflect = amount * [2.0, 3.5, 5.5, 9.0][clampi(spite_lvl, 1, 4) - 1]
 		var kb_pow: float = [260.0, 340.0, 440.0, 620.0][clampi(spite_lvl, 1, 4) - 1]
@@ -2642,8 +2730,16 @@ func damage_player(amount: float, attacker = null) -> void:
 			attacker["kb"] = away * kb_pow
 			add_floater(attacker.pos + Vector2(0, -30), "SPITE " + str(int(reflect * 10)), Color(1.0, 0.36, 0.88), 18, 0.8)
 			damage_enemy(attacker, reflect, true, false)
-		if upgrades.get("blooddebt", 0) > 0:
+		if upgrades.get("blooddebt", 0) > 0 or upgrades.get("carriongod", 0) > 0:
 			heal_player(minf(12.0, reflect * 0.5))
+	if player.overheal > 0.0:
+		var absorbed = minf(player.overheal, amount)
+		player.overheal -= absorbed
+		amount -= absorbed
+		add_floater(player.pos + Vector2(0, -34), "CARRION -" + str(int(absorbed)), GREEN, 15, 0.8)
+		if amount <= 0.0:
+			player.invuln = 1.0
+			return
 	player.hp -= amount
 	player.invuln = 1.0 # survivability: swarm cannot touch-chain delete you
 	hurt_flash = 1.0
@@ -2826,20 +2922,24 @@ func consumes_text(id: String) -> String:
 	return "Consumes " + " + ".join(PackedStringArray(names)) + " — slots freed."
 
 
-func available_evolutions() -> Array:
+func available_evolutions(track: String = "") -> Array:
 	var out: Array = []
 	for ev in EVOLUTIONS:
+		if track != "" and ev[5] != track:
+			continue
 		if upgrades.get(ev[0], 0) == 0 and upgrades.get(ev[2], 0) == 3 and upgrades.get(ev[3], 0) == 3:
-			out.append({"id": ev[0], "cat": "ASCENSION", "name": "ASCENSION: " + ev[1],
+			out.append({"id": ev[0], "cat": "ASCENSION", "name": "ASCENSION: " + ev[1], "track": ev[5],
 				"desc": ev[4] + " " + consumes_text(ev[0])})
 	return out
 
 
-func available_triples() -> Array:
+func available_triples(track: String = "") -> Array:
 	var out: Array = []
 	for tr in TRIPLE_ASCENSIONS:
+		if track != "" and tr[6] != track:
+			continue
 		if upgrades.get(tr[0], 0) == 0 and upgrades.get(tr[2], 0) == 3 and upgrades.get(tr[3], 0) == 3 and upgrades.get(tr[4], 0) == 3:
-			out.append({"id": tr[0], "cat": "TRIPLE", "name": "TRIPLE: " + tr[1],
+			out.append({"id": tr[0], "cat": "TRIPLE", "name": "TRIPLE: " + tr[1], "track": tr[6],
 				"desc": tr[5] + " " + consumes_text(tr[0])})
 	return out
 
@@ -2857,8 +2957,8 @@ func tesla_radius() -> float:
 	if lvl <= 0:
 		return 0.0
 	var radius = [105.0, 135.0, 170.0, 235.0][lvl - 1]
-	if upgrades.get("aegisfield", 0) > 0:
-		radius *= 2.0 # Aegis Field ascension: bubble radius doubles
+	if upgrades.get("stormfield", 0) > 0 or upgrades.get("razorstorm", 0) > 0:
+		radius *= 1.7 # Storm Field / Razor Storm: bubble swallows the lane
 	if upgrades.get("zeus", 0) > 0:
 		radius *= 1.6 # ZEUS PROTOCOL: storm bubble swallows the corridor
 	return radius
@@ -2869,7 +2969,7 @@ func tesla_tick_damage() -> float:
 	if lvl <= 0:
 		return 0.0
 	# Ticks every 0.25s, so DPS = 2.2x / 3.4x / 4.8x / 8.0x player.damage.
-	return player.damage * [0.55, 0.85, 1.2, 2.0][lvl - 1] * (2.2 if upgrades.get("zeus", 0) > 0 else 1.0)
+	return player.damage * [0.55, 0.85, 1.2, 2.0][lvl - 1] * (2.2 if upgrades.get("zeus", 0) > 0 else (1.6 if upgrades.get("razorstorm", 0) > 0 else 1.0))
 
 
 func tesla_slow_factor() -> float:
@@ -2890,6 +2990,9 @@ func ascension_locked(id: String) -> bool:
 	# Consumed Ascension components are gone from slots: never eligible again.
 	for ev in EVOLUTIONS:
 		if upgrades.get(ev[0], 0) > 0 and (ev[2] == id or ev[3] == id):
+			return true
+	for tr in TRIPLE_ASCENSIONS:
+		if upgrades.get(tr[0], 0) > 0 and id in [tr[2], tr[3], tr[4]]:
 			return true
 	return false
 
@@ -2919,11 +3022,15 @@ func fusion_eligible() -> Array:
 
 func overclock_options() -> Array:
 	var out: Array = []
-	if list_mode == "ascend":
-		for tr in available_triples():
-			out.append({"id": tr.id, "cat": "TRIPLE", "name": "★★★ " + tr.name.replace("TRIPLE: ", ""), "desc": tr.desc})
-		for ev in available_evolutions():
-			out.append({"id": ev.id, "cat": "ASCENSION", "name": ev.name.replace("ASCENSION: ", ""), "desc": ev.desc})
+	if list_mode.begins_with("ascend"):
+		# Separate tracks: triples list / weapon list / accessory list.
+		if list_mode == "ascend_triple":
+			for tr in available_triples():
+				out.append({"id": tr.id, "cat": "TRIPLE", "name": "★★★ " + tr.name.replace("TRIPLE: ", ""), "desc": tr.desc})
+		else:
+			var track = "WEAPON" if list_mode == "ascend_weapon" else "PASSIVE"
+			for ev in available_evolutions(track):
+				out.append({"id": ev.id, "cat": "ASCENSION", "name": ev.name.replace("ASCENSION: ", ""), "desc": ev.desc})
 		return out
 	var pool = fusion_eligible() if list_mode == "fuse" else overclock_eligible()
 	for u in pool:
@@ -2942,7 +3049,7 @@ func power_name(id: String) -> String:
 
 func synergy_note(id: String) -> String:
 	# Label Ascension partners on draft cards (recipes are NOT hidden).
-	# A power can sit in several recipes (rapid: Tempest + Overdrive) — list all.
+	# A power can sit in several recipes on its own track — list all.
 	var note = ""
 	for ev in EVOLUTIONS:
 		if upgrades.get(ev[0], 0) > 0:
@@ -2953,7 +3060,8 @@ func synergy_note(id: String) -> String:
 		elif ev[3] == id:
 			partner = ev[2]
 		if partner != "" and upgrades.get(partner, 0) > 0:
-			note += "\n★ Ascends with " + power_name(partner) + " -> " + ev[1] + " (consumes both)"
+			var track_label = "Weapon" if ev[5] == "WEAPON" else "Accessory"
+			note += "\n★ " + track_label + " Ascends with " + power_name(partner) + " -> " + ev[1] + " (consumes both)"
 	for tr in TRIPLE_ASCENSIONS:
 		if upgrades.get(tr[0], 0) > 0:
 			continue
@@ -2967,7 +3075,8 @@ func synergy_note(id: String) -> String:
 					if upgrades.get(cid, 0) > 0:
 						owned_others += 1
 			if owned_others > 0:
-				note += "\n★★★ Triple with " + " + ".join(PackedStringArray(others)) + " -> " + tr[1] + " (consumes all 3)"
+				var tlabel = "Weapon" if tr[6] == "WEAPON" else "Accessory"
+				note += "\n★★★ " + tlabel + " Triple with " + " + ".join(PackedStringArray(others)) + " -> " + tr[1] + " (consumes all 3)"
 	return note
 
 
@@ -3068,11 +3177,14 @@ func offer_upgrades(from_reactor: bool) -> void:
 			var tr_names: Array = []
 			for tr in available_triples():
 				tr_names.append(tr.name.replace("TRIPLE: ", ""))
-			choices.append({"id": "ascend_list", "cat": "TRIPLE", "name": "★★★ TRIPLE ASCEND",
-				"desc": "TRIPLE READY: " + ", ".join(PackedStringArray(tr_names)) + ". Consumes all 3 weapons. Run-defining."})
-		elif available_evolutions().size() > 0:
-			choices.append({"id": "ascend_list", "cat": "ASCENSION", "name": "ASCEND",
-				"desc": "Combine an authored LV3 pair into a named Ascension. Consumes both, slots freed."})
+			choices.append({"id": "ascend_triple", "cat": "TRIPLE", "name": "★★★ TRIPLE ASCEND",
+				"desc": "READY: " + ", ".join(PackedStringArray(tr_names)) + ". Consumes all 3. Run-defining."})
+		if available_evolutions("WEAPON").size() > 0:
+			choices.append({"id": "ascend_weapon", "cat": "ASCENSION", "name": "WEAPON ASCEND",
+				"desc": "Weapon + weapon LV3 pair into a named form. Consumes both, slots freed."})
+		if available_evolutions("PASSIVE").size() > 0:
+			choices.append({"id": "ascend_accessory", "cat": "ASCENSION", "name": "ACCESSORY ASCEND",
+				"desc": "Accessory + accessory LV3 pair into a named form. Consumes both, slots freed."})
 		if fusion_eligible().size() >= 2:
 			choices.append({"id": "fuse", "cat": "FUSION", "name": "FUSE",
 				"desc": "Merge ANY two LV3 powers into a hybrid with both effects. Restarts at LV1, frees a slot."})
@@ -3091,8 +3203,8 @@ func choose_upgrade(i: int) -> void:
 	if i < 0 or i >= choices.size():
 		return
 	var u: Dictionary = choices[i]
-	if u.id in ["overclock", "fuse", "ascend_list"]:
-		list_mode = "overclock" if u.id == "overclock" else ("fuse" if u.id == "fuse" else "ascend")
+	if u.id in ["overclock", "fuse", "ascend_triple", "ascend_weapon", "ascend_accessory"]:
+		list_mode = u.id
 		overclock_step = 1
 		overclock_target = ""
 		card_sel = 0
@@ -3215,7 +3327,7 @@ func choose_overclock_option(i: int) -> void:
 	if i < 0 or i >= opts.size():
 		return
 	var u: Dictionary = opts[i]
-	if list_mode == "ascend":
+	if list_mode.begins_with("ascend"):
 		var triple = u.cat == "TRIPLE"
 		apply_ascension(u.id)
 		hitstop = maxf(hitstop, 0.26 if triple else 0.14)
@@ -3288,7 +3400,7 @@ func remove_power(id: String) -> void:
 		"crit":
 			player.crit = maxf(0.0, player.crit - 0.30)
 			player.crit_mult = maxf(3.0, player.crit_mult - 2.1)
-			if upgrades.get("executioner", 0) > 0 or upgrades.get("godslug", 0) > 0 or upgrades.get("solar", 0) > 0:
+			if upgrades.get("executioner", 0) > 0 or upgrades.get("homingsun", 0) > 0 or upgrades.get("solar", 0) > 0:
 				player.crit_mult = maxf(player.crit_mult, 6.0)
 		"heal":
 			player.max_hp = maxf(100.0, player.max_hp - 45.0)
@@ -3425,26 +3537,42 @@ func apply_upgrade(id: String) -> void:
 				add_floater(player.pos + Vector2(0, -44), "+3000 score", GOLD, 18, 1.4)
 			else:
 				add_floater(player.pos + Vector2(0, -44), "SURGE x" + str(n), Color(0.78, 0.57, 1.0), 18, 1.4)
+		# --- Weapon Ascensions (weapon+weapon; merged LV3 effects kept)
+		"tempestbeam": player.ion = 4; player.chain += 2; player.tempest = 1; player.damage *= 1.15
+		"stormfield": player.ion = 4; player.damage *= 1.1 # bubble x1.7 via tesla_radius()
+		"homingsun": player.seekers += 2; player.crit_mult = maxf(player.crit_mult, 6.0); player.damage *= 1.2
+		"clustersun": player.crit_mult = maxf(player.crit_mult, 5.0); player.damage *= 1.2 # bomblets via explode_flak
+		"skyfallswarm": player.seekers += 3; player.damage *= 1.15 # +1 meteor via meteor_params()
+		"razorstorm": player.damage *= 1.1 # extra blade + bubble via saw_params()/tesla_radius()
+		"judgementstorm": player.chain += 2; player.crit += 0.05 # meteors crit/hunt elites via flag
+		"minefield": player.damage *= 1.15 # bomblets + armored creeping mines via flags
+		"grinderfield": player.damage *= 1.15 # faster halo + armored creeping mines via flags
+		"lanceofdawn": player.ion = 4; player.railgun = 4; player.crit_mult = maxf(player.crit_mult, 5.0); player.damage *= 1.25
+		# --- Accessory Ascensions (accessory+accessory)
+		"glasscannon":
+			player.damage *= 1.6; player.crit += 0.2; player.crit_mult += 1.5; player.fire_rate *= 1.15
+			player.max_hp = maxf(60.0, player.max_hp - 40.0); player.hp = minf(player.hp, player.max_hp)
+		"bastion": player.shield += 2; player.max_hp += 30.0; player.hp = minf(player.max_hp, player.hp + 30.0) # recharge+thorns via flags
 		"pinball": player.ricochet += 3; player.damage *= 1.4
-		"stormnova": player.storm_nova = 1; player.chain += 1
-		"railstorm": player.fire_rate *= 1.45; player.damage *= 1.4
 		"carrier": player.drones += 2; player.drone_split = 1
-		"executioner": player.crit += 0.15; player.crit_mult = 6.0
+		"overdrive": player.overdrive = 1; player.heat = 0.0; player.heat_shots = 0
+		"blooddebt": player.max_hp += 20.0; player.hp = minf(player.max_hp, player.hp + 20.0)
+		"hive": player.drones += 2; player.drone_split = 1; player.fire_rate *= 1.15
+		"bulletstorm": player.fire_rate *= 1.35; player.ricochet += 2; player.damage *= 1.2
+		"clusterrounds": player.projectiles += 1; player.damage *= 1.1 # bigger kill explosions + shrapnel via kill_enemy
+		"carrionplating": player.max_hp += 30.0; player.hp = minf(player.max_hp, player.hp + 30.0) # overheal shield via heal_player
+		"mirrorbastion": player.shield += 2 # blocked-hit nova via damage_player
+		# --- Parked cross-mixed Ascensions (removed Dec 23, code inert)
 		"ionstorm": player.chain += 2; player.fire_rate *= 1.25
 		"godslug": player.crit_mult = 6.0; player.damage *= 1.3
 		"swarm": player.seekers += 3
-		"singularity": player.gravity += 2; player.magnet += 260.0
-		"aegisfield": player.shield += 1 # bubble radius doubles via tesla_radius()
-		"supernova": player.explosive += 2; player.damage *= 1.3
-		"hive": player.drones += 2; player.drone_split = 1; player.fire_rate *= 1.15
-		"tempest": player.tempest = 1; player.fire_rate *= 1.35 # lightning guns cycle faster
-		"overdrive": player.overdrive = 1; player.heat = 0.0; player.heat_shots = 0
-		"clustercat": player.damage *= 1.15 # bomblets via explode_flak flag
-		"buzzsaw": player.damage *= 1.1 # extra/faster blade via saw_params flag
+		"aegisfield": player.shield += 1
+		"tempest": player.tempest = 1; player.fire_rate *= 1.35
+		"clustercat": player.damage *= 1.15
+		"buzzsaw": player.damage *= 1.1
 		"fortress": player.max_hp += 25.0; player.hp = minf(player.max_hp, player.hp + 25.0)
-		"judgement": player.crit += 0.05 # meteors always crit + hunt elites (flag)
-		"blooddebt": player.max_hp += 20.0; player.hp = minf(player.max_hp, player.hp + 20.0)
-		"chainreaction": player.chain += 1 # explosion arcs via kill_enemy flag
+		"judgement": player.crit += 0.05
+		"chainreaction": player.chain += 1
 		# --- Triple Ascensions: component LV3 effects already merged in;
 		# these packages are the run-defining extra on top.
 		"zeus":
@@ -3462,6 +3590,21 @@ func apply_upgrade(id: String) -> void:
 		"abszero":
 			player.tesla = 4; player.chain += 3; player.abszero_t = 0.8
 			player.damage *= 1.2
+		# --- Accessory Triples: merged LV3 effects + crazy package
+		"glassstar":
+			player.damage *= 2.0; player.crit += 0.25; player.crit_mult += 2.0
+			player.fire_rate *= 1.5; player.bullet_r += 2.0
+			player.max_hp = 70.0; player.hp = minf(player.hp, player.max_hp)
+		"eternalbastion":
+			player.shield += 3; player.max_hp += 60.0
+			player.hp = minf(player.max_hp, player.hp + 60.0) # recharge+max thorns via flags
+		"carriongod":
+			player.max_hp += 50.0; player.hp = minf(player.max_hp, player.hp + 50.0) # overheal/explosions via flags
+		"swarmsovereign":
+			player.drones += 4; player.drone_split = 1; player.projectiles += 2
+			player.ricochet += 3; player.damage *= 1.2
+		"bloodengine":
+			player.damage *= 1.25; player.blood_heat = 0.5 # kill momentum via kill_enemy/update_player
 
 
 # ---------------------------------------------------------------- fx
@@ -5673,7 +5816,7 @@ func draw_fx_layer(ci) -> void:
 	if player.get("tesla", 0) > 0 and state in ["playing", "boss", "warning"]:
 		var radius = tesla_radius()
 		var oc_tesla = oc("tesla")
-		var aegis = upgrades.get("aegisfield", 0) > 0
+		var aegis = upgrades.get("stormfield", 0) > 0 or upgrades.get("razorstorm", 0) > 0
 		var bubble_col = Color(1.0, 0.62, 0.25) if oc_tesla else Color(0.0, 0.9, 1.0)
 		ci.draw_circle(player.pos, radius, Color(bubble_col, 0.045 if oc_tesla else 0.035))
 		ci.draw_circle(player.pos, radius * 0.95, Color(bubble_col, 0.035))
@@ -5735,6 +5878,16 @@ func draw_fx_layer(ci) -> void:
 			triple_col = Color(0.68, 0.97, 1.0)
 		elif upgrades.get("horizon", 0) > 0:
 			triple_col = PURPLE
+		elif upgrades.get("glassstar", 0) > 0:
+			triple_col = Color(1.0, 0.95, 0.8)
+		elif upgrades.get("eternalbastion", 0) > 0:
+			triple_col = Color(0.49, 0.98, 1.0)
+		elif upgrades.get("carriongod", 0) > 0:
+			triple_col = GREEN
+		elif upgrades.get("swarmsovereign", 0) > 0:
+			triple_col = Color(0.22, 1.0, 0.6)
+		elif upgrades.get("bloodengine", 0) > 0:
+			triple_col = Color(1.0, 0.25, 0.3)
 		if triple_col.a > 0.0:
 			glow_disc(ci, player.pos, 86.0, triple_col, 0.4)
 			for ring_i in 2:
@@ -5749,7 +5902,7 @@ func draw_fx_layer(ci) -> void:
 	# railgun charge: plasma orb grows at the nose, ship glow builds, aim line
 	if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0 and state in ["playing", "boss", "warning"]:
 		var rdir = Vector2.from_angle(player.angle)
-		var god_ch = upgrades.get("godslug", 0) > 0 or upgrades.get("solar", 0) > 0
+		var god_ch = upgrades.get("homingsun", 0) > 0 or upgrades.get("solar", 0) > 0
 		var unstable_ch = oc("railgun") or upgrades.get("horizon", 0) > 0
 		var full_r = rail_orb_radius(rail_level_idx(), god_ch)
 		var nose = player.pos + rdir * (36.0 + full_r * 0.35)
@@ -6092,6 +6245,8 @@ func draw_hud() -> void:
 		text_ink("HULL CRITICAL", Vector2(0, 66), 20, Color(RED, a), 5)
 	if player.shield > 0:
 		text("AEGIS x%d" % player.shield, Vector2(18, 76), 15, ICE, HORIZONTAL_ALIGNMENT_LEFT, 240.0)
+	if player.get("overheal", 0.0) > 0.0:
+		text("CARRION SHIELD %d" % int(player.overheal), Vector2(130, 76), 15, GREEN, HORIZONTAL_ALIGNMENT_LEFT, 180.0)
 	# dash bar + ready glow
 	draw_rect(Rect2(18, H - 26, 90, 8), Color(0, 0, 0, 0.55))
 	var dash_f = 1.0 - player.dash_cd / player.dash_cd_max
@@ -6163,8 +6318,8 @@ func draw_title() -> void:
 	text("SECTOR 7 // ROGUE TRAFFIC // NO LAW PAST THE RING", Vector2(0, 238), 13, Color(CYAN, 0.85))
 	text("Survive the belt: 550 kills or 4:00 summons the Gatekeeper. Kill it to clear the demo.", Vector2(0, 278), 18, Color.WHITE)
 	text("9 weapons + 11 accessories cap at LV3 (3 + 3 slots). Fusion Reactors drop all run:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
-	text("Reactor: ASCEND one of 15 authored LV3 pairs (★★★ Triple consumes all 3 weapons),", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
-	text("FUSE any two LV3s, OVERCLOCK to LV4, or SURGE. Reactors ~0:55 / 1:20 / 2:40 / 3:20.", Vector2(0, 354), 16, ORANGE)
+	text("Reactor: WEAPON ASCEND (10 pairs) / ACCESSORY ASCEND (11 pairs) — separate tracks,", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
+	text("★★★ TRIPLE: 5 weapon + 5 accessory forms. FUSE / OVERCLOCK / SURGE. Reactors ~0:55-3:20.", Vector2(0, 354), 16, ORANGE)
 	if pad_id >= 0:
 		text("Left stick move - right stick aim + fire - A / RT dash - D-pad + A pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
 		text("Y autofire - Start pause - Back restart (paused) - keyboard/mouse still live", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
@@ -6209,13 +6364,13 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			for i in 3:
 				var x = -22.0 + i * 22.0
 				icon_poly(center, sc, [Vector2(x, -26), Vector2(x + 14, 18), Vector2(x - 14, 18)], GOLD)
-		"split", "swarm":
+		"split", "swarm", "skyfallswarm":
 			for i in 5:
 				var a = -PI / 2 + (float(i) - 2.0) * 0.42
 				icon_line(center, sc, Vector2(0, 22), Vector2.from_angle(a) * 34.0 + Vector2(0, 8), CYAN, 4.0)
 			draw_circle(center + Vector2(0, 22) * sc, 8.0 * sc, Color.WHITE)
 			outline_pts(self, ellipse_pts(center + Vector2(0, 22) * sc, 8 * sc, 8 * sc, 0, 18), INK, 2.0)
-		"ricochet", "pinball":
+		"ricochet", "pinball", "bulletstorm":
 			icon_line(center, sc, Vector2(-34, -30), Vector2(-34, 30), Color(0.6, 0.65, 0.8), 3.0)
 			icon_line(center, sc, Vector2(34, -30), Vector2(34, 30), Color(0.6, 0.65, 0.8), 3.0)
 			var zig = PackedVector2Array()
@@ -6240,13 +6395,13 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			if id == "railstorm":
 				icon_line(center, sc, Vector2(-30, 28), Vector2(-8, -30), GREEN, 4.0)
 				icon_line(center, sc, Vector2(30, 28), Vector2(8, -30), GREEN, 4.0)
-		"chain", "stormnova", "ionstorm":
+		"chain", "stormnova", "ionstorm", "tempestbeam", "judgementstorm":
 			if id == "stormnova":
 				draw_arc(center, 34.0 * sc, 0, TAU, 40, ORANGE, 4.0 * sc, true)
-			if id == "ionstorm":
+			if id == "ionstorm" or id == "tempestbeam":
 				draw_arc(center, 34.0 * sc, 0, TAU, 40, CYAN, 4.0 * sc, true)
 			icon_poly(center, sc, [Vector2(8, -30), Vector2(-14, 4), Vector2(-2, 4), Vector2(-10, 30), Vector2(16, -6), Vector2(3, -6)], PURPLE)
-		"drone", "carrier", "hive":
+		"drone", "carrier", "hive", "swarmsovereign":
 			var orbit = ellipse_pts(center, 36 * sc, 20 * sc, -0.4, 40)
 			for i in range(0, 40, 4):
 				draw_line(orbit[i], orbit[(i + 2) % 40], GREEN, 2.4 * sc, true)
@@ -6272,7 +6427,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				icon_line(center, sc, Vector2(22, -6), Vector2(22, 24), RED, 13.0)
 				icon_line(center, sc, Vector2(-22, 14), Vector2(-22, 26), Color(0.9, 0.93, 0.96), 13.0)
 				icon_line(center, sc, Vector2(22, 14), Vector2(22, 26), Color(0.9, 0.93, 0.96), 13.0)
-		"shield", "aegisfield":
+		"shield", "aegisfield", "bastion", "mirrorbastion", "eternalbastion":
 			icon_poly(center, sc, [Vector2(0, -32), Vector2(24, -20), Vector2(24, 6), Vector2(0, 32), Vector2(-24, 6), Vector2(-24, -20)],
 				Color(CYAN, 0.35), 3.0)
 			icon_poly(center, sc, [Vector2(0, -14), Vector2(10, 0), Vector2(0, 14), Vector2(-10, 0)], Color.WHITE, 1.8)
@@ -6281,7 +6436,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				var x = -26.0 + i * 24.0
 				icon_line(center, sc, Vector2(x, -22), Vector2(x + 16, 0), CYAN, 6.0)
 				icon_line(center, sc, Vector2(x + 16, 0), Vector2(x, 22), CYAN, 6.0)
-		"crit", "executioner":
+		"crit", "executioner", "glasscannon", "glassstar":
 			ink_poly(self, star_pts(center, 31 * sc, 13 * sc, 5, -PI / 2), GOLD if id == "crit" else RED, 2.6)
 			draw_circle(center, 7.0 * sc, RED if id == "crit" else GOLD)
 			if id == "executioner":
@@ -6289,7 +6444,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 		"heal":
 			icon_poly(center, sc, [Vector2(-8, -28), Vector2(8, -28), Vector2(8, -8), Vector2(28, -8), Vector2(28, 8),
 				Vector2(8, 8), Vector2(8, 28), Vector2(-8, 28), Vector2(-8, 8), Vector2(-28, 8), Vector2(-28, -8), Vector2(-8, -8)], GREEN)
-		"ion":
+		"ion", "lanceofdawn":
 			icon_line(center, sc, Vector2(0, 30), Vector2(0, -30), Color(0.0, 0.55, 1.0, 0.5), 20.0)
 			icon_line(center, sc, Vector2(0, 30), Vector2(0, -30), CYAN, 10.0)
 			icon_line(center, sc, Vector2(0, 30), Vector2(0, -30), Color.WHITE, 4.0)
@@ -6300,7 +6455,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			icon_line(center, sc, Vector2(-18, 34), Vector2(34, -18), Color(0.6, 0.65, 0.8), 5.0)
 			ink_poly(self, ellipse_pts(center + Vector2(8, -8) * sc, 22 * sc, 8 * sc, -PI / 4, 24), ICE, 2.4)
 			draw_circle(center + Vector2(26, -26) * sc, 5.0 * sc, Color.WHITE)
-		"seeker":
+		"seeker", "homingsun":
 			icon_poly(center, sc, [Vector2(0, -34), Vector2(10, -8), Vector2(20, 16), Vector2(8, 12), Vector2(8, 28),
 				Vector2(-8, 28), Vector2(-8, 12), Vector2(-20, 16), Vector2(-10, -8)], Color(0.92, 0.93, 0.96))
 			icon_poly(center, sc, [Vector2(0, -34), Vector2(7, -16), Vector2(-7, -16)], ORANGE, 1.8)
@@ -6317,7 +6472,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				draw_polyline(pts, PURPLE, 3.4 * sc, true)
 			draw_circle(center, 9.0 * sc, Color(0.05, 0.01, 0.1))
 			outline_pts(self, ellipse_pts(center, 9 * sc, 9 * sc, 0, 20), PURPLE, 2.0)
-		"tesla":
+		"tesla", "stormfield":
 			draw_arc(center, 32.0 * sc, 0, TAU, 44, Color(CYAN, 0.75), 3.0 * sc, true)
 			icon_poly(center, sc, [Vector2(0, -27), Vector2(23, -14), Vector2(23, 14), Vector2(0, 27), Vector2(-23, 14), Vector2(-23, -14)], Color(CYAN, 0.18), 2.0)
 			icon_poly(center, sc, [Vector2(6, -22), Vector2(-10, 3), Vector2(-1, 3), Vector2(-7, 22), Vector2(12, -4), Vector2(2, -4)], ICE)
@@ -6330,7 +6485,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			draw_arc(center, 34.0 * sc, 0, TAU, 44, Color(0.85, 0.9, 1.0), 3.5 * sc, true)
 			icon_poly(center, sc, [Vector2(10, -34), Vector2(-16, 6), Vector2(-2, 6), Vector2(-12, 34), Vector2(20, -8), Vector2(4, -8)], Color(0.92, 0.85, 1.0))
 			ink_poly(self, star_pts(center + Vector2(24, -24) * sc, 11 * sc, 5 * sc, 4, time * 0.8), GOLD, 1.6)
-		"solar":
+		"solar", "clustersun":
 			glow_disc(self, center, 38.0 * sc, Color(1.0, 0.8, 0.35), 0.9)
 			draw_circle(center, 20.0 * sc, Color(1.0, 0.82, 0.4))
 			draw_circle(center, 11.0 * sc, Color.WHITE)
@@ -6343,12 +6498,12 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				var acc = ellipse_pts(center, (34.0 - ring_i * 6.0) * sc, (13.0 - ring_i * 2.0) * sc, -0.35 + ring_i * 0.3, 40)
 				acc.append(acc[0])
 				draw_polyline(acc, Color(0.78, 0.57, 1.0) if ring_i == 0 else GOLD, 3.0 * sc, true)
-		"fuse", "ascend_list":
+		"fuse", "ascend_triple", "ascend_weapon", "ascend_accessory":
 			draw_circle(center + Vector2(-16, 0) * sc, 17.0 * sc, Color(CYAN, 0.55))
 			draw_circle(center + Vector2(16, 0) * sc, 17.0 * sc, Color(MAGENTA, 0.55))
 			outline_pts(self, ellipse_pts(center + Vector2(-16, 0) * sc, 17 * sc, 17 * sc, 0, 28), CYAN, 2.6)
 			outline_pts(self, ellipse_pts(center + Vector2(16, 0) * sc, 17 * sc, 17 * sc, 0, 28), MAGENTA, 2.6)
-			ink_poly(self, star_pts(center, 13 * sc, 6 * sc, 4, time * 0.8), GOLD if id == "ascend_list" else Color.WHITE, 1.8)
+			ink_poly(self, star_pts(center, 13 * sc, 6 * sc, 4, time * 0.8), GOLD if id.begins_with("ascend") else Color.WHITE, 1.8)
 		"overclock":
 			ink_poly(self, star_pts(center, 36 * sc, 16 * sc, 8, time * 0.6), ORANGE, 2.6)
 			icon_poly(center, sc, [Vector2(8, -26), Vector2(-14, 4), Vector2(-2, 4), Vector2(-10, 28), Vector2(16, -6), Vector2(3, -6)], Color.WHITE)
@@ -6385,20 +6540,20 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			draw_arc(center, 30.0 * sc, PI * 0.75, PI * 0.75 + PI * 1.5 * (0.55 + 0.4 * sin(time * 3.0)), 40, ORANGE, 6.0 * sc, true)
 			ink_poly(self, ellipse_pts(center + Vector2(0, 4) * sc, 24 * sc, 10 * sc, -0.5, 28), ORANGE, 2.6)
 			icon_poly(center, sc, [Vector2(6, -24), Vector2(-11, 2), Vector2(-1, 2), Vector2(-7, 22), Vector2(12, -5), Vector2(2, -5)], Color.WHITE, 1.6)
-		"flak", "clustercat":
+		"flak", "clustercat", "minefield":
 			ink_poly(self, star_pts(center + Vector2(0, -6) * sc, 26 * sc, 11 * sc, 8, time * 0.5), ORANGE, 2.4)
 			draw_circle(center + Vector2(0, -6) * sc, 9.0 * sc, GOLD)
 			for i in 5:
 				var a = PI * 0.15 + float(i) * PI * 0.175
 				icon_line(center, sc, Vector2(0, 26), Vector2.from_angle(a + PI) * -30.0 + Vector2(0, 10), Color(1.0, 0.82, 0.4), 3.0)
-			if id == "clustercat":
+			if id == "clustercat" or id == "minefield":
 				for p in [Vector2(-26, 22), Vector2(0, 30), Vector2(26, 22)]:
 					draw_circle(center + p * sc, 6.0 * sc, GOLD)
-		"saw", "buzzsaw":
+		"saw", "buzzsaw", "razorstorm", "grinderfield":
 			draw_arc(center, 32.0 * sc, 0, TAU, 40, Color(0.22, 1.0, 0.6, 0.5), 2.4 * sc, true)
 			ink_poly(self, star_pts(center, 24 * sc, 15 * sc, 9, time * 2.2), Color(0.75, 1.0, 0.85), 2.4)
 			draw_circle(center, 7.0 * sc, Color(0.22, 1.0, 0.6))
-			if id == "buzzsaw":
+			if id == "buzzsaw" or id == "razorstorm" or id == "grinderfield":
 				draw_circle(center + Vector2(30, -18) * sc, 8.0 * sc, Color(0.75, 1.0, 0.85))
 				draw_circle(center + Vector2(-30, 18) * sc, 8.0 * sc, Color(0.75, 1.0, 0.85))
 		"singmines", "fortress":
@@ -6417,15 +6572,15 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			draw_arc(center + Vector2(-10, 22) * sc, 24.0 * sc, 0.15 * PI, 0.85 * PI, 24, RED, 3.0 * sc, true)
 			if id == "judgement":
 				ink_poly(self, star_pts(center + Vector2(24, -24) * sc, 12 * sc, 5 * sc, 5, -PI / 2), GOLD, 1.8)
-		"scavenger", "blooddebt":
+		"scavenger", "blooddebt", "carrionplating", "carriongod":
 			icon_poly(center, sc, [Vector2(-8, -28), Vector2(8, -28), Vector2(8, -8), Vector2(28, -8), Vector2(28, 8),
 				Vector2(8, 8), Vector2(8, 28), Vector2(-8, 28), Vector2(-8, 8), Vector2(-28, 8), Vector2(-28, -8), Vector2(-8, -8)], GREEN if id == "scavenger" else Color(1.0, 0.36, 0.88))
 			draw_arc(center, 34.0 * sc, time, time + PI * 1.4, 32, GOLD, 3.0 * sc, true)
-		"detonator", "chainreaction":
+		"detonator", "chainreaction", "clusterrounds", "bloodengine":
 			ink_poly(self, star_pts(center, 32 * sc, 14 * sc, 8, time * 0.6), RED, 2.6)
 			draw_circle(center, 11.0 * sc, ORANGE)
 			draw_circle(center, 5.0 * sc, Color.WHITE)
-			if id == "chainreaction":
+			if id == "chainreaction" or id == "clusterrounds" or id == "bloodengine":
 				icon_poly(center + Vector2(22, -22) * sc, sc * 0.6, [Vector2(6, -20), Vector2(-10, 3), Vector2(-1, 3), Vector2(-7, 22), Vector2(12, -4), Vector2(2, -4)], PURPLE)
 		"spite":
 			icon_poly(center, sc, [Vector2(0, -32), Vector2(26, -18), Vector2(20, 22), Vector2(0, 34), Vector2(-20, 22), Vector2(-26, -18)], Color(0.55, 0.2, 0.45))
@@ -6452,8 +6607,8 @@ func draw_upgrade() -> void:
 		draw_loadout()
 		return
 	text_ink("FUSION REACTOR" if reactor_mode else "CHOOSE AN UPGRADE", Vector2(0, 64), 36, ICE, 7)
-	var sub = "Ascend, Fuse, Overclock, or Surge." if reactor_mode else "Powers cap at LV3. 3 weapons + 3 accessories."
-	text(("D-pad + A to pick. " if pad_active else "Pick 1-4 or click. ") + sub, Vector2(0, 92), 15, Color(0.75, 0.94, 1.0))
+	var sub = "Triple / Weapon Ascend / Accessory Ascend / Fuse / Overclock / Surge." if reactor_mode else "Powers cap at LV3. 3 weapons + 3 accessories."
+	text(("D-pad + A to pick. " if pad_active else ("Pick 1-6 or click. " if reactor_mode else "Pick 1-3 or click. ")) + sub, Vector2(0, 92), 15, Color(0.75, 0.94, 1.0))
 	if not reactor_mode:
 		for btn in [[reroll_rect(), "REROLL x" + str(rerolls) + (" (X)" if pad_active else " (R)"), rerolls > 0],
 				[banish_rect(), "BANISH x" + str(banishes) + (" (Y)" if pad_active else " (B)"), banishes > 0]]:
@@ -6518,9 +6673,10 @@ func draw_upgrade() -> void:
 func draw_overclock_list() -> void:
 	var opts = overclock_options()
 	var mouse = get_global_mouse_position()
-	if list_mode == "ascend":
-		text_ink("ASCEND — CHOOSE ASCENSION", Vector2(0, 64), 34, GOLD, 7)
-		text("Components are CONSUMED, slots freed. ★★★ Triple consumes all 3 weapons.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
+	if list_mode.begins_with("ascend"):
+		var ascend_title = "★★★ TRIPLE ASCEND" if list_mode == "ascend_triple" else ("WEAPON ASCEND" if list_mode == "ascend_weapon" else "ACCESSORY ASCEND")
+		text_ink(ascend_title, Vector2(0, 64), 34, GOLD, 7)
+		text("Components are CONSUMED, slots freed. Weapon and accessory tracks are separate.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
 	elif list_mode == "fuse" and overclock_step == 1:
 		text_ink("FUSE — CHOOSE FIRST LV3", Vector2(0, 64), 34, PURPLE, 7)
 		text("Any two LV3 powers merge into a hybrid with both effects. Restarts LV1, frees a slot.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
@@ -6544,7 +6700,7 @@ func draw_overclock_list() -> void:
 		var u: Dictionary = opts[i]
 		var r = overclock_row_rect(i)
 		var hover = r.has_point(mouse) or (pad_active and i == card_sel)
-		var accent = GOLD if list_mode == "ascend" else (PURPLE if list_mode == "fuse" else (ORANGE if overclock_step == 1 else RED))
+		var accent = GOLD if list_mode.begins_with("ascend") else (PURPLE if list_mode == "fuse" else (ORANGE if overclock_step == 1 else RED))
 		if hover:
 			glow_disc(self, r.get_center(), r.size.x * 0.4, accent, 0.22)
 		ink_poly(self, rounded_pts(r, 9.0), Color(0.2, 0.07, 0.02, 0.94) if hover else Color(0.04, 0.05, 0.12, 0.92),
@@ -6608,8 +6764,10 @@ func draw_loadout() -> void:
 	var ready: Array = []
 	for tr in available_triples():
 		ready.append("★★★ " + tr.name.replace("TRIPLE: ", ""))
-	for e in available_evolutions():
-		ready.append("★ " + e.name.replace("ASCENSION: ", ""))
+	for e in available_evolutions("WEAPON"):
+		ready.append("★W " + e.name.replace("ASCENSION: ", ""))
+	for e in available_evolutions("PASSIVE"):
+		ready.append("★A " + e.name.replace("ASCENSION: ", ""))
 	if ready.size() > 0:
 		text("ASCENSION READY (consumes components): " + ", ".join(PackedStringArray(ready)),
 			Vector2(90, y + 140), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
@@ -6617,7 +6775,7 @@ func draw_loadout() -> void:
 		text("ASCENDED: " + "  ·  ".join(PackedStringArray(owned_asc)) + "  (components consumed, slots freed)",
 			Vector2(90, y + 140), 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 	else:
-		text("◇ Fusion Reactors ~0:55 / 1:20 / 2:40 / 3:20: Ascend (consumes pair), Fuse, Overclock, or Surge.",
+		text("◇ Reactors ~0:55 / 1:20 / 2:40 / 3:20: Weapon/Accessory Ascend (separate), Triple, Fuse, Overclock, Surge.",
 			Vector2(90, y + 140), 12, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 
 
