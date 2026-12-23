@@ -1,16 +1,18 @@
 extends Node2D
 ## Starfall Corridor — Godot 4 port of the HTML5 demo.
 ## Demo scope: ONE zone (Asteroid Belt), 320 kills, Boulder King boss (guaranteed by 5:00).
-## Ball x Pit rules: powers cap LV3, 4 weapon + 4 passive slots.
-## Fusion Reactor (mini-boss squadrons): Ascend two LV3 powers, or
-## Overclock one power to LV4 by sacrificing a different LV3 power.
+## Ball x Pit rules: powers cap LV3, 3 weapon + 3 passive slots (Christopher, Dec 23).
+## Fusion Reactor (mini-boss squadrons at ~1:40 and ~3:20): Ascend an
+## authored LV3 pair, Fuse any two LV3 powers into a hybrid (restarts LV1,
+## frees a slot), Overclock one to LV4 by sacrificing another LV3, or Surge.
 ## Everything is procedural: _draw art + synthesized audio, no asset files.
 
 const W := 960.0
 const H := 640.0
 const GOAL := 320
 const BOSS_TIME := 300.0 # boss guaranteed by 5:00
-const UPGRADE_EVERY := 25
+const UPGRADE_EVERY := 18 # picks every ~15-20s, 15-18 per run
+const FIRST_UPGRADE_AT := 10 # first draft well under 30s
 const ENEMY_CAP := 48
 
 # Parked Dec 23, 2026 at Christopher's word: Gravity Well ("remove this one for now") + Nova Torpedoes ("remove 6")
@@ -89,7 +91,7 @@ var choices: Array = []
 var upgrades = {}
 var kills = 0
 var run_kills = 0
-var next_upgrade_at = UPGRADE_EVERY
+var next_upgrade_at = FIRST_UPGRADE_AT
 var run_time = 0.0
 var score = 0
 var shards = 0
@@ -111,8 +113,45 @@ var autofire = false
 var music_on = true
 var sfx_on = true
 var reactor_mode = false
-var overclock_step = 0 # 0 off, 1 pick target, 2 pick sacrifice
+var overclock_step = 0 # 0 off, 1 pick first, 2 pick second (list screens)
 var overclock_target = ""
+var list_mode = "" # "overclock" / "fuse" / "ascend" list screens
+var fusions: Array = [] # generic hybrids: {comps: [ids], level: 1-3, cat}
+var fusion_count = 0
+var rerolls = 1
+var banishes = 1
+var banished = {}
+var mini_done = [false, false] # mini-boss squadrons at ~1:40 / ~3:20
+# --- meta-progression (light): one currency, variety/agency unlocks only
+const META_NODES := [
+	{"id": "reroll2", "name": "+1 Reroll", "cost": 240, "desc": "Start runs with 2 draft rerolls.", "kind": "agency"},
+	{"id": "banish2", "name": "+1 Banish", "cost": 240, "desc": "Start runs with 2 draft banishes.", "kind": "agency"},
+	{"id": "trail_gold", "name": "Gold Trail", "cost": 320, "desc": "Cosmetic: golden engine trail.", "kind": "trail"},
+	{"id": "trail_purple", "name": "Void Trail", "cost": 320, "desc": "Cosmetic: purple engine trail.", "kind": "trail"},
+	{"id": "magnet_qol", "name": "Wide Scoop", "cost": 400, "desc": "QoL: base shard magnet radius +40.", "kind": "agency"},
+	{"id": "start_rail", "name": "Start: Railgun", "cost": 480, "desc": "Option to launch with Railgun LV1.", "kind": "weapon"},
+	{"id": "start_seeker", "name": "Start: Seekers", "cost": 480, "desc": "Option to launch with Seeker Missiles LV1.", "kind": "weapon"},
+	{"id": "acc_magnet", "name": "Start: Shard Vacuum", "cost": 480, "desc": "Option to launch with Shard Vacuum LV1.", "kind": "accessory"},
+	{"id": "acc_dash", "name": "Start: Dash Capacitor", "cost": 480, "desc": "Option to launch with Dash Capacitor LV1.", "kind": "accessory"},
+	{"id": "start_tesla", "name": "Start: Tesla Shield", "cost": 600, "desc": "Option to launch with Tesla Shield LV1.", "kind": "weapon"},
+	{"id": "start_chain", "name": "Start: Chain Lightning", "cost": 600, "desc": "Option to launch with Chain Lightning LV1.", "kind": "weapon"},
+	{"id": "acc_shield", "name": "Start: Aegis Shield", "cost": 560, "desc": "Option to launch with Aegis Shield LV1.", "kind": "accessory"},
+	{"id": "start_drone", "name": "Start: Orbit Drone", "cost": 720, "desc": "Option to launch with Orbit Drone LV1.", "kind": "weapon"},
+	{"id": "reroll3", "name": "+1 Reroll II", "cost": 800, "desc": "One more draft reroll per run.", "kind": "agency"},
+	{"id": "protocol_wide", "name": "Protocol: Wide", "cost": 1000, "desc": "Option: 4 weapon slots, 2 passive slots.", "kind": "protocol"},
+	{"id": "protocol_deep", "name": "Protocol: Deep", "cost": 1000, "desc": "Option: 2 weapon slots, 4 passive slots.", "kind": "protocol"},
+]
+var salvage = 0
+var last_salvage = 0
+var run_banked = false
+var meta_unlocks = {}
+var sel_start_weapon = ""
+var sel_start_acc = ""
+var sel_trail = ""
+var sel_protocol = ""
+var meta_sel = 0
+var weapon_slots = 3
+var passive_slots = 3
 var pre_upgrade_state = "playing"
 var time = 0.0
 var best_score = 0
@@ -232,12 +271,33 @@ func start_run() -> void:
 	flashes.clear(); beams.clear(); starbursts.clear(); ghosts.clear()
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0
 	boss = {}; choices = []; upgrades = {}
-	kills = 0; run_kills = 0; next_upgrade_at = UPGRADE_EVERY
+	kills = 0; run_kills = 0; next_upgrade_at = FIRST_UPGRADE_AT
+	fusions = []; fusion_count = 0; banished = {}
+	rerolls = 1 + (1 if meta_unlocks.has("reroll2") else 0) + (1 if meta_unlocks.has("reroll3") else 0)
+	banishes = 1 + (1 if meta_unlocks.has("banish2") else 0)
+	weapon_slots = 3; passive_slots = 3
+	if sel_protocol == "protocol_wide" and meta_unlocks.has("protocol_wide"):
+		weapon_slots = 4; passive_slots = 2
+	elif sel_protocol == "protocol_deep" and meta_unlocks.has("protocol_deep"):
+		weapon_slots = 2; passive_slots = 4
+	run_banked = false; last_salvage = 0
+	mini_done = [false, false]; list_mode = ""
 	run_time = 0.0; score = 0; shards = 0; multiplier = 1.0; mult_timer = 0.0
 	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.0
 	overclock_step = 0; overclock_target = ""
 	banner_text = ""; banner_t = 0.0; sector_t = 2.2
 	paused = false
+	if meta_unlocks.has("magnet_qol"):
+		player.magnet += 40.0
+	var start_map = {"start_rail": "railgun", "start_seeker": "seeker", "start_tesla": "tesla",
+		"start_chain": "chain", "start_drone": "drone"}
+	if start_map.has(sel_start_weapon) and meta_unlocks.has(sel_start_weapon):
+		apply_upgrade(start_map[sel_start_weapon])
+		upgrades[start_map[sel_start_weapon]] = 1
+	var acc_map = {"acc_magnet": "magnet", "acc_dash": "dash", "acc_shield": "shield"}
+	if acc_map.has(sel_start_acc) and meta_unlocks.has(sel_start_acc):
+		apply_upgrade(acc_map[sel_start_acc])
+		upgrades[acc_map[sel_start_acc]] = 1
 	state = "playing"
 	music_loops = 0; music_bar = 0; music_last_pos = 0.0
 	if music_on:
@@ -253,7 +313,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		pad_active = false
 		var k: int = event.keycode
-		if state == "title" and (k == KEY_ENTER or k == KEY_SPACE):
+		if state == "title" and k == KEY_U:
+			state = "meta"
+			meta_sel = 0
+		elif state == "meta":
+			if k == KEY_ESCAPE or k == KEY_U:
+				state = "title"
+			elif k == KEY_LEFT or k == KEY_A:
+				meta_sel = maxi(0, meta_sel - 1)
+			elif k == KEY_RIGHT or k == KEY_D:
+				meta_sel = mini(META_NODES.size() - 1, meta_sel + 1)
+			elif k == KEY_UP or k == KEY_W:
+				meta_sel = maxi(0, meta_sel - 4)
+			elif k == KEY_DOWN or k == KEY_S:
+				meta_sel = mini(META_NODES.size() - 1, meta_sel + 4)
+			elif k == KEY_ENTER or k == KEY_SPACE:
+				meta_activate(meta_sel)
+		elif state == "title" and (k == KEY_ENTER or k == KEY_SPACE):
 			start_run()
 		elif (state == "dead" or state == "win") and k == KEY_R:
 			start_run()
@@ -262,6 +338,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				overclock_back()
 			elif k >= KEY_1 and k <= KEY_8:
 				choose_overclock_option(k - KEY_1)
+		elif state == "upgrade" and not reactor_mode and k == KEY_R:
+			reroll_draft()
+		elif state == "upgrade" and not reactor_mode and k == KEY_B:
+			banish_selected()
 		elif state == "upgrade" and k >= KEY_1 and k <= KEY_4:
 			choose_upgrade(k - KEY_1)
 		elif k == KEY_P or k == KEY_ESCAPE:
@@ -282,6 +362,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			sfx_on = not sfx_on
 		elif k == KEY_X:
 			shake_on = not shake_on
+			persist_save()
 		elif k == KEY_G:
 			var mode = DisplayServer.window_get_mode()
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -290,10 +371,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		pad_active = false
 		var mp: Vector2 = get_global_mouse_position()
-		if state == "title":
+		if state == "meta":
+			for i in META_NODES.size():
+				if meta_node_rect(i).has_point(mp):
+					meta_sel = i
+					meta_activate(i)
+					break
+		elif state == "title" and Rect2(W / 2 - 170, 556, 340, 40).has_point(mp):
+			state = "meta"
+			meta_sel = 0
+		elif state == "title":
 			start_run()
 		elif state == "upgrade":
-			if overclock_step > 0:
+			if overclock_step == 0 and not reactor_mode and reroll_rect().has_point(mp):
+				reroll_draft()
+			elif overclock_step == 0 and not reactor_mode and banish_rect().has_point(mp):
+				banish_selected()
+			elif overclock_step > 0:
 				for i in overclock_options().size():
 					if overclock_row_rect(i).has_point(mp):
 						choose_overclock_option(i)
@@ -353,6 +447,7 @@ func pad_poll() -> void:
 	if pad_id < 0:
 		return
 	var a = pad_pressed(JOY_BUTTON_A)
+	var x_btn = pad_pressed(JOY_BUTTON_X)
 	var b = pad_pressed(JOY_BUTTON_B)
 	var y = pad_pressed(JOY_BUTTON_Y)
 	var start = pad_pressed(JOY_BUTTON_START)
@@ -373,8 +468,24 @@ func pad_poll() -> void:
 		start_run()
 	match state:
 		"title":
-			if a or start:
+			if x_btn:
+				state = "meta"
+				meta_sel = 0
+			elif a or start:
 				start_run()
+		"meta":
+			if b or start:
+				state = "title"
+			elif dl:
+				meta_sel = maxi(0, meta_sel - 1)
+			elif dr:
+				meta_sel = mini(META_NODES.size() - 1, meta_sel + 1)
+			elif du:
+				meta_sel = maxi(0, meta_sel - 4)
+			elif dd:
+				meta_sel = mini(META_NODES.size() - 1, meta_sel + 4)
+			elif a:
+				meta_activate(meta_sel)
 		"dead", "win":
 			if a or start:
 				start_run()
@@ -389,6 +500,10 @@ func pad_poll() -> void:
 					overclock_back()
 				elif a:
 					choose_overclock_option(card_sel)
+			elif not reactor_mode and x_btn:
+				reroll_draft()
+			elif not reactor_mode and y:
+				banish_selected()
 			elif dl:
 				card_sel = maxi(0, card_sel - 1)
 			else:
@@ -414,6 +529,14 @@ func card_rect(i: int) -> Rect2:
 
 func overclock_row_rect(i: int) -> Rect2:
 	return Rect2(190, 138 + i * 36, 580, 32)
+
+
+func reroll_rect() -> Rect2:
+	return Rect2(618, 112, 150, 30)
+
+
+func banish_rect() -> Rect2:
+	return Rect2(778, 112, 150, 30)
 
 
 # ---------------------------------------------------------------- update
@@ -450,6 +573,13 @@ func _process(delta: float) -> void:
 				update_pickups(delta)
 				if state == "playing":
 					update_spawning(delta)
+					# Mini-boss squadrons at ~1:40 and ~3:20 (kill fallback if fast)
+					if not mini_done[0] and (run_time >= 100.0 or kills >= 120):
+						mini_done[0] = true
+						spawn_miniboss_squadron()
+					if not mini_done[1] and (run_time >= 200.0 or kills >= 230):
+						mini_done[1] = true
+						spawn_miniboss_squadron()
 					if run_time >= BOSS_TIME:
 						spawn_boss()
 				else:
@@ -641,7 +771,7 @@ func update_weapons(delta: float) -> void:
 	if player.seekers > 0:
 		player.seeker_timer -= delta
 		if player.seeker_timer <= 0.0:
-			var slvl = clampi(upgrades.get("seeker", 1), 1, 4)
+			var slvl = clampi(effective_level("seeker"), 1, 4)
 			player.seeker_timer = [0.9, 0.75, 0.6, 0.45][slvl - 1]
 			play_sfx(snd_launch, -2.5 if oc("seeker") else -4.0, randf_range(0.72, 0.85) if oc("seeker") else randf_range(0.95, 1.05))
 			flashes.append({"pos": player.pos + Vector2(0, -10), "r": 44.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.7, 0.28)})
@@ -1029,7 +1159,7 @@ func update_bullets(delta: float) -> void:
 					add_floater(b.pos + Vector2(0, -14), str(int(b.dmg * 10)), Color(0.87, 0.96, 1.0), 15, 0.65)
 					if time - last_hit_sfx > 0.055:
 						last_hit_sfx = time
-						play_sfx(snd_enemy_hit, -1.4, randf_range(0.83, 1.17))
+						play_sfx(snd_enemy_hit, -1.4, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05))
 				burst(b.pos, Color(0.49, 0.98, 1.0), 6, 170.0)
 				damage_boss(b.dmg * (player.crit_mult if crit else 1.0))
 				if b.get("seeker", false):
@@ -1065,7 +1195,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false)
 		burst(at, Color(0.49, 0.98, 1.0), 6, 170.0)
 		if time - last_hit_sfx > 0.055:
 			last_hit_sfx = time
-			play_sfx(snd_enemy_hit, -1.4, randf_range(0.83, 1.17))
+			play_sfx(snd_enemy_hit, -1.4, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05))
 	if player.chain > 0:
 		var from: Vector2 = e.pos
 		var chained: Array = [e]
@@ -1129,12 +1259,14 @@ func kill_enemy(e: Dictionary) -> void:
 		banner_t = 1.8
 		play_sfx(snd_streak, -3.0, 1.0 + float(streak) / 300.0)
 	var big: bool = e.type == "bulwark"
+	# Kill pitch ladder: booms climb with the streak, trackable through noise
+	var ladder = 0.92 + minf(float(streak), 48.0) * 0.014
 	if big or time - last_boom_sfx > 0.07:
 		last_boom_sfx = time
 		if big and snd_booms_big.size() > 0:
-			play_sfx(snd_booms_big[randi() % snd_booms_big.size()], -1.4, randf_range(0.94, 1.04))
+			play_sfx(snd_booms_big[randi() % snd_booms_big.size()], -1.4, ladder * randf_range(0.82, 0.9))
 		elif snd_booms.size() > 0:
-			play_sfx(snd_booms[randi() % snd_booms.size()], -1.4, randf_range(0.94, 1.06))
+			play_sfx(snd_booms[randi() % snd_booms.size()], -1.4, ladder * randf_range(0.98, 1.04))
 		else:
 			play_sfx(snd_boom_big if big else snd_boom, -1.4)
 	flashes.append({"pos": e.pos, "r": 70.0 if big else 44.0, "life": 0.14, "max": 0.14, "color": Color(1.0, 0.95, 0.85)})
@@ -1147,7 +1279,9 @@ func kill_enemy(e: Dictionary) -> void:
 	rings.append({"pos": e.pos, "r": 26.0 if big else 16.0, "grow": 720.0 if big else 520.0, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.82, 0.4)})
 	rings.append({"pos": e.pos, "r": 8.0, "grow": 480.0 if big else 340.0, "life": 0.42, "max": 0.42, "color": Color(1.0, 0.47, 0.28)})
 	shake = maxf(shake, (10.0 if big else 4.2) if shake_on else 0.0)
-	hitstop = maxf(hitstop, 0.075 if big else 0.028)
+	hitstop = maxf(hitstop, 0.09 if big else 0.028)
+	if big:
+		rumble(0.4, 0.65, 0.25)
 	score += int(e.score * multiplier)
 	shards += 8 if big else 1
 	multiplier = minf(9.0, multiplier + 0.25)
@@ -1158,19 +1292,6 @@ func kill_enemy(e: Dictionary) -> void:
 		pickups.append({"pos": e.pos, "vel": Vector2(randf_range(-30, 30), 40), "r": 5.0, "reactor": false})
 	if state == "playing":
 		kills += 1
-		if kills % 100 == 0 and kills < GOAL:
-			for k in 2:
-				var mb = spawn_enemy("bulwark")
-				mb.r = 30.0
-				mb.hp = 90.0
-				mb.max_hp = 90.0
-				mb.speed = 30.0
-				mb.score = 1000
-				mb.color = Color(1.0, 0.82, 0.4)
-				mb.reactor = true
-			banner_text = "MINI-BOSS SQUADRON"
-			banner_t = 1.6
-			play_sfx(snd_streak, -2.0, 0.8)
 		if kills >= GOAL:
 			spawn_boss()
 		elif kills >= next_upgrade_at:
@@ -1215,7 +1336,9 @@ func update_pickups(delta: float) -> void:
 	for p in pickups.duplicate():
 		var d: float = p.pos.distance_to(player.pos)
 		if d < player.magnet:
-			p.vel = (player.pos - p.pos).normalized() * 420.0
+			# Vacuum: shards accelerate as they close in (snap, not drift)
+			var pull = 380.0 + (1.0 - clampf(d / maxf(player.magnet, 1.0), 0.0, 1.0)) * 780.0
+			p.vel = p.vel.lerp((player.pos - p.pos).normalized() * pull, minf(1.0, delta * 9.0))
 			if player.magnet > 150.0 and randf() < 0.5:
 				var gp = mk_particle(p.pos, Vector2(randf_range(-20, 20), randf_range(-20, 20)), Color(1.0, 0.82, 0.4), 0.3)
 				gp.r = 1.8; particles.append(gp)
@@ -1239,12 +1362,63 @@ func update_pickups(delta: float) -> void:
 		elif p.pos.y > H + 30.0:
 			pickups.erase(p)
 
+func power_cat(id: String) -> String:
+	for u in UPGRADES:
+		if u.id == id:
+			return u.cat
+	return "WEAPON"
+
+
+func fused_name(f: Dictionary) -> String:
+	var names: Array = []
+	for cid in f.comps:
+		names.append(power_name(cid))
+	return " + ".join(PackedStringArray(names))
+
+
+func is_fused_component(id: String) -> bool:
+	for f in fusions:
+		if id in f.comps:
+			return true
+	return false
+
+
+func effective_level(id: String) -> int:
+	# Level driving a power's effects: plain level, or its fusion's level.
+	var lvl: int = upgrades.get(id, 0)
+	if lvl > 0:
+		return lvl
+	for f in fusions:
+		if id in f.comps:
+			return int(f.level)
+	return 0
+
+
 func owned_count(cat: String) -> int:
 	var n = 0
 	for u in UPGRADES:
 		if u.cat == cat and upgrades.get(u.id, 0) > 0:
 			n += 1
+	for f in fusions:
+		if f.cat == cat:
+			n += 1 # a hybrid occupies ONE slot
 	return n
+
+
+func spawn_miniboss_squadron() -> void:
+	for k in 2:
+		var mb = spawn_enemy("bulwark")
+		mb.r = 30.0
+		mb.hp = 90.0
+		mb.max_hp = 90.0
+		mb.speed = 30.0
+		mb.score = 1000
+		mb.color = Color(1.0, 0.82, 0.4)
+		mb.reactor = true
+	banner_text = "MINI-BOSS SQUADRON"
+	banner_t = 1.6
+	play_sfx(snd_streak, -2.0, 0.8)
+	rumble(0.35, 0.55, 0.3)
 
 
 func available_evolutions() -> Array:
@@ -1260,7 +1434,7 @@ func oc(id: String) -> bool:
 
 
 func tesla_level() -> int:
-	return clampi(int(upgrades.get("tesla", 0)), 0, 4)
+	return clampi(effective_level("tesla"), 0, 4)
 
 
 func tesla_radius() -> float:
@@ -1311,9 +1485,29 @@ func overclock_eligible() -> Array:
 	return out
 
 
+func fusion_eligible() -> Array:
+	# Any LV3 power can fuse: plain LV3s (not Ascension-locked, not LV4)
+	# and LV3 hybrids (chain fusion). Ascensions/LV4s never fuse.
+	var out: Array = []
+	for u in UPGRADES:
+		if upgrades.get(u.id, 0) == 3 and not ascension_locked(u.id):
+			out.append({"id": u.id, "cat": u.cat, "name": u.name, "desc": u.desc})
+	for i in fusions.size():
+		var f: Dictionary = fusions[i]
+		if int(f.level) >= 3:
+			out.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
+				"desc": "LV3 hybrid — fuse again to carry all its effects onward."})
+	return out
+
+
 func overclock_options() -> Array:
 	var out: Array = []
-	for u in overclock_eligible():
+	if list_mode == "ascend":
+		for ev in available_evolutions():
+			out.append({"id": ev.id, "cat": "ASCENSION", "name": ev.name.replace("ASCENSION: ", ""), "desc": ev.desc})
+		return out
+	var pool = fusion_eligible() if list_mode == "fuse" else overclock_eligible()
+	for u in pool:
 		if overclock_step == 2 and u.id == overclock_target:
 			continue
 		out.append(u)
@@ -1327,6 +1521,99 @@ func power_name(id: String) -> String:
 	return id
 
 
+func synergy_note(id: String) -> String:
+	# Label Ascension partners on draft cards (recipes are NOT hidden).
+	for ev in EVOLUTIONS:
+		if upgrades.get(ev[0], 0) > 0:
+			continue
+		var partner = ""
+		if ev[2] == id:
+			partner = ev[3]
+		elif ev[3] == id:
+			partner = ev[2]
+		if partner != "" and upgrades.get(partner, 0) > 0:
+			return "\n★ Ascends with " + power_name(partner) + " -> " + ev[1]
+	return ""
+
+
+func draft_weight(u: Dictionary) -> float:
+	var w = 1.0
+	if synergy_note(u.id) != "":
+		w = 4.0 # chase the Ascension partner
+	var lvl = effective_level(u.id)
+	if lvl == 2:
+		w = maxf(w, 2.5) # one pick from LV3 = fusion/ascension fuel
+	elif lvl == 1:
+		w = maxf(w, 1.6)
+	if u.id.begins_with("fused:"):
+		w = maxf(w, 2.5)
+	return w
+
+
+func build_draft_choices() -> Array:
+	var pool: Array = []
+	for u in UPGRADES:
+		if banished.has(u.id) or is_fused_component(u.id):
+			continue
+		var lvl: int = upgrades.get(u.id, 0)
+		if lvl >= 3:
+			continue # LV3 cap, like Ball x Pit
+		if lvl == 0 and u.cat == "WEAPON" and owned_count("WEAPON") >= weapon_slots:
+			continue # weapon slots (3, or protocol)
+		if lvl == 0 and u.cat == "PASSIVE" and owned_count("PASSIVE") >= passive_slots:
+			continue # passive slots (3, or protocol)
+		var card: Dictionary = u.duplicate()
+		card.desc = u.desc + synergy_note(u.id)
+		pool.append(card)
+	for i in fusions.size():
+		var f: Dictionary = fusions[i]
+		if int(f.level) < 3 and not banished.has("fused:" + str(i)):
+			pool.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
+				"desc": "Hybrid LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + ": both effects grow together."})
+	var picked: Array = []
+	while picked.size() < 3 and pool.size() > 0:
+		var total = 0.0
+		for u in pool:
+			total += draft_weight(u)
+		var roll = randf() * total
+		var idx = 0
+		for j in pool.size():
+			roll -= draft_weight(pool[j])
+			if roll <= 0.0:
+				idx = j
+				break
+		picked.append(pool[idx])
+		pool.remove_at(idx)
+	while picked.size() < 3:
+		picked.append({"id": "salvage", "cat": "PASSIVE", "name": "Salvage",
+			"desc": "Everything is maxed. +50 hull repair and +2000 score."})
+	return picked
+
+
+func reroll_draft() -> void:
+	if state != "upgrade" or reactor_mode or rerolls <= 0:
+		return
+	rerolls -= 1
+	choices = build_draft_choices()
+	card_sel = 0
+	play_sfx(snd_upgrade, -6.0, 1.3)
+
+
+func banish_selected() -> void:
+	if state != "upgrade" or reactor_mode or banishes <= 0:
+		return
+	if card_sel < 0 or card_sel >= choices.size():
+		return
+	var u: Dictionary = choices[card_sel]
+	if u.id == "salvage":
+		return
+	banishes -= 1
+	banished[u.id] = true # gone from the draft pool for this run
+	choices = build_draft_choices()
+	card_sel = 0
+	play_sfx(snd_upgrade, -6.0, 0.7)
+
+
 func offer_upgrades(from_reactor: bool) -> void:
 	if state == "dead" or state == "win":
 		return
@@ -1335,33 +1622,20 @@ func offer_upgrades(from_reactor: bool) -> void:
 		pre_upgrade_state = state
 	ebullets.clear()
 	if from_reactor:
-		var evos = available_evolutions()
-		evos.shuffle()
-		choices = evos.slice(0, 2)
+		choices = []
+		if available_evolutions().size() > 0:
+			choices.append({"id": "ascend_list", "cat": "ASCENSION", "name": "ASCEND",
+				"desc": "Combine an authored LV3 pair into a named Ascension. Final form."})
+		if fusion_eligible().size() >= 2:
+			choices.append({"id": "fuse", "cat": "FUSION", "name": "FUSE",
+				"desc": "Merge ANY two LV3 powers into a hybrid with both effects. Restarts at LV1, frees a slot."})
 		if overclock_eligible().size() >= 2:
 			choices.append({"id": "overclock", "cat": "OVERCLOCK", "name": "OVERCLOCK",
 				"desc": "Push one LV3 power to LV4 by sacrificing a different LV3 power. You choose both."})
-		choices.append({"id": "fission", "cat": "ASCENSION", "name": "FISSION",
-			"desc": "REACTOR: randomly level up 3 of your weapons/passives (max LV3)."})
-		while choices.size() < 3:
-			choices.append({"id": "salvage_r", "cat": "ASCENSION", "name": "Salvage",
-				"desc": "No ascension ready — combine two LV3 powers, or overclock one to LV4 by sacrificing another LV3. +50 hull, +2000 score."})
+		choices.append({"id": "fission", "cat": "SURGE", "name": "SURGE",
+			"desc": "Randomly level up 1-5 of your powers (max LV3). Score if all maxed."})
 	else:
-		var pool: Array = []
-		for u in UPGRADES:
-			var lvl: int = upgrades.get(u.id, 0)
-			if lvl >= 3:
-				continue # LV3 cap, like Ball x Pit
-			if lvl == 0 and u.cat == "WEAPON" and owned_count("WEAPON") >= 4:
-				continue # 4 weapon slots
-			if lvl == 0 and u.cat == "PASSIVE" and owned_count("PASSIVE") >= 4:
-				continue # 4 passive slots
-			pool.append(u)
-		pool.shuffle()
-		choices = pool.slice(0, 3)
-		while choices.size() < 3:
-			choices.append({"id": "salvage", "cat": "PASSIVE", "name": "Salvage",
-				"desc": "Everything is maxed. +50 hull repair and +2000 score."})
+		choices = build_draft_choices()
 	card_sel = 0
 	state = "upgrade"
 
@@ -1370,16 +1644,31 @@ func choose_upgrade(i: int) -> void:
 	if i < 0 or i >= choices.size():
 		return
 	var u: Dictionary = choices[i]
-	if u.id == "overclock":
+	if u.id in ["overclock", "fuse", "ascend_list"]:
+		list_mode = "overclock" if u.id == "overclock" else ("fuse" if u.id == "fuse" else "ascend")
 		overclock_step = 1
 		overclock_target = ""
 		card_sel = 0
 		play_sfx(snd_upgrade, -6.0)
 		return
-	apply_upgrade(u.id)
-	upgrades[u.id] = upgrades.get(u.id, 0) + 1
-	if u.cat == "ASCENSION":
-		evo_count += 1
+	if u.id.begins_with("fused:"):
+		var fi = int(u.id.trim_prefix("fused:"))
+		if fi >= 0 and fi < fusions.size():
+			var f: Dictionary = fusions[fi]
+			f.level = mini(3, int(f.level) + 1)
+			for cid in f.comps:
+				apply_upgrade(cid)
+	elif u.cat == "ASCENSION" or u.cat == "SURGE":
+		apply_upgrade(u.id) # ascension bonus / surge; no level counter
+		if u.cat == "ASCENSION":
+			evo_count += 1
+			upgrades[u.id] = 1
+			hitstop = maxf(hitstop, 0.14) # Ascension ceremony
+			shake = maxf(shake, 7.0 if shake_on else 0.0)
+	else:
+		apply_upgrade(u.id)
+		upgrades[u.id] = upgrades.get(u.id, 0) + 1
+	if u.cat in ["ASCENSION", "SURGE"]:
 		rumble(0.5, 0.85, 0.45)
 	banner_text = u.name.to_upper()
 	banner_t = 1.6
@@ -1391,6 +1680,7 @@ func choose_upgrade(i: int) -> void:
 	reactor_mode = false
 	overclock_step = 0
 	overclock_target = ""
+	list_mode = ""
 	state = pre_upgrade_state
 
 
@@ -1400,7 +1690,53 @@ func overclock_back() -> void:
 		overclock_target = ""
 	elif overclock_step == 1:
 		overclock_step = 0
+		list_mode = ""
 	card_sel = 0
+
+
+func apply_fusion(first_id: String, second_id: String) -> String:
+	# Merge two LV3 entries (plain powers and/or LV3 hybrids) into one hybrid
+	# carrying every component effect. Restarts at LV1, occupies ONE slot.
+	var comps: Array = []
+	var consumed: Array = []
+	for entry_id in [first_id, second_id]:
+		if entry_id.begins_with("fused:"):
+			var f: Dictionary = fusions[int(entry_id.trim_prefix("fused:"))]
+			consumed.append(f)
+			for cid in f.comps:
+				comps.append(cid)
+		else:
+			comps.append(entry_id)
+	for f in consumed:
+		fusions.erase(f)
+	for cid in comps:
+		remove_power(cid) # strip all 3 levels; re-applied at LV1 below
+		upgrades[cid] = 0
+	var cat = "PASSIVE"
+	for cid in comps:
+		if power_cat(cid) == "WEAPON":
+			cat = "WEAPON"
+	var hybrid = {"comps": comps, "level": 1, "cat": cat}
+	fusions.append(hybrid)
+	for cid in comps:
+		apply_upgrade(cid)
+	fusion_count += 1
+	return fused_name(hybrid)
+
+
+func finish_reactor_pick(banner: String, accent: Color) -> void:
+	banner_text = banner
+	banner_t = 1.8
+	burst(player.pos, accent, 56, 360.0)
+	burst(player.pos, Color(1.0, 0.82, 0.4), 36, 260.0)
+	rings.append({"pos": player.pos, "r": 16.0, "grow": 620.0, "life": 0.5, "max": 0.5, "color": accent})
+	play_sfx(snd_evolution, -6.0)
+	choices = []
+	reactor_mode = false
+	overclock_step = 0
+	overclock_target = ""
+	list_mode = ""
+	state = pre_upgrade_state
 
 
 func choose_overclock_option(i: int) -> void:
@@ -1408,6 +1744,15 @@ func choose_overclock_option(i: int) -> void:
 	if i < 0 or i >= opts.size():
 		return
 	var u: Dictionary = opts[i]
+	if list_mode == "ascend":
+		apply_upgrade(u.id)
+		upgrades[u.id] = 1
+		evo_count += 1
+		hitstop = maxf(hitstop, 0.14)
+		shake = maxf(shake, 7.0 if shake_on else 0.0)
+		rumble(0.5, 0.85, 0.45)
+		finish_reactor_pick("ASCENSION: " + u.name.to_upper(), GOLD)
+		return
 	if overclock_step == 1:
 		overclock_target = u.id
 		overclock_step = 2
@@ -1416,29 +1761,26 @@ func choose_overclock_option(i: int) -> void:
 		return
 	if overclock_step != 2 or overclock_target == "" or u.id == overclock_target:
 		return
-	var target_id = overclock_target
-	var sacrifice_id: String = u.id
-	# Sacrifice first (removes all 3 levels of effects, frees the slot),
-	# then push the target past the cap.
-	remove_power(sacrifice_id)
-	upgrades[sacrifice_id] = 0
-	upgrades[target_id] = 4
-	apply_overclock(target_id)
+	var first_id = overclock_target
+	var second_id: String = u.id
+	if list_mode == "fuse":
+		var hybrid_name = apply_fusion(first_id, second_id)
+		hitstop = maxf(hitstop, 0.12)
+		shake = maxf(shake, 6.0 if shake_on else 0.0)
+		rumble(0.55, 0.9, 0.5)
+		add_floater(player.pos + Vector2(0, -44), "Hybrid LV1 — slot freed", Color(0.78, 0.57, 1.0), 16, 1.4)
+		finish_reactor_pick("FUSION: " + hybrid_name.to_upper(), PURPLE)
+		return
+	# Overclock: sacrifice first (removes all 3 levels, frees slot), then LV4.
+	remove_power(second_id)
+	upgrades[second_id] = 0
+	upgrades[first_id] = 4
+	apply_overclock(first_id)
 	oc_count += 1
 	rumble(0.6, 0.95, 0.55)
-	banner_text = "OVERCLOCK: " + power_name(target_id).to_upper() + " LV4"
-	banner_t = 1.8
-	burst(player.pos, Color(1.0, 0.47, 0.28), 52, 360.0)
-	burst(player.pos, Color(1.0, 0.82, 0.4), 36, 260.0)
-	rings.append({"pos": player.pos, "r": 16.0, "grow": 620.0, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.47, 0.28)})
-	add_floater(player.pos + Vector2(0, -44), power_name(sacrifice_id) + " sacrificed", Color(1.0, 0.6, 0.5), 16, 1.4)
-	play_sfx(snd_evolution, -6.0)
+	add_floater(player.pos + Vector2(0, -44), power_name(second_id) + " sacrificed", Color(1.0, 0.6, 0.5), 16, 1.4)
 	play_sfx(snd_nova, -3.0, 0.8)
-	choices = []
-	reactor_mode = false
-	overclock_step = 0
-	overclock_target = ""
-	state = pre_upgrade_state
+	finish_reactor_pick("OVERCLOCK: " + power_name(first_id).to_upper() + " LV4", ORANGE)
 
 
 func remove_power(id: String) -> void:
@@ -1555,20 +1897,33 @@ func apply_upgrade(id: String) -> void:
 		"salvage", "salvage_r":
 			player.hp = minf(player.max_hp, player.hp + 50.0)
 			score += 2000
-		"fission":
+		"fission": # SURGE: randomly level 1-5 owned powers (incl. hybrids)
 			var pool: Array = []
 			for u in UPGRADES:
 				var lvl: int = upgrades.get(u.id, 0)
 				if lvl > 0 and lvl < 3:
-					pool.append(u)
+					pool.append(u.id)
+			for i in fusions.size():
+				if int(fusions[i].level) < 3:
+					pool.append("fused:" + str(i))
 			pool.shuffle()
+			var want = randi_range(1, 5)
 			var n = 0
-			for u in pool.slice(0, 3):
-				apply_upgrade(u.id)
-				upgrades[u.id] = upgrades.get(u.id, 0) + 1
+			for pid in pool.slice(0, want):
+				if pid.begins_with("fused:"):
+					var f: Dictionary = fusions[int(pid.trim_prefix("fused:"))]
+					f.level = mini(3, int(f.level) + 1)
+					for cid in f.comps:
+						apply_upgrade(cid)
+				else:
+					apply_upgrade(pid)
+					upgrades[pid] = upgrades.get(pid, 0) + 1
 				n += 1
 			if n == 0:
 				score += 3000
+				add_floater(player.pos + Vector2(0, -44), "+3000 score", GOLD, 18, 1.4)
+			else:
+				add_floater(player.pos + Vector2(0, -44), "SURGE x" + str(n), Color(0.78, 0.57, 1.0), 18, 1.4)
 		"pinball": player.ricochet += 3; player.damage *= 1.4
 		"stormnova": player.storm_nova = 1; player.chain += 1
 		"railstorm": player.fire_rate *= 1.45; player.damage *= 1.4
@@ -1620,7 +1975,7 @@ func spawn_debris(pos: Vector2, color: Color, n: int, speed: float) -> void:
 
 
 func add_floater(pos: Vector2, txt: String, color: Color, size: int, life: float) -> void:
-	floaters.append({"pos": pos, "text": txt, "color": color, "life": life, "max": life, "size": size})
+	floaters.append({"pos": pos + Vector2(randf_range(-8, 8), 0), "text": txt, "color": color, "life": life, "max": life, "size": size, "vx": randf_range(-16, 16)})
 	if floaters.size() > 60:
 		floaters = floaters.slice(floaters.size() - 60)
 
@@ -1653,7 +2008,8 @@ func update_fx(delta: float) -> void:
 			arcs.erase(a)
 	for f in floaters.duplicate():
 		f.life -= delta
-		f.pos.y -= 46.0 * delta
+		f.pos.y -= 52.0 * delta
+		f.pos.x += f.get("vx", 0.0) * delta
 		if f.life <= 0.0:
 			floaters.erase(f)
 	for a in afterimages.duplicate():
@@ -1680,9 +2036,25 @@ func update_fx(delta: float) -> void:
 func save_best() -> void:
 	best_score = maxi(best_score, score)
 	best_kills = maxi(best_kills, run_kills)
+	if not run_banked and state in ["dead", "win"]:
+		# Salvage banks win or lose: kills + shards + boss bonus.
+		run_banked = true
+		last_salvage = run_kills * 2 + shards + (200 if state == "win" else 0)
+		salvage += last_salvage
+	persist_save()
+
+
+func persist_save() -> void:
 	var cfg = ConfigFile.new()
 	cfg.set_value("best", "score", best_score)
 	cfg.set_value("best", "kills", best_kills)
+	cfg.set_value("meta", "salvage", salvage)
+	cfg.set_value("meta", "unlocks", meta_unlocks)
+	cfg.set_value("meta", "sel_start_weapon", sel_start_weapon)
+	cfg.set_value("meta", "sel_start_acc", sel_start_acc)
+	cfg.set_value("meta", "sel_trail", sel_trail)
+	cfg.set_value("meta", "sel_protocol", sel_protocol)
+	cfg.set_value("settings", "shake_on", shake_on)
 	cfg.save("user://starfall_save.cfg")
 
 
@@ -1691,6 +2063,13 @@ func _load_best() -> void:
 	if cfg.load("user://starfall_save.cfg") == OK:
 		best_score = int(cfg.get_value("best", "score", 0))
 		best_kills = int(cfg.get_value("best", "kills", 0))
+		salvage = int(cfg.get_value("meta", "salvage", 0))
+		meta_unlocks = cfg.get_value("meta", "unlocks", {})
+		sel_start_weapon = str(cfg.get_value("meta", "sel_start_weapon", ""))
+		sel_start_acc = str(cfg.get_value("meta", "sel_start_acc", ""))
+		sel_trail = str(cfg.get_value("meta", "sel_trail", ""))
+		sel_protocol = str(cfg.get_value("meta", "sel_protocol", ""))
+		shake_on = bool(cfg.get_value("settings", "shake_on", true))
 
 
 # ---------------------------------------------------------------- audio
@@ -2571,7 +2950,8 @@ func _draw() -> void:
 	if additive == null or not additive.has_signal("draw"):
 		draw_fx_layer(self)
 	for f in floaters:
-		var sz = f.get("size", 17)
+		var pop = 1.0 + 0.45 * clampf((f.life - (f.max - 0.12)) / 0.12, 0.0, 1.0)
+		var sz = int(f.get("size", 17) * pop)
 		text_ink(f.text, f.pos + Vector2(-70, 0), sz, Color(f.color, clampf(f.life * 2.0, 0.0, 1.0)), 4, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if hurt_flash > 0.0:
@@ -2580,6 +2960,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, W, H), Color(0.08, 0.08, 0.13, 0.22 + sin(time * 6.0) * 0.1))
 	match state:
 		"title": draw_title()
+		"meta": draw_meta()
 		"upgrade": draw_upgrade()
 		"warning":
 			draw_hud()
@@ -3282,7 +3663,8 @@ func draw_fx_layer(ci) -> void:
 		var a = trail[i - 1]
 		var b = trail[i]
 		var f = clampf(b.life / b.max, 0.0, 1.0)
-		var col = Color(0.49, 0.98, 1.0) if b.get("hot", false) else Color(0.35, 0.65, 1.0)
+		var base_col = Color(1.0, 0.82, 0.4) if sel_trail == "trail_gold" else (Color(0.78, 0.57, 1.0) if sel_trail == "trail_purple" else Color(0.35, 0.65, 1.0))
+		var col = Color(0.49, 0.98, 1.0) if b.get("hot", false) else base_col
 		ci.draw_line(a.pos, b.pos, Color(col, f * 0.35), 2.0 + f * 9.0, true)
 		ci.draw_line(a.pos, b.pos, Color(1, 1, 1, f * 0.5), 1.0 + f * 3.0, true)
 	# dash ghosts
@@ -3661,8 +4043,8 @@ func draw_hud() -> void:
 				ink_poly(self, seg_pts, Color(0.25, 0.12, 0.14, 0.8), 1.2)
 	if run_time < 26.0 and state == "playing":
 		var hints = ["Left stick move — right stick aim + fire", "A dash through danger",
-			"Powers cap at LV3 — 4 weapons + 4 passives", "Mini-boss squadrons drop Fusion Reactors"] if pad_active else ["WASD move — mouse aim — hold click fire", "SHIFT / SPACE dash through danger",
-			"Powers cap at LV3 — 4 weapons + 4 passives", "Mini-boss squadrons drop Fusion Reactors"]
+			"Powers cap at LV3 — 3 weapons + 3 passives", "Mini-boss squadrons drop Fusion Reactors"] if pad_active else ["WASD move — mouse aim — hold click fire", "SHIFT / SPACE dash through danger",
+			"Powers cap at LV3 — 3 weapons + 3 passives", "Mini-boss squadrons drop Fusion Reactors"]
 		var hi = int(run_time / 6.5) % 4
 		var fade = clampf(26.0 - run_time, 0.0, 1.0)
 		ink_poly(self, rounded_pts(Rect2(W / 2 - 330, H - 58, 660, 34), 10.0), Color(0.02, 0.0, 0.08, 0.55 * fade), 1.0, Color(CYAN, 0.3 * fade))
@@ -3684,9 +4066,9 @@ func draw_title() -> void:
 	text("DEMO · ASTEROID BELT · 残骸の回廊", Vector2(0, 212), 20, MAGENTA)
 	text("SECTOR 7 // ROGUE TRAFFIC // NO LAW PAST THE RING", Vector2(0, 238), 13, Color(CYAN, 0.85))
 	text("Survive the belt: 320 kills summons the Gatekeeper. Kill it to clear the demo.", Vector2(0, 278), 18, Color.WHITE)
-	text("Powers cap at LV3. 4 weapons + 4 passives. Mini-boss squadrons drop Fusion Reactors:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
-	text("Combine two LV3 powers + a Fusion Reactor = ASCENSION.", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
-	text("Or Overclock: sacrifice one LV3 power to push another to LV4.", Vector2(0, 354), 16, ORANGE)
+	text("Powers cap at LV3. 3 weapons + 3 passives. Mini-boss squadrons drop Fusion Reactors:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
+	text("Reactor: ASCEND an authored pair, FUSE any two LV3s into a hybrid,", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
+	text("OVERCLOCK one to LV4 by sacrificing another, or SURGE. Mini-bosses ~1:40 / ~3:20.", Vector2(0, 354), 16, ORANGE)
 	if pad_id >= 0:
 		text("Left stick move - right stick aim + fire - A / RT dash - D-pad + A pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
 		text("Y autofire - Start pause - Back restart (paused) - keyboard/mouse still live", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
@@ -3696,6 +4078,9 @@ func draw_title() -> void:
 	if best_score > 0:
 		text("BEST  score %d   kills %d" % [best_score, best_kills], Vector2(0, 446), 17, GOLD)
 	text_ink("PRESS A TO LAUNCH" if pad_id >= 0 else "CLICK OR PRESS ENTER TO LAUNCH", Vector2(0, 540), 24, GOLD, 6)
+	ink_poly(self, rounded_pts(Rect2(W / 2 - 170, 556, 340, 40), 10.0), Color(0.04, 0.1, 0.22, 0.9), 2.0, GOLD)
+	text(("SALVAGE ◆ %d — X: UNLOCKS" if pad_id >= 0 else "SALVAGE ◆ %d — U / CLICK: UNLOCKS") % salvage,
+		Vector2(W / 2 - 170, 582), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
 
 
 func draw_warning() -> void:
@@ -3845,10 +4230,16 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			ink_poly(self, ellipse_pts(center, 30 * sc, 14 * sc, -0.4, 28), AMBER, 2.6)
 			icon_poly(center + Vector2(-24, 10) * sc, sc, [Vector2(0, 0), Vector2(-14, -12), Vector2(-8, 6), Vector2(-16, 14)], ORANGE, 2.0)
 			draw_circle(center + Vector2(16, -7) * sc, 6.0 * sc, RED)
+		"fuse", "ascend_list":
+			draw_circle(center + Vector2(-16, 0) * sc, 17.0 * sc, Color(CYAN, 0.55))
+			draw_circle(center + Vector2(16, 0) * sc, 17.0 * sc, Color(MAGENTA, 0.55))
+			outline_pts(self, ellipse_pts(center + Vector2(-16, 0) * sc, 17 * sc, 17 * sc, 0, 28), CYAN, 2.6)
+			outline_pts(self, ellipse_pts(center + Vector2(16, 0) * sc, 17 * sc, 17 * sc, 0, 28), MAGENTA, 2.6)
+			ink_poly(self, star_pts(center, 13 * sc, 6 * sc, 4, time * 0.8), GOLD if id == "ascend_list" else Color.WHITE, 1.8)
 		"overclock":
 			ink_poly(self, star_pts(center, 36 * sc, 16 * sc, 8, time * 0.6), ORANGE, 2.6)
 			icon_poly(center, sc, [Vector2(8, -26), Vector2(-14, 4), Vector2(-2, 4), Vector2(-10, 28), Vector2(16, -6), Vector2(3, -6)], Color.WHITE)
-		"reactor", "fission":
+		"reactor", "fission", "surge":
 			draw_circle(center, 24.0 * sc, Color(0.16, 0.06, 0.26))
 			draw_arc(center, 24.0 * sc, 0, TAU, 36, PURPLE, 3.5 * sc, true)
 			for i in 3:
@@ -3882,8 +4273,16 @@ func draw_upgrade() -> void:
 		draw_loadout()
 		return
 	text_ink("FUSION REACTOR" if reactor_mode else "CHOOSE AN UPGRADE", Vector2(0, 64), 36, ICE, 7)
-	var sub = "Ascend two LV3 powers, or Overclock one to LV4 by sacrificing another LV3." if reactor_mode else "Powers cap at LV3."
+	var sub = "Ascend, Fuse, Overclock, or Surge." if reactor_mode else "Powers cap at LV3. 3 weapons + 3 passives."
 	text(("D-pad + A to pick. " if pad_active else "Pick 1-4 or click. ") + sub, Vector2(0, 92), 15, Color(0.75, 0.94, 1.0))
+	if not reactor_mode:
+		for btn in [[reroll_rect(), "REROLL x" + str(rerolls) + (" (X)" if pad_active else " (R)"), rerolls > 0],
+				[banish_rect(), "BANISH x" + str(banishes) + (" (Y)" if pad_active else " (B)"), banishes > 0]]:
+			var br: Rect2 = btn[0]
+			ink_poly(self, rounded_pts(br, 8.0), Color(0.04, 0.1, 0.22, 0.94) if btn[2] else Color(0.05, 0.05, 0.08, 0.7),
+				2.0, CYAN if btn[2] else Color(1, 1, 1, 0.25))
+			text(btn[1], br.position + Vector2(0, 20), 13, Color.WHITE if btn[2] else Color(1, 1, 1, 0.4),
+				HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
 	var mouse = get_global_mouse_position()
 	for i in choices.size():
 		var u: Dictionary = choices[i]
@@ -3902,17 +4301,32 @@ func draw_upgrade() -> void:
 		elif u.cat == "OVERCLOCK":
 			cat_color = ORANGE
 			fill = Color(0.34, 0.13, 0.02, 0.95)
+		elif u.cat == "FUSION":
+			cat_color = PURPLE
+			fill = Color(0.2, 0.08, 0.34, 0.95)
+		elif u.cat == "SURGE":
+			cat_color = MAGENTA
+			fill = Color(0.3, 0.05, 0.2, 0.95)
 		if hover:
 			glow_disc(self, r.get_center(), r.size.x * 0.62, cat_color, 0.28)
 		ink_poly(self, rounded_pts(r, 16.0), fill, 4.5 if hover else 3.0, Color.WHITE if hover else cat_color)
 		text(u.cat, r.position + Vector2(0, 30), 13, cat_color, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		var lvl: int = upgrades.get(u.id, 0)
-		if lvl > 0:
+		var lvl: int = effective_level(u.id)
+		if u.id.begins_with("fused:"):
+			lvl = int(fusions[int(u.id.trim_prefix("fused:"))].level)
+		if lvl > 0 and u.cat in ["WEAPON", "PASSIVE", "FUSION"]:
 			text("LV %d / 3" % lvl, r.position + Vector2(0, 50), 14, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		var med = r.position + Vector2(r.size.x / 2, 104)
 		draw_circle(med, 46.0, Color(1, 1, 1, 0.07))
 		draw_arc(med, 46.0, 0, TAU, 44, Color(0.49, 0.98, 1.0, 0.45), 2.0, true)
-		draw_upgrade_icon(u.id, med, 1.0)
+		if u.id.begins_with("fused:"):
+			var comps: Array = fusions[int(u.id.trim_prefix("fused:"))].comps
+			draw_upgrade_icon(comps[0], med + Vector2(-24, 0), 0.72)
+			if comps.size() > 1:
+				draw_upgrade_icon(comps[1], med + Vector2(24, 0), 0.72)
+			text("+", med + Vector2(-10, 8), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
+		else:
+			draw_upgrade_icon(u.id, med, 1.0)
 		draw_wrapped_text(u.name, r.position + Vector2(12, 178), 20, Color.WHITE, r.size.x - 24, true)
 		draw_wrapped_text(u.desc, r.position + Vector2(16, 206), 14, Color(0.75, 0.94, 1.0), r.size.x - 32, true)
 		text("[ %d ]" % (i + 1), r.position + Vector2(0, r.size.y - 16), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
@@ -3922,7 +4336,16 @@ func draw_upgrade() -> void:
 func draw_overclock_list() -> void:
 	var opts = overclock_options()
 	var mouse = get_global_mouse_position()
-	if overclock_step == 1:
+	if list_mode == "ascend":
+		text_ink("ASCEND — CHOOSE ASCENSION", Vector2(0, 64), 34, GOLD, 7)
+		text("Authored LV3 pair becomes a named final form. Components lock.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
+	elif list_mode == "fuse" and overclock_step == 1:
+		text_ink("FUSE — CHOOSE FIRST LV3", Vector2(0, 64), 34, PURPLE, 7)
+		text("Any two LV3 powers merge into a hybrid with both effects. Restarts LV1, frees a slot.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
+	elif list_mode == "fuse":
+		text_ink("FUSE — CHOOSE SECOND LV3", Vector2(0, 64), 34, PURPLE, 7)
+		text("The hybrid carries both effects and can level to LV3 again. Hybrids cannot Ascend/Overclock.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
+	elif overclock_step == 1:
 		text_ink("OVERCLOCK — CHOOSE POWER", Vector2(0, 64), 34, ORANGE, 7)
 		text("Push one LV3 power to LV4. Next, you sacrifice a different LV3 power.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
 	else:
@@ -3933,15 +4356,25 @@ func draw_overclock_list() -> void:
 		var u: Dictionary = opts[i]
 		var r = overclock_row_rect(i)
 		var hover = r.has_point(mouse) or (pad_active and i == card_sel)
-		var accent = ORANGE if overclock_step == 1 else RED
+		var accent = GOLD if list_mode == "ascend" else (PURPLE if list_mode == "fuse" else (ORANGE if overclock_step == 1 else RED))
 		if hover:
 			glow_disc(self, r.get_center(), r.size.x * 0.4, accent, 0.22)
 		ink_poly(self, rounded_pts(r, 9.0), Color(0.2, 0.07, 0.02, 0.94) if hover else Color(0.04, 0.05, 0.12, 0.92),
 			3.0 if hover else 1.6, Color.WHITE if hover else accent)
-		draw_upgrade_icon(u.id, Vector2(r.position.x + 24, r.get_center().y), 0.42)
-		var label = u.name + ("  LV3 -> LV4" if overclock_step == 1 else "  LV3 — SACRIFICE")
+		if u.id.begins_with("fused:"):
+			var comps2: Array = fusions[int(u.id.trim_prefix("fused:"))].comps
+			draw_upgrade_icon(comps2[0], Vector2(r.position.x + 24, r.get_center().y), 0.42)
+		else:
+			draw_upgrade_icon(u.id, Vector2(r.position.x + 24, r.get_center().y), 0.42)
+		var label = u.name
+		if list_mode == "overclock":
+			label += "  LV3 -> LV4" if overclock_step == 1 else "  LV3 — SACRIFICE"
+		elif list_mode == "fuse":
+			label += "  LV3"
 		text(label, Vector2(r.position.x + 48, r.position.y + 21), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
-		var detail: String = OVERCLOCK_DESC.get(u.id, "") if overclock_step == 1 else "Lose all 3 levels and its effects."
+		var detail: String = u.get("desc", "")
+		if list_mode == "overclock":
+			detail = OVERCLOCK_DESC.get(u.id, "") if overclock_step == 1 else "Lose all 3 levels and its effects."
 		text(detail, Vector2(r.position.x + 330, r.position.y + 20), 11, Color(0.75, 0.85, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 240.0)
 		text("[ %d ]" % (i + 1), Vector2(r.position.x + r.size.x - 44, r.position.y + 21), 14, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
 
@@ -3985,41 +4418,105 @@ func draw_loadout() -> void:
 		text("★ ASCENSION READY: " + ", ".join(PackedStringArray(names)),
 			Vector2(90, y + 140), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 	else:
-		text("◇ Fusion Reactor: Ascend two LV3 powers, or Overclock one to LV4 by sacrificing another LV3.",
+		text("◇ Fusion Reactor: Ascend, Fuse any two LV3s, Overclock to LV4, or Surge.",
 			Vector2(90, y + 140), 12, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 
 
 func draw_slots(cat: String, y: float) -> void:
 	var cat_color = CYAN if cat == "WEAPON" else GREEN
 	text(cat + "S", Vector2(90, y + 24), 12, cat_color, HORIZONTAL_ALIGNMENT_LEFT, 90.0)
-	var owned: Array = []
+	var owned: Array = [] # {name, lvl, icons: [ids], hybrid: bool}
 	for u in UPGRADES:
 		if u.cat == cat and upgrades.get(u.id, 0) > 0:
-			owned.append(u)
-	for i in 4:
-		var x = 185.0 + i * 175.0
-		var rect = Rect2(x, y, 165, 38)
+			owned.append({"name": u.name, "lvl": int(upgrades[u.id]), "icons": [u.id], "hybrid": false})
+	for f in fusions:
+		if f.cat == cat:
+			owned.append({"name": fused_name(f), "lvl": int(f.level), "icons": f.comps, "hybrid": true})
+	for i in (weapon_slots if cat == "WEAPON" else passive_slots):
+		var slot_w = 705.0 / float(weapon_slots if cat == "WEAPON" else passive_slots)
+		var x = 185.0 + i * slot_w
+		var rect = Rect2(x, y, slot_w - 10.0, 38)
 		if i < owned.size():
-			var u: Dictionary = owned[i]
-			var lvl: int = upgrades[u.id]
-			ink_poly(self, rounded_pts(rect, 9.0), Color(1, 1, 1, 0.07), 2.0, ORANGE if lvl >= 4 else (GOLD if lvl >= 3 else cat_color))
-			draw_upgrade_icon(u.id, Vector2(x + 20, y + 19), 0.42)
-			var label: String = u.name
-			if label.length() > 15:
-				label = label.substr(0, 15)
-			text(label, Vector2(x + 38, y + 17), 11, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 124.0)
+			var o: Dictionary = owned[i]
+			var lvl: int = o.lvl
+			var border = PURPLE if o.hybrid else (ORANGE if lvl >= 4 else (GOLD if lvl >= 3 else cat_color))
+			ink_poly(self, rounded_pts(rect, 9.0), Color(1, 1, 1, 0.07), 2.0, border)
+			draw_upgrade_icon(o.icons[0], Vector2(x + 20, y + 19), 0.42)
+			var tx = x + 38.0
+			if o.hybrid and o.icons.size() > 1:
+				draw_upgrade_icon(o.icons[1], Vector2(x + 48, y + 19), 0.42)
+				text("+", Vector2(x + 28, y + 24), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 14.0)
+				tx = x + 66.0
+			var label: String = o.name
+			if label.length() > 24:
+				label = label.substr(0, 24)
+			text(label, Vector2(tx, y + 17), 11, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, x + slot_w - 10.0 - tx)
 			for p in (4 if lvl >= 4 else 3):
-				var pc = Vector2(x + 46 + p * 15, y + 29)
-				var pip_color = ORANGE if p >= 3 else (GOLD if lvl >= 3 else cat_color)
+				var pc = Vector2(tx + 8 + p * 15, y + 29)
+				var pip_color = ORANGE if p >= 3 else (PURPLE if o.hybrid else (GOLD if lvl >= 3 else cat_color))
 				draw_circle(pc, 4.4, pip_color if p < lvl else Color(1, 1, 1, 0.18))
 				outline_pts(self, ellipse_pts(pc, 4.4, 4.4, 0, 14), Color(INK, 0.6), 1.0)
 			if lvl >= 4:
-				text("LV4", Vector2(x + 112, y + 33), 10, ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 50.0)
+				text("LV4", Vector2(x + 180, y + 33), 10, ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
 			elif lvl >= 3:
-				text("MAX", Vector2(x + 96, y + 33), 10, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 50.0)
+				text("MAX", Vector2(x + 180, y + 33), 10, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
 		else:
 			ink_poly(self, rounded_pts(rect, 9.0), Color(1, 1, 1, 0.02), 1.4, Color(1, 1, 1, 0.16))
-			text("— EMPTY SLOT —", Vector2(x, y + 24), 11, Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 165.0)
+			text("— EMPTY SLOT —", Vector2(x, y + 24), 11, Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, slot_w - 10.0)
+
+
+func meta_node_rect(i: int) -> Rect2:
+	return Rect2(60 + (i % 4) * 218, 128 + (i / 4) * 104, 206, 94)
+
+
+func meta_selected(node_id: String) -> bool:
+	return node_id in [sel_start_weapon, sel_start_acc, sel_trail, sel_protocol]
+
+
+func meta_activate(i: int) -> void:
+	if i < 0 or i >= META_NODES.size():
+		return
+	var node: Dictionary = META_NODES[i]
+	if not meta_unlocks.has(node.id):
+		if salvage < int(node.cost):
+			play_sfx(snd_hit, -6.0, 0.7)
+			return
+		salvage -= int(node.cost)
+		meta_unlocks[node.id] = true
+		play_sfx(snd_evolution, -6.0, 1.2)
+		rumble(0.4, 0.7, 0.35)
+	# selectable kinds toggle as the active choice for next runs
+	match node.kind:
+		"weapon": sel_start_weapon = "" if sel_start_weapon == node.id else node.id
+		"accessory": sel_start_acc = "" if sel_start_acc == node.id else node.id
+		"trail": sel_trail = "" if sel_trail == node.id else node.id
+		"protocol": sel_protocol = "" if sel_protocol == node.id else node.id
+	persist_save()
+
+
+func draw_meta() -> void:
+	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.88))
+	text_ink("SALVAGE UNLOCKS", Vector2(0, 56), 36, GOLD, 7)
+	text("Salvage ◆ %d    ·    variety & agency only — no stat grind" % salvage, Vector2(0, 86), 17, Color(0.87, 0.96, 1.0))
+	text("Click / D-pad + A: buy or select for next run.  ESC / B: back." if pad_active else "Click or arrows + Enter: buy or select for next run.  ESC: back.",
+		Vector2(0, 110), 13, Color(0.55, 0.62, 0.75))
+	var mouse = get_global_mouse_position()
+	for i in META_NODES.size():
+		var node: Dictionary = META_NODES[i]
+		var r = meta_node_rect(i)
+		var owned = meta_unlocks.has(node.id)
+		var active = meta_selected(node.id)
+		var afford = salvage >= int(node.cost)
+		var hover = r.has_point(mouse) or i == meta_sel
+		var border = GOLD if active else (GREEN if owned else (CYAN if afford else Color(1, 1, 1, 0.25)))
+		ink_poly(self, rounded_pts(r, 10.0), Color(0.16, 0.12, 0.02, 0.95) if active else Color(0.04, 0.06, 0.14, 0.94),
+			3.2 if hover else 1.8, Color.WHITE if hover else border)
+		text(node.name, r.position + Vector2(8, 22), 14, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 16)
+		draw_wrapped_text(node.desc, r.position + Vector2(8, 42), 11, Color(0.75, 0.85, 0.95), r.size.x - 16)
+		var foot = "ACTIVE" if active else ("OWNED" if owned else "◆ " + str(int(node.cost)))
+		text(foot, r.position + Vector2(8, r.size.y - 10), 13, GOLD if active else (GREEN if owned else (GOLD if afford else Color(1, 0.5, 0.5))),
+			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 16)
+	text("Earn salvage every run, win or lose: 2 per kill + shards + 200 for the boss.", Vector2(0, H - 26), 13, Color(0.55, 0.62, 0.75))
 
 
 func draw_pause() -> void:
@@ -4042,5 +4539,13 @@ func draw_end(won: bool) -> void:
 	text("Score %d · Kills %d · Time %d:%02d · Shards ◆ %d" % [score, run_kills, int(run_time) / 60, int(run_time) % 60, shards],
 		Vector2(0, 306), 21, Color.WHITE)
 	text("Best score %d    Best kills %d" % [best_score, best_kills], Vector2(0, 340), 17, GOLD)
-	text("Best chain x%d    Ascensions %d    Overclocks %d" % [best_chain, evo_count, oc_count], Vector2(0, 368), 15, Color(0.85, 0.87, 0.95))
-	text_ink("PRESS A TO FLY AGAIN" if pad_active else "PRESS R OR CLICK TO FLY AGAIN", Vector2(0, 424), 22, GOLD, 6)
+	text("Best chain x%d    Ascensions %d    Fusions %d    Overclocks %d" % [best_chain, evo_count, fusion_count, oc_count], Vector2(0, 368), 15, Color(0.85, 0.87, 0.95))
+	text("Salvage earned ◆ %d    Total ◆ %d" % [last_salvage, salvage], Vector2(0, 398), 17, GOLD)
+	var cheapest = -1
+	for node in META_NODES:
+		if not meta_unlocks.has(node.id) and salvage >= int(node.cost):
+			cheapest = int(node.cost)
+			break
+	if cheapest >= 0:
+		text("New unlock available — press U on the title screen.", Vector2(0, 420), 15, GREEN)
+	text_ink("PRESS A TO FLY AGAIN" if pad_active else "PRESS R OR CLICK TO FLY AGAIN", Vector2(0, 452), 22, GOLD, 6)

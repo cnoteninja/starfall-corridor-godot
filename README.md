@@ -22,7 +22,10 @@ audio is synthesized in code.
 | Mouse | Aim |
 | Hold left click | Fire |
 | Shift / Space | Dash (i-frames) |
-| 1–3 or click | Pick upgrade card |
+| 1–4 or click | Pick upgrade card |
+| R / B (draft) | Reroll / banish selected card |
+| U (title) | Salvage unlocks |
+| Controller | Left stick move, right stick aim+fire, A dash/pick, X reroll, Y banish/autofire, Start pause |
 | F | Autofire toggle |
 | P / Esc | Pause |
 | R | Restart (pause / end screens) |
@@ -33,10 +36,21 @@ audio is synthesized in code.
 - **One zone:** Asteroid Belt. **320 kills** summons the Gatekeeper, the
   **Boulder King** — and he shows up by **5:00** no matter what, so the level
   always ends. Kill him to clear the demo.
-- **Ball x Pit power rules:** every power caps at **LV3**, **4 weapon slots +
-  4 passive slots**, upgrade pick every **25 kills**. Evolutions/fusions need
-  both components at LV3 **and** a **Fusion Reactor**, dropped by the gold
-  mini-boss squadrons every 100 kills (or take Fission for random level-ups).
+- **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
+  3 passive slots**. First draft at 10 kills, then a pick every 18 kills
+  (~15-18 picks/run), drafts weighted toward Ascension partners (synergy
+  labeled on cards), 1 reroll + 1 banish per run.
+- **Fusion Reactors** drop from gold mini-boss squadrons at **~1:40 and
+  ~3:20** (kill-count fallback). Reactor choice: **Ascend** an authored LV3
+  pair (7 Ascensions), **Fuse** any two LV3 powers into a hybrid with both
+  effects (restarts LV1, frees a slot, chain-fusable; hybrids cannot
+  Ascend/Overclock/be sacrificed), **Overclock** one LV3 to LV4 by
+  sacrificing another LV3, or **Surge** (randomly level 1-5 powers).
+- **Meta-progression (light):** salvage earned every run win or lose
+  (2/kill + shards + 200 boss), persisted in `user://starfall_save.cfg`.
+  16-node unlock screen from the title (U / pad X): starting weapon/accessory
+  choices, +reroll/banish, slot protocols (4+2 / 2+4), cosmetic trails.
+  Variety/agency only, no stat grind.
 - Weapons include the constant thick **Ion Cannon** beam, purple **Chain
   Lightning**, the **Tesla Shield** shock bubble, seekers,
   orbit drones, ricochet/split rounds — 9 weapons, 9 passives,
@@ -56,8 +70,7 @@ audio is synthesized in code.
 
 ## Notes / differences from the HTML demo
 
-- PC keyboard + mouse only for now (no touch/gamepad yet — the HTML build has
-  those; they can be added in Godot input actions later).
+- Controller supported (twin-stick, menus, rumble); keyboard/mouse live too.
 - Art is a procedural approximation of the HTML look (white twin-boom hero
   with red tips and "07", asteroids outside the corridor rails, eclipsed gas
   giant, broken station ring), not a pixel-perfect copy.
