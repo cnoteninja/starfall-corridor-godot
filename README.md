@@ -65,10 +65,17 @@ procedural synthesis remains as fallback if a file is missing.
 - **Fusion Reactors** are spread across the run — gold carriers at
   **~0:55 and ~3:20**, mini-boss squadrons at **~1:20 and ~2:40**
   (kill-count fallbacks), 4 per run. Reactor choice: **Ascend** an authored LV3
-  pair (9 Ascensions), **Fuse** any two LV3 powers into a hybrid with both
+  pair (9 Ascensions — **consumes both components**, slots freed, evolved
+  form keeps their merged effects + bonus; consumed powers can't re-draft),
+  **Triple Ascend** three LV3 weapons (4 run-defining forms: ZEUS PROTOCOL
+  Ion+Chain+Tesla, SOLAR ECLIPSE Railgun+Seekers+Split, BULLET CATHEDRAL
+  Cannons+Ricochet+Drone, EVENT HORIZON Ion+Railgun+Tesla — consumes all 3),
+  **Fuse** any two LV3 powers into a hybrid with both
   effects (restarts LV1, frees a slot, chain-fusable; hybrids cannot
   Ascend/Overclock/be sacrificed), **Overclock** one LV3 to LV4 by
   sacrificing another LV3, or **Surge** (randomly level 1-5 powers).
+  Ascend/Fuse/Overclock lists have a **BACK** button (ESC / pad B /
+  right-click) returning to the Reactor menu without consuming it.
 - **Meta-progression (light):** salvage earned every run win or lose
   (1/kill + shards/2 + 250 boss), persisted in `user://starfall_save.cfg`.
   16-node unlock screen from the title (U / pad X): starting weapon/accessory

@@ -6,8 +6,11 @@ extends Node2D
 ## Ball x Pit rules: powers cap LV3, 3 weapon + 3 passive slots (Christopher, Dec 23).
 ## Fusion Reactors spread across the run (gold carriers ~0:55 and ~3:20,
 ## mini-boss squadrons ~1:20 and ~2:40 — 4/run): Ascend an authored LV3
-## pair, Fuse any two LV3 powers into a hybrid (restarts LV1, frees a
-## slot), Overclock one to LV4 by sacrificing another LV3, or Surge.
+## pair (CONSUMES both components, slots freed, evolved form keeps their
+## merged effects + bonus), Triple-Ascend three LV3 weapons into a
+## run-defining form, Fuse any two LV3 powers into a hybrid (restarts
+## LV1, frees a slot), Overclock one to LV4 by sacrificing another LV3,
+## or Surge.
 ## Graphics pass Dec 23: painted sprites (assets/, procedural fallback kept),
 ## Forward+ renderer, pooled 2D lights, bloom, shield shader, parallax nebula.
 
@@ -47,7 +50,10 @@ const UPGRADES := [
 	{"id": "heal", "cat": "PASSIVE", "name": "Repair Nanites", "desc": "Restore 50 hull, +15 max hull. Tankier for the boss."},
 ]
 
-# Evolutions/fusions: [id, name, component_a, component_b, desc]
+# Ascensions: [id, name, component_a, component_b, desc]. Ascending
+# CONSUMES both LV3 components (Christopher, Dec 23): their slots free up
+# for new drafts, the evolved form keeps their merged LV3 effects plus
+# the ascension bonus, and consumed powers cannot be re-drafted to stack.
 const EVOLUTIONS := [
 	["pinball", "Pinball Barrage", "split", "ricochet", "Shots bounce enemy-to-enemy, gaining damage. Pure chaos."],
 	["carrier", "Carrier Wing", "split", "drone", "+2 orbit drones, drones fire split shots. Your squadron."],
@@ -58,6 +64,16 @@ const EVOLUTIONS := [
 	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%."],
 	["tempest", "Tempest Engine", "chain", "rapid", "Cannons fire lightning. Every hit arcs, and the storm feeds itself."],
 	["overdrive", "Overdrive", "rapid", "reactor", "Hold fire to build heat. Every 10th shot is an overcharged slug. Release to vent."],
+]
+
+# Triple Ascensions: [id, name, weapon_a, weapon_b, weapon_c, desc].
+# All three weapon slots at LV3, consumed into one run-defining form.
+# Late-run payoff (~3:20 Reactor): deliberately broken-amazing.
+const TRIPLE_ASCENSIONS := [
+	["zeus", "ZEUS PROTOCOL", "ion", "chain", "tesla", "Storm god: LV4 ion beam, giant Tesla bubble, lightning strikes hammer the whole screen."],
+	["solar", "SOLAR ECLIPSE", "railgun", "seeker", "split", "A miniature sun: colossal always-crit plasma orb that detonates on contact, missile swarm behind it."],
+	["cathedral", "BULLET CATHEDRAL", "rapid", "ricochet", "drone", "Bullet hell incarnate: a cathedral of ricocheting fire and an escort wing of drones."],
+	["horizon", "EVENT HORIZON", "ion", "railgun", "tesla", "A walking singularity: unstable orb, LV4 beam, and gravity pulses that drag rogues in and crush them."],
 ]
 
 # Overclock LV4 effect text (sacrifice a different LV3 power on a Fusion Reactor)
@@ -128,6 +144,7 @@ var overclock_step = 0 # 0 off, 1 pick first, 2 pick second (list screens)
 var overclock_target = ""
 var list_mode = "" # "overclock" / "fuse" / "ascend" list screens
 var fusions: Array = [] # generic hybrids: {comps: [ids], level: 1-3, cat}
+var ascended_components: Array = [] # powers consumed by Ascensions (no re-draft stacking)
 var fusion_count = 0
 var rerolls = 1
 var banishes = 1
@@ -432,7 +449,7 @@ func update_graphics_nodes() -> void:
 			idx = _set_light(idx, player.pos + dir * 620.0, 200.0, Color(0.2, 0.8, 1.0), 0.45)
 		if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0:
 			var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
-			var god_c = upgrades.get("godslug", 0) > 0
+			var god_c = upgrades.get("godslug", 0) > 0 or upgrades.get("solar", 0) > 0
 			var full_r = rail_orb_radius(rail_level_idx(), god_c)
 			var lcol = Color(1.0, 0.58, 0.2) if oc("railgun") else (Color(1.0, 0.8, 0.35) if god_c else Color(0.4, 0.82, 1.0))
 			idx = _set_light(idx, player.pos + dir * (36.0 + full_r * 0.35),
@@ -521,7 +538,7 @@ func reset_player() -> void:
 		"railgun": 0, "rail_timer": 0.0, "rail_charge_t": 0.0, "rail_charge_max": 1.0,
 		"gravity": 0, "gravity_timer": 0.0, "tesla": 0, "tesla_timer": 0.0,
 		"dash_cd": 0.0, "dash_cd_max": 1.6, "dash_time": 0.0, "invuln": 0.0, "angle": -PI / 2,
-		"tempest": 0, "overdrive": 0, "heat": 0.0, "heat_shots": 0, "was_firing": false,
+		"tempest": 0, "overdrive": 0, "heat": 0.0, "heat_shots": 0, "was_firing": false, "triple_t": 0.0,
 	}
 
 
@@ -533,7 +550,7 @@ func start_run() -> void:
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0
 	boss = {}; choices = []; upgrades = {}
 	kills = 0; run_kills = 0; next_upgrade_at = FIRST_UPGRADE_AT
-	fusions = []; fusion_count = 0; banished = {}
+	fusions = []; fusion_count = 0; banished = {}; ascended_components = []
 	rerolls = 1 + (1 if meta_unlocks.has("reroll2") else 0) + (1 if meta_unlocks.has("reroll3") else 0)
 	banishes = 1 + (1 if meta_unlocks.has("banish2") else 0)
 	weapon_slots = 3; passive_slots = 3
@@ -735,6 +752,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		elif paused and k == KEY_R:
 			start_run()
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		# right-click backs out of Ascend/Fuse/Overclock lists to the Reactor menu
+		if state == "upgrade" and overclock_step > 0:
+			pad_active = false
+			overclock_back()
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		pad_active = false
 		var mp: Vector2 = get_global_mouse_position()
@@ -755,10 +777,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif overclock_step == 0 and not reactor_mode and banish_rect().has_point(mp):
 				banish_selected()
 			elif overclock_step > 0:
-				for i in overclock_options().size():
-					if overclock_row_rect(i).has_point(mp):
-						choose_overclock_option(i)
-						break
+				if back_rect().has_point(mp):
+					overclock_back() # back to Reactor menu, Reactor not consumed
+				else:
+					for i in overclock_options().size():
+						if overclock_row_rect(i).has_point(mp):
+							choose_overclock_option(i)
+							break
 			else:
 				for i in choices.size():
 					if card_rect(i).has_point(mp):
@@ -896,6 +921,10 @@ func card_rect(i: int) -> Rect2:
 
 func overclock_row_rect(i: int) -> Rect2:
 	return Rect2(190, 138 + i * 36, 580, 32)
+
+
+func back_rect() -> Rect2:
+	return Rect2(190, 100, 150, 30)
 
 
 func reroll_rect() -> Rect2:
@@ -1156,7 +1185,48 @@ func vent_heat(auto: bool) -> void:
 	play_sfx(snd_nova, -3.5, 0.85 if auto else 1.0)
 
 
+func update_triples(delta: float) -> void:
+	# Triple Ascension active effects: ZEUS strikes, HORIZON pulses.
+	if upgrades.get("zeus", 0) > 0:
+		player.triple_t -= delta
+		if player.triple_t <= 0.0:
+			player.triple_t = 0.65
+			var targets: Array = []
+			for e in enemies:
+				if e.get("entered", true) and not e.get("dead", false) and e.pos.distance_to(player.pos) < 640.0:
+					targets.append(e)
+			targets.shuffle()
+			for e in targets.slice(0, 6):
+				add_arc(e.pos + Vector2(randf_range(-30, 30), -420.0), e.pos, Color(0.85, 0.9, 1.0), 6.5)
+				burst(e.pos, Color(0.85, 0.72, 1.0), 14, 300.0)
+				flashes.append({"pos": e.pos, "r": 64.0, "life": 0.14, "max": 0.14, "color": Color(0.8, 0.85, 1.0)})
+				damage_enemy(e, player.damage * 7.0, true, true)
+			if state == "boss" and not boss.is_empty() and boss.pos.distance_to(player.pos) < 640.0:
+				add_arc(boss.pos + Vector2(0, -420), boss.pos, Color(0.85, 0.9, 1.0), 7.5)
+				damage_boss(player.damage * 7.0)
+			if targets.size() > 0:
+				play_sfx_at(snd_zaps[randi() % snd_zaps.size()], -4.0, randf_range(0.75, 0.9), player.pos)
+	if upgrades.get("horizon", 0) > 0:
+		player.triple_t -= delta
+		if player.triple_t <= 0.0:
+			player.triple_t = 2.0
+			var center = player.pos + Vector2.from_angle(player.angle) * 270.0
+			vortices.append({"pos": center, "r": 300.0, "life": 0.9, "max": 0.9})
+			rings.append({"pos": center, "r": 300.0, "grow": -280.0, "life": 0.9, "max": 0.9, "color": Color(0.62, 0.35, 1.0)})
+			flashes.append({"pos": center, "r": 150.0, "life": 0.2, "max": 0.2, "color": Color(0.62, 0.35, 1.0)})
+			burst(center, Color(0.78, 0.57, 1.0), 40, 380.0)
+			for e in enemies.duplicate():
+				if e.pos.distance_to(center) < 320.0 + e.r:
+					e.pos = e.pos.lerp(center, 0.42)
+					damage_enemy(e, player.damage * 10.0, false, true)
+			if state == "boss" and not boss.is_empty() and boss.pos.distance_to(center) < 320.0 + boss.r:
+				damage_boss(player.damage * 10.0)
+			play_sfx(snd_nova, -3.0, 0.7)
+			shake = maxf(shake, 5.0 if shake_on else 0.0)
+
+
 func update_weapons(delta: float) -> void:
+	update_triples(delta)
 	update_railgun(delta)
 	if player.ion > 0:
 		player.ion_tick -= delta
@@ -1173,7 +1243,7 @@ func update_weapons(delta: float) -> void:
 						burst(e.pos, Color(0.68, 0.97, 1.0), 2, 140.0)
 					ion_hits.append(e.pos)
 					damage_enemy(e, player.damage * (0.55 + player.ion * 0.45), false, true)
-			if upgrades.get("ion", 0) >= 4 and ion_hits.size() > 0:
+			if player.ion >= 4 and ion_hits.size() > 0:
 				# LV4: beam arcs jump from a struck rogue to a nearby one
 				var arc_from: Vector2 = ion_hits[0]
 				var arc_best = null
@@ -1238,7 +1308,7 @@ func update_weapons(delta: float) -> void:
 		player.seeker_timer -= delta
 		if player.seeker_timer <= 0.0:
 			var slvl = clampi(effective_level("seeker"), 1, 4)
-			player.seeker_timer = [0.9, 0.75, 0.6, 0.45][slvl - 1]
+			player.seeker_timer = [0.9, 0.75, 0.6, 0.45][slvl - 1] * (0.55 if upgrades.get("solar", 0) > 0 else 1.0)
 			play_sfx_at(snd_launch, -3.5 if oc("seeker") else -5.0, randf_range(0.72, 0.85) if oc("seeker") else randf_range(0.95, 1.05), player.pos)
 			flashes.append({"pos": player.pos + Vector2(0, -10), "r": 44.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.7, 0.28)})
 			burst(player.pos, Color(1.0, 0.7, 0.28), 18, 220.0)
@@ -1257,9 +1327,9 @@ func update_weapons(delta: float) -> void:
 					tgt = sorted_foes[i % sorted_foes.size()]
 				bullets.append({
 					"pos": player.pos, "vel": Vector2.from_angle(player.angle + randf_range(-0.7, 0.7)) * 260.0,
-					"r": 9.5 if oc("seeker") else 6.0, "dmg": player.damage * (3.4 if oc("seeker") else 2.6), "pierce": 0, "ricochet": 0,
+					"r": 9.5 if oc("seeker") else 6.0, "dmg": player.damage * (3.4 if oc("seeker") else 2.6) * (1.5 if upgrades.get("solar", 0) > 0 else 1.0), "pierce": 0, "ricochet": 0,
 					"life": 3.5, "hit": [], "seeker": true, "delay": float(i) * 0.07, "target": tgt,
-					"splash_r": [55.0, 70.0, 85.0, 120.0][slvl - 1], "splash_frac": 0.65,
+					"splash_r": [55.0, 70.0, 85.0, 120.0][slvl - 1] * (1.7 if upgrades.get("solar", 0) > 0 else 1.0), "splash_frac": 0.65,
 				})
 	if player.gravity > 0:
 		player.gravity_timer -= delta
@@ -1278,7 +1348,7 @@ func update_weapons(delta: float) -> void:
 	if player.drones > 0:
 		player.drone_timer -= delta
 		if player.drone_timer <= 0.0:
-			player.drone_timer = 0.55
+			player.drone_timer = 0.3 if upgrades.get("cathedral", 0) > 0 else 0.55
 			for i in player.drones:
 				var dp = drone_pos(i)
 				if oc("drone"):
@@ -1314,7 +1384,12 @@ const RAIL_R = [16.0, 22.0, 30.0, 38.0]
 
 
 func rail_orb_radius(idx: int, god: bool) -> float:
-	return RAIL_R[clampi(idx, 0, 3)] * (1.35 if god else 1.0)
+	var mult = 1.35 if god else 1.0
+	if upgrades.get("solar", 0) > 0:
+		mult *= 1.45 # SOLAR ECLIPSE: a miniature sun
+	elif upgrades.get("horizon", 0) > 0:
+		mult *= 1.25
+	return RAIL_R[clampi(idx, 0, 3)] * mult
 
 
 func rail_shell_color(unstable: bool, god: bool) -> Color:
@@ -1337,8 +1412,8 @@ func update_railgun(delta: float) -> void:
 		player.rail_charge_t -= delta
 		# energy converges into the growing orb at the nose (X-Buster charge)
 		var dir = Vector2.from_angle(player.angle)
-		var god = upgrades.get("godslug", 0) > 0
-		var unstable = oc("railgun")
+		var god = upgrades.get("godslug", 0) > 0 or upgrades.get("solar", 0) > 0
+		var unstable = oc("railgun") or upgrades.get("horizon", 0) > 0
 		var full_r = rail_orb_radius(idx, god)
 		var nose = player.pos + dir * (36.0 + full_r * 0.35)
 		var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
@@ -1376,8 +1451,8 @@ func update_railgun(delta: float) -> void:
 
 
 func fire_railgun(idx: int) -> void:
-	var god = upgrades.get("godslug", 0) > 0
-	var unstable = oc("railgun")
+	var god = upgrades.get("godslug", 0) > 0 or upgrades.get("solar", 0) > 0
+	var unstable = oc("railgun") or upgrades.get("horizon", 0) > 0
 	var dir = Vector2.from_angle(player.angle)
 	var nose = player.pos + dir * 36.0
 	var r = rail_orb_radius(idx, god)
@@ -1842,6 +1917,12 @@ func update_bullets(delta: float) -> void:
 				if b.get("rail", false) and int(b.get("rail_level", 1)) >= 3:
 					# fully-upgraded orb detonates energy off everything it touches
 					burst(e.pos, rail_shell_color(b.get("unstable", false), b.get("god", false)), 12, 320.0)
+					if upgrades.get("solar", 0) > 0 and time - float(b.get("solar_cd", -1.0)) > 0.12:
+						b.solar_cd = time
+						flashes.append({"pos": e.pos, "r": 130.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.8, 0.35)})
+						for other in enemies.duplicate():
+							if other != e and not other.get("dead", false) and other.pos.distance_to(e.pos) < 140.0 + other.r:
+								damage_enemy(other, b.dmg * 0.35, false, true)
 					if rings.size() < 40:
 						rings.append({"pos": e.pos, "r": b.r * 0.5, "grow": 420.0, "life": 0.24, "max": 0.24,
 							"color": rail_shell_color(b.get("unstable", false), b.get("god", false))})
@@ -2157,14 +2238,21 @@ func is_fused_component(id: String) -> bool:
 	return false
 
 
+func is_ascension_component(id: String) -> bool:
+	return id in ascended_components
+
+
 func effective_level(id: String) -> int:
-	# Level driving a power's effects: plain level, or its fusion's level.
+	# Level driving a power's effects: plain level, its fusion's level,
+	# or LV3 for a component consumed into an Ascension's evolved form.
 	var lvl: int = upgrades.get(id, 0)
 	if lvl > 0:
 		return lvl
 	for f in fusions:
 		if id in f.comps:
 			return int(f.level)
+	if is_ascension_component(id):
+		return 3
 	return 0
 
 
@@ -2221,11 +2309,45 @@ func spawn_miniboss_squadron() -> void:
 	rumble(0.35, 0.55, 0.3)
 
 
+func ascension_components(id: String) -> Array:
+	for ev in EVOLUTIONS:
+		if ev[0] == id:
+			return [ev[2], ev[3]]
+	for tr in TRIPLE_ASCENSIONS:
+		if tr[0] == id:
+			return [tr[2], tr[3], tr[4]]
+	return []
+
+
+func is_triple_ascension(id: String) -> bool:
+	for tr in TRIPLE_ASCENSIONS:
+		if tr[0] == id:
+			return true
+	return false
+
+
+func consumes_text(id: String) -> String:
+	var names: Array = []
+	for cid in ascension_components(id):
+		names.append(power_name(cid))
+	return "Consumes " + " + ".join(PackedStringArray(names)) + " — slots freed."
+
+
 func available_evolutions() -> Array:
 	var out: Array = []
 	for ev in EVOLUTIONS:
 		if upgrades.get(ev[0], 0) == 0 and upgrades.get(ev[2], 0) == 3 and upgrades.get(ev[3], 0) == 3:
-			out.append({"id": ev[0], "cat": "ASCENSION", "name": "ASCENSION: " + ev[1], "desc": ev[4]})
+			out.append({"id": ev[0], "cat": "ASCENSION", "name": "ASCENSION: " + ev[1],
+				"desc": ev[4] + " " + consumes_text(ev[0])})
+	return out
+
+
+func available_triples() -> Array:
+	var out: Array = []
+	for tr in TRIPLE_ASCENSIONS:
+		if upgrades.get(tr[0], 0) == 0 and upgrades.get(tr[2], 0) == 3 and upgrades.get(tr[3], 0) == 3 and upgrades.get(tr[4], 0) == 3:
+			out.append({"id": tr[0], "cat": "TRIPLE", "name": "TRIPLE: " + tr[1],
+				"desc": tr[5] + " " + consumes_text(tr[0])})
 	return out
 
 
@@ -2244,6 +2366,8 @@ func tesla_radius() -> float:
 	var radius = [105.0, 135.0, 170.0, 235.0][lvl - 1]
 	if upgrades.get("aegisfield", 0) > 0:
 		radius *= 2.0 # Aegis Field ascension: bubble radius doubles
+	if upgrades.get("zeus", 0) > 0:
+		radius *= 1.6 # ZEUS PROTOCOL: storm bubble swallows the corridor
 	return radius
 
 
@@ -2252,7 +2376,7 @@ func tesla_tick_damage() -> float:
 	if lvl <= 0:
 		return 0.0
 	# Ticks every 0.25s, so DPS = 2.2x / 3.4x / 4.8x / 8.0x player.damage.
-	return player.damage * [0.55, 0.85, 1.2, 2.0][lvl - 1]
+	return player.damage * [0.55, 0.85, 1.2, 2.0][lvl - 1] * (2.2 if upgrades.get("zeus", 0) > 0 else 1.0)
 
 
 func tesla_slow_factor() -> float:
@@ -2270,7 +2394,7 @@ func any_overclock() -> bool:
 
 
 func ascension_locked(id: String) -> bool:
-	# Components of an owned Ascension are final: cannot overclock/sacrifice.
+	# Consumed Ascension components are gone from slots: never eligible again.
 	for ev in EVOLUTIONS:
 		if upgrades.get(ev[0], 0) > 0 and (ev[2] == id or ev[3] == id):
 			return true
@@ -2303,6 +2427,8 @@ func fusion_eligible() -> Array:
 func overclock_options() -> Array:
 	var out: Array = []
 	if list_mode == "ascend":
+		for tr in available_triples():
+			out.append({"id": tr.id, "cat": "TRIPLE", "name": "★★★ " + tr.name.replace("TRIPLE: ", ""), "desc": tr.desc})
 		for ev in available_evolutions():
 			out.append({"id": ev.id, "cat": "ASCENSION", "name": ev.name.replace("ASCENSION: ", ""), "desc": ev.desc})
 		return out
@@ -2334,7 +2460,21 @@ func synergy_note(id: String) -> String:
 		elif ev[3] == id:
 			partner = ev[2]
 		if partner != "" and upgrades.get(partner, 0) > 0:
-			note += "\n★ Ascends with " + power_name(partner) + " -> " + ev[1]
+			note += "\n★ Ascends with " + power_name(partner) + " -> " + ev[1] + " (consumes both)"
+	for tr in TRIPLE_ASCENSIONS:
+		if upgrades.get(tr[0], 0) > 0:
+			continue
+		var comps = [tr[2], tr[3], tr[4]]
+		if id in comps:
+			var others: Array = []
+			var owned_others = 0
+			for cid in comps:
+				if cid != id:
+					others.append(power_name(cid))
+					if upgrades.get(cid, 0) > 0:
+						owned_others += 1
+			if owned_others > 0:
+				note += "\n★★★ Triple with " + " + ".join(PackedStringArray(others)) + " -> " + tr[1] + " (consumes all 3)"
 	return note
 
 
@@ -2342,14 +2482,15 @@ func draft_weight(u: Dictionary) -> float:
 	# Strong assembly bias (Christopher, Dec 23: easier to get upgrades):
 	# finish LV3s and chase Ascension partners hard.
 	var w = 1.0
-	var syn = synergy_note(u.id) != ""
+	var syn_note = synergy_note(u.id)
+	var syn = syn_note != ""
 	if syn:
-		w = 6.0 # chase the Ascension partner
+		w = 8.0 if syn_note.contains("★★★") else 6.0 # chase Ascension/Triple partners
 	var lvl = effective_level(u.id)
 	if lvl == 2:
 		w = maxf(w, 4.0) # one pick from LV3 = fusion/ascension fuel
 		if syn:
-			w = 9.0 # LV2 partner of an owned power: completing it unlocks a pair
+			w = 12.0 if syn_note.contains("★★★") else 9.0 # completing it unlocks the recipe
 	elif lvl == 1:
 		w = maxf(w, 2.2)
 	if u.id.begins_with("fused:"):
@@ -2360,7 +2501,7 @@ func draft_weight(u: Dictionary) -> float:
 func build_draft_choices() -> Array:
 	var pool: Array = []
 	for u in UPGRADES:
-		if banished.has(u.id) or is_fused_component(u.id):
+		if banished.has(u.id) or is_fused_component(u.id) or is_ascension_component(u.id):
 			continue
 		var lvl: int = upgrades.get(u.id, 0)
 		if lvl >= 3:
@@ -2430,9 +2571,15 @@ func offer_upgrades(from_reactor: bool) -> void:
 	ebullets.clear()
 	if from_reactor:
 		choices = []
-		if available_evolutions().size() > 0:
+		if available_triples().size() > 0:
+			var tr_names: Array = []
+			for tr in available_triples():
+				tr_names.append(tr.name.replace("TRIPLE: ", ""))
+			choices.append({"id": "ascend_list", "cat": "TRIPLE", "name": "★★★ TRIPLE ASCEND",
+				"desc": "TRIPLE READY: " + ", ".join(PackedStringArray(tr_names)) + ". Consumes all 3 weapons. Run-defining."})
+		elif available_evolutions().size() > 0:
 			choices.append({"id": "ascend_list", "cat": "ASCENSION", "name": "ASCEND",
-				"desc": "Combine an authored LV3 pair into a named Ascension. Final form."})
+				"desc": "Combine an authored LV3 pair into a named Ascension. Consumes both, slots freed."})
 		if fusion_eligible().size() >= 2:
 			choices.append({"id": "fuse", "cat": "FUSION", "name": "FUSE",
 				"desc": "Merge ANY two LV3 powers into a hybrid with both effects. Restarts at LV1, frees a slot."})
@@ -2465,17 +2612,16 @@ func choose_upgrade(i: int) -> void:
 			f.level = mini(3, int(f.level) + 1)
 			for cid in f.comps:
 				apply_upgrade(cid)
-	elif u.cat == "ASCENSION" or u.cat == "SURGE":
-		apply_upgrade(u.id) # ascension bonus / surge; no level counter
-		if u.cat == "ASCENSION":
-			evo_count += 1
-			upgrades[u.id] = 1
-			hitstop = maxf(hitstop, 0.14) # Ascension ceremony
-			shake = maxf(shake, 7.0 if shake_on else 0.0)
+	elif u.cat in ["ASCENSION", "TRIPLE"]:
+		apply_ascension(u.id) # consumes components, evolved form + bonus
+		hitstop = maxf(hitstop, 0.26 if u.cat == "TRIPLE" else 0.14)
+		shake = maxf(shake, (12.0 if u.cat == "TRIPLE" else 7.0) if shake_on else 0.0)
+	elif u.cat == "SURGE":
+		apply_upgrade(u.id)
 	else:
 		apply_upgrade(u.id)
 		upgrades[u.id] = upgrades.get(u.id, 0) + 1
-	if u.cat in ["ASCENSION", "SURGE"]:
+	if u.cat in ["ASCENSION", "TRIPLE", "SURGE"]:
 		rumble(0.5, 0.85, 0.45)
 	heal_player(4.0) # small draft-pick repair
 	banner_text = u.name.to_upper()
@@ -2483,9 +2629,9 @@ func choose_upgrade(i: int) -> void:
 	burst(player.pos, Color(1.0, 0.82, 0.4), 46, 320.0)
 	burst(player.pos, Color(0.49, 0.98, 1.0), 30, 220.0)
 	rings.append({"pos": player.pos, "r": 16.0, "grow": 520.0, "life": 0.45, "max": 0.45, "color": Color(1.0, 0.82, 0.4)})
-	play_sfx(snd_ceremony_asc if u.cat == "ASCENSION" else snd_upgrade, -3.0)
-	if u.cat == "ASCENSION":
-		duck_music(3.0)
+	play_sfx(snd_ceremony_asc if u.cat in ["ASCENSION", "TRIPLE"] else snd_upgrade, -3.0)
+	if u.cat in ["ASCENSION", "TRIPLE"]:
+		duck_music(4.0 if u.cat == "TRIPLE" else 3.0)
 	choices = []
 	reactor_mode = false
 	overclock_step = 0
@@ -2534,15 +2680,35 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 	return fused_name(hybrid)
 
 
-func finish_reactor_pick(banner: String, accent: Color, ceremony = null) -> void:
+func apply_ascension(id: String) -> void:
+	# Consume the LV3 components: slots freed, evolved form keeps their
+	# merged LV3 effects (player fields) plus the ascension bonus package.
+	for cid in ascension_components(id):
+		upgrades[cid] = 0
+		if not is_ascension_component(cid):
+			ascended_components.append(cid)
+	upgrades[id] = 1
+	evo_count += 1
+	apply_upgrade(id)
+	add_floater(player.pos + Vector2(0, -58), consumes_text(id), GOLD, 15, 1.8)
+
+
+func finish_reactor_pick(banner: String, accent: Color, ceremony = null, big: bool = false) -> void:
 	heal_player(4.0) # small reactor-pick repair
 	banner_text = banner
-	banner_t = 1.8
-	burst(player.pos, accent, 56, 360.0)
-	burst(player.pos, Color(1.0, 0.82, 0.4), 36, 260.0)
-	rings.append({"pos": player.pos, "r": 16.0, "grow": 620.0, "life": 0.5, "max": 0.5, "color": accent})
+	banner_t = 2.4 if big else 1.8
+	burst(player.pos, accent, 130 if big else 56, 460.0 if big else 360.0)
+	burst(player.pos, Color(1.0, 0.82, 0.4), 80 if big else 36, 340.0 if big else 260.0)
+	burst(player.pos, Color.WHITE, 50 if big else 0, 520.0)
+	rings.append({"pos": player.pos, "r": 16.0, "grow": 900.0 if big else 620.0, "life": 0.6 if big else 0.5, "max": 0.6 if big else 0.5, "color": accent})
+	if big:
+		rings.append({"pos": player.pos, "r": 60.0, "grow": 700.0, "life": 0.8, "max": 0.8, "color": GOLD})
+		rings.append({"pos": player.pos, "r": 120.0, "grow": 520.0, "life": 1.0, "max": 1.0, "color": Color.WHITE})
+		flashes.append({"pos": player.pos, "r": 260.0, "life": 0.3, "max": 0.3, "color": accent})
 	play_sfx(ceremony if ceremony != null else snd_evolution, -3.0)
-	duck_music(3.0)
+	if big:
+		play_sfx(snd_nova, -2.0, 0.75)
+	duck_music(4.5 if big else 3.0)
 	choices = []
 	reactor_mode = false
 	overclock_step = 0
@@ -2557,13 +2723,13 @@ func choose_overclock_option(i: int) -> void:
 		return
 	var u: Dictionary = opts[i]
 	if list_mode == "ascend":
-		apply_upgrade(u.id)
-		upgrades[u.id] = 1
-		evo_count += 1
-		hitstop = maxf(hitstop, 0.14)
-		shake = maxf(shake, 7.0 if shake_on else 0.0)
-		rumble(0.5, 0.85, 0.45)
-		finish_reactor_pick("ASCENSION: " + u.name.to_upper(), GOLD, snd_ceremony_asc)
+		var triple = u.cat == "TRIPLE"
+		apply_ascension(u.id)
+		hitstop = maxf(hitstop, 0.26 if triple else 0.14)
+		shake = maxf(shake, (12.0 if triple else 7.0) if shake_on else 0.0)
+		rumble(0.7, 1.0, 0.7) if triple else rumble(0.5, 0.85, 0.45)
+		finish_reactor_pick(("TRIPLE ASCENSION: " if triple else "ASCENSION: ") + u.name.replace("★★★ ", "").to_upper(),
+			GOLD, snd_ceremony_asc, triple)
 		return
 	if overclock_step == 1:
 		overclock_target = u.id
@@ -2750,6 +2916,20 @@ func apply_upgrade(id: String) -> void:
 		"hive": player.drones += 2; player.drone_split = 1; player.fire_rate *= 1.15
 		"tempest": player.tempest = 1; player.fire_rate *= 1.35 # lightning guns cycle faster
 		"overdrive": player.overdrive = 1; player.heat = 0.0; player.heat_shots = 0
+		# --- Triple Ascensions: component LV3 effects already merged in;
+		# these packages are the run-defining extra on top.
+		"zeus":
+			player.ion = 4; player.chain += 4; player.triple_t = 0.3
+			player.damage *= 1.25
+		"solar":
+			player.railgun = 4; player.seekers += 3; player.projectiles += 3
+			player.crit_mult = 6.0; player.damage *= 1.3
+		"cathedral":
+			player.fire_rate *= 1.35; player.projectiles += 3; player.ricochet += 4
+			player.drones += 4; player.drone_split = 1; player.pierce += 2
+		"horizon":
+			player.ion = 4; player.railgun = 4; player.triple_t = 0.8
+			player.damage *= 1.3; player.magnet += 240.0
 
 
 # ---------------------------------------------------------------- fx
@@ -4990,14 +5170,33 @@ func draw_fx_layer(ci) -> void:
 			var tp1 = player.pos + Vector2.from_angle(ta + randf_range(-0.7, 0.7)) * randf_range(34.0, 52.0)
 			var tmid = tp0.lerp(tp1, 0.5) + Vector2(randf_range(-9, 9), randf_range(-9, 9))
 			ci.draw_polyline(PackedVector2Array([tp0, tmid, tp1]), Color(0.88, 0.78, 1.0, 0.85), 1.9, true)
+	# Triple Ascension aura: rotating halo rings, color by form
+	if alive:
+		var triple_col = Color(0, 0, 0, 0)
+		if upgrades.get("zeus", 0) > 0:
+			triple_col = Color(0.85, 0.9, 1.0)
+		elif upgrades.get("solar", 0) > 0:
+			triple_col = Color(1.0, 0.8, 0.35)
+		elif upgrades.get("cathedral", 0) > 0:
+			triple_col = GOLD
+		elif upgrades.get("horizon", 0) > 0:
+			triple_col = PURPLE
+		if triple_col.a > 0.0:
+			glow_disc(ci, player.pos, 86.0, triple_col, 0.4)
+			for ring_i in 2:
+				var rr = 52.0 + ring_i * 16.0
+				ci.draw_arc(player.pos, rr, time * (2.2 if ring_i == 0 else -1.6), time * (2.2 if ring_i == 0 else -1.6) + PI * 1.45, 40, Color(triple_col, 0.85), 3.2, true)
+			for k in 4:
+				var ta = time * 3.0 + TAU * float(k) / 4.0
+				ci.draw_circle(player.pos + Vector2.from_angle(ta) * 60.0, 3.4, Color(triple_col, 0.95))
 	# shield glow ring
 	if player.get("shield", 0) > 0 and alive:
 		ci.draw_arc(player.pos, 32.0, 0, TAU, 48, Color(CYAN, 0.22), 7.0, true)
 	# railgun charge: plasma orb grows at the nose, ship glow builds, aim line
 	if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0 and state in ["playing", "boss", "warning"]:
 		var rdir = Vector2.from_angle(player.angle)
-		var god_ch = upgrades.get("godslug", 0) > 0
-		var unstable_ch = oc("railgun")
+		var god_ch = upgrades.get("godslug", 0) > 0 or upgrades.get("solar", 0) > 0
+		var unstable_ch = oc("railgun") or upgrades.get("horizon", 0) > 0
 		var full_r = rail_orb_radius(rail_level_idx(), god_ch)
 		var nose = player.pos + rdir * (36.0 + full_r * 0.35)
 		var frac = 1.0 - clampf(player.rail_charge_t / player.rail_charge_max, 0.0, 1.0)
@@ -5358,8 +5557,8 @@ func draw_title() -> void:
 	text("SECTOR 7 // ROGUE TRAFFIC // NO LAW PAST THE RING", Vector2(0, 238), 13, Color(CYAN, 0.85))
 	text("Survive the belt: 550 kills or 4:00 summons the Gatekeeper. Kill it to clear the demo.", Vector2(0, 278), 18, Color.WHITE)
 	text("Powers cap at LV3. 3 weapons + 3 passives. Fusion Reactors drop all run:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
-	text("Reactor: ASCEND an authored pair, FUSE any two LV3s into a hybrid,", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
-	text("OVERCLOCK one to LV4 by sacrificing another, or SURGE. Reactors ~0:55 / 1:20 / 2:40 / 3:20.", Vector2(0, 354), 16, ORANGE)
+	text("Reactor: ASCEND consumes an authored LV3 pair (★★★ Triple consumes all 3 weapons),", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
+	text("FUSE any two LV3s, OVERCLOCK to LV4, or SURGE. Reactors ~0:55 / 1:20 / 2:40 / 3:20.", Vector2(0, 354), 16, ORANGE)
 	if pad_id >= 0:
 		text("Left stick move - right stick aim + fire - A / RT dash - D-pad + A pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
 		text("Y autofire - Start pause - Back restart (paused) - keyboard/mouse still live", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
@@ -5521,6 +5720,28 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			ink_poly(self, ellipse_pts(center, 30 * sc, 14 * sc, -0.4, 28), AMBER, 2.6)
 			icon_poly(center + Vector2(-24, 10) * sc, sc, [Vector2(0, 0), Vector2(-14, -12), Vector2(-8, 6), Vector2(-16, 14)], ORANGE, 2.0)
 			draw_circle(center + Vector2(16, -7) * sc, 6.0 * sc, RED)
+		"zeus":
+			draw_arc(center, 34.0 * sc, 0, TAU, 44, Color(0.85, 0.9, 1.0), 3.5 * sc, true)
+			icon_poly(center, sc, [Vector2(10, -34), Vector2(-16, 6), Vector2(-2, 6), Vector2(-12, 34), Vector2(20, -8), Vector2(4, -8)], Color(0.92, 0.85, 1.0))
+			ink_poly(self, star_pts(center + Vector2(24, -24) * sc, 11 * sc, 5 * sc, 4, time * 0.8), GOLD, 1.6)
+		"solar":
+			glow_disc(self, center, 38.0 * sc, Color(1.0, 0.8, 0.35), 0.9)
+			draw_circle(center, 20.0 * sc, Color(1.0, 0.82, 0.4))
+			draw_circle(center, 11.0 * sc, Color.WHITE)
+			for i in 8:
+				var a = TAU * float(i) / 8.0 + time * 0.7
+				icon_line(center, sc, Vector2.from_angle(a) * 24.0, Vector2.from_angle(a) * 36.0, GOLD, 3.5)
+		"cathedral":
+			for i in 5:
+				var x = -28.0 + i * 14.0
+				icon_line(center, sc, Vector2(x, 30), Vector2(x, -18 - (14 if i == 2 else 0)), GOLD, 3.5)
+			icon_poly(center + Vector2(0, -26) * sc, sc, [Vector2(0, -14), Vector2(10, 8), Vector2(-10, 8)], Color.WHITE)
+		"horizon":
+			draw_circle(center, 15.0 * sc, Color(0.03, 0.0, 0.08))
+			for ring_i in 3:
+				var acc = ellipse_pts(center, (34.0 - ring_i * 6.0) * sc, (13.0 - ring_i * 2.0) * sc, -0.35 + ring_i * 0.3, 40)
+				acc.append(acc[0])
+				draw_polyline(acc, Color(0.78, 0.57, 1.0) if ring_i == 0 else GOLD, 3.0 * sc, true)
 		"fuse", "ascend_list":
 			draw_circle(center + Vector2(-16, 0) * sc, 17.0 * sc, Color(CYAN, 0.55))
 			draw_circle(center + Vector2(16, 0) * sc, 17.0 * sc, Color(MAGENTA, 0.55))
@@ -5598,6 +5819,9 @@ func draw_upgrade() -> void:
 		if u.cat == "PASSIVE":
 			cat_color = GREEN
 			fill = Color(0.055, 0.18, 0.13, 0.94)
+		elif u.cat == "TRIPLE":
+			cat_color = Color(1.0, 0.9, 0.45)
+			fill = Color(0.42, 0.3, 0.0, 0.97)
 		elif u.cat == "ASCENSION":
 			cat_color = GOLD
 			fill = Color(0.31, 0.22, 0.0, 0.95)
@@ -5641,7 +5865,7 @@ func draw_overclock_list() -> void:
 	var mouse = get_global_mouse_position()
 	if list_mode == "ascend":
 		text_ink("ASCEND — CHOOSE ASCENSION", Vector2(0, 64), 34, GOLD, 7)
-		text("Authored LV3 pair becomes a named final form. Components lock.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
+		text("Components are CONSUMED, slots freed. ★★★ Triple consumes all 3 weapons.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
 	elif list_mode == "fuse" and overclock_step == 1:
 		text_ink("FUSE — CHOOSE FIRST LV3", Vector2(0, 64), 34, PURPLE, 7)
 		text("Any two LV3 powers merge into a hybrid with both effects. Restarts LV1, frees a slot.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
@@ -5654,7 +5878,13 @@ func draw_overclock_list() -> void:
 	else:
 		text_ink("CHOOSE SACRIFICE", Vector2(0, 64), 34, ORANGE, 7)
 		text(power_name(overclock_target) + " goes to LV4. The sacrificed power is lost entirely, slot freed.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
-	text("D-pad + A pick, B back." if pad_active else "Click or press 1-8. ESC / Backspace to go back.", Vector2(0, 118), 13, Color(0.55, 0.62, 0.75))
+	text("D-pad + A pick — B: BACK to Reactor menu (not consumed)." if pad_active else "Click / 1-8 pick — ESC / right-click / BACK: Reactor menu (not consumed).", Vector2(352, 118), 13, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_LEFT, 430.0)
+	var br = back_rect()
+	var br_hover = br.has_point(mouse)
+	ink_poly(self, rounded_pts(br, 8.0), Color(0.1, 0.16, 0.3, 0.95) if br_hover else Color(0.04, 0.05, 0.12, 0.92),
+		2.4 if br_hover else 1.6, Color.WHITE if br_hover else ICE)
+	text("< BACK" + ("  (B)" if pad_active else "  (ESC)"), br.position + Vector2(0, 20), 14, Color.WHITE,
+		HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
 	for i in opts.size():
 		var u: Dictionary = opts[i]
 		var r = overclock_row_rect(i)
@@ -5713,15 +5943,26 @@ func draw_loadout() -> void:
 		Vector2(250, y + 28), 12, Color(0.56, 0.72, 0.85), HORIZONTAL_ALIGNMENT_LEFT, 560.0)
 	draw_slots("WEAPON", y + 40)
 	draw_slots("PASSIVE", y + 84)
-	var evos = available_evolutions()
-	if evos.size() > 0:
-		var names: Array = []
-		for e in evos:
-			names.append(e.name.replace("ASCENSION: ", ""))
-		text("★ ASCENSION READY: " + ", ".join(PackedStringArray(names)),
+	var owned_asc: Array = []
+	for ev in EVOLUTIONS:
+		if upgrades.get(ev[0], 0) > 0:
+			owned_asc.append("★ " + ev[1])
+	for tr in TRIPLE_ASCENSIONS:
+		if upgrades.get(tr[0], 0) > 0:
+			owned_asc.append("★★★ " + tr[1])
+	var ready: Array = []
+	for tr in available_triples():
+		ready.append("★★★ " + tr.name.replace("TRIPLE: ", ""))
+	for e in available_evolutions():
+		ready.append("★ " + e.name.replace("ASCENSION: ", ""))
+	if ready.size() > 0:
+		text("ASCENSION READY (consumes components): " + ", ".join(PackedStringArray(ready)),
 			Vector2(90, y + 140), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
+	elif owned_asc.size() > 0:
+		text("ASCENDED: " + "  ·  ".join(PackedStringArray(owned_asc)) + "  (components consumed, slots freed)",
+			Vector2(90, y + 140), 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 	else:
-		text("◇ Fusion Reactors ~0:55 / 1:20 / 2:40 / 3:20: Ascend, Fuse, Overclock, or Surge.",
+		text("◇ Fusion Reactors ~0:55 / 1:20 / 2:40 / 3:20: Ascend (consumes pair), Fuse, Overclock, or Surge.",
 			Vector2(90, y + 140), 12, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 
 
