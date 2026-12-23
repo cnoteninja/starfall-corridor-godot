@@ -234,7 +234,7 @@ const META_NODES := [
 # Ship select (Christopher, Dec 23: "Do it all"): distinct silhouette/tint,
 # starting loadout, perk, weakness, faction tie, contract-pay unlock.
 const SHIPS := [
-	{"id": "standard07", "name": "07 STANDARD", "faction": "Vespera · Planetfall Command", "cost": 0,
+	{"id": "standard07", "name": "EMBER RUNNER", "faction": "Vespera · Planetfall Command", "cost": 0,
 		"tint": Color(1.0, 1.0, 1.0), "sx": 1.0, "sy": 1.0,
 		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall Command hired you. Commander June Park signed the contract: bring Vespera a sunrise, whatever it takes."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "cost": 600,
