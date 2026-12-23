@@ -54,9 +54,9 @@ const EVOLUTIONS := [
 	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%."],
 ]
 
-var state := "title" # title / playing / upgrade / warning / boss / dead / win
-var paused := false
-var player := {}
+var state = "title" # title / playing / upgrade / warning / boss / dead / win
+var paused = false
+var player = {}
 var bullets: Array = []
 var ebullets: Array = []
 var enemies: Array = []
@@ -67,50 +67,50 @@ var rings: Array = []
 var arcs: Array = [] # lightning polylines {pts, life, color, width}
 var afterimages: Array = []
 var stars: Array = []
-var boss := {}
+var boss = {}
 var choices: Array = []
-var upgrades := {}
-var kills := 0
-var run_kills := 0
-var next_upgrade_at := UPGRADE_EVERY
-var run_time := 0.0
-var score := 0
-var shards := 0
-var multiplier := 1.0
-var mult_timer := 0.0
-var streak := 0
-var streak_t := 0.0
-var best_chain := 0
-var evo_count := 0
-var spawn_timer := 0.0
-var banner_text := ""
-var banner_t := 0.0
-var warning_t := 0.0
-var hurt_flash := 0.0
-var shake := 0.0
-var shake_on := true
-var autofire := false
-var music_on := true
-var sfx_on := true
-var reactor_mode := false
-var pre_upgrade_state := "playing"
-var time := 0.0
-var best_score := 0
-var best_kills := 0
-var pickup_combo := 0
-var pickup_combo_t := 0.0
+var upgrades = {}
+var kills = 0
+var run_kills = 0
+var next_upgrade_at = UPGRADE_EVERY
+var run_time = 0.0
+var score = 0
+var shards = 0
+var multiplier = 1.0
+var mult_timer = 0.0
+var streak = 0
+var streak_t = 0.0
+var best_chain = 0
+var evo_count = 0
+var spawn_timer = 0.0
+var banner_text = ""
+var banner_t = 0.0
+var warning_t = 0.0
+var hurt_flash = 0.0
+var shake = 0.0
+var shake_on = true
+var autofire = false
+var music_on = true
+var sfx_on = true
+var reactor_mode = false
+var pre_upgrade_state = "playing"
+var time = 0.0
+var best_score = 0
+var best_kills = 0
+var pickup_combo = 0
+var pickup_combo_t = 0.0
 var font: Font
 
 var music_player: AudioStreamPlayer
 var sfx_players: Array = []
-var sfx_idx := 0
+var sfx_idx = 0
 var snd_boom: AudioStreamWAV
 var snd_boom_big: AudioStreamWAV
 var snd_ping: AudioStreamWAV
 var snd_shoot: AudioStreamWAV
 var snd_hit: AudioStreamWAV
 var snd_warn: AudioStreamWAV
-var last_shoot_sfx := 0.0
+var last_shoot_sfx = 0.0
 
 
 func _ready() -> void:
@@ -187,7 +187,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif k == KEY_X:
 			shake_on = not shake_on
 		elif k == KEY_G:
-			var mode := DisplayServer.window_get_mode()
+			var mode = DisplayServer.window_get_mode()
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		elif paused and k == KEY_R:
 			start_run()
@@ -244,13 +244,13 @@ func _process(delta: float) -> void:
 
 
 func update_player(delta: float) -> void:
-	var dir := Vector2.ZERO
+	var dir = Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): dir.x -= 1
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): dir.x += 1
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): dir.y -= 1
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): dir.y += 1
 	dir = dir.normalized()
-	var mouse := get_global_mouse_position()
+	var mouse = get_global_mouse_position()
 	player.angle = (mouse - player.pos).angle()
 	player.dash_cd = maxf(0.0, player.dash_cd - delta)
 	player.invuln = maxf(0.0, player.invuln - delta)
@@ -265,7 +265,7 @@ func update_player(delta: float) -> void:
 	else:
 		player.vel = player.vel.lerp(dir * player.speed, minf(1.0, delta * 10.0))
 	player.pos += player.vel * delta
-	var half := corridor_half(player.pos.y) - 24.0
+	var half = corridor_half(player.pos.y) - 24.0
 	player.pos.x = clampf(player.pos.x, W / 2 - half, W / 2 + half)
 	player.pos.y = clampf(player.pos.y, 70.0, H - 35.0)
 	# main cannons
@@ -294,10 +294,10 @@ func update_player(delta: float) -> void:
 func fire_volley(from: Vector2, angle: float) -> void:
 	var n: int = player.projectiles
 	for i in n:
-		var spread := 0.0
+		var spread = 0.0
 		if n > 1:
 			spread = lerpf(-0.14, 0.14, float(i) / float(n - 1)) * (1.0 + n * 0.25)
-		var a := angle + spread
+		var a = angle + spread
 		bullets.append({
 			"pos": from + Vector2.from_angle(a) * 18.0,
 			"vel": Vector2.from_angle(a) * 720.0,
@@ -312,16 +312,16 @@ func update_weapons(delta: float) -> void:
 		player.ion_tick -= delta
 		if player.ion_tick <= 0.0:
 			player.ion_tick = 0.1
-			var dir := Vector2.from_angle(player.angle)
-			var width := 10.0 + player.ion * 9.0
+			var dir = Vector2.from_angle(player.angle)
+			var width = 10.0 + player.ion * 9.0
 			for e in enemies.duplicate():
 				var rel: Vector2 = e.pos - player.pos
-				var along := rel.dot(dir)
+				var along = rel.dot(dir)
 				if along > 0.0 and along < 760.0 and absf(rel.cross(dir)) < width + e.r:
 					damage_enemy(e, player.damage * (0.55 + player.ion * 0.45), false)
 			if not boss.is_empty():
 				var rel2: Vector2 = boss.pos - player.pos
-				var along2 := rel2.dot(dir)
+				var along2 = rel2.dot(dir)
 				if along2 > 0.0 and along2 < 760.0 and absf(rel2.cross(dir)) < width + boss.r:
 					damage_boss(player.damage * (0.55 + player.ion * 0.45))
 	# Tesla Coil dome
@@ -329,7 +329,7 @@ func update_weapons(delta: float) -> void:
 		player.tesla_timer -= delta
 		if player.tesla_timer <= 0.0:
 			player.tesla_timer = 0.32
-			var radius := 150.0 + player.tesla * 30.0
+			var radius = 150.0 + player.tesla * 30.0
 			var targets: Array = []
 			for e in enemies:
 				if e.pos.distance_to(player.pos) < radius + e.r:
@@ -355,7 +355,7 @@ func update_weapons(delta: float) -> void:
 		player.gravity_timer -= delta
 		if player.gravity_timer <= 0.0:
 			player.gravity_timer = 3.2
-			var center := player.pos + Vector2.from_angle(player.angle) * 240.0
+			var center = player.pos + Vector2.from_angle(player.angle) * 240.0
 			rings.append({"pos": center, "r": 10.0, "grow": 420.0, "life": 0.45, "max": 0.45, "color": Color(0.7, 0.53, 1.0)})
 			for e in enemies.duplicate():
 				var d: float = e.pos.distance_to(center)
@@ -368,8 +368,8 @@ func update_weapons(delta: float) -> void:
 		if player.drone_timer <= 0.0:
 			player.drone_timer = 0.55
 			for i in player.drones:
-				var dp := drone_pos(i)
-				var target := nearest_enemy(dp)
+				var dp = drone_pos(i)
+				var target = nearest_enemy(dp)
 				if target != null:
 					var a: float = (target.pos - dp).angle()
 					bullets.append({
@@ -384,13 +384,13 @@ func update_weapons(delta: float) -> void:
 
 
 func drone_pos(i: int) -> Vector2:
-	var a := time * 2.4 + TAU * float(i) / float(maxi(1, player.drones))
+	var a = time * 2.4 + TAU * float(i) / float(maxi(1, player.drones))
 	return player.pos + Vector2.from_angle(a) * 52.0
 
 
 func nearest_enemy(from: Vector2):
 	var best = null
-	var bd := 1e9
+	var bd = 1e9
 	for e in enemies:
 		var d: float = e.pos.distance_squared_to(from)
 		if d < bd:
@@ -402,7 +402,7 @@ func nearest_enemy(from: Vector2):
 # ---------------------------------------------------------------- enemies
 func update_spawning(delta: float) -> void:
 	spawn_timer -= delta
-	var interval := clampf(0.85 - kills * 0.0016, 0.28, 0.85)
+	var interval = clampf(0.85 - kills * 0.0016, 0.28, 0.85)
 	if spawn_timer <= 0.0 and enemies.size() < ENEMY_CAP:
 		spawn_timer = interval
 		spawn_enemy()
@@ -411,8 +411,8 @@ func update_spawning(delta: float) -> void:
 
 
 func spawn_enemy(force_type := "") -> Dictionary:
-	var roll := randf()
-	var type := "drifter"
+	var roll = randf()
+	var type = "drifter"
 	if force_type != "":
 		type = force_type
 	elif kills >= 120 and roll < 0.14:
@@ -423,8 +423,8 @@ func spawn_enemy(force_type := "") -> Dictionary:
 		type = "dart"
 	elif roll < 0.68:
 		type = "mine"
-	var side := -1.0 if randf() < 0.5 else 1.0
-	var e := {
+	var side = -1.0 if randf() < 0.5 else 1.0
+	var e = {
 		"pos": Vector2(W / 2 + side * randf() * 260.0, -30.0), "vel": Vector2.ZERO,
 		"type": type, "t": randf() * TAU, "fire": 1.0 + randf() * 2.0,
 		"variant": randi() % 4, "seed": randf(), "reactor": false, "flash": 0.0,
@@ -483,7 +483,7 @@ func spawn_boss() -> void:
 	warning_t = 2.6
 	state = "warning"
 	play_sfx(snd_warn, -6.0)
-	var bhp := 270.0
+	var bhp = 270.0
 	boss = {"pos": Vector2(W / 2, 105.0), "r": 58.0, "hp": bhp, "max_hp": bhp, "t": 0.0, "fire": 1.5, "spawn": 3.0}
 
 
@@ -539,7 +539,7 @@ func update_bullets(delta: float) -> void:
 				particles.append(mk_particle(b.pos, -b.vel * 0.15, Color(1.0, 0.6, 0.3), 0.3))
 		b.pos += b.vel * delta
 		# ricochet off corridor walls
-		var half := corridor_half(b.pos.y)
+		var half = corridor_half(b.pos.y)
 		if absf(b.pos.x - W / 2) > half and b.ricochet > 0:
 			b.ricochet -= 1
 			b.vel.x = -b.vel.x
@@ -548,7 +548,7 @@ func update_bullets(delta: float) -> void:
 		if b.life <= 0.0 or b.pos.y < -40.0 or b.pos.y > H + 40.0 or b.pos.x < -40.0 or b.pos.x > W + 40.0:
 			bullets.erase(b)
 			continue
-		var consumed := false
+		var consumed = false
 		for e in enemies.duplicate():
 			if e in b.hit:
 				continue
@@ -562,7 +562,7 @@ func update_bullets(delta: float) -> void:
 				break
 		if not consumed and not boss.is_empty() and state == "boss":
 			if b.pos.distance_to(boss.pos) < b.r + boss.r:
-				var crit := randf() < player.crit
+				var crit = randf() < player.crit
 				damage_boss(b.dmg * (player.crit_mult if crit else 1.0))
 				consumed = true
 		if consumed:
@@ -578,8 +578,8 @@ func update_bullets(delta: float) -> void:
 
 
 func hit_enemy(e: Dictionary, dmg: float, at: Vector2) -> void:
-	var crit := randf() < player.crit
-	var total := dmg * (player.crit_mult if crit else 1.0)
+	var crit = randf() < player.crit
+	var total = dmg * (player.crit_mult if crit else 1.0)
 	if crit:
 		floaters.append({"pos": at + Vector2(0, -14), "text": str(int(total * 10)), "color": Color(1.0, 0.82, 0.4), "life": 0.7})
 	# Chain Lightning: purple arcs to nearby enemies
@@ -588,7 +588,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2) -> void:
 		var chained: Array = [e]
 		for i in player.chain:
 			var best = null
-			var bd := 190.0
+			var bd = 190.0
 			for other in enemies:
 				if other in chained:
 					continue
@@ -604,7 +604,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2) -> void:
 			damage_enemy(best, total * 0.8, true)
 	# Nova splash
 	if player.explosive > 0:
-		var radius := 55.0 + player.explosive * 28.0
+		var radius = 55.0 + player.explosive * 28.0
 		rings.append({"pos": at, "r": 8.0, "grow": radius * 3.2, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.6, 0.3)})
 		for other in enemies.duplicate():
 			if other != e and other.pos.distance_to(at) < radius + other.r:
@@ -629,7 +629,7 @@ func kill_enemy(e: Dictionary) -> void:
 	streak += 1
 	streak_t = 3.0
 	best_chain = maxi(best_chain, streak)
-	var streak_names := {25: "RAMPAGE", 50: "MASSACRE", 100: "UNSTOPPABLE", 150: "GATEKEEPER BAIT", 200: "CORRIDOR LEGEND"}
+	var streak_names = {25: "RAMPAGE", 50: "MASSACRE", 100: "UNSTOPPABLE", 150: "GATEKEEPER BAIT", 200: "CORRIDOR LEGEND"}
 	if streak_names.has(streak):
 		banner_text = streak_names[streak] + "  x" + str(streak)
 		banner_t = 1.8
@@ -653,7 +653,7 @@ func kill_enemy(e: Dictionary) -> void:
 		kills += 1
 		if kills % 100 == 0 and kills < GOAL:
 			for k in 2:
-				var mb := spawn_enemy("bulwark")
+				var mb = spawn_enemy("bulwark")
 				mb.r = 30.0
 				mb.hp = 90.0
 				mb.max_hp = 90.0
@@ -717,7 +717,7 @@ func update_pickups(delta: float) -> void:
 
 # ---------------------------------------------------------------- upgrades
 func owned_count(cat: String) -> int:
-	var n := 0
+	var n = 0
 	for u in UPGRADES:
 		if u.cat == cat and upgrades.get(u.id, 0) > 0:
 			n += 1
@@ -742,7 +742,7 @@ func offer_upgrades(from_reactor: bool) -> void:
 	if from_reactor:
 		choices = [{"id": "fission", "cat": "EVOLUTION", "name": "FISSION",
 			"desc": "REACTOR: randomly level up 3 of your weapons/passives (max LV3)."}]
-		var evos := available_evolutions()
+		var evos = available_evolutions()
 		evos.shuffle()
 		choices.append_array(evos.slice(0, 2))
 		while choices.size() < 3:
@@ -825,7 +825,7 @@ func apply_upgrade(id: String) -> void:
 				if lvl > 0 and lvl < 3:
 					pool.append(u)
 			pool.shuffle()
-			var n := 0
+			var n = 0
 			for u in pool.slice(0, 3):
 				apply_upgrade(u.id)
 				upgrades[u.id] = upgrades.get(u.id, 0) + 1
@@ -855,17 +855,17 @@ func burst(pos: Vector2, color: Color, n: int, speed: float) -> void:
 	if particles.size() > 420:
 		particles = particles.slice(particles.size() - 420)
 	for i in n:
-		var a := randf() * TAU
-		var s := (0.25 + randf()) * speed
+		var a = randf() * TAU
+		var s = (0.25 + randf()) * speed
 		particles.append(mk_particle(pos, Vector2.from_angle(a) * s, color, 0.35 + randf() * 0.45))
 
 
 func add_arc(from: Vector2, to: Vector2, color: Color, width: float) -> void:
-	var pts := PackedVector2Array()
-	var segs := 7
+	var pts = PackedVector2Array()
+	var segs = 7
 	for i in segs + 1:
-		var t := float(i) / float(segs)
-		var p := from.lerp(to, t)
+		var t = float(i) / float(segs)
+		var p = from.lerp(to, t)
 		if i > 0 and i < segs:
 			p += Vector2(randf_range(-14, 14), randf_range(-14, 14))
 		pts.append(p)
@@ -903,14 +903,14 @@ func update_fx(delta: float) -> void:
 func save_best() -> void:
 	best_score = maxi(best_score, score)
 	best_kills = maxi(best_kills, run_kills)
-	var cfg := ConfigFile.new()
+	var cfg = ConfigFile.new()
 	cfg.set_value("best", "score", best_score)
 	cfg.set_value("best", "kills", best_kills)
 	cfg.save("user://starfall_save.cfg")
 
 
 func _load_best() -> void:
-	var cfg := ConfigFile.new()
+	var cfg = ConfigFile.new()
 	if cfg.load("user://starfall_save.cfg") == OK:
 		best_score = int(cfg.get_value("best", "score", 0))
 		best_kills = int(cfg.get_value("best", "kills", 0))
@@ -926,7 +926,7 @@ func _make_audio() -> void:
 	music_player.volume_db = -13.0
 	add_child(music_player)
 	for i in 10:
-		var p := AudioStreamPlayer.new()
+		var p = AudioStreamPlayer.new()
 		add_child(p)
 		sfx_players.append(p)
 	snd_boom = _make_boom(0.45, 0.8)
@@ -949,12 +949,12 @@ func play_sfx(stream: AudioStreamWAV, vol_db: float, pitch := 1.0) -> void:
 
 
 func _wav(samples: PackedFloat32Array, rate: int, loop := false) -> AudioStreamWAV:
-	var data := PackedByteArray()
+	var data = PackedByteArray()
 	data.resize(samples.size() * 2)
 	for i in samples.size():
-		var v := int(clampf(samples[i], -1.0, 1.0) * 32767.0)
+		var v = int(clampf(samples[i], -1.0, 1.0) * 32767.0)
 		data.encode_s16(i * 2, v)
-	var wav := AudioStreamWAV.new()
+	var wav = AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = rate
 	wav.stereo = false
@@ -967,36 +967,36 @@ func _wav(samples: PackedFloat32Array, rate: int, loop := false) -> AudioStreamW
 
 
 func _make_music_loop() -> AudioStreamWAV:
-	var rate := 22050
-	var bpm := 116.0
-	var beat := 60.0 / bpm
-	var bars := 8
-	var total := int(beat * 4.0 * bars * rate)
-	var samples := PackedFloat32Array()
+	var rate = 22050
+	var bpm = 116.0
+	var beat = 60.0 / bpm
+	var bars = 8
+	var total = int(beat * 4.0 * bars * rate)
+	var samples = PackedFloat32Array()
 	samples.resize(total)
-	var chords := [
+	var chords = [
 		[293.66, 349.23, 440.0, 587.33], # Dm
 		[233.08, 293.66, 349.23, 466.16], # Bb
 		[196.0, 233.08, 293.66, 392.0], # Gm
 		[220.0, 277.18, 329.63, 440.0], # A
 	]
-	var roots := [73.42, 58.27, 49.0, 55.0]
+	var roots = [73.42, 58.27, 49.0, 55.0]
 	for i in total:
-		var t := float(i) / rate
-		var bar := int(t / (beat * 4.0)) % 4
-		var in_bar := fmod(t, beat * 4.0)
-		var v := 0.0
+		var t = float(i) / rate
+		var bar = int(t / (beat * 4.0)) % 4
+		var in_bar = fmod(t, beat * 4.0)
+		var v = 0.0
 		# choir/string pad
 		for f in chords[bar]:
 			v += sin(TAU * f * t) * 0.055 + sin(TAU * f * 2.0 * t) * 0.018
 		# string ostinato, 8ths
-		var step := int(in_bar / (beat / 2.0))
+		var step = int(in_bar / (beat / 2.0))
 		var ost_f: float = chords[bar][step % 4] * 2.0
-		var ost_t := fmod(in_bar, beat / 2.0)
+		var ost_t = fmod(in_bar, beat / 2.0)
 		v += sin(TAU * ost_f * t) * 0.05 * exp(-ost_t * 9.0)
 		# timpani pulse on beats 1 and 3, marching snare-ish noise on 2 and 4
-		var beat_t := fmod(in_bar, beat)
-		var beat_n := int(in_bar / beat)
+		var beat_t = fmod(in_bar, beat)
+		var beat_n = int(in_bar / beat)
 		if beat_n % 2 == 0:
 			v += sin(TAU * roots[bar] * t) * 0.34 * exp(-beat_t * 7.0)
 		else:
@@ -1009,65 +1009,65 @@ func _make_music_loop() -> AudioStreamWAV:
 
 
 func _make_boom(dur: float, gain: float) -> AudioStreamWAV:
-	var rate := 22050
-	var n := int(dur * rate)
-	var samples := PackedFloat32Array()
+	var rate = 22050
+	var n = int(dur * rate)
+	var samples = PackedFloat32Array()
 	samples.resize(n)
-	var lp := 0.0
+	var lp = 0.0
 	for i in n:
-		var t := float(i) / rate
-		var env := exp(-t * 9.0)
+		var t = float(i) / rate
+		var env = exp(-t * 9.0)
 		lp += ((randf() * 2.0 - 1.0) - lp) * 0.08 # heavy lowpass: muffled, no static crackle
-		var sub := sin(TAU * lerpf(90.0, 38.0, t / dur) * t) * 0.9
+		var sub = sin(TAU * lerpf(90.0, 38.0, t / dur) * t) * 0.9
 		samples[i] = (lp * 1.6 + sub) * env * gain
 	return _wav(samples, rate)
 
 
 func _make_ping() -> AudioStreamWAV:
-	var rate := 22050
-	var n := int(0.5 * rate)
-	var samples := PackedFloat32Array()
+	var rate = 22050
+	var n = int(0.5 * rate)
+	var samples = PackedFloat32Array()
 	samples.resize(n)
 	for i in n:
-		var t := float(i) / rate
-		var f := lerpf(1320.0, 1980.0, minf(1.0, t * 6.0))
+		var t = float(i) / rate
+		var f = lerpf(1320.0, 1980.0, minf(1.0, t * 6.0))
 		samples[i] = (sin(TAU * f * t) * 0.4 + sin(TAU * f * 1.5 * t) * 0.18) * exp(-t * 7.0)
 	return _wav(samples, rate)
 
 
 func _make_shoot() -> AudioStreamWAV:
-	var rate := 22050
-	var n := int(0.14 * rate)
-	var samples := PackedFloat32Array()
+	var rate = 22050
+	var n = int(0.14 * rate)
+	var samples = PackedFloat32Array()
 	samples.resize(n)
 	for i in n:
-		var t := float(i) / rate
-		var f := lerpf(1500.0, 420.0, t / 0.14)
+		var t = float(i) / rate
+		var f = lerpf(1500.0, 420.0, t / 0.14)
 		samples[i] = sin(TAU * f * t) * 0.35 * exp(-t * 18.0)
 	return _wav(samples, rate)
 
 
 func _make_hit() -> AudioStreamWAV:
-	var rate := 22050
-	var n := int(0.3 * rate)
-	var samples := PackedFloat32Array()
+	var rate = 22050
+	var n = int(0.3 * rate)
+	var samples = PackedFloat32Array()
 	samples.resize(n)
-	var lp := 0.0
+	var lp = 0.0
 	for i in n:
-		var t := float(i) / rate
+		var t = float(i) / rate
 		lp += ((randf() * 2.0 - 1.0) - lp) * 0.25
 		samples[i] = (lp * 0.9 + sin(TAU * 160.0 * t) * 0.5) * exp(-t * 11.0)
 	return _wav(samples, rate)
 
 
 func _make_warn() -> AudioStreamWAV:
-	var rate := 22050
-	var n := int(1.6 * rate)
-	var samples := PackedFloat32Array()
+	var rate = 22050
+	var n = int(1.6 * rate)
+	var samples = PackedFloat32Array()
 	samples.resize(n)
 	for i in n:
-		var t := float(i) / rate
-		var f := 440.0 if fmod(t, 0.4) < 0.2 else 587.33
+		var t = float(i) / rate
+		var f = 440.0 if fmod(t, 0.4) < 0.2 else 587.33
 		samples[i] = (sin(TAU * f * t) + sin(TAU * f * 2.0 * t) * 0.4) * 0.22 * minf(1.0, t * 8.0) * exp(-maxf(0.0, t - 1.2) * 4.0)
 	return _wav(samples, rate)
 
@@ -1078,7 +1078,7 @@ func text(s: String, pos: Vector2, size: int, color: Color, align: HorizontalAli
 
 
 func _draw() -> void:
-	var offset := Vector2.ZERO
+	var offset = Vector2.ZERO
 	if shake > 0.0:
 		offset = Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
 	draw_set_transform(offset, 0.0, Vector2.ONE)
@@ -1105,7 +1105,7 @@ func _draw() -> void:
 		if player.shield > 0:
 			draw_arc(player.pos, 30.0, 0, TAU, 48, Color(0.49, 0.98, 1.0, 0.65), 2.5)
 	for b in bullets:
-		var c := Color(1.0, 0.65, 0.3) if b.get("seeker", false) else Color(0.49, 0.98, 1.0)
+		var c = Color(1.0, 0.65, 0.3) if b.get("seeker", false) else Color(0.49, 0.98, 1.0)
 		draw_circle(b.pos, b.r + 3.0, Color(c, 0.3))
 		draw_circle(b.pos, b.r, Color.WHITE)
 		draw_line(b.pos, b.pos - b.vel.normalized() * 16.0, c, b.r * 1.1)
@@ -1139,28 +1139,28 @@ func _draw() -> void:
 
 func draw_background() -> void:
 	# bruised ash-violet -> smog magenta -> furnace-red sky
-	var top := Color(0.09, 0.04, 0.16)
-	var mid := Color(0.32, 0.08, 0.28)
-	var bot := Color(0.45, 0.13, 0.1)
+	var top = Color(0.09, 0.04, 0.16)
+	var mid = Color(0.32, 0.08, 0.28)
+	var bot = Color(0.45, 0.13, 0.1)
 	for i in 24:
-		var t := float(i) / 23.0
-		var c := top.lerp(mid, t * 2.0) if t < 0.5 else mid.lerp(bot, (t - 0.5) * 2.0)
+		var t = float(i) / 23.0
+		var c = top.lerp(mid, t * 2.0) if t < 0.5 else mid.lerp(bot, (t - 0.5) * 2.0)
 		draw_rect(Rect2(0, t * H, W, H / 24.0 + 1.0), c)
 	for s in stars:
 		draw_circle(Vector2(s.x, s.y), s.s, Color(1, 1, 1, 0.55))
 	# eclipsed banded gas giant with triple rings, top right
-	var gp := Vector2(790, 105)
+	var gp = Vector2(790, 105)
 	for ring_i in 3:
 		draw_arc(gp, 86.0 + ring_i * 13.0, PI * 0.08, PI * 0.92, 48, Color(1.0, 0.75, 0.55, 0.4 - ring_i * 0.1), 3.0)
 	draw_circle(gp, 62.0, Color(0.55, 0.32, 0.3))
 	for i in 5:
-		var y := gp.y - 40.0 + i * 20.0
-		var half := sqrt(maxf(0.0, 62.0 * 62.0 - (y - gp.y) * (y - gp.y)))
+		var y = gp.y - 40.0 + i * 20.0
+		var half = sqrt(maxf(0.0, 62.0 * 62.0 - (y - gp.y) * (y - gp.y)))
 		draw_line(Vector2(gp.x - half, y), Vector2(gp.x + half, y), Color(0.75, 0.45, 0.35, 0.55), 7.0)
 	draw_circle(gp + Vector2(20, 12), 13.0, Color(0.85, 0.35, 0.25, 0.8)) # storm eye
 	draw_circle(gp + Vector2(-26, -18), 58.0, Color(0.05, 0.02, 0.09, 0.55)) # eclipse shadow
 	# cratered dead moon, top left
-	var mp := Vector2(120, 88)
+	var mp = Vector2(120, 88)
 	draw_circle(mp, 34.0, Color(0.62, 0.6, 0.66))
 	for cr in [Vector2(-12, -8), Vector2(10, 6), Vector2(-2, 16), Vector2(16, -14)]:
 		draw_circle(mp + cr, 6.0, Color(0.45, 0.44, 0.5))
@@ -1171,25 +1171,25 @@ func draw_background() -> void:
 
 func draw_corridor() -> void:
 	# dark paneled trench walls outside neon magenta rails; asteroids OUTSIDE rails only
-	var pts_l := PackedVector2Array()
-	var pts_r := PackedVector2Array()
+	var pts_l = PackedVector2Array()
+	var pts_r = PackedVector2Array()
 	for i in 17:
-		var y := float(i) / 16.0 * H
+		var y = float(i) / 16.0 * H
 		pts_l.append(Vector2(W / 2 - corridor_half(y), y))
 		pts_r.append(Vector2(W / 2 + corridor_half(y), y))
-	var wall_l := PackedVector2Array([Vector2(0, 0)])
+	var wall_l = PackedVector2Array([Vector2(0, 0)])
 	wall_l.append_array(pts_l)
 	wall_l.append(Vector2(0, H))
-	var wall_r := PackedVector2Array([Vector2(W, 0), Vector2(W, H)])
-	var rev := pts_r.duplicate()
+	var wall_r = PackedVector2Array([Vector2(W, 0), Vector2(W, H)])
+	var rev = pts_r.duplicate()
 	rev.reverse()
 	wall_r.append_array(rev)
 	draw_colored_polygon(wall_l, Color(0.07, 0.04, 0.11, 0.78))
 	draw_colored_polygon(wall_r, Color(0.07, 0.04, 0.11, 0.78))
 	# wall ribs scrolling
 	for i in 9:
-		var y := fmod(float(i) * 90.0 + time * 130.0, H + 90.0) - 45.0
-		var half := corridor_half(y)
+		var y = fmod(float(i) * 90.0 + time * 130.0, H + 90.0) - 45.0
+		var half = corridor_half(y)
 		draw_line(Vector2(W / 2 - half - 66, y), Vector2(W / 2 - half, y + 22), Color(0.2, 0.12, 0.26, 0.8), 7.0)
 		draw_line(Vector2(W / 2 + half + 66, y), Vector2(W / 2 + half, y + 22), Color(0.2, 0.12, 0.26, 0.8), 7.0)
 	draw_polyline(pts_l, Color(1.0, 0.36, 0.88, 0.35), 7.0)
@@ -1198,20 +1198,20 @@ func draw_corridor() -> void:
 	draw_polyline(pts_r, Color(1.0, 0.36, 0.88), 2.5)
 	# faceted asteroids drifting outside the rails
 	for i in 14:
-		var side := 1.0 if i % 2 == 0 else -1.0
-		var y := fmod(float(i * 131) + time * (24.0 + (i % 3) * 14.0), H + 140.0) - 70.0
-		var x := W / 2 + side * (corridor_half(y) + 52.0 + float((i * 67) % 110))
+		var side = 1.0 if i % 2 == 0 else -1.0
+		var y = fmod(float(i * 131) + time * (24.0 + (i % 3) * 14.0), H + 140.0) - 70.0
+		var x = W / 2 + side * (corridor_half(y) + 52.0 + float((i * 67) % 110))
 		draw_asteroid(Vector2(x, y), 15.0 + float((i * 37) % 26), i)
 
 
 func draw_asteroid(c: Vector2, r: float, seed_i: int) -> void:
-	var pts := PackedVector2Array()
+	var pts = PackedVector2Array()
 	for i in 8:
-		var a := TAU * float(i) / 8.0 + float(seed_i)
-		var rr := r * (0.72 + 0.28 * absf(sin(float(seed_i * 7 + i * 3))))
+		var a = TAU * float(i) / 8.0 + float(seed_i)
+		var rr = r * (0.72 + 0.28 * absf(sin(float(seed_i * 7 + i * 3))))
 		pts.append(c + Vector2.from_angle(a) * rr)
 	draw_colored_polygon(pts, Color(0.23, 0.18, 0.2))
-	var lit := PackedVector2Array()
+	var lit = PackedVector2Array()
 	for i in 4:
 		lit.append(pts[i])
 	lit.append(c)
@@ -1223,7 +1223,7 @@ func draw_asteroid(c: Vector2, r: float, seed_i: int) -> void:
 
 
 func ship_poly(pts: Array, pos: Vector2, angle: float, scale_f: float) -> PackedVector2Array:
-	var out := PackedVector2Array()
+	var out = PackedVector2Array()
 	for p in pts:
 		out.append(pos + (p * scale_f).rotated(angle + PI / 2))
 	return out
@@ -1231,14 +1231,14 @@ func ship_poly(pts: Array, pos: Vector2, angle: float, scale_f: float) -> Packed
 
 func draw_hero(pos: Vector2, angle: float, tint: Color) -> void:
 	# white twin-boom anime ship, red tips, "07", at 0.8x
-	var s := 0.8
-	var white := Color(0.95, 0.95, 0.97) * tint
-	var red := Color(0.9, 0.16, 0.22) * tint
-	var dark := Color(0.1, 0.1, 0.14) * tint
+	var s = 0.8
+	var white = Color(0.95, 0.95, 0.97) * tint
+	var red = Color(0.9, 0.16, 0.22) * tint
+	var dark = Color(0.1, 0.1, 0.14) * tint
 	# exhaust plumes
 	for bx in [-17.0, 17.0]:
-		var tail := pos + (Vector2(bx, 30) * s).rotated(angle + PI / 2)
-		var tip := pos + (Vector2(bx, 30 + 22 + sin(time * 30.0 + bx) * 5.0) * s).rotated(angle + PI / 2)
+		var tail = pos + (Vector2(bx, 30) * s).rotated(angle + PI / 2)
+		var tip = pos + (Vector2(bx, 30 + 22 + sin(time * 30.0 + bx) * 5.0) * s).rotated(angle + PI / 2)
 		draw_line(tail, tip, Color(0.35, 0.75, 1.0, 0.75), 7.0 * s)
 		draw_line(tail, tip, Color(1, 1, 1, 0.85), 3.0 * s)
 	# wings
@@ -1306,7 +1306,7 @@ func draw_enemy(e: Dictionary) -> void:
 				[Vector2(-8, -12), Vector2(8, -12), Vector2(9, 14), Vector2(-9, 14)], e.pos, ang, 1.0), c)
 			draw_circle(e.pos + Vector2(0, -4), 4.0, Color(0.08, 0.14, 0.24))
 		"bulwark": # rogue dreadnought (gold = mini-boss reactor carrier)
-			var hull := Color(0.36, 0.3, 0.28) if not e.reactor else Color(0.45, 0.36, 0.16)
+			var hull = Color(0.36, 0.3, 0.28) if not e.reactor else Color(0.45, 0.36, 0.16)
 			draw_colored_polygon(ship_poly(
 				[Vector2(0, -32), Vector2(20, -14), Vector2(30, 18), Vector2(16, 28), Vector2(-16, 28), Vector2(-30, 18), Vector2(-20, -14)],
 				e.pos, ang, 1.0), hull)
@@ -1321,9 +1321,9 @@ func draw_enemy(e: Dictionary) -> void:
 				draw_rect(Rect2(e.pos.x - 26, e.pos.y - 42, 52, 5), Color(0, 0, 0, 0.6))
 				draw_rect(Rect2(e.pos.x - 26, e.pos.y - 42, 52.0 * e.hp / e.max_hp, 5), Color(1.0, 0.47, 0.28))
 		"mine":
-			var pulse := 1.0 + sin(time * 6.0 + e.seed * 9.0) * 0.12
+			var pulse = 1.0 + sin(time * 6.0 + e.seed * 9.0) * 0.12
 			for i in 8:
-				var a := TAU * float(i) / 8.0 + e.t * 0.7
+				var a = TAU * float(i) / 8.0 + e.t * 0.7
 				draw_line(e.pos, e.pos + Vector2.from_angle(a) * e.r * 1.5 * pulse, Color(0.35, 0.32, 0.36), 3.5)
 			draw_circle(e.pos, e.r * pulse, Color(0.3, 0.28, 0.34))
 			draw_circle(e.pos, 5.0, c if int(time * 4.0) % 2 == 0 else Color(0.4, 0.08, 0.14))
@@ -1339,24 +1339,24 @@ func draw_boss() -> void:
 	# claw wings
 	for side in [-1.0, 1.0]:
 		for i in 3:
-			var base := c + Vector2(side * 52.0, -18.0 + i * 22.0)
-			var tip := c + Vector2(side * (105.0 - i * 12.0), 26.0 + i * 16.0)
+			var base = c + Vector2(side * 52.0, -18.0 + i * 22.0)
+			var tip = c + Vector2(side * (105.0 - i * 12.0), 26.0 + i * 16.0)
 			draw_line(base, tip, Color(0.42, 0.4, 0.46), 9.0)
 			draw_circle(tip, 5.0, Color(0.75, 0.78, 0.85))
 	# crown spikes
 	for i in 5:
-		var x := c.x - 40.0 + i * 20.0
+		var x = c.x - 40.0 + i * 20.0
 		draw_colored_polygon(PackedVector2Array([
 			Vector2(x - 7, c.y - 46), Vector2(x, c.y - 78 - (12.0 if i == 2 else 0.0)), Vector2(x + 7, c.y - 46)]),
 			Color(0.3, 0.26, 0.28))
 	# rock body, faceted
-	var pts := PackedVector2Array()
+	var pts = PackedVector2Array()
 	for i in 12:
-		var a := TAU * float(i) / 12.0
-		var rr := boss.r * (0.85 + 0.15 * absf(sin(float(i * 3))))
+		var a = TAU * float(i) / 12.0
+		var rr = boss.r * (0.85 + 0.15 * absf(sin(float(i * 3))))
 		pts.append(c + Vector2.from_angle(a) * rr)
 	draw_colored_polygon(pts, Color(0.3, 0.24, 0.22))
-	var lit := PackedVector2Array()
+	var lit = PackedVector2Array()
 	for i in 6:
 		lit.append(pts[i])
 	lit.append(c)
@@ -1366,9 +1366,9 @@ func draw_boss() -> void:
 		draw_circle(c + cr, 9.0, Color(0.18, 0.14, 0.13))
 		draw_arc(c + cr, 9.0, PI * 1.1, PI * 1.9, 12, Color(0.6, 0.48, 0.4), 2.0)
 	# lava cracks brighten as HP falls
-	var lava := Color(1.0, 0.45, 0.15, lerpf(1.0, 0.35, frac))
+	var lava = Color(1.0, 0.45, 0.15, lerpf(1.0, 0.35, frac))
 	for crack in [[Vector2(-44, 6), Vector2(-18, 16), Vector2(-4, 34)], [Vector2(42, -6), Vector2(20, 8), Vector2(10, 30)], [Vector2(-14, -42), Vector2(-4, -24)]]:
-		var line := PackedVector2Array()
+		var line = PackedVector2Array()
 		for p in crack:
 			line.append(c + p)
 		draw_polyline(line, lava, 3.5)
@@ -1381,7 +1381,7 @@ func draw_boss() -> void:
 	text("K-01", c + Vector2(-20, 44), 14, Color(0.9, 0.9, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 40.0)
 	# twin turrets tracking player
 	for side in [-1.0, 1.0]:
-		var tp := c + Vector2(side * 44.0, 26.0)
+		var tp = c + Vector2(side * 44.0, 26.0)
 		draw_circle(tp, 11.0, Color(0.2, 0.19, 0.23))
 		draw_line(tp, tp + (player.pos - tp).normalized() * 26.0, Color(0.2, 0.19, 0.23), 6.0)
 	# rotating core ring + red iris, slit pupil following player
@@ -1399,10 +1399,10 @@ func draw_boss() -> void:
 
 
 func draw_ion_beam() -> void:
-	var dir := Vector2.from_angle(player.angle)
-	var end := player.pos + dir * 760.0
-	var width := 10.0 + player.ion * 9.0
-	var flicker := 0.85 + randf() * 0.3
+	var dir = Vector2.from_angle(player.angle)
+	var end = player.pos + dir * 760.0
+	var width = 10.0 + player.ion * 9.0
+	var flicker = 0.85 + randf() * 0.3
 	draw_line(player.pos, end, Color(0.3, 0.7, 1.0, 0.28), width * 2.1 * flicker)
 	draw_line(player.pos, end, Color(0.49, 0.98, 1.0, 0.75), width * flicker)
 	draw_line(player.pos, end, Color.WHITE, width * 0.42 * flicker)
@@ -1410,19 +1410,19 @@ func draw_ion_beam() -> void:
 
 
 func draw_tesla_dome() -> void:
-	var radius := 150.0 + player.tesla * 30.0
+	var radius = 150.0 + player.tesla * 30.0
 	draw_circle(player.pos, radius, Color(0.49, 0.98, 1.0, 0.05))
 	draw_arc(player.pos, radius, 0, TAU, 64, Color(0.49, 0.98, 1.0, 0.55), 2.5)
 	# rotating dashed ring
 	for i in 12:
-		var a0 := time * 1.8 + TAU * float(i) / 12.0
+		var a0 = time * 1.8 + TAU * float(i) / 12.0
 		draw_arc(player.pos, radius * 0.92, a0, a0 + 0.28, 8, Color(0.78, 0.45, 1.0, 0.6), 3.0)
 	# crackling surface arcs
 	for i in 3:
-		var a := time * 3.1 + float(i) * 2.1
-		var p0 := player.pos + Vector2.from_angle(a) * radius * 0.4
-		var p1 := player.pos + Vector2.from_angle(a + 0.7) * radius * 0.95
-		var mid := p0.lerp(p1, 0.5) + Vector2(sin(time * 23.0 + i * 7.0) * 12.0, cos(time * 19.0 + i * 5.0) * 12.0)
+		var a = time * 3.1 + float(i) * 2.1
+		var p0 = player.pos + Vector2.from_angle(a) * radius * 0.4
+		var p1 = player.pos + Vector2.from_angle(a + 0.7) * radius * 0.95
+		var mid = p0.lerp(p1, 0.5) + Vector2(sin(time * 23.0 + i * 7.0) * 12.0, cos(time * 19.0 + i * 5.0) * 12.0)
 		draw_polyline(PackedVector2Array([p0, mid, p1]), Color(0.49, 0.98, 1.0, 0.7), 1.8)
 
 
@@ -1435,13 +1435,13 @@ func draw_drone(pos: Vector2) -> void:
 
 func draw_pickup(p: Dictionary) -> void:
 	if p.reactor:
-		var pulse := 1.0 + sin(time * 7.0) * 0.18
+		var pulse = 1.0 + sin(time * 7.0) * 0.18
 		draw_circle(p.pos, p.r * 1.7 * pulse, Color(1.0, 0.82, 0.4, 0.3))
 		draw_arc(p.pos, p.r * pulse, time * 3.0, time * 3.0 + PI * 1.6, 24, Color(1.0, 0.82, 0.4), 3.5)
 		draw_circle(p.pos, 6.0, Color(1.0, 0.95, 0.69))
 		text("FUSION REACTOR", p.pos + Vector2(-70, -24), 13, Color(1.0, 0.82, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	else:
-		var pts := PackedVector2Array([
+		var pts = PackedVector2Array([
 			p.pos + Vector2(0, -8), p.pos + Vector2(5, 0), p.pos + Vector2(0, 8), p.pos + Vector2(-5, 0)])
 		draw_colored_polygon(pts, Color(1.0, 0.82, 0.4))
 		draw_circle(p.pos, 2.0, Color(1, 1, 1, 0.9))
@@ -1451,7 +1451,7 @@ func draw_hud() -> void:
 	# hull bar
 	draw_rect(Rect2(18, 16, 240, 16), Color(0, 0, 0, 0.55))
 	var frac: float = clampf(player.hp / player.max_hp, 0.0, 1.0)
-	var hc := Color(0.35, 0.95, 0.55) if frac > 0.3 else Color(1.0, 0.25, 0.3)
+	var hc = Color(0.35, 0.95, 0.55) if frac > 0.3 else Color(1.0, 0.25, 0.3)
 	draw_rect(Rect2(20, 18, 236.0 * frac, 12), hc)
 	text("HULL %d/%d" % [int(player.hp), int(player.max_hp)], Vector2(18, 50), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 240.0)
 	if frac < 0.3 and int(time * 3.0) % 2 == 0:
@@ -1470,18 +1470,18 @@ func draw_hud() -> void:
 		draw_rect(Rect2(W / 2 - 190, 16, 380, 13), Color(0, 0, 0, 0.55))
 		draw_rect(Rect2(W / 2 - 188, 18, 376.0 * float(kills) / float(GOAL), 9), Color(1.0, 0.36, 0.88))
 		text("ASTEROID BELT  %d / %d" % [kills, GOAL], Vector2(W / 2 - 190, 48), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 380.0)
-		var remain := maxi(0, int(BOSS_TIME - run_time))
+		var remain = maxi(0, int(BOSS_TIME - run_time))
 		text("Gatekeeper by %d:%02d" % [remain / 60, remain % 60], Vector2(W / 2 - 190, 68), 13, Color(0.8, 0.8, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
 	if state == "boss" and not boss.is_empty():
 		# Eva-style segmented boss bar
-		var bw := 560.0
-		var bx := W / 2 - bw / 2
+		var bw = 560.0
+		var bx = W / 2 - bw / 2
 		text("BOULDER KING", Vector2(bx, 34), 20, Color(1.0, 0.82, 0.4), HORIZONTAL_ALIGNMENT_CENTER, bw)
-		var segs := 20
-		var filled := int(ceil(clampf(boss.hp / boss.max_hp, 0.0, 1.0) * segs))
+		var segs = 20
+		var filled = int(ceil(clampf(boss.hp / boss.max_hp, 0.0, 1.0) * segs))
 		for i in segs:
-			var sx := bx + float(i) * (bw / segs)
-			var c := Color(1.0, 0.3, 0.25) if i < filled else Color(0.25, 0.12, 0.14, 0.8)
+			var sx = bx + float(i) * (bw / segs)
+			var c = Color(1.0, 0.3, 0.25) if i < filled else Color(0.25, 0.12, 0.14, 0.8)
 			draw_colored_polygon(PackedVector2Array([
 				Vector2(sx + 3, 58), Vector2(sx + bw / segs - 1, 58),
 				Vector2(sx + bw / segs - 5, 42), Vector2(sx - 1, 42)]), c)
@@ -1508,7 +1508,7 @@ func draw_title() -> void:
 
 func draw_warning() -> void:
 	# letterbox bars + klaxon banner
-	var bar := 74.0 * clampf(1.0 - warning_t / 2.6, 0.0, 1.0) + 30.0
+	var bar = 74.0 * clampf(1.0 - warning_t / 2.6, 0.0, 1.0) + 30.0
 	draw_rect(Rect2(0, 0, W, bar), Color.BLACK)
 	draw_rect(Rect2(0, H - bar, W, bar), Color.BLACK)
 	if int(time * 4.0) % 2 == 0:
@@ -1520,15 +1520,15 @@ func draw_upgrade() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.01, 0.07, 0.72))
 	text("FUSION REACTOR" if reactor_mode else "UPGRADE", Vector2(0, 74), 36, Color(1.0, 0.82, 0.4))
 	text("Pick 1-3 or click. Powers cap at LV3.", Vector2(0, 104), 16, Color(0.85, 0.87, 0.95))
-	var mouse := get_global_mouse_position()
+	var mouse = get_global_mouse_position()
 	for i in choices.size():
 		var u: Dictionary = choices[i]
-		var r := card_rect(i)
-		var hover := r.has_point(mouse)
+		var r = card_rect(i)
+		var hover = r.has_point(mouse)
 		if hover:
 			r = r.grow(5.0)
 			r.position.y -= 6.0
-		var cat_color := Color(0.49, 0.98, 1.0)
+		var cat_color = Color(0.49, 0.98, 1.0)
 		if u.cat == "PASSIVE":
 			cat_color = Color(0.55, 0.95, 0.6)
 		elif u.cat == "EVOLUTION":
@@ -1548,9 +1548,9 @@ func draw_upgrade() -> void:
 
 
 func draw_wrapped_text(s: String, pos: Vector2, size: int, color: Color, width: float) -> void:
-	var words := s.split(" ")
-	var line := ""
-	var y := pos.y
+	var words = s.split(" ")
+	var line = ""
+	var y = pos.y
 	for w in words:
 		var trial: String = w if line == "" else line + " " + w
 		if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width and line != "":
@@ -1565,7 +1565,7 @@ func draw_wrapped_text(s: String, pos: Vector2, size: int, color: Color, width: 
 
 func draw_loadout() -> void:
 	# YOUR SHIP panel: slots, level pips, evolution tracker
-	var y := 462.0
+	var y = 462.0
 	draw_rect(Rect2(70, y, W - 140, 150), Color(0.07, 0.05, 0.13, 0.92))
 	draw_rect(Rect2(70, y, W - 140, 150), Color(0.49, 0.98, 1.0, 0.6), false, 2.0)
 	text("YOUR SHIP", Vector2(90, y + 30), 19, Color(0.49, 0.98, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 200.0)
@@ -1574,7 +1574,7 @@ func draw_loadout() -> void:
 		Vector2(250, y + 30), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 560.0)
 	draw_slots("WEAPON", y + 58)
 	draw_slots("PASSIVE", y + 96)
-	var evos := available_evolutions()
+	var evos = available_evolutions()
 	if evos.size() > 0:
 		var names: Array = []
 		for e in evos:
@@ -1593,12 +1593,12 @@ func draw_slots(cat: String, y: float) -> void:
 		if u.cat == cat and upgrades.get(u.id, 0) > 0:
 			owned.append(u)
 	for i in 4:
-		var x := 185.0 + i * 175.0
+		var x = 185.0 + i * 175.0
 		draw_rect(Rect2(x, y, 165, 30), Color(0.12, 0.09, 0.2, 0.9))
 		if i < owned.size():
 			var u: Dictionary = owned[i]
 			var lvl: int = upgrades[u.id]
-			var pips := ""
+			var pips = ""
 			for p in 3:
 				pips += "*" if p < lvl else "-"
 			var label: String = u.name + " " + pips + (" MAX" if lvl >= 3 else "")
@@ -1626,7 +1626,7 @@ func draw_end(won: bool) -> void:
 		Color(0.49, 0.98, 1.0) if won else Color(1.0, 0.3, 0.35))
 	text("The Boulder King is rubble. Demo complete." if won else "The belt claims another rogue.",
 		Vector2(0, 234), 18, Color(0.88, 0.9, 0.96))
-	var lines := [
+	var lines = [
 		"Score %d" % score,
 		"Kills %d    Shards %d" % [run_kills, shards],
 		"Time %d:%02d    Best chain x%d    Evolutions %d" % [int(run_time) / 60, int(run_time) % 60, best_chain, evo_count],
