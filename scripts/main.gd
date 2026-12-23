@@ -6417,8 +6417,8 @@ func draw_ship_overlay(pos: Vector2, angle: float, tint: Color, scale_f: float, 
 			hp_poly([Vector2(48, -12), Vector2(36, 0), Vector2(48, 12), Vector2(42, 0)], pos, angle, sx, sy, Color(0.65, 0.9, 0.45, tint.a), 1.5, INK)
 		"glasswing":
 			for side in [-1.0, 1.0]:
-				hp_poly([Vector2(16, side * 6), Vector2(-12, side * 42), Vector2(-30, side * 36), Vector2(-8, side * 8)], pos, angle, sx, sy, Color(0.65, 0.95, 1.0, 0.55 * tint.a), 1.6, Color(WHITE, tint.a))
-				hp_poly([Vector2(2, side * 8), Vector2(-24, side * 30), Vector2(-34, side * 22), Vector2(-14, side * 7)], pos, angle, sx, sy, Color(0.85, 0.65, 1.0, 0.42 * tint.a), 1.2, Color(WHITE, tint.a))
+				hp_poly([Vector2(16, side * 6), Vector2(-12, side * 42), Vector2(-30, side * 36), Vector2(-8, side * 8)], pos, angle, sx, sy, Color(0.65, 0.95, 1.0, 0.55 * tint.a), 1.6, Color(1, 1, 1, tint.a))
+				hp_poly([Vector2(2, side * 8), Vector2(-24, side * 30), Vector2(-34, side * 22), Vector2(-14, side * 7)], pos, angle, sx, sy, Color(0.85, 0.65, 1.0, 0.42 * tint.a), 1.2, Color(1, 1, 1, tint.a))
 			draw_circle(hp_pt(Vector2(12, 0), pos, angle, sx, sy), 4.0 * scale_f, Color(1.6, 2.0, 2.2, tint.a))
 
 
@@ -7494,7 +7494,7 @@ func draw_sector_card() -> void:
 	draw_line(Vector2(0, H / 2 + 92), Vector2(W, H / 2 + 92), Color(GOLD, 0.7 * a), 2.0)
 	text("ZONE 1 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 48), 15, Color(CYAN, a))
 	text_ink("ASTEROID BELT", Vector2(0, H / 2 + 4), 54, Color(GOLD, a), 8)
-	text("Target: BOULDER KING  ·  Fragment: EMBERHEART", Vector2(0, H / 2 + 38), 19, Color(WHITE, a))
+	text("Target: BOULDER KING  ·  Fragment: EMBERHEART", Vector2(0, H / 2 + 38), 19, Color(1, 1, 1, a))
 	text("Recover the fragment. Bring Vespera a sunrise.", Vector2(0, H / 2 + 66), 16, Color(0.85, 0.9, 1.0, a))
 
 
