@@ -100,6 +100,13 @@ var best_kills = 0
 var pickup_combo = 0
 var pickup_combo_t = 0.0
 var font: Font
+# controller
+var pad_id = -1
+var pad_active = false # last-used device is pad (aim/hints)
+var rumble_on = true
+var card_sel = 0
+var last_mouse_pos = Vector2(-9999, -9999)
+var pad_prev = {}
 
 var music_player = null
 var sfx_players: Array = []
@@ -155,6 +162,10 @@ var music_active = 0
 
 func _ready() -> void:
 	randomize()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	var pads = Input.get_connected_joypads()
+	if pads.size() > 0:
+		pad_id = pads[0]
 	font = ThemeDB.fallback_font
 	_load_best()
 	_make_stars()
@@ -216,6 +227,7 @@ func corridor_half(y: float) -> float:
 # ---------------------------------------------------------------- input
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		pad_active = false
 		var k: int = event.keycode
 		if state == "title" and (k == KEY_ENTER or k == KEY_SPACE):
 			start_run()
@@ -247,6 +259,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif paused and k == KEY_R:
 			start_run()
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		pad_active = false
 		var mp: Vector2 = get_global_mouse_position()
 		if state == "title":
 			start_run()
@@ -259,6 +272,92 @@ func _unhandled_input(event: InputEvent) -> void:
 			start_run()
 
 
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	if connected:
+		pad_id = device
+	elif device == pad_id:
+		var pads = Input.get_connected_joypads()
+		pad_id = pads[0] if pads.size() > 0 else -1
+		if pad_id == -1:
+			pad_active = false
+
+
+func pad_axis(axis: int) -> float:
+	if pad_id < 0:
+		return 0.0
+	return Input.get_joy_axis(pad_id, axis)
+
+
+func pad_stick(ax: int, ay: int) -> Vector2:
+	var v = Vector2(pad_axis(ax), pad_axis(ay))
+	if v.length() < 0.2:
+		return Vector2.ZERO
+	# rescale past deadzone for analog feel
+	var m = clampf((v.length() - 0.2) / 0.8, 0.0, 1.0)
+	return v.normalized() * m
+
+
+func pad_btn(btn: int) -> bool:
+	return pad_id >= 0 and Input.is_joy_button_pressed(pad_id, btn)
+
+
+func pad_pressed(btn: int) -> bool:
+	# edge detect, polled once per frame in _process via pad_poll
+	var now = pad_btn(btn)
+	var was = pad_prev.get(btn, false)
+	pad_prev[btn] = now
+	return now and not was
+
+
+func rumble(weak: float, strong: float, dur: float) -> void:
+	if rumble_on and pad_id >= 0:
+		Input.start_joy_vibration(pad_id, weak, strong, dur)
+
+
+func pad_poll() -> void:
+	if pad_id < 0:
+		return
+	var a = pad_pressed(JOY_BUTTON_A)
+	var b = pad_pressed(JOY_BUTTON_B)
+	var y = pad_pressed(JOY_BUTTON_Y)
+	var start = pad_pressed(JOY_BUTTON_START)
+	var dl = pad_pressed(JOY_BUTTON_DPAD_LEFT)
+	var dr = pad_pressed(JOY_BUTTON_DPAD_RIGHT)
+	if a or b or y or start or dl or dr:
+		pad_active = true
+	if y and state in ["playing", "boss", "warning"]:
+		autofire = not autofire
+	if start and state in ["playing", "boss", "warning"]:
+		paused = not paused
+	elif paused and (b or a):
+		# A resumes, B resumes too (back); restart is Back/Select
+		paused = false
+	if pad_pressed(JOY_BUTTON_BACK) and paused:
+		start_run()
+	match state:
+		"title":
+			if a or start:
+				start_run()
+		"dead", "win":
+			if a or start:
+				start_run()
+		"upgrade":
+			if dl:
+				card_sel = maxi(0, card_sel - 1)
+			if dr:
+				card_sel = mini(choices.size() - 1, card_sel + 1)
+			# left stick flick also moves selection (edge via prev sign)
+			var sx = pad_axis(JOY_AXIS_LEFT_X)
+			var sign_now = 1 if sx > 0.6 else (-1 if sx < -0.6 else 0)
+			if sign_now != 0 and pad_prev.get("stick_x", 0) == 0:
+				card_sel = clampi(card_sel + sign_now, 0, choices.size() - 1)
+				pad_active = true
+			pad_prev["stick_x"] = sign_now
+			if a:
+				choose_upgrade(card_sel)
+
+
+
 func card_rect(i: int) -> Rect2:
 	return Rect2(70 + i * 285, 178, 260, 272)
 
@@ -266,6 +365,7 @@ func card_rect(i: int) -> Rect2:
 # ---------------------------------------------------------------- update
 func _process(delta: float) -> void:
 	time += delta
+	pad_poll()
 	if banner_t > 0.0:
 		banner_t -= delta
 	if sector_t > 0.0:
@@ -334,15 +434,28 @@ func update_player(delta: float) -> void:
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): dir.y -= 1
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): dir.y += 1
 	dir = dir.normalized()
-	var mouse = get_global_mouse_position()
-	player.angle = (mouse - player.pos).angle()
+	var stick = pad_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+	if stick != Vector2.ZERO:
+		dir = stick
+		pad_active = true
+	var aim_stick = pad_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	if aim_stick != Vector2.ZERO:
+		player.angle = aim_stick.angle()
+		pad_active = true
+	else:
+		var mouse = get_global_mouse_position()
+		if mouse.distance_to(last_mouse_pos) > 2.0:
+			pad_active = false
+		last_mouse_pos = mouse
+		if not pad_active:
+			player.angle = (mouse - player.pos).angle()
 	player.dash_cd = maxf(0.0, player.dash_cd - delta)
 	player.invuln = maxf(0.0, player.invuln - delta)
-	var dashing: bool = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_SPACE)
+	var dashing: bool = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_SPACE) or pad_btn(JOY_BUTTON_A) or pad_axis(JOY_AXIS_TRIGGER_RIGHT) > 0.4 or pad_axis(JOY_AXIS_TRIGGER_LEFT) > 0.4
 	if dashing and player.dash_cd <= 0.0 and dir != Vector2.ZERO:
 		player.dash_time = 0.18
 		player.dash_cd = player.dash_cd_max
-		player.vel = dir * player.speed * 3.4
+		player.vel = dir.normalized() * player.speed * 3.4
 		play_sfx(snd_dash, -1.4)
 		burst(player.pos, Color(0.49, 0.98, 1.0), 10, 150.0)
 		rings.append({"pos": player.pos, "r": 12.0, "grow": 260.0, "life": 0.28, "max": 0.28, "color": Color(0.49, 0.98, 1.0)})
@@ -359,7 +472,7 @@ func update_player(delta: float) -> void:
 	if upgrades.get("speed", 0) > 0 and randf() < 0.7:
 		particles.append(mk_particle(player.pos + Vector2(randf_range(-8, 8), 12), Vector2(randf_range(-15, 15), 90), Color(0.22, 0.91, 1.0), 0.4))
 	player.fire_timer -= delta
-	var firing: bool = autofire or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var firing: bool = autofire or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or pad_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y) != Vector2.ZERO
 	if firing and player.fire_timer <= 0.0:
 		player.fire_timer = 1.0 / player.fire_rate
 		fire_volley(player.pos, player.angle)
@@ -628,6 +741,7 @@ func damage_boss(amount: float) -> void:
 		shake = maxf(shake, 12.0 if shake_on else 0.0)
 		hitstop = maxf(hitstop, 0.09)
 		play_sfx(snd_boss_down, -1.4)
+		rumble(0.8, 1.0, 0.7)
 		score += 10000
 		boss = {}
 		ebullets.clear()
@@ -853,6 +967,7 @@ func damage_player(amount: float) -> void:
 	player.hp -= amount
 	player.invuln = 0.8
 	hurt_flash = 1.0
+	rumble(0.45, 0.7, 0.22)
 	multiplier = 1.0
 	mult_timer = 0.0
 	shake = maxf(shake, 8.0 if shake_on else 0.0)
@@ -865,6 +980,7 @@ func damage_player(amount: float) -> void:
 		rings.append({"pos": player.pos, "r": 18.0, "grow": 700.0, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.47, 0.28)})
 		if snd_booms_big.size() > 0:
 			play_sfx(snd_booms_big[0], -3.0, 0.9)
+		rumble(0.9, 1.0, 0.6)
 		state = "dead"
 		save_best()
 
@@ -945,6 +1061,7 @@ func offer_upgrades(from_reactor: bool) -> void:
 		while choices.size() < 3:
 			choices.append({"id": "salvage", "cat": "PASSIVE", "name": "Salvage",
 				"desc": "Everything is maxed. +50 hull repair and +2000 score."})
+	card_sel = 0
 	state = "upgrade"
 
 
@@ -956,6 +1073,7 @@ func choose_upgrade(i: int) -> void:
 	upgrades[u.id] = upgrades.get(u.id, 0) + 1
 	if u.cat == "EVOLUTION":
 		evo_count += 1
+		rumble(0.5, 0.85, 0.45)
 	banner_text = u.name.to_upper()
 	banner_t = 1.6
 	burst(player.pos, Color(1.0, 0.82, 0.4), 46, 320.0)
@@ -2987,7 +3105,8 @@ func draw_hud() -> void:
 			else:
 				ink_poly(self, seg_pts, Color(0.25, 0.12, 0.14, 0.8), 1.2)
 	if run_time < 26.0 and state == "playing":
-		var hints = ["WASD move — mouse aim — hold click fire", "SHIFT / SPACE dash through danger",
+		var hints = ["Left stick move — right stick aim + fire", "A dash through danger",
+			"Powers cap at LV3 — 4 weapons + 4 passives", "Mini-boss squadrons drop Fusion Reactors"] if pad_active else ["WASD move — mouse aim — hold click fire", "SHIFT / SPACE dash through danger",
 			"Powers cap at LV3 — 4 weapons + 4 passives", "Mini-boss squadrons drop Fusion Reactors"]
 		var hi = int(run_time / 6.5) % 4
 		var fade = clampf(26.0 - run_time, 0.0, 1.0)
@@ -3012,11 +3131,15 @@ func draw_title() -> void:
 	text("Survive the belt: 320 kills summons the Gatekeeper. Kill it to clear the demo.", Vector2(0, 278), 18, Color.WHITE)
 	text("Powers cap at LV3. 4 weapons + 4 passives. Mini-boss squadrons drop Fusion Reactors:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
 	text("two LV3 components + a Reactor = EVOLUTION.", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
-	text("WASD move - mouse aim - hold click fire - SHIFT/SPACE dash - 1-3 pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
-	text("F autofire - M music - V sfx - X shake - G fullscreen - P pause", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
+	if pad_id >= 0:
+		text("Left stick move - right stick aim + fire - A / RT dash - D-pad + A pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
+		text("Y autofire - Start pause - Back restart (paused) - keyboard/mouse still live", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
+	else:
+		text("WASD move - mouse aim - hold click fire - SHIFT/SPACE dash - 1-3 pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
+		text("F autofire - M music - V sfx - X shake - G fullscreen - P pause", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
 	if best_score > 0:
 		text("BEST  score %d   kills %d" % [best_score, best_kills], Vector2(0, 446), 17, GOLD)
-	text_ink("CLICK OR PRESS ENTER TO LAUNCH", Vector2(0, 540), 24, GOLD, 6)
+	text_ink("PRESS A TO LAUNCH" if pad_id >= 0 else "CLICK OR PRESS ENTER TO LAUNCH", Vector2(0, 540), 24, GOLD, 6)
 
 
 func draw_warning() -> void:
@@ -3195,12 +3318,12 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 func draw_upgrade() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.72))
 	text_ink("FUSION REACTOR" if reactor_mode else "CHOOSE AN UPGRADE", Vector2(0, 64), 36, ICE, 7)
-	text("Pick 1-3 or click. Powers cap at LV3.", Vector2(0, 92), 16, Color(0.75, 0.94, 1.0))
+	text("D-pad + A to pick. Powers cap at LV3." if pad_active else "Pick 1-3 or click. Powers cap at LV3.", Vector2(0, 92), 16, Color(0.75, 0.94, 1.0))
 	var mouse = get_global_mouse_position()
 	for i in choices.size():
 		var u: Dictionary = choices[i]
 		var r = card_rect(i)
-		var hover = r.has_point(mouse)
+		var hover = r.has_point(mouse) or (pad_active and i == card_sel)
 		if hover:
 			r.position.y -= 10.0
 		var cat_color = CYAN
@@ -3304,7 +3427,7 @@ func draw_slots(cat: String, y: float) -> void:
 func draw_pause() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.055, 0.72))
 	text_ink("PAUSED", Vector2(0, 220), 46, GOLD, 8)
-	text("P / ESC resume    R restart", Vector2(0, 272), 19, Color(0.87, 0.96, 1.0))
+	text("Start / A resume    Back restart" if pad_active else "P / ESC resume    R restart", Vector2(0, 272), 19, Color(0.87, 0.96, 1.0))
 	text("Music (M): %s    SFX (V): %s    Autofire (F): %s    Shake (X): %s" % [
 		"ON" if music_on else "OFF", "ON" if sfx_on else "OFF",
 		"ON" if autofire else "OFF", "ON" if shake_on else "OFF"], Vector2(0, 312), 16, Color(0.75, 0.78, 0.9))
@@ -3322,4 +3445,4 @@ func draw_end(won: bool) -> void:
 		Vector2(0, 306), 21, Color.WHITE)
 	text("Best score %d    Best kills %d" % [best_score, best_kills], Vector2(0, 340), 17, GOLD)
 	text("Best chain x%d    Evolutions %d" % [best_chain, evo_count], Vector2(0, 368), 15, Color(0.85, 0.87, 0.95))
-	text_ink("PRESS R OR CLICK TO FLY AGAIN", Vector2(0, 424), 22, GOLD, 6)
+	text_ink("PRESS A TO FLY AGAIN" if pad_active else "PRESS R OR CLICK TO FLY AGAIN", Vector2(0, 424), 22, GOLD, 6)
