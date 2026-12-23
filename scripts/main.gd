@@ -20,7 +20,7 @@ const UPGRADES := [
 	{"id": "ion", "cat": "WEAPON", "name": "Ion Cannon", "desc": "Constant thick ion beam in your aim direction. Each level: wider, stronger."},
 	{"id": "railgun", "cat": "WEAPON", "name": "Railgun", "desc": "Charged rail slug pierces everything in its path. One slug, whole line."},
 	{"id": "seeker", "cat": "WEAPON", "name": "Seeker Missiles", "desc": "Frequent homing missiles with splash damage. They hunt rogues down."},
-	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Coil", "desc": "Electric dome zaps enemies that get close. Personal space, enforced."},
+	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Shield", "desc": "Shield bubble shocks everything inside it. Personal space, enforced."},
 	{"id": "torpedo", "cat": "WEAPON", "name": "Nova Torpedoes", "desc": "Hits detonate bigger. Splash damage up, crowds evaporate."},
 	{"id": "rapid", "cat": "WEAPON", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. More bullets, more shredding."},
 	{"id": "split", "cat": "WEAPON", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan."},
@@ -51,7 +51,7 @@ const EVOLUTIONS := [
 	["ionstorm", "Ion Storm", "ion", "reactor", "Ion arcs jump +2 targets, fire rate +25%."],
 	["godslug", "Godslug", "railgun", "targeting", "Rail slug grows massive and always crits at 6x. Nothing stops it."],
 	["swarm", "Missile Swarm", "seeker", "split", "+3 seeker launchers. The sky fills with missiles."],
-	["aegisfield", "Aegis Field", "tesla", "shield", "+1 shield, Tesla dome doubles. Nothing touches you."],
+	["aegisfield", "Aegis Field", "tesla", "shield", "+1 shield, Tesla Shield bubble radius doubles. Nothing touches you."],
 	["supernova", "Supernova", "torpedo", "explosive", "Every hit is a star going off. Splash +2, damage +30%."],
 	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%."],
 ]
@@ -61,7 +61,7 @@ const OVERCLOCK_DESC := {
 	"ion": "LV4: UNSTABLE — wider, hotter beam, violent flicker, arcs jump to a nearby rogue.",
 	"railgun": "LV4: UNSTABLE — faster charge, massive violent slug, orange crackle. Whole line, gone.",
 	"seeker": "LV4: +2 bigger missiles, huge unstable splash, fire-and-smoke trails.",
-	"tesla": "LV4: UNSTABLE — crackling dome, discharge spikes, +2 targets, faster pulses.",
+	"tesla": "LV4: UNSTABLE — huge violent shield bubble, everything inside takes heavy shock damage.",
 	"torpedo": "LV4: splash +2 steps, bigger slugs. Crowds evaporate.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
@@ -612,27 +612,43 @@ func update_weapons(delta: float) -> void:
 				if along2 > 0.0 and along2 < 760.0 and absf(rel2.cross(dir)) < width + boss.r:
 					damage_boss(player.damage * (0.55 + player.ion * 0.45))
 	if player.tesla > 0:
+		# Tesla Shield: continuous shock ticks to EVERYTHING inside the bubble.
+		var radius = tesla_radius()
+		var slow_factor = tesla_slow_factor()
+		for e in enemies:
+			if e.pos.distance_to(player.pos) < radius + e.r:
+				e["tesla_slow_t"] = 0.12
+				e["tesla_slow_factor"] = slow_factor
 		tesla_ring_t -= delta
 		if tesla_ring_t <= 0.0:
 			tesla_ring_t = 0.28
-			rings.append({"pos": player.pos, "r": 26.0, "grow": 260.0, "life": 0.55, "max": 0.55, "color": Color(0.0, 0.9, 1.0, 0.8)})
+			rings.append({"pos": player.pos, "r": 26.0, "grow": radius / 0.45, "life": 0.45, "max": 0.45, "color": Color(1.0, 0.62, 0.25, 0.65) if oc("tesla") else Color(0.0, 0.9, 1.0, 0.65)})
 		player.tesla_timer -= delta
 		if player.tesla_timer <= 0.0:
-			player.tesla_timer = 0.22 if upgrades.get("tesla", 0) >= 4 else 0.32
-			var radius = 150.0 + player.tesla * 30.0 + (40.0 if upgrades.get("tesla", 0) >= 4 else 0.0)
+			player.tesla_timer = 0.25
 			var targets: Array = []
-			for e in enemies:
+			for e in enemies.duplicate():
 				if e.pos.distance_to(player.pos) < radius + e.r:
 					targets.append(e)
 			targets.sort_custom(func(a, b): return a.pos.distance_to(player.pos) < b.pos.distance_to(player.pos))
-			for i in mini(targets.size(), 1 + player.tesla):
-				var e = targets[i]
-				add_arc(player.pos, e.pos, Color(0.0, 0.9, 1.0), 6.0 if oc("tesla") else 3.0)
-				burst(e.pos, Color(0.68, 0.97, 1.0), 8, 180.0)
-				if time - last_zap_sfx > 0.09:
-					last_zap_sfx = time
-					play_sfx(snd_zap, -5.0 if oc("tesla") else -7.0, randf_range(1.15, 1.45) if oc("tesla") else randf_range(0.9, 1.15))
-				damage_enemy(e, player.damage * 1.1, false, true)
+			var tick = tesla_tick_damage()
+			var arc_from = player.pos
+			var arc_count = 0
+			for e in targets:
+				if arc_count < 12:
+					add_arc(arc_from, e.pos, Color(1.0, 0.62, 0.25) if oc("tesla") else Color(0.0, 0.9, 1.0), 5.5 if oc("tesla") else 2.8)
+					burst(e.pos, Color(1.0, 0.82, 0.45) if oc("tesla") else Color(0.68, 0.97, 1.0), 3 if oc("tesla") else 2, 180.0)
+					arc_from = e.pos
+					arc_count += 1
+				damage_enemy(e, tick, false, false)
+			var boss_inside = state == "boss" and not boss.is_empty() and boss.pos.distance_to(player.pos) < radius + boss.r
+			if boss_inside:
+				add_arc(arc_from, boss.pos, Color(1.0, 0.62, 0.25) if oc("tesla") else Color(0.0, 0.9, 1.0), 6.0 if oc("tesla") else 3.2)
+				burst(boss.pos, Color(0.68, 0.97, 1.0), 10, 220.0)
+				damage_boss(tick)
+			if (targets.size() > 0 or boss_inside) and time - last_zap_sfx > 0.09:
+				last_zap_sfx = time
+				play_sfx(snd_zap, -5.0 if oc("tesla") else -7.0, randf_range(1.15, 1.45) if oc("tesla") else randf_range(0.9, 1.15))
 	if player.seekers > 0:
 		player.seeker_timer -= delta
 		if player.seeker_timer <= 0.0:
@@ -840,6 +856,10 @@ func update_enemies(delta: float) -> void:
 						ebullets.append({"pos": e.pos + Vector2(0, 20), "vel": Vector2.from_angle(to_player.angle() + a) * 210.0, "r": 5.0, "life": 4.0})
 			"mine":
 				e.vel = to_player.normalized() * e.speed + Vector2(0, 18)
+		var slow_t = float(e.get("tesla_slow_t", 0.0))
+		if slow_t > 0.0:
+			e["tesla_slow_t"] = maxf(0.0, slow_t - delta)
+			e.vel *= float(e.get("tesla_slow_factor", 1.0))
 		e.pos += e.vel * delta
 		if e.pos.y > H + 60.0:
 			enemies.erase(e)
@@ -1250,6 +1270,35 @@ func oc(id: String) -> bool:
 	return upgrades.get(id, 0) >= 4
 
 
+func tesla_level() -> int:
+	return clampi(int(upgrades.get("tesla", 0)), 0, 4)
+
+
+func tesla_radius() -> float:
+	var lvl = tesla_level()
+	if lvl <= 0:
+		return 0.0
+	var radius = [105.0, 135.0, 170.0, 235.0][lvl - 1]
+	if upgrades.get("aegisfield", 0) > 0:
+		radius *= 2.0 # Aegis Field ascension: bubble radius doubles
+	return radius
+
+
+func tesla_tick_damage() -> float:
+	var lvl = tesla_level()
+	if lvl <= 0:
+		return 0.0
+	# Ticks every 0.25s, so DPS = 2.2x / 3.4x / 4.8x / 8.0x player.damage.
+	return player.damage * [0.55, 0.85, 1.2, 2.0][lvl - 1]
+
+
+func tesla_slow_factor() -> float:
+	var lvl = tesla_level()
+	if lvl <= 0:
+		return 1.0
+	return [0.8, 0.75, 0.7, 0.6][lvl - 1]
+
+
 func any_overclock() -> bool:
 	for u in UPGRADES:
 		if oc(u.id):
@@ -1451,7 +1500,7 @@ func apply_overclock(id: String) -> void:
 		"railgun": player.railgun = 4; player.rail_timer = minf(player.rail_timer, 0.4)
 		"seeker": player.seekers += 2
 		"gravity": player.gravity += 2
-		"tesla": player.tesla += 2
+		"tesla": player.tesla = 4
 		"torpedo": player.explosive += 2; player.bullet_r += 2.0
 		"rapid": player.fire_rate *= 1.9
 		"split": player.projectiles += 2
@@ -1540,7 +1589,7 @@ func apply_upgrade(id: String) -> void:
 		"godslug": player.crit_mult = 6.0; player.damage *= 1.3
 		"swarm": player.seekers += 3
 		"singularity": player.gravity += 2; player.magnet += 260.0
-		"aegisfield": player.shield += 1; player.tesla += 2
+		"aegisfield": player.shield += 1 # bubble radius doubles via tesla_radius()
 		"supernova": player.explosive += 2; player.damage *= 1.3
 		"hive": player.drones += 2; player.drone_split = 1; player.fire_rate *= 1.15
 
@@ -3311,31 +3360,42 @@ func draw_fx_layer(ci) -> void:
 			var base = player.pos + dir * randf_range(60.0, 520.0)
 			var off = Vector2(-dir.y, dir.x) * randf_range(-1.7, 1.7) * bw
 			ci.draw_line(base, base + off + dir * randf_range(-24.0, 24.0), Color(1.0, 0.8, 0.45, 0.95) if oc_ion else Color(0.75, 0.96, 1.0, 0.85), 2.6 if oc_ion else 1.8, true)
-	# tesla dome: rim-lit bubble, dashed rotating rim, surface crackle
+	# Tesla Shield bubble: hex energy shell, dashed rotating rim, surface crackle.
+	# Drawn radius matches tesla_radius(), the actual shock-damage range.
 	if player.get("tesla", 0) > 0 and state in ["playing", "boss", "warning"]:
-		var radius = 150.0 + player.tesla * 30.0 + (40.0 if upgrades.get("tesla", 0) >= 4 else 0.0)
-		ci.draw_circle(player.pos, radius, Color(0.0, 0.9, 1.0, 0.035))
-		ci.draw_circle(player.pos, radius * 0.95, Color(0.0, 0.9, 1.0, 0.03))
-		ci.draw_arc(player.pos, radius * 0.97, 0, TAU, 72, Color(0.0, 0.9, 1.0, 0.20), radius * 0.07, true)
+		var radius = tesla_radius()
+		var oc_tesla = oc("tesla")
+		var aegis = upgrades.get("aegisfield", 0) > 0
+		var bubble_col = Color(1.0, 0.62, 0.25) if oc_tesla else Color(0.0, 0.9, 1.0)
+		ci.draw_circle(player.pos, radius, Color(bubble_col, 0.045 if oc_tesla else 0.035))
+		ci.draw_circle(player.pos, radius * 0.95, Color(bubble_col, 0.035))
+		ci.draw_arc(player.pos, radius * 0.97, 0, TAU, 72, Color(bubble_col, 0.24 if aegis else 0.20), radius * 0.07, true)
+		for ring_i in 3:
+			var rr = radius * [0.38, 0.68, 0.94][ring_i]
+			var rot = time * (0.25 if ring_i % 2 == 0 else -0.18) + float(ring_i) * 0.35
+			var hex_pts = PackedVector2Array()
+			for i in 7:
+				var ha = rot + TAU * float(i % 6) / 6.0
+				hex_pts.append(player.pos + Vector2.from_angle(ha) * rr)
+			ci.draw_polyline(hex_pts, Color(bubble_col, 0.10 + float(ring_i) * 0.035), 1.6, true)
 		var dash_off = -time * 0.42
 		for i in 28:
 			var a0 = dash_off + TAU * float(i) / 28.0
-			ci.draw_arc(player.pos, radius, a0, a0 + TAU / 28.0 * 0.58, 8, Color(0.0, 0.9, 1.0, 0.6), 2.2, true)
-		var oc_tesla = oc("tesla")
-		for k in (9 if oc_tesla else 3):
+			ci.draw_arc(player.pos, radius, a0, a0 + TAU / 28.0 * 0.58, 8, Color(bubble_col, 0.65), 2.4 if oc_tesla else 2.2, true)
+		for k in (12 if oc_tesla else (6 if aegis else 4)):
 			var a0 = randf() * TAU
 			var span = randf_range(0.5, 1.3)
 			var p0 = player.pos + Vector2.from_angle(a0) * radius
 			var p1 = player.pos + Vector2.from_angle(a0 + span) * radius
 			var mid = player.pos + Vector2.from_angle(a0 + span * 0.5) * (radius - randf_range(16.0, 38.0))
-			glow_polyline(ci, PackedVector2Array([p0, mid, p1]), Color(1.0, 0.85, 0.5) if oc_tesla else Color(0.71, 0.96, 1.0), 3.0 if oc_tesla else 1.8, 0.9)
+			glow_polyline(ci, PackedVector2Array([p0, mid, p1]), Color(1.0, 0.85, 0.5) if oc_tesla else Color(0.71, 0.96, 1.0), 3.4 if oc_tesla else 1.8, 0.9)
 		if oc_tesla:
 			for k in 10:
 				var sa = randf() * TAU
 				var s0 = player.pos + Vector2.from_angle(sa) * radius
 				var s1 = player.pos + Vector2.from_angle(sa + randf_range(-0.14, 0.14)) * radius * randf_range(1.12, 1.34)
 				var smid = s0.lerp(s1, 0.5) + Vector2(randf_range(-14, 14), randf_range(-14, 14))
-				ci.draw_polyline(PackedVector2Array([s0, smid, s1]), Color(0.75, 0.98, 1.0, 0.95), 3.2, true)
+				ci.draw_polyline(PackedVector2Array([s0, smid, s1]), Color(1.0, 0.72, 0.35, 0.95), 3.4, true)
 	# shield glow ring
 	if player.get("shield", 0) > 0 and alive:
 		ci.draw_arc(player.pos, 32.0, 0, TAU, 48, Color(CYAN, 0.22), 7.0, true)
@@ -3789,6 +3849,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			outline_pts(self, ellipse_pts(center, 9 * sc, 9 * sc, 0, 20), PURPLE, 2.0)
 		"tesla":
 			draw_arc(center, 32.0 * sc, 0, TAU, 44, Color(CYAN, 0.75), 3.0 * sc, true)
+			icon_poly(center, sc, [Vector2(0, -27), Vector2(23, -14), Vector2(23, 14), Vector2(0, 27), Vector2(-23, 14), Vector2(-23, -14)], Color(CYAN, 0.18), 2.0)
 			icon_poly(center, sc, [Vector2(6, -22), Vector2(-10, 3), Vector2(-1, 3), Vector2(-7, 22), Vector2(12, -4), Vector2(2, -4)], ICE)
 			draw_circle(center, 4.0 * sc, Color.WHITE)
 		"torpedo":

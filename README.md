@@ -38,7 +38,7 @@ audio is synthesized in code.
   both components at LV3 **and** a **Fusion Reactor**, dropped by the gold
   mini-boss squadrons every 100 kills (or take Fission for random level-ups).
 - Weapons include the constant thick **Ion Cannon** beam, purple **Chain
-  Lightning**, the **Tesla Coil** electric dome, seekers,
+  Lightning**, the **Tesla Shield** shock bubble, seekers,
   orbit drones, ricochet/split/pierce/nova rounds — 13 weapons, 9 passives,
   11 ascensions.
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.
