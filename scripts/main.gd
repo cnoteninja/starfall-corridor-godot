@@ -1460,9 +1460,9 @@ func update_spawning(delta: float) -> void:
 		banner_text = "SURGE INCOMING"
 		banner_t = 1.4
 		if snd_surge_warn != null:
-		play_sfx(snd_surge_warn, -4.0, 0.9)
-	else:
-		play_sfx(snd_streak, -7.0, 0.9)
+			play_sfx(snd_surge_warn, -4.0, 0.9)
+		else:
+			play_sfx(snd_streak, -7.0, 0.9)
 
 
 func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
