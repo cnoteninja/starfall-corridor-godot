@@ -1025,7 +1025,7 @@ func available_evolutions() -> Array:
 	var out: Array = []
 	for ev in EVOLUTIONS:
 		if upgrades.get(ev[0], 0) == 0 and upgrades.get(ev[2], 0) >= 3 and upgrades.get(ev[3], 0) >= 3:
-			out.append({"id": ev[0], "cat": "EVOLUTION", "name": "EVOLUTION: " + ev[1], "desc": ev[4]})
+			out.append({"id": ev[0], "cat": "ASCENSION", "name": "ASCENSION: " + ev[1], "desc": ev[4]})
 	return out
 
 
@@ -1037,14 +1037,14 @@ func offer_upgrades(from_reactor: bool) -> void:
 		pre_upgrade_state = state
 	ebullets.clear()
 	if from_reactor:
-		choices = [{"id": "fission", "cat": "EVOLUTION", "name": "FISSION",
+		choices = [{"id": "fission", "cat": "ASCENSION", "name": "FISSION",
 			"desc": "REACTOR: randomly level up 3 of your weapons/passives (max LV3)."}]
 		var evos = available_evolutions()
 		evos.shuffle()
 		choices.append_array(evos.slice(0, 2))
 		while choices.size() < 3:
-			choices.append({"id": "salvage_r", "cat": "EVOLUTION", "name": "Salvage",
-				"desc": "No evolution ready (need two LV3 components). +50 hull, +2000 score."})
+			choices.append({"id": "salvage_r", "cat": "ASCENSION", "name": "Salvage",
+				"desc": "No ascension ready — combine two LV3 powers to unlock one. +50 hull, +2000 score."})
 	else:
 		var pool: Array = []
 		for u in UPGRADES:
@@ -1071,7 +1071,7 @@ func choose_upgrade(i: int) -> void:
 	var u: Dictionary = choices[i]
 	apply_upgrade(u.id)
 	upgrades[u.id] = upgrades.get(u.id, 0) + 1
-	if u.cat == "EVOLUTION":
+	if u.cat == "ASCENSION":
 		evo_count += 1
 		rumble(0.5, 0.85, 0.45)
 	banner_text = u.name.to_upper()
@@ -1079,7 +1079,7 @@ func choose_upgrade(i: int) -> void:
 	burst(player.pos, Color(1.0, 0.82, 0.4), 46, 320.0)
 	burst(player.pos, Color(0.49, 0.98, 1.0), 30, 220.0)
 	rings.append({"pos": player.pos, "r": 16.0, "grow": 520.0, "life": 0.45, "max": 0.45, "color": Color(1.0, 0.82, 0.4)})
-	play_sfx(snd_evolution if u.cat == "EVOLUTION" else snd_upgrade, -6.0)
+	play_sfx(snd_evolution if u.cat == "ASCENSION" else snd_upgrade, -6.0)
 	choices = []
 	reactor_mode = false
 	state = pre_upgrade_state
@@ -3130,7 +3130,7 @@ func draw_title() -> void:
 	text("SECTOR 7 // ROGUE TRAFFIC // NO LAW PAST THE RING", Vector2(0, 238), 13, Color(CYAN, 0.85))
 	text("Survive the belt: 320 kills summons the Gatekeeper. Kill it to clear the demo.", Vector2(0, 278), 18, Color.WHITE)
 	text("Powers cap at LV3. 4 weapons + 4 passives. Mini-boss squadrons drop Fusion Reactors:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
-	text("two LV3 components + a Reactor = EVOLUTION.", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
+	text("Combine two LV3 powers + a Fusion Reactor = ASCENSION.", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
 	if pad_id >= 0:
 		text("Left stick move - right stick aim + fire - A / RT dash - D-pad + A pick upgrade", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
 		text("Y autofire - Start pause - Back restart (paused) - keyboard/mouse still live", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
@@ -3331,7 +3331,7 @@ func draw_upgrade() -> void:
 		if u.cat == "PASSIVE":
 			cat_color = GREEN
 			fill = Color(0.055, 0.18, 0.13, 0.94)
-		elif u.cat == "EVOLUTION":
+		elif u.cat == "ASCENSION":
 			cat_color = GOLD
 			fill = Color(0.31, 0.22, 0.0, 0.95)
 		if hover:
@@ -3386,11 +3386,11 @@ func draw_loadout() -> void:
 	if evos.size() > 0:
 		var names: Array = []
 		for e in evos:
-			names.append(e.name.replace("EVOLUTION: ", ""))
-		text("★ EVOLUTION READY: " + ", ".join(PackedStringArray(names)),
+			names.append(e.name.replace("ASCENSION: ", ""))
+		text("★ ASCENSION READY: " + ", ".join(PackedStringArray(names)),
 			Vector2(90, y + 140), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 	else:
-		text("◇ Evolution: two LV3 components + a Fusion Reactor from a mini-boss squadron.",
+		text("◇ Ascension: combine two LV3 powers + a Fusion Reactor from a mini-boss squadron.",
 			Vector2(90, y + 140), 12, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 
 
@@ -3444,5 +3444,5 @@ func draw_end(won: bool) -> void:
 	text("Score %d · Kills %d · Time %d:%02d · Shards ◆ %d" % [score, run_kills, int(run_time) / 60, int(run_time) % 60, shards],
 		Vector2(0, 306), 21, Color.WHITE)
 	text("Best score %d    Best kills %d" % [best_score, best_kills], Vector2(0, 340), 17, GOLD)
-	text("Best chain x%d    Evolutions %d" % [best_chain, evo_count], Vector2(0, 368), 15, Color(0.85, 0.87, 0.95))
+	text("Best chain x%d    Ascensions %d" % [best_chain, evo_count], Vector2(0, 368), 15, Color(0.85, 0.87, 0.95))
 	text_ink("PRESS A TO FLY AGAIN" if pad_active else "PRESS R OR CLICK TO FLY AGAIN", Vector2(0, 424), 22, GOLD, 6)
