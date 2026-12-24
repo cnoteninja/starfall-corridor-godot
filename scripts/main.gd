@@ -7657,21 +7657,6 @@ func apply_upgrade(id: String) -> void:
 		"skyfall":
 			player.ion = 4; player.skyfall_t = 0.6
 			player.damage *= 1.25
-		"blackhole", "twinsing":
-			# finished icon: black core, accretion rings, debris spiral
-			glow_disc(self, center, 36.0 * sc, PURPLE, 0.75)
-			for ring_i in 3:
-				var acc3 = ellipse_pts(center, (36.0 - ring_i * 6.0) * sc, (13.0 - ring_i * 2.0) * sc, -0.35 + ring_i * 0.45, 40)
-				acc3.append(acc3[0])
-				draw_polyline(acc3, GOLD if ring_i == 1 else Color(0.78, 0.57, 1.0), 3.2 * sc, true)
-			draw_circle(center, 15.0 * sc, Color(0.02, 0.0, 0.05))
-			draw_arc(center, 15.0 * sc, 0, TAU, 36, Color(0.91, 0.84, 1.0), 2.6 * sc, true)
-			for dk in 6:
-				var da = time * 2.4 + TAU * float(dk) / 6.0
-				draw_circle(center + Vector2(cos(da) * 27.0, sin(da) * 11.0) * sc, 2.6 * sc, Color.WHITE)
-			if id == "twinsing":
-				draw_circle(center + Vector2(28, 24) * sc, 7.0 * sc, Color(0.02, 0.0, 0.05))
-				draw_arc(center + Vector2(28, 24) * sc, 7.0 * sc, 0, TAU, 24, PURPLE, 2.2 * sc, true)
 		"abszero":
 			player.tesla = 4; player.chain += 3; player.abszero_t = 0.8
 			player.damage *= 1.2
@@ -14985,6 +14970,21 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				icon_line(center + Vector2.from_angle(a) * 20.0 * sc, sc, Vector2.from_angle(a - 2.5) * 10.0, Vector2.ZERO, Color.WHITE, 2.6)
 			icon_poly(center, sc, [Vector2(0, -13), Vector2(11, 0), Vector2(0, 13), Vector2(-11, 0)], Color(0.78, 0.98, 1.0), 2.0)
 			draw_circle(center, 4.5 * sc, Color.WHITE)
+		"blackhole", "twinsing":
+			# finished icon: black core, accretion rings, debris spiral
+			glow_disc(self, center, 36.0 * sc, PURPLE, 0.75)
+			for ring_i in 3:
+				var acc3 = ellipse_pts(center, (36.0 - ring_i * 6.0) * sc, (13.0 - ring_i * 2.0) * sc, -0.35 + ring_i * 0.45, 40)
+				acc3.append(acc3[0])
+				draw_polyline(acc3, GOLD if ring_i == 1 else Color(0.78, 0.57, 1.0), 3.2 * sc, true)
+			draw_circle(center, 15.0 * sc, Color(0.02, 0.0, 0.05))
+			draw_arc(center, 15.0 * sc, 0, TAU, 36, Color(0.91, 0.84, 1.0), 2.6 * sc, true)
+			for dk in 6:
+				var da = time * 2.4 + TAU * float(dk) / 6.0
+				draw_circle(center + Vector2(cos(da) * 27.0, sin(da) * 11.0) * sc, 2.6 * sc, Color.WHITE)
+			if id == "twinsing":
+				draw_circle(center + Vector2(28, 24) * sc, 7.0 * sc, Color(0.02, 0.0, 0.05))
+				draw_arc(center + Vector2(28, 24) * sc, 7.0 * sc, 0, TAU, 24, PURPLE, 2.2 * sc, true)
 		"abszero":
 			draw_arc(center, 32.0 * sc, 0, TAU, 44, Color(0.68, 0.97, 1.0), 3.2 * sc, true)
 			for i in 6:
