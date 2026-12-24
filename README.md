@@ -88,10 +88,10 @@ procedural synthesis remains as fallback if a file is missing.
   Mini-bosses/carriers get the light version: frontal armor, per-hit
   cap, phase 2 at 50% (faster + radial bursts).
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
-  3 accessory slots**. Roster (Dec 23, 2026 rework): **10 weapons** (Ion
+  3 accessory slots**. Roster (Dec 23, 2026 rework): **11 weapons** (Ion
   Cannon, **Orbital Blaster** — formerly Railgun, Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
-  Hullborer Hive, Sub-Zero**) + **11 accessories** (Overclocked Cannons, Split Shot,
+  Hullborer Hive, Sub-Zero, Black Hole**) + **11 accessories** (Overclocked Cannons, Split Shot,
   Ricochet Rounds, Orbit Drone, Reactor Core, Crit Core,
   **Scavenger Core, Detonator Rounds, Salvage Collector, Dash Capacitor,
   Repulser Shield**).
@@ -153,7 +153,7 @@ procedural synthesis remains as fallback if a file is missing.
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —
-  10 weapons, 11 accessories, 23 ascensions (11 weapon + 12 accessory,
+  11 weapons, 11 accessories, 24 ascensions (12 weapon + 12 accessory,
   separate tracks), 10 triples (5 weapon + 5 accessory). Overdrive
   (rapid+reactor): heat, every 10th volley an overcharged slug, release
   to vent a shockwave. Salvage Collector widens the pickup field, pays bonus
@@ -201,3 +201,5 @@ procedural synthesis remains as fallback if a file is missing.
 
 
 Sub-Zero (Dec 24, 2026): periodic ice shards chill/weaken ships; 3 stacks freeze normal ships (5 for elite/mini/reactor), frozen ships shatter on hard hits/kills. Bosses never freeze — chill slows attack cadence and weakens hull/parts. Ascends with Tesla Shield into Cryo Storm.
+
+Black Hole (Dec 24, 2026): slow gravity round every 7/6/5s in aim direction pulls enemy ships in (never the player) and instantly deletes the first normal ship it touches (2 at LV3, 3 at LV4). Elites/mini-bosses/reactor barges resist deletion and take huge damage; bosses take a heavy chunk, weak-point aim pays bonus. Ascends with Singularity Mines into Twin Singularities.

@@ -61,6 +61,7 @@ const UPGRADES := [
 	{"id": "saw", "cat": "WEAPON", "name": "Plasma Saw", "desc": "Plasma blades orbit your ship, shredding and burning anything they touch. Blades cut enemy bullets out of the air. Dash to spin them faster and hit harder."},
 	{"id": "singmines", "cat": "WEAPON", "name": "Singularity Mines", "desc": "Drops mines behind you. They pull rogues in, then explode."},
 	{"id": "hullborer", "cat": "WEAPON", "name": "Hullborer Hive", "desc": "Launches little drone bugs that latch onto hulls and chew over time. Bugs chew overshields first, stack on one ship, and spread to a new ship when their host dies."},
+	{"id": "blackhole", "cat": "WEAPON", "name": "Black Hole", "desc": "Every few seconds, fires a slow gravity round in your aim direction. It pulls nearby enemy ships in and instantly deletes the first normal ship it touches (2 ships at LV3). Elites, mini-bosses and reactor barges resist deletion and take huge damage instead. Bosses take a heavy chunk; aim it at the weak point."},
 	{"id": "subzero", "cat": "WEAPON", "name": "Sub-Zero", "desc": "Fires ice shards every few seconds. Hits chill and weaken ships: chilled ships slow down, take bonus damage, and freeze solid at 3 stacks. Frozen ships shatter for bonus damage when hit hard or killed. Frost coats overshields; weaken bonus applies to hull after the shield breaks."},
 	{"id": "rapid", "cat": "PASSIVE", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. Fire rate, pure and simple."},
 	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan. With Ion Cannon, splits the beam into extra beams instead."},
@@ -96,6 +97,7 @@ const EVOLUTIONS := [
 	["minefield", "Minefield Barrage", "flak", "singmines", "Bomblet flak over armored creeping mines with huge pull. No safe ground.", "WEAPON"],
 	["grinderfield", "Grinder Field", "saw", "singmines", "Faster saw halo over armored creeping mines. Pulled in, ground up.", "WEAPON"],
 	["lanceofdawn", "Lance of Dawn", "ion", "railgun", "LV4 beam AND unstable orb, crits at 5x. Dawn breaks the line.", "WEAPON"],
+	["twinsing", "Twin Singularities", "blackhole", "singmines", "Black Hole fires faster with a wider pull and deletes +1 ship; Singularity Mines pull much harder and blast bigger.", "WEAPON"],
 	["cryostorm", "Cryo Storm", "subzero", "tesla", "Sub-Zero fires +2 shards faster; frozen ships shatter in a frost nova that chills nearby ships inside a harder Tesla bubble.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
 	["glasscannon", "Glass Cannon", "reactor", "crit", "Huge damage and crit, hull capped low. Kill first or die.", "PASSIVE"],
@@ -141,6 +143,7 @@ const OVERCLOCK_DESC := {
 	"saw": "LV4: dual huge blades on a wide, fast orbit. A blender halo that eats bullets.",
 	"singmines": "LV4: rapid drops, enormous pull radius, crushing blasts.",
 	"hullborer": "LV4: six bugs per volley, faster chewing, longer latch, hosts can hold 8 bugs.",
+	"blackhole": "LV4: a round every 4s, huge pull, deletes 3 ships, resisting ships take even more damage.",
 	"subzero": "LV4: six ice shards about every second, longer freeze, weakened ships take +28% hull damage.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
@@ -199,6 +202,7 @@ const ASC_PLAIN_DESC := {
 	"minefield": "Flak Cannon + Singularity Mines: bomblet flak plus armored mines that pull enemies in.",
 	"grinderfield": "Plasma Saw + Singularity Mines: faster saw halo plus mines that pull enemies into it.",
 	"lanceofdawn": "Ion Cannon + Orbital Blaster: max beam and max orb, crits deal 5x damage.",
+	"twinsing": "Black Hole + Singularity Mines: faster gravity rounds with wider pull that delete an extra ship; mines pull much harder and blast bigger.",
 	"cryostorm": "Sub-Zero + Tesla Shield: +2 faster ice shards, frozen ships shatter into a frost nova, electric bubble shocks harder.",
 	"glasscannon": "Reactor Core + Crit Core: much more damage and crit, but your max hull is capped low.",
 	"harvestfield": "Salvage Collector + Scavenger Core: huge pickup field, kills heal more, repair pickups restore much more, healing past full hull becomes a shield.",
@@ -279,7 +283,8 @@ var overclock_step = 0 # 0 off, 1 pick first, 2 pick second (list screens)
 var overclock_target = ""
 var list_mode = "" # "overclock" / "fuse" / "ascend" list screens
 var fusions: Array = [] # generic hybrids: {comps: [ids], level: 1-3, cat}
-var sing_mines: Array = [] # Singularity Mines: {pos, arm_t, fuse_t, life, scan_t}
+var sing_mines: Array = []
+var black_holes: Array = [] # Black Hole rounds: {pos, vel, life, deletes, seed} # Singularity Mines: {pos, arm_t, fuse_t, life, scan_t}
 var hull_bugs: Array = [] # Hullborer drone bugs: {pos, vel, state, target, boss, part_id, latch_t, tick_t, seed}
 var pending_blasts: Array = [] # Cluster Cathedral bomblets: {pos, t, radius, dmg}
 var ascended_components: Array = [] # powers consumed by Ascensions (no re-draft stacking)
@@ -612,6 +617,7 @@ var saw_trail: Array = [] # capped afterimage ghosts {pos, r, life, rot}
 var snd_mine_drop = null
 var snd_hullborer = null
 var snd_subzero = null
+var snd_blackhole = null
 var snd_z2 = {} # Zone 2 enemy/boss SFX by key
 var prev_card_sel = 0
 var prev_meta_sel = 0
@@ -1082,7 +1088,7 @@ func reset_player() -> void:
 		"tempest": 0, "overdrive": 0, "heat": 0.0, "heat_shots": 0, "was_firing": false, "triple_t": 0.0,
 		"flak": 0, "flak_timer": 0.0, "saw": 0, "saw_angle": 0.0, "saw_tick": 0.0, "saw_sfx_t": 0.0,
 		"singmines": 0, "mines_timer": 0.0, "hullborer": 0, "hullborer_timer": 0.0, "hullborer_sfx_t": 0.0,
-		"subzero": 0, "subzero_timer": 0.0, "subzero_sfx_t": 0.0,
+		"subzero": 0, "subzero_timer": 0.0, "subzero_sfx_t": 0.0, "blackhole": 0, "blackhole_timer": 0.0,
 		"scavenger": 0, "scav_budget": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
 		"collector": 0, "collector_count": 0, "dashcap": 0, "dash_hits": [], "repulser": 0, "repulser_cd": 0.0, "repulser_flash": 0.0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
 		"blood_heat": 0.0, "hull_cap": 0.0, # 0 = no cap; Glass Cannon/GLASS STAR set it
@@ -1599,7 +1605,7 @@ func start_run(continued: bool = false) -> void:
 	flashes.clear(); beams.clear(); starbursts.clear(); ghosts.clear()
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0; hitstop_cd = 0.0
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
-	sing_mines.clear(); hull_bugs.clear(); pending_blasts.clear()
+	sing_mines.clear(); hull_bugs.clear(); pending_blasts.clear(); black_holes.clear()
 	hazard_zones.clear(); latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
@@ -3143,7 +3149,7 @@ func saw_blade_pos(i: int, sp: Dictionary) -> Vector2:
 
 func mine_params() -> Dictionary:
 	var lvl = clampi(effective_level("singmines"), 1, 4)
-	var fort = (upgrades.get("minefield", 0) > 0 or upgrades.get("grinderfield", 0) > 0)
+	var fort = (upgrades.get("minefield", 0) > 0 or upgrades.get("grinderfield", 0) > 0 or upgrades.get("twinsing", 0) > 0)
 	return {"lvl": lvl, "interval": [2.6, 2.2, 1.8, 1.3][lvl - 1] * (0.75 if fort else 1.0),
 		"cap": [4, 5, 6, 8][lvl - 1], "pull_r": [130.0, 160.0, 195.0, 260.0][lvl - 1] * (1.9 if fort else 1.0),
 		"pull_speed": [95.0, 120.0, 150.0, 205.0][lvl - 1] * (1.5 if fort else 1.0),
@@ -3346,6 +3352,145 @@ func update_subzero(delta: float) -> void:
 		if player.subzero_sfx_t <= 0.0:
 			player.subzero_sfx_t = 0.3
 			play_sfx_at(snd_subzero, -7.0, randf_range(0.95, 1.12), player.pos)
+
+
+# --- Black Hole (Christopher, Dec 24: gravity delete; Ball x Pit
+# Black Hole inspired). Slow round in aim direction, pulls ENEMIES
+# only (never player movement), deletes first normal ship touched.
+# Balance: cd 7/6/5/4s LV1-4, deletes 1/1/2/3, pull r 170/200/235/285.
+# Spectacle/control pick: value is deletion + grouping for AoE, not
+# sustained DPS. Elites/mini/carrier resist: huge damage, no delete.
+func blackhole_params() -> Dictionary:
+	var lvl = clampi(effective_level("blackhole"), 1, 4)
+	var twin = upgrades.get("twinsing", 0) > 0
+	return {"lvl": lvl, "interval": [7.0, 6.0, 5.0, 4.0][lvl - 1] * (0.75 if twin else 1.0),
+		"pull_r": [170.0, 200.0, 235.0, 285.0][lvl - 1] + (60.0 if twin else 0.0),
+		"pull_speed": [260.0, 320.0, 390.0, 500.0][lvl - 1] * (1.25 if twin else 1.0),
+		"deletes": [1, 1, 2, 3][lvl - 1] + (1 if twin else 0),
+		"core_r": [18.0, 21.0, 25.0, 30.0][lvl - 1],
+		"resist_mult": [20.0, 26.0, 34.0, 48.0][lvl - 1],
+		"boss_mult": [14.0, 18.0, 24.0, 34.0][lvl - 1]}
+
+
+func blackhole_implode(pos: Vector2, big: bool = false) -> void:
+	# Implosion ceremony: matter streaks INWARD, ring collapses, sub drop.
+	vortices.append({"pos": pos, "r": 130.0 if big else 90.0, "life": 0.55, "max": 0.55})
+	rings.append({"pos": pos, "r": 90.0 if big else 64.0, "grow": -260.0 if big else -190.0, "life": 0.32, "max": 0.32, "color": Color(0.78, 0.57, 1.0)})
+	flashes.append({"pos": pos, "r": 46.0 if big else 32.0, "life": 0.13, "max": 0.13, "color": Color(0.62, 0.4, 1.0)})
+	spawn_debris(pos, Color(0.78, 0.57, 1.0), 14 if big else 9, 300.0)
+	spawn_embers(pos, 16 if big else 10, Color(1.0, 0.82, 0.4))
+	add_shake(7.0 if big else 4.5)
+	add_hitstop(0.05, 0.6)
+	play_sfx_at(snd_blackhole, -2.0 if big else -4.0, randf_range(0.85, 1.0), pos, 2)
+	duck_music(3.0 if big else 1.8)
+
+
+func update_black_holes(delta: float) -> void:
+	if effective_level("blackhole") > 0:
+		player.blackhole_timer -= delta
+		if player.blackhole_timer <= 0.0 and black_holes.size() < 3:
+			var bp = blackhole_params()
+			player.blackhole_timer = float(bp.interval)
+			var dir = Vector2.from_angle(player.angle)
+			black_holes.append({"pos": player.pos + dir * 30.0, "vel": dir * 300.0,
+				"life": 3.4, "deletes": int(bp.deletes), "seed": randf() * TAU})
+			burst(player.pos + dir * 34.0, Color(0.78, 0.57, 1.0), 12, 220.0)
+			play_sfx_at(snd_blackhole, -6.0, randf_range(1.1, 1.25), player.pos)
+	elif not black_holes.is_empty():
+		black_holes.clear() # sacrificed/fused away
+	if black_holes.is_empty():
+		return
+	var bp2 = blackhole_params()
+	for hi in range(black_holes.size() - 1, -1, -1):
+		var h = black_holes[hi]
+		h.life = float(h.life) - delta
+		h.pos += h.vel * delta
+		# Pull enemies only — player movement is never touched.
+		for e in enemies_near(h.pos, float(bp2.pull_r) + 44.0):
+			if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+				continue
+			var d = e.pos.distance_to(h.pos)
+			if d < float(bp2.pull_r) + e.r and d > 1.0:
+				var resist = 0.35 if (e.get("mini", false) or e.get("reactor", false) or e.type == "carrier") else 1.0
+				var strength: float = bp2.pull_speed * resist * (1.15 - 0.55 * clampf(d / float(bp2.pull_r), 0.0, 1.0))
+				e["kb"] = (h.pos - e.pos).normalized() * strength
+		if particles.size() < particle_cap() and randf() < 0.85:
+			var sa = randf() * TAU
+			var sp = h.pos + Vector2.from_angle(sa) * randf_range(46.0, 84.0)
+			var pp = mk_particle(sp, (h.pos - sp).normalized() * randf_range(160.0, 260.0) + Vector2.from_angle(sa + PI / 2.0) * 90.0,
+				Color(1.0, 0.82, 0.4) if randf() < 0.4 else Color(0.78, 0.57, 1.0), 0.4)
+			pp.r = randf_range(1.8, 3.4)
+			add_particle(pp)
+		var consumed = false
+		# Boss contact: heavy chunk, weak-point bonus via hit_pos, escorts pulled above.
+		if state == "boss" and not boss.is_empty() and boss_bullet_hit(h.pos, float(bp2.core_r)):
+			blackhole_implode(h.pos, true)
+			add_floater(h.pos + Vector2(0, -44), "GRAVITY CRUSH!", Color(0.85, 0.72, 1.0), 18, 1.1)
+			damage_boss(player.damage * float(bp2.boss_mult), h.pos, false, false, 1.0, h.pos)
+			consumed = true
+		else:
+			for e in enemies_near(h.pos, float(bp2.core_r) + 44.0).duplicate():
+				if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+					continue
+				if h.pos.distance_to(e.pos) > float(bp2.core_r) + e.r:
+					continue
+				if e.get("elite", false) or e.get("mini", false) or e.get("reactor", false) or e.type == "carrier":
+					# Resists deletion: huge damage instead, round spent.
+					blackhole_implode(e.pos, true)
+					add_floater(e.pos + Vector2(0, -e.r - 20), "RESISTED — CRUSHED!", Color(0.85, 0.72, 1.0), 16, 1.0)
+					if float(e.get("shield_hp", 0.0)) > 0.0:
+						e["shield_hp"] = 0.0
+						e["vuln_t"] = 3.0
+					damage_enemy(e, player.damage * float(bp2.resist_mult), false, true, 0, h.pos)
+					consumed = true
+					break
+				# Normal ship: deleted outright, overshield and all.
+				blackhole_implode(e.pos)
+				add_floater(e.pos + Vector2(0, -e.r - 20), "DELETED!", Color(0.85, 0.72, 1.0), 18, 1.0)
+				e["shield_hp"] = 0.0
+				damage_enemy(e, 99999.0, false, false, 0, h.pos)
+				h.deletes = int(h.deletes) - 1
+				if int(h.deletes) <= 0:
+					consumed = true
+				break
+		if consumed or float(h.life) <= 0.0 or h.pos.y < -80.0 or h.pos.y > WORLD_H + 80.0 or h.pos.x < -180.0 or h.pos.x > W + 180.0:
+			if not consumed and float(h.life) <= 0.0:
+				blackhole_implode(h.pos) # fizzles out with a final collapse
+			black_holes.remove_at(hi)
+
+
+func draw_black_holes(ci) -> void:
+	for h in black_holes:
+		if not on_screen(h.pos, 160.0):
+			continue
+		var bp = blackhole_params()
+		var cr = float(bp.core_r)
+		var spin = time * 3.2 + float(h.seed)
+		# lensing glow + pull-radius hint
+		glow_disc(ci, h.pos, cr * 3.4, PURPLE, 0.55)
+		ci.draw_arc(h.pos, float(bp.pull_r), spin * 0.4, spin * 0.4 + PI * 1.25, 48, Color(0.78, 0.57, 1.0, 0.16), 2.0, true)
+		# debris spiral streaking inward
+		if quality < 2:
+			for sk in 7:
+				var sa = spin + TAU * float(sk) / 7.0
+				var spts = PackedVector2Array()
+				for step in 5:
+					var st = float(step) / 4.0
+					spts.append(h.pos + Vector2.from_angle(sa + st * 1.1) * lerpf(cr * 3.1, cr * 1.05, st))
+				ci.draw_polyline(spts, Color(1.0, 0.82, 0.4, 0.5) if sk % 2 == 0 else Color(0.85, 0.72, 1.0, 0.55), 2.2, true)
+		# accretion rings (tilted ellipses, gold + violet)
+		for ring_i in 3:
+			var acc = ellipse_pts(h.pos, cr * (2.5 - ring_i * 0.42), cr * (0.95 - ring_i * 0.16), -0.35 + ring_i * 0.4 + sin(spin * 0.5) * 0.12, 44)
+			acc.append(acc[0])
+			ci.draw_polyline(acc, GOLD if ring_i == 1 else Color(0.78, 0.57, 1.0), 3.4 - ring_i * 0.6, true)
+		# black core + photon rim
+		ci.draw_circle(h.pos, cr, Color(0.02, 0.0, 0.05))
+		ci.draw_arc(h.pos, cr, spin, spin + PI * 1.6, 40, Color(0.91, 0.84, 1.0), 3.0, true)
+		ci.draw_arc(h.pos, cr * 0.72, -spin * 1.4, -spin * 1.4 + PI * 1.2, 32, Color(1.0, 0.82, 0.4, 0.85), 2.2, true)
+		for dk in 6:
+			var da = spin * 1.7 + TAU * float(dk) / 6.0
+			ci.draw_circle(h.pos + Vector2(cos(da) * cr * 1.9, sin(da) * cr * 0.75), 2.8, Color.WHITE)
+
 
 
 # --- Hullborer Hive (Christopher, Dec 24: little drone bugs that attack
@@ -3744,6 +3889,7 @@ func update_new_weapons(delta: float) -> void:
 		sing_mines.clear() # sacrificed/fused away: mines fizzle
 	# --- Sub-Zero periodic ice shards
 	update_subzero(delta)
+	update_black_holes(delta)
 	# --- Hullborer Hive drone bugs
 	update_hull_bugs(delta)
 	# --- pending bomblets
@@ -7142,6 +7288,7 @@ func remove_power(id: String) -> void:
 		"singmines": player.singmines = maxi(0, player.singmines - 3); sing_mines.clear()
 		"hullborer": player.hullborer = maxi(0, player.hullborer - 3); hull_bugs.clear()
 		"subzero": player.subzero = maxi(0, player.subzero - 3); bullets = bullets.filter(func(b): return not b.get("cryo", false))
+		"blackhole": player.blackhole = maxi(0, player.blackhole - 3); black_holes.clear()
 		"scavenger": player.scavenger = maxi(0, player.scavenger - 3); player.scav_budget = 0.0
 		"detonator": player.detonator = maxi(0, player.detonator - 3)
 		"magnet": player.collector = maxi(0, player.collector - 3); player.magnet = maxf(190.0, player.magnet - 450.0)
@@ -7183,6 +7330,7 @@ func apply_overclock(id: String) -> void:
 		"singmines": player.singmines = 4; player.mines_timer = minf(player.mines_timer, 0.4)
 		"hullborer": player.hullborer = 4; player.hullborer_timer = minf(player.hullborer_timer, 0.4)
 		"subzero": player.subzero = 4; player.subzero_timer = minf(player.subzero_timer, 0.35)
+		"blackhole": player.blackhole = 4; player.blackhole_timer = minf(player.blackhole_timer, 0.6)
 		"scavenger": player.scavenger = 4
 		"detonator": player.detonator = 4
 		"magnet": player.collector = 4; player.magnet += 260.0
@@ -7268,6 +7416,10 @@ func apply_upgrade(id: String) -> void:
 			player.subzero += 1
 			if player.subzero == 1:
 				player.subzero_timer = 0.45
+		"blackhole":
+			player.blackhole += 1
+			if player.blackhole == 1:
+				player.blackhole_timer = 1.2
 		"scavenger": player.scavenger += 1
 		"detonator": player.detonator += 1
 		"magnet": player.collector += 1; player.magnet += 150.0 # Salvage Collector (Dec 24)
@@ -7323,6 +7475,7 @@ func apply_upgrade(id: String) -> void:
 		"minefield": player.damage *= 1.15 # bomblets + armored creeping mines via flags
 		"grinderfield": player.damage *= 1.15 # faster halo + armored creeping mines via flags
 		"lanceofdawn": player.ion = 4; player.railgun = 4; player.crit_mult = maxf(player.crit_mult, 5.0); player.damage *= 1.25
+		"twinsing": player.damage *= 1.12; player.blackhole_timer = minf(player.blackhole_timer, 0.6) # faster/wider/+1 delete via blackhole_params(); mines via mine_params()
 		"cryostorm": player.damage *= 1.12; player.subzero_timer = minf(player.subzero_timer, 0.35) # +2 shards/frost nova via subzero_params()/shatter
 		# --- Accessory Ascensions (accessory+accessory)
 		"glasscannon":
@@ -7365,6 +7518,21 @@ func apply_upgrade(id: String) -> void:
 		"skyfall":
 			player.ion = 4; player.skyfall_t = 0.6
 			player.damage *= 1.25
+		"blackhole", "twinsing":
+			# finished icon: black core, accretion rings, debris spiral
+			glow_disc(self, center, 36.0 * sc, PURPLE, 0.75)
+			for ring_i in 3:
+				var acc3 = ellipse_pts(center, (36.0 - ring_i * 6.0) * sc, (13.0 - ring_i * 2.0) * sc, -0.35 + ring_i * 0.45, 40)
+				acc3.append(acc3[0])
+				draw_polyline(acc3, GOLD if ring_i == 1 else Color(0.78, 0.57, 1.0), 3.2 * sc, true)
+			draw_circle(center, 15.0 * sc, Color(0.02, 0.0, 0.05))
+			draw_arc(center, 15.0 * sc, 0, TAU, 36, Color(0.91, 0.84, 1.0), 2.6 * sc, true)
+			for dk in 6:
+				var da = time * 2.4 + TAU * float(dk) / 6.0
+				draw_circle(center + Vector2(cos(da) * 27.0, sin(da) * 11.0) * sc, 2.6 * sc, Color.WHITE)
+			if id == "twinsing":
+				draw_circle(center + Vector2(28, 24) * sc, 7.0 * sc, Color(0.02, 0.0, 0.05))
+				draw_arc(center + Vector2(28, 24) * sc, 7.0 * sc, 0, TAU, 24, PURPLE, 2.2 * sc, true)
 		"abszero":
 			player.tesla = 4; player.chain += 3; player.abszero_t = 0.8
 			player.damage *= 1.2
@@ -7963,6 +8131,8 @@ func _make_audio() -> void:
 	if snd_hullborer == null: snd_hullborer = _bake_chitter()
 	snd_subzero = _load_wav("res://assets/sfx_subzero.ogg", false)
 	if snd_subzero == null: snd_subzero = _bake_ice_crackle()
+	snd_blackhole = _load_wav("res://assets/sfx_blackhole.ogg", false)
+	if snd_blackhole == null: snd_blackhole = _bake_blackhole()
 	# Audio pack: boss stingers + per-ship specials (tools/render_audio_pack.py).
 	# Fallbacks keep every ship identifiable even if a file goes missing.
 	snd_sting_boss_intro = _load_wav("res://assets/sfx_sting_boss_intro.ogg", false)
@@ -8585,6 +8755,15 @@ func _bake_ice_crackle() -> AudioStreamWAV:
 		add_voice(mix, null, t0, 0.045, randf_range(2600.0, 4200.0), 1100.0, 1, 0.035, 6500.0, 0)
 		add_noise_hp(mix, t0, 0.035, 0.05, 2400.0, 0)
 	add_voice(mix, null, 0.0, 0.3, 880.0, 330.0, 3, 0.055, 2600.0, 0)
+	return _wav_mono(mix, false, true)
+
+
+func _bake_blackhole() -> AudioStreamWAV:
+	# Deep sub drop: pitch falls into the floor, reversed-feel swell.
+	var mix = _mix_buf(1.1)
+	add_voice(mix, null, 0.0, 1.0, 220.0, 28.0, 0, 0.24, 700.0, 0)
+	add_voice(mix, null, 0.0, 0.8, 440.0, 55.0, 3, 0.08, 900.0, 0)
+	add_noise_hp(mix, 0.0, 0.5, 0.05, 400.0, 0)
 	return _wav_mono(mix, false, true)
 
 
@@ -13175,6 +13354,7 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_circle(m.pos, 6.0, Color.WHITE)
 	# Hullborer drone bugs (additive layer, GPU glow quads)
 	draw_hull_bugs(ci)
+	draw_black_holes(ci)
 	# Cluster bomblets pending: solid bomblet body, fins, fuse ring
 	for pb in pending_blasts:
 		var pfrac = clampf(float(pb.t) / 0.45, 0.0, 1.0)
