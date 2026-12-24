@@ -1252,3 +1252,16 @@ projectiles, specials, enemies, bosses, ship, pickups, UI icons and
 menus get finished layered/shaded/textured art. Translucency only for
 light, atmosphere, telegraphs and intentional UI (aim lines, locked
 silhouettes, map territory shading).
+
+## No-sun lighting rule (Dec 24, 2026)
+The sun shattered; there is no ambient sunlight anywhere. Zone 1 base is cold
+dark belt in faint blue-white starlight. Warm/amber light appears ONLY as
+local artificial pools with visible fixtures (mining-rig floodlights,
+work-drone spotlights, buoy beacons, rail edge lights, cabin windows, engine
+glow), the Emberheart fragment's distant pulsing glow (strengthens toward
+the boss), and Vespera's dim greenhouse-canopy limb glow. Scenery rim light
+is cold starlight unless a fixture pool explains a warm edge. Zone 2 stays
+teal/rust fog graveyard. In EVERY boss fight the zone fragment's glow seeps
+into the arena (halo behind boss, crack streaks, rail-edge bleed, vent
+motes; intensifies as boss HP falls; reveal glow on victory) via
+draw_fragment_seep()/draw_fragment_reveal(), reusable for future bosses.

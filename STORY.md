@@ -61,6 +61,11 @@ limited, and the dark sky is forever unless a new sun is made.**
   dims, district by district, under a sky that stays dark forever. Every
   other faction's world faces its own version of the same arithmetic.
 
+- **Light (Dec 24, 2026):** no sun means no sunlight. The only warm light
+  anywhere is artificial (floodlights, beacons, rail lights, windows,
+  engines), a burning fragment's glow, or Vespera's dim canopy. In every
+  boss fight the fragment's glow seeps into the arena around its keeper.
+
 ## The player
 
 You are an independent shard-runner flying the white twin-boom gunship marked
