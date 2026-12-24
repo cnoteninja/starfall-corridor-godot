@@ -91,14 +91,16 @@ procedural synthesis remains as fallback if a file is missing.
   3 accessory slots**. Roster (Dec 23, 2026 rework): **10 weapons** (Ion
   Cannon, **Orbital Blaster** — formerly Railgun, Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
-  Hullborer Hive, Sub-Zero**) + **10 accessories** (Overclocked Cannons, Split Shot,
+  Hullborer Hive, Sub-Zero**) + **11 accessories** (Overclocked Cannons, Split Shot,
   Ricochet Rounds, Orbit Drone, Reactor Core, Crit Core,
-  **Scavenger Core, Detonator Rounds, Salvage Collector, Dash Capacitor**).
+  **Scavenger Core, Detonator Rounds, Salvage Collector, Dash Capacitor,
+  Repulser Shield**).
   Reactor Core is the damage accessory, Overclocked Cannons the fire-rate
   one; Crit Core covers crit chance + crit damage. Dec 24, 2026 (Christopher):
   Armor Plating / Aegis Shield / Spite Armor removed; Salvage Collector
   (pickup field, bonus shards, stronger repairs) and Dash Capacitor (faster
-  dash that damages ships you pass through) added instead. First draft at 10 kills, then a pick every 30 kills
+  dash that damages ships you pass through) added instead; Repulser Shield
+  added same day (hull damage fires a knockback shockwave on a cooldown). First draft at 10 kills, then a pick every 30 kills
   (~19 draft picks/run + 6 Reactor choices), drafts weighted hard toward
   finishing LV3s and Ascension partners (synergy labeled on cards),
   1 reroll + 1 banish per run.
@@ -117,9 +119,10 @@ procedural synthesis remains as fallback if a file is missing.
   **Weapon Ascend** (11 weapon+weapon pairs: Tempest Beam, Storm Field,
   Homing Sun, Cluster Sun, Skyfall Swarm, Razor Storm, Judgement Storm,
   Minefield Barrage, Grinder Field, Lance of Dawn),
-  **Accessory Ascend** (11 accessory+accessory pairs: Glass Cannon,
+  **Accessory Ascend** (12 accessory+accessory pairs: Glass Cannon,
   Harvest Field, Pinball Barrage, Carrier Wing, Overdrive, Slipstream, Hive
-  Carrier, Bullet Storm, Cluster Rounds, Phase Assassin, Tractor Wing) — **separate tracks, never cross-mixed** (Christopher, Dec 23,
+  Carrier, Bullet Storm, Cluster Rounds, Phase Assassin, Tractor Wing,
+  Shockwave Protocol) — **separate tracks, never cross-mixed** (Christopher, Dec 23,
   2026; cross recipes like Godslug/Tempest Engine removed, code parked).
   Ascending **consumes both components**, slots freed, evolved form keeps
   merged effects + bonus; consumed powers can't re-draft.
@@ -150,12 +153,13 @@ procedural synthesis remains as fallback if a file is missing.
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —
-  10 weapons, 10 accessories, 22 ascensions (11 weapon + 11 accessory,
+  10 weapons, 11 accessories, 23 ascensions (11 weapon + 12 accessory,
   separate tracks), 10 triples (5 weapon + 5 accessory). Overdrive
   (rapid+reactor): heat, every 10th volley an overcharged slug, release
   to vent a shockwave. Salvage Collector widens the pickup field, pays bonus
   shards, and strengthens repair pickups; Dash Capacitor speeds dash recharge
-  and damages ships dashed through.
+  and damages ships dashed through; Repulser Shield pushes ships away
+  when your hull takes damage, on a 6/5/4s cooldown by level.
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.
 - Kill-streak banners, shard pickups with a soft low tick (bell ping removed Dec 23), chunky 90s RTS
   kill boom, Eva-style orchestral march over a driving trance rhythm

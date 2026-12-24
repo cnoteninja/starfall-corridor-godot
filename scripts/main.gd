@@ -10,9 +10,10 @@ extends Node2D
 ## Ball x Pit rules: powers cap LV3, 3 weapon + 3 accessory slots (Christopher, Dec 23).
 ## Roster rework Dec 23, 2026: 9 weapons + 11 accessories; Sub-Zero added Dec 24 as weapon #10.
 ## Dec 24, 2026 (Christopher): Armor Plating / Aegis Shield / Spite Armor removed;
-## Salvage Collector + Dash Capacitor added instead (net 10 accessories). Railgun renamed
+## Salvage Collector + Dash Capacitor added instead (net 10 accessories);
+## Repulser Shield added same day as accessory #11 (on-damage knockback, cooldown). Railgun renamed
 ## Orbital Blaster (id "railgun" kept). Separate Ascension tracks Dec 23:
-## 11 weapon+weapon + 11 accessory+accessory Ascensions, 5 weapon Triples
+## 11 weapon+weapon + 12 accessory+accessory Ascensions, 5 weapon Triples
 ## + 5 accessory Triples. Cross-mixed recipes removed (code parked inert).
 ## Fuse stays cross-category (fusion, not Ascension).
 ## Rapid/Split/Ricochet/Drone reclassified to accessories; Flak Cannon,
@@ -71,6 +72,7 @@ const UPGRADES := [
 	{"id": "detonator", "cat": "PASSIVE", "name": "Detonator Rounds", "desc": "Kills explode, damaging nearby rogues. Explosions can chain."},
 	{"id": "magnet", "cat": "PASSIVE", "name": "Salvage Collector", "desc": "Pulls shards and repairs in from much farther. Every few shards pays a bonus shard, and repair pickups restore 30% more hull per level."},
 	{"id": "dash", "cat": "PASSIVE", "name": "Dash Capacitor", "desc": "Dash recharges 20% faster per level. Dashing through ships damages and knocks them back."},
+	{"id": "repulser", "cat": "PASSIVE", "name": "Repulser Shield", "desc": "When your hull takes damage, a shockwave pushes nearby enemy ships away, slows them briefly, and clears enemy bullets around you. 6s cooldown, faster and wider per level. Bosses resist the push; their escorts do not."},
 ]
 
 # Ascensions: [id, name, component_a, component_b, desc, track].
@@ -107,6 +109,7 @@ const EVOLUTIONS := [
 	["clusterrounds", "Cluster Rounds", "detonator", "split", "+1 projectile; kill explosions are bigger and spray shrapnel.", "PASSIVE"],
 	["phaseassassin", "Phase Assassin", "dash", "crit", "Dash through ships for heavy damage; your next shots after a dash always crit.", "PASSIVE"],
 	["tractorwing", "Tractor Wing", "magnet", "drone", "+1 orbit drone and a huge collector field. Your wing sweeps the corridor clean.", "PASSIVE"],
+	["shockwave", "Shockwave Protocol", "repulser", "dash", "Repulser recharges much faster and hits wider and harder, damaging ships it pushes. Dashing resets its cooldown.", "PASSIVE"],
 ]
 
 # Triple Ascensions: [id, name, comp_a, comp_b, comp_c, desc, track].
@@ -149,6 +152,7 @@ const OVERCLOCK_DESC := {
 	"detonator": "LV4: huge kill explosions that chain deep.",
 	"magnet": "LV4: enormous collector field, bonus shard every 2 shards, repairs restore +120%.",
 	"dash": "LV4: dash recharges in under half a second and hits like a lance.",
+	"repulser": "LV4: 3s cooldown, huge shockwave that launches ships and clears a wide bullet ring.",
 }
 
 const ASC_MAX_LEVEL := 6 # Ascension draft cap (LV1 already ~= base LV3+)
@@ -207,6 +211,7 @@ const ASC_PLAIN_DESC := {
 	"clusterrounds": "Detonator Rounds + Split Shot: +1 projectile, kill explosions are bigger and spray shrapnel.",
 	"phaseassassin": "Dash Capacitor + Crit Core: dashing through ships deals heavy damage and your next shots always crit.",
 	"tractorwing": "Salvage Collector + Orbit Drone: +1 drone and a huge field that pulls shards and repairs to you.",
+	"shockwave": "Repulser Shield + Dash Capacitor: taking hull damage fires a bigger, damaging shockwave much more often; dashing resets the cooldown.",
 	"zeus": "Ion + Chain + Tesla: max beam, huge electric bubble, lightning strikes hit enemies across the screen.",
 	"solar": "Orbital Blaster + Seekers + Flak: giant always-crit orb that explodes, missile swarm, bomblet flak.",
 	"horizon": "Ion + Orbital Blaster + Tesla: max beam and orb, gravity pulses pull enemies in and crush them.",
@@ -1079,7 +1084,7 @@ func reset_player() -> void:
 		"singmines": 0, "mines_timer": 0.0, "hullborer": 0, "hullborer_timer": 0.0, "hullborer_sfx_t": 0.0,
 		"subzero": 0, "subzero_timer": 0.0, "subzero_sfx_t": 0.0,
 		"scavenger": 0, "scav_budget": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
-		"collector": 0, "collector_count": 0, "dashcap": 0, "dash_hits": [], "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
+		"collector": 0, "collector_count": 0, "dashcap": 0, "dash_hits": [], "repulser": 0, "repulser_cd": 0.0, "repulser_flash": 0.0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
 		"blood_heat": 0.0, "hull_cap": 0.0, # 0 = no cap; Glass Cannon/GLASS STAR set it
 		"ship_id": selected_ship, "ship_salvage_mult": 1.0, "ship_drone_mult": 1.0,
 		"ship_flak_mult": 1.0, "ship_hullborer_mult": 1.0, "cloak_t": 0.0, "backstab_t": 0.0,
@@ -2558,6 +2563,8 @@ func update_player(delta: float) -> void:
 		if not pad_active:
 			player.angle = (mouse + cam - player.pos).angle()
 	player.dash_cd = maxf(0.0, player.dash_cd - delta)
+	player.repulser_cd = maxf(0.0, float(player.get("repulser_cd", 0.0)) - delta)
+	player.repulser_flash = maxf(0.0, float(player.get("repulser_flash", 0.0)) - delta)
 	player.invuln = maxf(0.0, player.invuln - delta)
 	player.cloak_t = maxf(0.0, float(player.get("cloak_t", 0.0)) - delta)
 	player.backstab_t = maxf(0.0, float(player.get("backstab_t", 0.0)) - delta)
@@ -2570,6 +2577,8 @@ func update_player(delta: float) -> void:
 		player.dash_time = 0.18
 		player.dash_cd = player.dash_cd_max
 		player.dash_hits = []
+		if upgrades.get("shockwave", 0) > 0:
+			player.repulser_cd = 0.0 # Shockwave Protocol: dash re-arms the repulser
 		if upgrades.get("phaseassassin", 0) > 0 or upgrades.get("slipstreamsov", 0) > 0:
 			player.backstab_t = maxf(float(player.get("backstab_t", 0.0)), 1.2) # next shots crit
 		if player.get("ship_id", "") == "wraith":
@@ -4349,6 +4358,14 @@ func update_enemies(delta: float) -> void:
 		if slow_t > 0.0:
 			e["tesla_slow_t"] = maxf(0.0, slow_t - delta)
 			e.vel *= float(e.get("tesla_slow_factor", 1.0))
+		var repulse_t = float(e.get("repulse_t", 0.0))
+		if repulse_t > 0.0:
+			# Repulser stagger: ships drift, weapons cycle slower.
+			e["repulse_t"] = maxf(0.0, repulse_t - delta)
+			e.vel *= 0.25
+			for timer_key in ["fire", "charge_t", "beam_t", "aim_t", "drop_t", "pulse_t", "radial_t"]:
+				if e.has(timer_key):
+					e[timer_key] = float(e[timer_key]) + delta * 0.75
 		var cryo_stacks = int(e.get("cryo_stacks", 0))
 		if cryo_stacks > 0:
 			var chill_slow = minf(0.55, float(cryo_stacks) * 0.13)
@@ -6043,6 +6060,68 @@ func heal_player(amount: float, show_floater: bool = true) -> float:
 	return healed
 
 
+func repulser_params() -> Dictionary:
+	# Repulser Shield (Christopher, Dec 24): on hull damage, push ships
+	# away on a cooldown. LV4 = Overclock. Shockwave Protocol ascension
+	# (repulser+dash) shortens cooldown, widens, and adds damage.
+	var lvl = clampi(effective_level("repulser"), 1, 4)
+	var cd = [6.0, 5.0, 4.0, 3.0][lvl - 1]
+	var radius = [210.0, 245.0, 285.0, 340.0][lvl - 1]
+	var force = [520.0, 620.0, 730.0, 880.0][lvl - 1]
+	var stagger = [0.55, 0.7, 0.85, 1.1][lvl - 1]
+	var dmg = 0.0
+	if upgrades.get("shockwave", 0) > 0:
+		cd *= 0.65
+		radius += 70.0
+		force *= 1.25
+		stagger += 0.3
+		dmg = player.damage * 3.0
+	return {"cd": cd, "radius": radius, "force": force, "stagger": stagger, "dmg": dmg}
+
+
+func trigger_repulsor() -> void:
+	if effective_level("repulser") <= 0 or float(player.get("repulser_cd", 0.0)) > 0.0:
+		return
+	var rp = repulser_params()
+	player.repulser_cd = float(rp.cd)
+	player.repulser_flash = 0.45
+	var radius = float(rp.radius)
+	# Visible bubble burst: expanding rings + flash + starburst + shards.
+	rings.append({"pos": player.pos, "r": 24.0, "grow": radius / 0.32, "life": 0.42, "max": 0.42, "color": Color(0.49, 0.98, 1.0)})
+	rings.append({"pos": player.pos, "r": 14.0, "grow": radius / 0.5, "life": 0.55, "max": 0.55, "color": Color(0.75, 0.95, 1.0)})
+	flashes.append({"pos": player.pos, "r": radius * 0.5, "life": 0.16, "max": 0.16, "color": Color(0.55, 0.92, 1.0)})
+	starbursts.append({"pos": player.pos, "r": 18.0, "grow": 620.0, "life": 0.3, "max": 0.3, "color": Color(0.49, 0.98, 1.0)})
+	burst(player.pos, Color(0.49, 0.98, 1.0), 34, 420.0)
+	spawn_debris(player.pos, Color(0.65, 0.95, 1.0), 8, 360.0)
+	add_floater(player.pos + Vector2(0, -48), "REPULSED!", Color(0.55, 0.95, 1.0), 17, 0.9)
+	# Clear enemy bullets in the bubble so the push buys real space.
+	ebullets = ebullets.filter(func(b): return b.pos.distance_to(player.pos) > radius * 0.9)
+	for e in enemies.duplicate():
+		if e.get("dead", false) or not e.get("entered", true):
+			continue
+		var d: float = e.pos.distance_to(player.pos)
+		if d > radius + e.r:
+			continue
+		var dir: Vector2 = (e.pos - player.pos).normalized()
+		if dir == Vector2.ZERO:
+			dir = Vector2.UP
+		var resist = 0.35 if (e.get("mini", false) or e.type == "carrier") else 1.0
+		var falloff = lerpf(1.0, 0.55, clampf(d / radius, 0.0, 1.0))
+		e["kb"] = dir * float(rp.force) * falloff * resist
+		e["repulse_t"] = maxf(float(e.get("repulse_t", 0.0)), float(rp.stagger) * (0.5 if resist < 1.0 else 1.0))
+		if e.get("latched", false):
+			e["latched"] = false # shockwave tears latchers off the hull
+			e["latch_t"] = 0.0
+		burst(e.pos, Color(0.65, 0.95, 1.0), 6, 240.0)
+		if float(rp.dmg) > 0.0:
+			damage_enemy(e, float(rp.dmg), false, true)
+	# Boss itself resists the push entirely (parts unaffected); the
+	# shockwave still clears its bullets and shoves its escorts above.
+	play_sfx(snd_shield, -2.0, 0.72)
+	play_sfx(snd_nova, -6.0, 1.15)
+	rumble(0.35, 0.55, 0.2)
+
+
 func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2.INF) -> void:
 	if player.invuln > 0.0 or player.dash_time > 0.0 or state in ["dead", "win", "upgrade"]:
 		return
@@ -6076,6 +6155,8 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 			return
 	player.hp -= amount
 	player.invuln = 1.0 # survivability: swarm cannot touch-chain delete you
+	if player.hp > 0.0 and amount > 0.0:
+		trigger_repulsor() # Repulser Shield: hull damage fires the shockwave
 	hurt_flash = 1.0
 	rumble(0.35 + clampf(amount / 30.0, 0.0, 0.4), 0.6 + clampf(amount / 25.0, 0.0, 0.4), 0.22)
 	multiplier = 1.0
@@ -7065,6 +7146,7 @@ func remove_power(id: String) -> void:
 		"detonator": player.detonator = maxi(0, player.detonator - 3)
 		"magnet": player.collector = maxi(0, player.collector - 3); player.magnet = maxf(190.0, player.magnet - 450.0)
 		"dash": player.dashcap = maxi(0, player.dashcap - 3); player.dash_cd_max /= pow(0.8, 3)
+		"repulser": player.repulser = maxi(0, player.repulser - 3); player.repulser_cd = 0.0
 	enforce_hull_cap()
 
 
@@ -7105,6 +7187,7 @@ func apply_overclock(id: String) -> void:
 		"detonator": player.detonator = 4
 		"magnet": player.collector = 4; player.magnet += 260.0
 		"dash": player.dashcap = 4; player.dash_cd_max *= 0.55
+		"repulser": player.repulser = 4; player.repulser_cd = 0.0
 	enforce_hull_cap()
 
 
@@ -7189,6 +7272,7 @@ func apply_upgrade(id: String) -> void:
 		"detonator": player.detonator += 1
 		"magnet": player.collector += 1; player.magnet += 150.0 # Salvage Collector (Dec 24)
 		"dash": player.dashcap += 1; player.dash_cd_max *= 0.8 # Dash Capacitor (Dec 24)
+		"repulser": player.repulser += 1; player.repulser_cd = 0.0 # Repulser Shield (Dec 24): ready on pickup
 		"salvage", "salvage_r":
 			player.hp = minf(player.max_hp, player.hp + 50.0)
 			score += 2000
@@ -7256,6 +7340,7 @@ func apply_upgrade(id: String) -> void:
 		"clusterrounds": player.projectiles += 1; player.damage *= 1.1 # bigger kill explosions + shrapnel via kill_enemy
 		"phaseassassin": player.crit += 0.15; player.crit_mult += 1.0 # post-dash crit via update_player
 		"tractorwing": player.drones += 1; player.magnet += 200.0; player.damage *= 1.1
+		"shockwave": player.repulser_cd = 0.0; player.damage *= 1.1 # bigger/faster/damaging repulse via repulser_params(); dash resets cd
 		# --- Parked cross-mixed Ascensions (removed Dec 23, code inert)
 		"ionstorm": player.chain += 2; player.fire_rate *= 1.25
 		"godslug": player.crit_mult = 6.0; player.damage *= 1.3
@@ -12855,6 +12940,18 @@ func draw_fx_layer(ci) -> void:
 				var base = player.pos + dir * randf_range(60.0, 520.0)
 				var off = Vector2(-dir.y, dir.x) * randf_range(-1.7, 1.7) * bw
 				ci.draw_line(base, base + off + dir * randf_range(-24.0, 24.0), Color(1.0, 0.8, 0.45, 0.95) if oc_ion else Color(0.75, 0.96, 1.0, 0.85), 2.6 if oc_ion else 1.8, true)
+	# Repulser Shield ready tell: cyan arc segments orbit the hull while
+	# armed; on trigger the bubble flashes outward (rings do the travel).
+	if effective_level("repulser") > 0 and state in ["playing", "boss", "warning"]:
+		var rep_ready = float(player.get("repulser_cd", 0.0)) <= 0.0
+		var rep_flash = float(player.get("repulser_flash", 0.0))
+		var rep_r = 34.0 + (0.45 - rep_flash) * 150.0 if rep_flash > 0.0 else 34.0
+		var rep_a = 0.75 if rep_flash > 0.0 else (0.55 + 0.25 * sin(time * 5.0) if rep_ready else 0.14)
+		for seg_i in 6:
+			var sa = time * 1.4 + TAU * float(seg_i) / 6.0
+			ci.draw_arc(player.pos, rep_r, sa, sa + 0.62, 10, Color(0.49, 0.98, 1.0, rep_a), 2.6, true)
+		if rep_flash > 0.0:
+			ci.draw_circle(player.pos, rep_r, Color(0.49, 0.98, 1.0, rep_flash * 0.22))
 	# Tesla Shield bubble: hex energy shell, dashed rotating rim, surface crackle.
 	# Drawn radius matches tesla_radius(), the actual shock-damage range.
 	if player.get("tesla", 0) > 0 and state in ["playing", "boss", "warning"]:
@@ -13711,6 +13808,13 @@ func draw_hud() -> void:
 			GOLD if i < special_charges else Color(1, 1, 1, 0.14), 1.2)
 	text("DASH READY" if dash_f >= 1.0 else "DASH", Vector2(114, H - 18), 13,
 		ICE if dash_f >= 1.0 else Color(0.8, 0.85, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 110.0)
+	if effective_level("repulser") > 0:
+		var rep_cd_max = float(repulser_params().cd)
+		var rep_f = 1.0 - clampf(float(player.get("repulser_cd", 0.0)) / rep_cd_max, 0.0, 1.0)
+		draw_rect(Rect2(190, H - 26, 90, 8), Color(0, 0, 0, 0.55))
+		draw_rect(Rect2(191, H - 25, 88.0 * rep_f, 6), Color(0.49, 0.98, 1.0) if rep_f >= 1.0 else Color(0.3, 0.55, 0.75))
+		text("REPULSER READY" if rep_f >= 1.0 else "REPULSER %.0fs" % ceilf(float(player.get("repulser_cd", 0.0))), Vector2(286, H - 18), 13,
+			Color(0.55, 0.95, 1.0) if rep_f >= 1.0 else Color(0.8, 0.85, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 150.0)
 	# score / shards / multiplier (trimmed)
 	text("SCORE %d" % score, Vector2(W - 258, 36), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 240.0)
 	var mult_s = ("x%.2f" % multiplier).trim_suffix("0").trim_suffix(".")
@@ -14360,6 +14464,14 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				icon_line(center, sc, Vector2(22, -6), Vector2(22, 24), RED, 13.0)
 				icon_line(center, sc, Vector2(-22, 14), Vector2(-22, 26), Color(0.9, 0.93, 0.96), 13.0)
 				icon_line(center, sc, Vector2(22, 14), Vector2(22, 26), Color(0.9, 0.93, 0.96), 13.0)
+		"repulser", "shockwave":
+			# finished icon: shaded shield plate inside expanding shock rings
+			for ring_i in 3:
+				draw_arc(center, (16.0 + float(ring_i) * 9.0) * sc, -2.5, 0.6, 28, Color(CYAN, 0.9 - float(ring_i) * 0.25), 3.2 * sc, true)
+				draw_arc(center, (16.0 + float(ring_i) * 9.0) * sc, PI - 2.5, PI + 0.6, 28, Color(CYAN, 0.9 - float(ring_i) * 0.25), 3.2 * sc, true)
+			icon_poly(center, sc, [Vector2(0, -24), Vector2(17, -16), Vector2(17, 6), Vector2(0, 26), Vector2(-17, 6), Vector2(-17, -16)], Color(0.2, 0.65, 0.85))
+			icon_poly(center, sc, [Vector2(0, -15), Vector2(9, -9), Vector2(9, 4), Vector2(0, 16), Vector2(-9, 4), Vector2(-9, -9)], Color(0.75, 0.97, 1.0), 1.6)
+			draw_circle(center + Vector2(0, -2) * sc, 4.5 * sc, Color.WHITE)
 		"dash", "slipstream", "phaseassassin", "slipstreamsov":
 			for i in 3:
 				var x = -26.0 + i * 24.0
