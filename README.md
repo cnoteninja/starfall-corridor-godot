@@ -26,8 +26,11 @@ procedural synthesis remains as fallback if a file is missing.
 
 ## Graphics (Dec 23, 2026 pass)
 
-- **Forward+ renderer** with HDR 2D, MSAA 2x, and **bloom** (WorldEnvironment
-  glow tuned so additive FX bloom without washing the HUD).
+- **Mobile renderer** (GPU pass Dec 24, 2026: Forward+ was CPU-bound for
+  this 2D game) with HDR 2D, MSAA 4x at High (adaptive quality drops it),
+  and **bloom**. Scenery margin props are pre-rendered once to supersampled
+  GPU textures at load (procedural fallback); glow/smoke/sparks/flames/
+  explosion fireballs are generated FX textures drawn as single quads.
 - **Painted sprites** in `assets/` (hero, 5 enemy types, mini-boss, Boulder
   King, drone, 3 asteroids, corridor gate, wreck, nebula matte) — generated
   sprite sheets sliced + chroma-keyed; procedural `_draw` art remains as
