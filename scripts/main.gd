@@ -3507,7 +3507,7 @@ const BOSS_DEFS := {
 	# Salvage Baron: COMPLETELY different stack (Christopher, Dec 24) — no
 	# frontal armor, no shell, no charge, no radial/spiral rock patterns.
 	# Anchored to a wreck spine; magnet crane debris shield + wreck throws,
-	# harpoon tether, welder sweep, fuel vents, scrap vortex. Weak points:
+	# weld repair, welder sweep, fuel vents, debris rain. Weak points:
 	# the two reactor pods. Defense is the debris shield pool, not armor.
 	"salvage_baron": {"name": "SALVAGE BARON", "hp": 1650.0, "r": 54.0,
 		"contact": 12.0, "charge_contact": 12.0, "bullet_dmg": 8.0,
@@ -3548,9 +3548,9 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		"enraged": false, "flash": 0.0, "is_boss": true,
 		# Baron-only state (inert for Boulder King)
 		"shield_hp": 0.0, "crane_t": 2.2, "crane_state": "", "throw_t": 4.0,
-		"harpoon_t": 7.0, "harpoon_state": "", "harpoon_dir": Vector2.DOWN,
-		"tether_t": 0.0, "beam_t": 6.0, "beam_state": "", "beam_a": 0.0,
-		"pod_t": 8.0, "vent_t": 5.0, "vortex_t": 9.0, "vortex_on": 0.0,
+		"weld_t": 11.0, "weld_on": 0.0, "weld_hp0": 0.0,
+		"beam_t": 6.0, "beam_state": "", "beam_a": 0.0,
+		"pod_t": 8.0, "vent_t": 5.0, "rain_t": 8.0, "rain_left": 0, "rain_tick": 0.0,
 		"anchor_y": 0.0, "pod_note_t": 0.0}
 
 
@@ -3585,7 +3585,7 @@ func boss_enter_phase(new_phase: int) -> void:
 		# parts and overcharges instead (never announced — watch him).
 		# P2 crane arm shears off (throws scatter, shield regrab slows),
 		# P3 reactor overcharge (welder sweep + fuel vents),
-		# P4 magnet vortex. Bullet clear keeps every break fair.
+		# P4 debris rain. Bullet clear keeps every break fair.
 		ebullets.clear()
 		burst(boss.pos, Color(0.4, 0.95, 0.85), 50, 420.0)
 		burst(boss.pos, Color(1.0, 0.6, 0.3), 40, 360.0)
@@ -3603,7 +3603,8 @@ func boss_enter_phase(new_phase: int) -> void:
 		duck_music(4.0, 0.45)
 		boss.shield_hp = 0.0 # the break strips his debris shield
 		boss.crane_state = ""
-		boss.harpoon_state = ""
+		boss.weld_on = 0.0
+		boss.rain_left = 0
 		boss.beam_state = ""
 		boss.crane_t = 3.5
 		return
@@ -3809,8 +3810,8 @@ func update_boss(delta: float) -> void:
 func update_baron(delta: float) -> void:
 	# Salvage Baron — anchored salvage mech on a wreck spine. He does not
 	# chase, charge, or summon shells. He works the graveyard: crane,
-	# harpoon, welder, vents, vortex. Counterplay: break the debris
-	# shield, shoot the reactor pods, dash the tether, leave vent zones.
+	# weld repair, welder, vents, debris rain. Counterplay: break the
+	# debris shield, shoot reactor pods, interrupt the weld, dodge rain.
 	var def = boss_def()
 	var phase = int(boss.phase)
 	boss.t += delta
@@ -3867,33 +3868,32 @@ func update_baron(delta: float) -> void:
 					"dmg": 12.0, "wreck": true, "split_t": 1.15})
 			if snd_z2.has("baron_throw"):
 				play_sfx_at(snd_z2["baron_throw"], -4.0, 1.0, boss.pos, 2)
-	# --- harpoon tether: telegraph, then damaging cable (dash breaks it; no player pull — Dec 24)
-	boss.harpoon_t = float(boss.harpoon_t) - delta
-	if boss.harpoon_state == "" and float(boss.harpoon_t) <= 0.0:
-		boss.harpoon_state = "aim"
-		boss.harpoon_t = 0.85
-		boss.harpoon_dir = (player.pos - boss.pos).normalized()
-	elif boss.harpoon_state == "aim":
-		boss.harpoon_dir = boss.harpoon_dir.lerp((player.pos - boss.pos).normalized(),
-			minf(1.0, delta * 1.3)).normalized()
-		if float(boss.harpoon_t) <= 0.0:
-			boss.harpoon_state = ""
-			boss.harpoon_t = 9.5 * rate
-			var rel = player.pos - boss.pos
-			var along = rel.dot(boss.harpoon_dir)
-			var side_d = absf(rel.dot(boss.harpoon_dir.orthogonal()))
-			if along > 0.0 and along < 600.0 and side_d < 36.0 and player.dash_time <= 0.0:
-				boss.tether_t = 0.75
-				damage_player(6.0, boss)
-				add_floater(player.pos + Vector2(0, -48), "HARPOONED — DASH TO BREAK!", Color(1.0, 0.65, 0.4), 16, 1.0)
-			if snd_z2.has("baron_throw"):
-				play_sfx_at(snd_z2["baron_throw"], -5.0, 1.35, boss.pos)
-	if float(boss.tether_t) > 0.0:
-		boss.tether_t = float(boss.tether_t) - delta
-		if player.dash_time > 0.0:
-			boss.tether_t = 0.0 # dash snaps the cable
-		else:
-			damage_player(4.0, boss) # cable chews hull; flight untouched
+	# --- WELD REPAIR (new Dec 24, replaces harpoon): Baron welds himself
+	#     back together. Telegraphed channel; interrupt by dealing 70
+	#     damage during it (reactor pods count extra via weak-point bonus).
+	#     No player pull, no control loss — a DPS race, not a leash.
+	boss.weld_t = float(boss.weld_t) - delta
+	if float(boss.weld_on) > 0.0:
+		boss.weld_on = float(boss.weld_on) - delta
+		boss.hp = minf(boss.max_hp, boss.hp + 16.0 * delta)
+		if randf() < 0.85:
+			burst(boss.pos + Vector2(randf_range(-70, 70), randf_range(-30, 50)),
+				Color(1.0, 0.8, 0.3), 2, 190.0)
+		if float(boss.weld_hp0) - boss.hp > 70.0:
+			boss.weld_on = 0.0
+			boss.weld_t = 13.0 * rate
+			add_floater(boss.pos + Vector2(0, -120), "WELD INTERRUPTED!",
+				Color(0.35, 0.95, 0.85), 17, 1.1)
+			burst(boss.pos, Color(1.0, 0.65, 0.25), 26, 320.0)
+		elif float(boss.weld_on) <= 0.0:
+			boss.weld_t = 13.0 * rate
+	elif float(boss.weld_t) <= 0.0 and boss.hp < boss.max_hp * 0.92:
+		boss.weld_on = 3.2
+		boss.weld_hp0 = boss.hp
+		add_floater(boss.pos + Vector2(0, -120), "BARON IS WELDING — BURN HIM!",
+			Color(1.0, 0.65, 0.4), 16, 1.2)
+		if snd_z2.has("welder"):
+			play_sfx_at(snd_z2["welder"], -4.0, 0.9, boss.pos, 2)
 	# --- welder sweep (reactor overcharge, phase 3+)
 	if phase >= 3:
 		boss.beam_t = float(boss.beam_t) - delta
@@ -3928,22 +3928,30 @@ func update_baron(delta: float) -> void:
 				hazard_zones.append({"pos": vp, "r": 86.0, "life": 5.0, "max": 5.0})
 			if snd_z2.has("fuel"):
 				play_sfx_at(snd_z2["fuel"], -6.0, 0.85, boss.pos)
-	# --- scrap vortex (phase 4): drags shards/debris in, never the player
+	# --- DEBRIS RAIN (new Dec 24, replaces vortex, phase 4): crane
+	#     shakes the wreck spine; telegraphed wreckage impacts rain down.
+	#     Arena hazard only — never drags the player.
 	if phase >= 4:
-		boss.vortex_t = float(boss.vortex_t) - delta
-		if float(boss.vortex_t) <= 0.0 and float(boss.vortex_on) <= 0.0:
-			boss.vortex_on = 2.6
-			boss.vortex_t = 11.0 * rate
-			if snd_z2.has("magnet"):
-				play_sfx_at(snd_z2["magnet"], -3.0, 0.65, boss.pos, 2)
-	if float(boss.vortex_on) > 0.0:
-		boss.vortex_on = float(boss.vortex_on) - delta
-		for pk in pickups:
-			pk.pos += (boss.pos - pk.pos).normalized() * 210.0 * delta
-		if randf() < 0.7:
-			var va = randf() * TAU
-			burst(boss.pos + Vector2.from_angle(va) * randf_range(90.0, 240.0),
-				Color(0.75, 0.45, 1.0), 2, 200.0)
+		boss.rain_t = float(boss.rain_t) - delta
+		if float(boss.rain_t) <= 0.0 and int(boss.rain_left) <= 0:
+			boss.rain_left = 9
+			boss.rain_tick = 0.0
+			boss.rain_t = 11.0 * rate
+			add_floater(boss.pos + Vector2(0, -120), "DEBRIS RAIN!",
+				Color(1.0, 0.65, 0.4), 16, 1.0)
+			if snd_z2.has("baron_clank"):
+				play_sfx_at(snd_z2["baron_clank"], -4.0, 0.85, boss.pos, 2)
+	if int(boss.get("rain_left", 0)) > 0:
+		boss.rain_tick = float(boss.rain_tick) - delta
+		if float(boss.rain_tick) <= 0.0:
+			boss.rain_tick = 0.34
+			boss.rain_left = int(boss.rain_left) - 1
+			var rp = player.pos + Vector2(randf_range(-300, 300),
+				randf_range(-240, 240))
+			rp.x = clampf(rp.x, 70.0, W - 70.0)
+			rp.y = clampf(rp.y, 70.0, WORLD_H - 70.0)
+			hazard_zones.append({"pos": rp, "r": 74.0, "life": 0.85,
+				"max": 0.85, "rain": true})
 	# --- pod deployment: working crew, not a shell gate
 	boss.pod_t = float(boss.pod_t) - delta
 	if float(boss.pod_t) <= 0.0:
@@ -3954,6 +3962,15 @@ func update_baron(delta: float) -> void:
 	for hi in range(hazard_zones.size() - 1, -1, -1):
 		var hz = hazard_zones[hi]
 		hz.life -= delta
+		if hz.get("rain", false):
+			if hz.life <= 0.0:
+				burst(hz.pos, Color(0.85, 0.55, 0.3), 22, 330.0)
+				if snd_z2.has("baron_throw"):
+					play_sfx_at(snd_z2["baron_throw"], -7.0, 1.15, hz.pos)
+				if player.pos.distance_to(hz.pos) < float(hz.r):
+					damage_player(9.0, boss, hz.pos)
+				hazard_zones.remove_at(hi)
+			continue
 		if hz.life <= 0.0:
 			hazard_zones.remove_at(hi)
 			continue
@@ -9752,11 +9769,19 @@ func draw_boss_procedural() -> void:
 
 
 func draw_baron_defenses() -> void:
-	# Baron telegraphs: debris shield ring, harpoon aim line, welder sweep,
-	# fuel vent zones, vortex pull rings. No armor plates, no shell.
+	# Baron telegraphs: debris shield ring, weld channel, welder sweep,
+	# fuel vent zones, debris-rain warning rings. No armor plates, no shell.
 	var c: Vector2 = boss.pos
 	for hz in hazard_zones:
 		var fade = clampf(float(hz.life) / float(hz.max), 0.0, 1.0)
+		if hz.get("rain", false):
+			draw_arc(hz.pos, float(hz.r), 0, TAU, 40,
+				Color(1.0, 0.45, 0.25, 0.85), 3.0, true)
+			draw_arc(hz.pos, float(hz.r) * fade, 0, TAU, 40,
+				Color(1.0, 0.75, 0.4, 0.9), 2.4, true)
+			draw_circle(hz.pos, 10.0 + 26.0 * (1.0 - fade),
+				Color(0.2, 0.14, 0.1, 0.35 + 0.4 * (1.0 - fade)))
+			continue
 		draw_circle(hz.pos, float(hz.r), Color(1.0, 0.42, 0.12, 0.16 * fade + 0.05))
 		draw_arc(hz.pos, float(hz.r), 0, TAU, 44, Color(1.0, 0.55, 0.2, 0.75 * fade), 3.0, true)
 		for fi in 5:
@@ -9776,25 +9801,22 @@ func draw_baron_defenses() -> void:
 	if boss.get("crane_state", "") == "grab":
 		draw_arc(c, boss.r + 52.0, -time * 2.0, -time * 2.0 + TAU * 0.7, 40,
 			Color(0.35, 0.95, 0.85, 0.85), 3.0, true)
-	if boss.get("harpoon_state", "") == "aim":
-		var hd: Vector2 = boss.harpoon_dir
-		draw_line(c, c + hd * 600.0, Color(1.0, 0.4, 0.25, 0.45 + 0.3 * sin(time * 20.0)), 2.4, true)
-		draw_circle(c + hd * 600.0, 5.0, Color(1.0, 0.4, 0.25, 0.85))
-	if float(boss.get("tether_t", 0.0)) > 0.0:
-		var links = 14
-		for li in links:
-			var lp = c.lerp(player.pos, float(li) / float(links))
-			draw_circle(lp, 3.0, Color(0.85, 0.8, 0.7))
-		draw_line(c, player.pos, Color(0.85, 0.8, 0.7, 0.6), 2.0, true)
+	if float(boss.get("weld_on", 0.0)) > 0.0:
+		# welding arcs + shrinking channel ring
+		draw_arc(c, boss.r + 26.0, -PI / 2.0,
+			-PI / 2.0 + TAU * clampf(float(boss.weld_on) / 3.2, 0.0, 1.0),
+			44, Color(0.45, 1.0, 0.55, 0.9), 4.0, true)
+		for wi in 3:
+			var wa = time * 9.0 + TAU * float(wi) / 3.0
+			var wp = c + Vector2.from_angle(wa) * (boss.r * 0.72)
+			glow_disc(self, wp, 26.0, Color(1.0, 0.85, 0.35), 0.9)
+			draw_line(wp, wp + Vector2.from_angle(wa + 2.4) * 34.0,
+				Color(1.0, 0.95, 0.7, 0.9), 2.4, true)
 	if boss.get("beam_state", "") == "sweep":
 		var bd = Vector2.from_angle(float(boss.beam_a))
 		draw_line(c, c + bd * 620.0, Color(1.0, 0.7, 0.2, 0.32), 15.0, true)
 		draw_line(c, c + bd * 620.0, Color(1.0, 0.95, 0.75), 4.0, true)
 		glow_disc(self, c + bd * 70.0, 30.0, Color(1.0, 0.85, 0.3), 0.8)
-	if float(boss.get("vortex_on", 0.0)) > 0.0:
-		for ri in 3:
-			var rr = 60.0 + fmod(time * 90.0 + float(ri) * 55.0, 165.0)
-			draw_arc(c, rr, 0, TAU, 44, Color(0.75, 0.45, 1.0, 0.55 * (1.0 - (rr - 60.0) / 165.0)), 3.0, true)
 	if float(boss.get("flash", 0.0)) > 0.0:
 		draw_circle(c, boss.r + 10.0, Color(1, 1, 1, float(boss.flash) * 0.18))
 
@@ -9802,7 +9824,7 @@ func draw_baron_defenses() -> void:
 func draw_baron() -> void:
 	# Salvage Baron silhouette: wide anchored salvage mech — wreck-spine
 	# gantry behind, magnet crane arm (shears off at phase 2), reactor pods
-	# as glowing weak points, harpoon launcher, welder arm, price-tag stencil.
+	# as glowing weak points, welder arms, price-tag stencil.
 	var c: Vector2 = boss.pos
 	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 	var phase = int(boss.phase)
@@ -9882,7 +9904,7 @@ func draw_baron() -> void:
 		draw_line(stub, stub + Vector2(34, -26), Color(0.4, 0.48, 0.49), 12.0, true)
 		if randf() < 0.5:
 			burst(stub + Vector2(38, -30), Color(1.0, 0.85, 0.4), 2, 190.0)
-	# harpoon launcher (left) tracking the player
+	# weld arm (left)
 	var hp_pos = c + Vector2(-72, 34)
 	var haim = (player.pos - hp_pos).angle()
 	var hbarrel = PackedVector2Array()

@@ -520,11 +520,13 @@ completely different stack of abilities."
 - **Salvage Baron — completely different stack from Boulder King:** no
   frontal armor, no summoning shell, no charge, no radial/spiral rock
   patterns. Anchored to a wreck spine. Magnet crane grabs debris into a
-  shield pool and throws splitting wreckage; harpoon tether chews hull
-  (dash breaks it; no player pull); reactor pods are the weak points. Phase breaks are
+  shield pool and throws splitting wreckage; **weld repair** channel
+  heals him unless interrupted by 70 damage (new Dec 24, replaces
+  harpoon — Christopher: "come up with something new for the baron"); reactor pods are the weak points. Phase breaks are
   never announced: crane arm shears off (throws scatter, regrab slows),
   reactor overcharge adds welder sweep + fuel-vent fire zones, final
-  phase adds scrap vortex (shards/debris only, never the player). Pod deployment is crew, not a shell gate.
+  phase adds **debris rain** — 9 telegraphed wreckage impacts
+  (replaces vortex; arena hazard only, never drags the player). Pod deployment is crew, not a shell gate.
   Lines: "Every wreck here has a price. So do you." / "That fragment is
   claimed. Walk away, or be salvaged."
 - **Music (recomposed Dec 24 at Christopher's direction):** post-Soviet
