@@ -90,12 +90,14 @@ procedural synthesis remains as fallback if a file is missing.
   with Repair Nanites; shard magnet is generous base QoL (Wide Scoop meta
   unlock widens it further); Ion Thrusters / Dash Capacitor / Targeting
   Computer were cut from the draft. First draft at 10 kills, then a pick every 30 kills
-  (~19 draft picks/run + 4 Reactor choices), drafts weighted hard toward
+  (~19 draft picks/run + 6 Reactor choices), drafts weighted hard toward
   finishing LV3s and Ascension partners (synergy labeled on cards),
   1 reroll + 1 banish per run.
-- **Fusion Reactors** are spread across the run — gold carriers at
-  **~0:55 and ~3:20**, mini-boss squadrons at **~1:20 and ~2:40**
-  (kill-count fallbacks), 4 per run. Reactor menu (triples first):
+- **Fusion Reactors** are spread across the run — gold reactor barges
+  (prize ships on a slow route, glowing core, escorts; they boost away
+  when hurt) at **~0:40, ~1:10, ~2:20 and ~3:30**, escorted-barge
+  mini-boss squadrons at **~1:45 and ~2:55** (kill-count fallbacks),
+  6 per run. REACTOR RUSH adds two more early (~0:58, ~2:42). Reactor menu (triples first):
   **★★★ Triple Ascend** (5 weapon forms: ZEUS PROTOCOL Ion+Chain+Tesla,
   SOLAR ECLIPSE Orbital Blaster+Seekers+Flak, EVENT HORIZON
   Ion+Orbital Blaster+Tesla, SKYFALL PROTOCOL Ion+Flak+Meteor, ABSOLUTE

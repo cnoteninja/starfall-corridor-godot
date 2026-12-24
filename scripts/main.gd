@@ -18,8 +18,9 @@ extends Node2D
 ## Core / Detonator Rounds / Spite Armor accessories added. Cuts same day:
 ## Armor+Repair merged, Shard Vacuum -> base magnet QoL, Ion Thrusters /
 ## Dash Capacitor / Targeting Computer removed from draft (code parked).
-## Fusion Reactors spread across the run (gold carriers ~0:55 and ~3:20,
-## mini-boss squadrons ~1:20 and ~2:40 — 4/run): Ascend an authored LV3
+## Fusion Reactors spread across the run (Christopher, Dec 24: 1-2 more,
+## earlier — 6/run: gold reactor barges ~0:40 / 1:10 / 2:20 / 3:30,
+## mini-boss squadrons ~1:45 and ~2:55): Ascend an authored LV3
 ## pair on its own track (CONSUMES both, slots freed, evolved form keeps
 ## merged effects + bonus), Triple-Ascend three LV3 weapons OR accessories into a
 ## run-defining form, Fuse any two LV3 powers into a hybrid (restarts
@@ -36,7 +37,7 @@ const W := 960.0
 const H := 640.0
 const GOAL := 550 # kill gate for boss (4:00 timer also guarantees it)
 const BOSS_TIME := 240.0 # boss guaranteed by 4:00 (shorter level 1, more attempts)
-const UPGRADE_EVERY := 30 # ~19 draft picks in a 4:00 run (+4 Reactor choices)
+const UPGRADE_EVERY := 30 # ~19 draft picks in a 4:00 run (+6 Reactor choices)
 const FIRST_UPGRADE_AT := 10 # first draft very early, build starts assembling fast
 const ENEMY_CAP := 95 # level-1 peak cap (140 saved for later zones via ZONE_DIFFICULTY)
 const ZONE_DIFFICULTY := 0.68 # 1.0 = old 140-cap flood; level 1 runs thinner
@@ -249,7 +250,7 @@ var best_chain = 0
 var evo_count = 0
 var oc_count = 0
 var spawn_timer = 0.0
-var surge_timer = 95.0 # first surge ~1:35, after first mini-boss (1:20)
+var surge_timer = 118.0 # first surge ~1:58, after first mini-boss (1:45)
 var cam = Vector2.ZERO # world coord of viewport top-left
 var banner_text = ""
 var banner_t = 0.0
@@ -278,8 +279,8 @@ var fusion_count = 0
 var rerolls = 1
 var banishes = 1
 var banished = {}
-var mini_done = [false, false] # mini-boss squadrons at ~1:20 / ~2:40
-var carrier_done = [false, false] # gold Reactor carriers at ~0:55 / ~3:20
+var mini_done = [false, false] # mini-boss squadrons at ~1:45 / ~2:55
+var carrier_done = [false, false, false, false] # reactor barges ~0:40/1:10/2:20/3:30
 # --- meta-progression (light): one currency, variety/agency unlocks only
 # Dec 23 roster rework: old node ids kept for save compat — acc_magnet
 # (was Shard Vacuum start) now grants Scavenger Core start, acc_dash (was
@@ -421,7 +422,7 @@ const DAILY_CONTRACTS := [
 	{"id": "glass_hull", "name": "GLASS HULL", "desc": "Half hull, +35% cannon damage. Kill first.", "bonus": 300},
 	{"id": "rich_salvage", "name": "RICH VEIN", "desc": "Double contract pay, but rogues are 25% tougher.", "bonus": 250},
 	{"id": "swarm", "name": "SWARM SEASON", "desc": "Bigger packs and surges, almost no elites.", "bonus": 300},
-	{"id": "reactor_rush", "name": "REACTOR RUSH", "desc": "Extra Fusion Reactor carriers join the run.", "bonus": 250},
+	{"id": "reactor_rush", "name": "REACTOR RUSH", "desc": "Two extra reactor barges join early: ~0:58 and ~2:42.", "bonus": 250},
 	{"id": "no_specials", "name": "NO SPECIAL", "desc": "Special weapon offline. Cannons and build only.", "bonus": 350},
 	{"id": "crit_storm", "name": "CRIT STORM", "desc": "+25% crit chance, rogues move 12% faster.", "bonus": 300},
 	{"id": "fast_dash", "name": "SLIPSTREAM", "desc": "Dash recharges 55% faster, surges come sooner.", "bonus": 250},
@@ -1340,7 +1341,7 @@ func start_run() -> void:
 	contract_active = contract_on
 	contract_date = today_key()
 	contract_id = str(daily_contract().id) if contract_active else ""
-	mini_done = [false, false]; carrier_done = [false, false]; rush_done = [false, false]; list_mode = ""; surge_timer = 95.0
+	mini_done = [false, false]; carrier_done = [false, false, false, false]; rush_done = [false, false]; list_mode = ""; surge_timer = 118.0
 	run_time = 0.0; score = 0; shards = 0; multiplier = 1.0; mult_timer = 0.0
 	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.7 # brief breath before first trickle
 	overclock_step = 0; overclock_target = ""
@@ -2159,25 +2160,33 @@ func _process(delta: float) -> void:
 				update_pickups(delta)
 				if state == "playing":
 					update_spawning(delta)
-					# Fusion Reactors spread out (Christopher, Dec 23: access earlier):
-					# gold carrier ~0:55, mini-bosses 1:20 / 2:40, carrier ~3:20.
-					if not carrier_done[0] and (run_time >= 55.0 or kills >= 90):
+					# Fusion Reactors (Christopher, Dec 24: 1-2 more, earlier —
+					# 6/run): barges 0:40/1:10/2:20/3:30, mini-bosses 1:45/2:55.
+					# Kill gates pull them forward on fast runs so build moments
+					# arrive as LV3 pairs come online, not clustered late.
+					if not carrier_done[0] and (run_time >= 40.0 or kills >= 60):
 						carrier_done[0] = true
-						spawn_reactor_carrier(70.0, 20.0)
-					if not carrier_done[1] and (run_time >= 200.0 or kills >= 470):
+						spawn_reactor_carrier(55.0, 20.0)
+					if not carrier_done[1] and (run_time >= 70.0 or kills >= 130):
 						carrier_done[1] = true
-						spawn_reactor_carrier(150.0, 35.0)
-					# Mini-boss squadrons at ~1:20 and ~2:40 (kill fallback if fast)
-					if contract_active and contract_id == "reactor_rush" and not rush_done[0] and run_time >= 115.0:
+						spawn_reactor_carrier(75.0, 20.0)
+					if not carrier_done[2] and (run_time >= 140.0 or kills >= 330):
+						carrier_done[2] = true
+						spawn_reactor_carrier(105.0, 25.0)
+					if not carrier_done[3] and (run_time >= 210.0 or kills >= 500):
+						carrier_done[3] = true
+						spawn_reactor_carrier(140.0, 35.0)
+					# REACTOR RUSH: two extra barges interleaved early (~0:58/2:42)
+					if contract_active and contract_id == "reactor_rush" and not rush_done[0] and (run_time >= 58.0 or kills >= 100):
 						rush_done[0] = true
-						spawn_reactor_carrier(110.0, 25.0)
-					if contract_active and contract_id == "reactor_rush" and not rush_done[1] and run_time >= 230.0:
+						spawn_reactor_carrier(65.0, 20.0)
+					if contract_active and contract_id == "reactor_rush" and not rush_done[1] and (run_time >= 162.0 or kills >= 380):
 						rush_done[1] = true
-						spawn_reactor_carrier(170.0, 35.0)
-					if not mini_done[0] and (run_time >= 80.0 or kills >= 200):
+						spawn_reactor_carrier(125.0, 30.0)
+					if not mini_done[0] and (run_time >= 105.0 or kills >= 240):
 						mini_done[0] = true
 						spawn_miniboss_squadron()
-					if not mini_done[1] and (run_time >= 160.0 or kills >= 400):
+					if not mini_done[1] and (run_time >= 175.0 or kills >= 430):
 						mini_done[1] = true
 						spawn_miniboss_squadron()
 					if run_time >= zone_boss_time():
@@ -3400,6 +3409,10 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"scrapmine": e.merge({"r": 12.0, "hp": 2.0, "speed": 0.0, "score": 100, "color": Color(1.0, 0.4, 0.3), "arm_t": 0.8})
 		"magnet": e.merge({"r": 22.0, "hp": 12.0, "speed": 44.0, "score": 500, "color": Color(0.75, 0.45, 1.0), "pulse_t": 2.5})
 		"fuelpod": e.merge({"r": 15.0, "hp": 3.0, "speed": 58.0, "score": 150, "color": Color(1.0, 0.45, 0.15)})
+		# Reactor barge (Christopher, Dec 24: carriers look/act different) —
+		# prize ship on a heavy route, never chases. Fields set at spawn.
+		"carrier": e.merge({"r": 30.0, "hp": 70.0, "speed": 34.0, "score": 900, "color": Color(1.0, 0.82, 0.4),
+			"route": Vector2.ZERO, "vent_t": 3.2, "boosted": false})
 	var ramp = zone_ramp(run_time, zone_difficulty())
 	e.hp = roundf(e.hp * ramp.hp_scale) # 0.8x opening -> 2.2x at boss
 	e.speed *= ramp.speed_scale # gentler approach speed early
@@ -3601,12 +3614,39 @@ func update_enemies(delta: float) -> void:
 					rings.append({"pos": e.pos, "r": 18.0, "grow": 300.0, "life": 0.5, "max": 0.5, "color": Color(0.75, 0.45, 1.0)})
 			"fuelpod":
 				e.vel = dir * e.speed + perp * sin(e.t * 2.2 + e.seed * 8.0) * 30.0
+			"carrier":
+				# Prize barge: slow heavy route across the arena, never chases.
+				# Core vents periodically; when hurt it boosts along its route
+				# (hunt matters, still far slower than the player).
+				var route: Vector2 = e.get("route", Vector2.ZERO)
+				if route == Vector2.ZERO or e.pos.distance_to(route) < 90.0:
+					route = Vector2(WORLD_CX + randf_range(-300.0, 300.0),
+						clampf(player.pos.y + randf_range(-520.0, 520.0), 120.0, WORLD_H - 120.0))
+					e["route"] = route
+				var hurt = e.hp < e.max_hp * 0.45 or float(e.get("shield_hp", 0.0)) <= 0.0 and e.hp < e.max_hp
+				if hurt and not e.get("boosted", false):
+					e["boosted"] = true
+					add_floater(e.pos + Vector2(0, -64), "CARRIER BOOSTING!", GOLD, 16, 1.2)
+					if snd_z2.has("tug"):
+						play_sfx_at(snd_z2["tug"], -7.0, 1.25, e.pos)
+				var spd = 64.0 if e.get("boosted", false) else e.speed
+				var rdir = (route - e.pos).normalized()
+				if e.get("boosted", false):
+					rdir = (rdir - dir * 0.55).normalized() # veers away, not a leash on the player
+				e.vel = rdir * spd
+				e["face"] = rdir.angle()
+				e["vent_t"] = float(e.get("vent_t", 3.2)) - delta
+				if float(e["vent_t"]) <= 0.0 and e.entered:
+					e["vent_t"] = randf_range(3.4, 4.6)
+					rings.append({"pos": e.pos, "r": 24.0, "grow": 260.0, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.82, 0.4)})
+					burst(e.pos, Color(1.0, 0.9, 0.55), 16, 220.0)
+					add_floater(e.pos + Vector2(0, -58), "CORE VENTING", Color(1.0, 0.9, 0.55), 13, 0.8)
 		if e.get("mini", false):
 			# mini-boss facing turns slowly: flank for full damage
 			var want_face = to_player.angle()
 			var cur_face = float(e.get("face", want_face))
 			e["face"] = cur_face + clampf(angle_difference(cur_face, want_face), -0.85 * delta, 0.85 * delta)
-			if int(e.get("phase", 1)) >= 2 and e.entered and e.grace <= 0.0:
+			if e.type != "carrier" and int(e.get("phase", 1)) >= 2 and e.entered and e.grace <= 0.0:
 				e["radial_t"] = float(e.get("radial_t", 5.0)) - delta
 				if float(e["radial_t"]) <= 0.0:
 					e["radial_t"] = 5.0
@@ -3671,7 +3711,7 @@ func update_enemies(delta: float) -> void:
 			if e.type == "boarder": contact_dmg = 10.0 if float(e.get("dash_t", 0.0)) > 0.0 else 6.0
 			if e.type in ["tug", "magnet"]: contact_dmg = 8.0
 			if e.get("elite", false): contact_dmg = 8.0
-			if e.reactor: contact_dmg = 10.0 # mini-boss contact still chunks
+			if e.reactor: contact_dmg = 8.0 if e.type == "carrier" else 10.0 # barge is a prize, not a ram
 			damage_player(contact_dmg, e)
 
 
@@ -4901,7 +4941,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 		banner_text = streak_names[streak] + "  x" + str(streak)
 		banner_t = 1.8
 		play_sfx(snd_streak, -7.0, 1.0 + minf(float(streak), 200.0) / 2000.0)
-	var big: bool = e.type in ["bulwark", "tug", "magnet"]
+	var big: bool = e.type in ["bulwark", "tug", "magnet", "carrier"]
 	# Kill pitch ladder: booms climb with the streak, trackable through noise
 	var ladder = 0.92 + minf(float(streak), 48.0) * 0.014
 	if big or time - last_boom_sfx > 0.07:
@@ -4950,6 +4990,12 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 	multiplier = minf(9.0, multiplier + 0.25)
 	mult_timer = 3.0
 	if e.reactor:
+		if e.type == "carrier": # prize-ship death ceremony
+			rings.append({"pos": e.pos, "r": 20.0, "grow": 900.0, "life": 0.6, "max": 0.6, "color": Color(0.78, 0.57, 1.0)})
+			burst(e.pos, Color(0.78, 0.57, 1.0), 42, 380.0)
+			add_floater(e.pos + Vector2(0, -56), "◆ REACTOR CORE DROPPED", Color(0.85, 0.7, 1.0), 17, 1.5)
+			if snd_reactor != null:
+				play_sfx_at(snd_reactor, -4.0, 1.0, e.pos)
 		pickups.append({"pos": e.pos, "vel": Vector2(0, 26), "r": 13.0, "reactor": true, "repair": 0.0})
 		if float(e.get("repair_drop", 0.0)) > 0.0:
 			# Repair beside the Fusion Reactor (+20 early carrier, +35 later)
@@ -5245,28 +5291,39 @@ func owned_count(cat: String) -> int:
 
 
 func spawn_reactor_carrier(hp: float, repair_amt: float) -> void:
-	# Single gold carrier so the first Fusion Reactor lands ~0:55 (and a
-	# last build moment ~3:20), instead of both Reactors clustering on
-	# mini-boss pairs. Surge is the pick if no LV3 pair is ready yet.
-	var at = Vector2(player.pos.x + 240.0, player.pos.y - 440.0)
-	at.x = clampf(at.x, 120.0, 840.0)
-	at.y = clampf(at.y, 60.0, WORLD_H - 60.0)
-	var c = spawn_enemy("tug" if selected_stage == 1 else "bulwark", at)
-	c.r = 28.0
+	# Prize ship (Christopher, Dec 24): a gold reactor BARGE on a slow
+	# heavy route across the arena — glowing core, containment rings,
+	# warning stripes, escort drones. It never chases; hunt it down.
+	# Zone 1 = asteroid hauler, Zone 2 = derelict tug-barge (drawn).
+	var side = 1.0 if randf() < 0.5 else -1.0
+	var at = Vector2(player.pos.x + side * 380.0, player.pos.y - 460.0)
+	at.x = clampf(at.x, 130.0, 830.0)
+	at.y = clampf(at.y, 80.0, WORLD_H - 80.0)
+	var c = spawn_enemy("carrier", at)
+	c.r = 30.0
 	c.hp = hp
 	c.max_hp = hp
-	c.speed = 30.0
-	c.score = 750
+	c.speed = 34.0
+	c.score = 900
 	c.color = Color(1.0, 0.82, 0.4)
 	c.reactor = true
 	c["mini"] = true
 	c["phase"] = 1
-	c["face"] = (player.pos - at).angle()
+	c["route"] = Vector2(WORLD_CX - side * randf_range(120.0, 300.0),
+		clampf(player.pos.y + randf_range(180.0, 520.0), 120.0, WORLD_H - 120.0))
+	var route_pos: Vector2 = c["route"]
+	c["face"] = (route_pos - at).angle()
 	c.repair_drop = repair_amt
-	c["shield_hp"] = roundf(hp * 0.16) # visible shield: blocks hull until broken
+	c["shield_hp"] = roundf(hp * 0.16) # bubble overshield: blocks hull until broken
 	c["shield_max"] = c["shield_hp"]
-	banner_text = "REACTOR CARRIER"
-	banner_t = 1.6
+	# Escort drones flank the barge (zone roster, no elites)
+	for k in 2:
+		var esc = spawn_enemy("scrap" if selected_stage == 1 else "dart",
+			at + Vector2(side * (64.0 + 26.0 * float(k)), -30.0 + 60.0 * float(k)))
+		esc.entered = false
+	banner_text = "◆ REACTOR BARGE ◆"
+	banner_t = 1.8
+	add_floater(at + Vector2(0, -70), "◆ FUSION REACTOR", GOLD, 17, 1.6)
 	play_sfx(snd_streak, -7.0, 0.9)
 	rumble(0.3, 0.5, 0.25)
 
@@ -5276,7 +5333,7 @@ func spawn_miniboss_squadron() -> void:
 		var at = Vector2(player.pos.x + (260.0 if k == 0 else -260.0), player.pos.y + (-430.0 if k == 0 else 430.0))
 		at.x = clampf(at.x, 120.0, 840.0)
 		at.y = clampf(at.y, 60.0, WORLD_H - 60.0)
-		var mb = spawn_enemy("magnet" if selected_stage == 1 else "bulwark", at)
+		var mb = spawn_enemy("carrier" if k == 0 else ("magnet" if selected_stage == 1 else "bulwark"), at)
 		mb.r = 30.0
 		mb.hp = 140.0
 		mb.max_hp = 140.0
@@ -5286,11 +5343,15 @@ func spawn_miniboss_squadron() -> void:
 		mb["face"] = (player.pos - at).angle()
 		mb.score = 1000
 		mb.color = Color(1.0, 0.82, 0.4)
-		mb.reactor = k == 0 # one Reactor per squadron; carriers spread the rest
+		mb.reactor = k == 0 # barge carries the Reactor; mini escorts it
+		if k == 0:
+			mb["route"] = Vector2(WORLD_CX + (300.0 if at.x < WORLD_CX else -300.0),
+				clampf(player.pos.y + 420.0, 120.0, WORLD_H - 120.0))
+			mb.speed = 32.0
 		mb.repair_drop = 35.0
 		mb["shield_hp"] = 20.0
 		mb["shield_max"] = 20.0
-	banner_text = "MINI-BOSS SQUADRON"
+	banner_text = "◆ REACTOR BARGE ESCORTED ◆"
 	banner_t = 1.6
 	play_sfx(snd_streak, -7.0, 0.8)
 	rumble(0.35, 0.55, 0.3)
@@ -9728,7 +9789,124 @@ func draw_shield_overlay(e: Dictionary) -> void:
 				Color(1.0, 0.82, 0.4, 0.35 + 0.6 * vf), 3.0, true)
 
 
+func draw_carrier(e: Dictionary) -> void:
+	# Gold reactor barge: elongated tanker hull, glowing core in
+	# rotating containment rings, warning stripes, side tanks.
+	# Zone 1 asteroid hauler (rock clamps) / Zone 2 derelict tug-barge
+	# (rust + teal, broken boom, blinking nav lights).
+	var pos: Vector2 = e.pos
+	var ang = float(e.get("face", 0.0))
+	var fwd = Vector2.from_angle(ang)
+	var side_v = fwd.orthogonal()
+	var z2 = selected_stage == 1
+	var hull = Color(0.42, 0.34, 0.22) if z2 else Color(0.55, 0.42, 0.2)
+	var trim = Color(0.35, 0.95, 0.85) if z2 else Color(1.0, 0.62, 0.25)
+	var flash = clampf(e.flash, 0.0, 1.0)
+	# engine flare (bigger when boosting away)
+	var boost = e.get("boosted", false)
+	var flare = (34.0 if boost else 20.0) * (0.85 + 0.3 * sin(time * 17.0 + e.seed * 9.0))
+	ink_poly(self, PackedVector2Array([pos - fwd * 44.0 + side_v * 13.0,
+		pos - fwd * (44.0 + flare), pos - fwd * 44.0 - side_v * 13.0]),
+		Color(1.0, 0.62, 0.2, 0.75), 1.2)
+	ink_poly(self, PackedVector2Array([pos - fwd * 44.0 + side_v * 7.0,
+		pos - fwd * (44.0 + flare * 0.62), pos - fwd * 44.0 - side_v * 7.0]),
+		Color(1.0, 0.92, 0.6, 0.9), 0.0)
+	# side tanks / pods
+	for sd in [-1.0, 1.0]:
+		var tp = pos + side_v * sd * 30.0 - fwd * 6.0
+		ink_poly(self, PackedVector2Array([tp + fwd * 30.0, tp + fwd * 18.0 + side_v * sd * 11.0,
+			tp - fwd * 30.0 + side_v * sd * 11.0, tp - fwd * 38.0,
+			tp - fwd * 30.0 - side_v * sd * 11.0, tp + fwd * 18.0 - side_v * sd * 11.0]),
+			hull.darkened(0.25).lerp(Color.WHITE, flash * 0.7), 2.2)
+		# warning stripes on tanks
+		for si in 3:
+			var sp = tp + fwd * (-22.0 + float(si) * 20.0)
+			draw_line(sp - side_v * sd * 10.0, sp + side_v * sd * 10.0 + fwd * 8.0,
+				Color(1.0, 0.82, 0.4, 0.9), 4.0, true)
+	# main hull: long barge, blunt bow
+	ink_poly(self, PackedVector2Array([pos + fwd * 52.0, pos + fwd * 34.0 + side_v * 24.0,
+		pos - fwd * 30.0 + side_v * 26.0, pos - fwd * 48.0 + side_v * 14.0,
+		pos - fwd * 48.0 - side_v * 14.0, pos - fwd * 30.0 - side_v * 26.0,
+		pos + fwd * 34.0 - side_v * 24.0]),
+		hull.lerp(Color.WHITE, flash * 0.7), 2.6)
+	# deck plating + gold spine
+	draw_line(pos + fwd * 46.0, pos - fwd * 42.0, Color(1.0, 0.82, 0.4, 0.85), 5.0, true)
+	for pi in 4:
+		var pp = pos + fwd * (30.0 - float(pi) * 20.0)
+		draw_line(pp - side_v * 22.0, pp + side_v * 22.0, Color(0, 0, 0, 0.35), 2.0, true)
+	if z2:
+		# broken boom + rust patches + blinking nav lights
+		draw_line(pos + fwd * 20.0 + side_v * 20.0, pos + fwd * 58.0 + side_v * 44.0,
+			Color(0.3, 0.24, 0.18), 5.0, true)
+		draw_circle(pos - fwd * 18.0 + side_v * 12.0, 9.0, Color(0.62, 0.32, 0.16, 0.8))
+		draw_circle(pos + fwd * 26.0 - side_v * 10.0, 7.0, Color(0.62, 0.32, 0.16, 0.7))
+		if int(time * 2.0 + e.seed * 4.0) % 2 == 0:
+			draw_circle(pos + fwd * 50.0, 3.4, Color(1.0, 0.3, 0.3))
+			draw_circle(pos - fwd * 46.0 + side_v * 14.0, 3.0, trim)
+	else:
+		# asteroid chunks clamped to the hauler's flanks
+		for sd2 in [-1.0, 1.0]:
+			var rp = pos + side_v * sd2 * 40.0 + fwd * 22.0
+			var rock = PackedVector2Array()
+			for ri in 7:
+				var ra = TAU * float(ri) / 7.0 + e.seed * 6.0
+				rock.append(rp + Vector2.from_angle(ra) * (11.0 + 4.0 * sin(ra * 3.0)))
+			ink_poly(self, rock, Color(0.45, 0.38, 0.34).lerp(Color.WHITE, flash * 0.5), 2.0)
+	# glowing core + rotating containment rings (the prize)
+	var core_pulse = 0.5 + 0.5 * sin(time * 4.2 + e.seed * 8.0)
+	glow_disc(self, pos, 40.0 + core_pulse * 10.0, Color(0.78, 0.57, 1.0), 0.55)
+	draw_circle(pos, 17.0, Color(0.16, 0.08, 0.3))
+	draw_circle(pos, 12.5 + core_pulse * 2.0, Color(0.78, 0.57, 1.0))
+	draw_circle(pos, 7.0 + core_pulse * 1.6, Color(1.0, 0.95, 1.0))
+	for ring_i in 2:
+		var rr = 21.0 + float(ring_i) * 7.0
+		var ra0 = time * (1.4 if ring_i == 0 else -1.0) + e.seed * 5.0
+		for seg in 3:
+			draw_arc(pos, rr, ra0 + TAU * float(seg) / 3.0, ra0 + TAU * float(seg) / 3.0 + 1.35,
+				20, Color(1.0, 0.82, 0.4, 0.95), 3.4, true)
+			draw_circle(pos + Vector2.from_angle(ra0 + TAU * float(seg) / 3.0) * rr, 3.2, trim)
+	# plain label above the bubble
+	text_ink("◆ REACTOR", pos + Vector2(-70, -overshield_radius(e.r) - 26.0), 15,
+		Color(GOLD, 0.95), 4, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
+	# hull bar under label when damaged
+	if e.hp < e.max_hp:
+		var bw = 64.0
+		var by = pos.y - overshield_radius(e.r) - 20.0
+		draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), Color(0, 0, 0, 0.65))
+		draw_rect(Rect2(pos.x - bw / 2 + 1, by + 1, (bw - 2) * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), GOLD)
+		draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), INK, false, 1.0)
+
+
+func draw_reactor_markers() -> void:
+	# Gold edge markers so the prize ship / dropped core can be hunted
+	# when off-screen. Plain diamond + label, clamped to the viewport.
+	if state not in ["playing", "boss", "warning"]:
+		return
+	var targets: Array = []
+	for e in enemies:
+		if e.get("reactor", false) and not e.get("dead", false):
+			targets.append(e.pos)
+	for pk in pickups:
+		if pk.get("reactor", false):
+			targets.append(pk.pos)
+	for tp in targets:
+		var sp: Vector2 = tp - cam
+		if sp.x > 30.0 and sp.x < W - 30.0 and sp.y > 30.0 and sp.y < H - 30.0:
+			continue # on screen: label/bubble already reads
+		var mp = Vector2(clampf(sp.x, 42.0, W - 42.0), clampf(sp.y, 92.0, H - 42.0))
+		var pulse = 0.75 + 0.25 * sin(time * 6.0)
+		ink_poly(self, PackedVector2Array([mp + Vector2(0, -13) * pulse, mp + Vector2(10, 0) * pulse,
+			mp + Vector2(0, 13) * pulse, mp + Vector2(-10, 0) * pulse]),
+			Color(0.78, 0.57, 1.0, 0.95), 2.0, GOLD)
+		text_ink("◆ REACTOR", mp + Vector2(-60, 30), 13, GOLD, 4,
+			HORIZONTAL_ALIGNMENT_CENTER, 120.0)
+
+
 func draw_enemy(e: Dictionary) -> void:
+	if e.type == "carrier":
+		draw_carrier(e)
+		draw_shield_overlay(e)
+		return
 	if e.type in Z2_TYPES and not e.get("reactor", false):
 		draw_enemy_z2(e)
 		draw_shield_overlay(e)
@@ -11222,6 +11400,7 @@ func draw_hud() -> void:
 		elif float(boss.get("vuln_t", 0.0)) > 0.0:
 			text("VULNERABLE!", Vector2(bx, 78), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, bw)
 		# Plain HP bar only — phases are discovered, not announced (Dec 23)
+	draw_reactor_markers()
 	if run_time < 26.0 and state == "playing":
 		var hints = ["Left stick move — right stick aim + fire", "A dash through danger",
 			"Powers cap at LV3 — 3 weapons + 3 accessories", "Gold carriers + mini-bosses drop Fusion Reactors"] if pad_active else ["WASD move — mouse aim — hold click fire", "SHIFT / SPACE dash through danger",
