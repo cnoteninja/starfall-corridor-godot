@@ -126,9 +126,9 @@ const TRIPLE_ASCENSIONS := [
 # Overclock LV4 effect text (sacrifice a different LV3 power on a Fusion Reactor)
 const OVERCLOCK_DESC := {
 	"ion": "LV4: UNSTABLE — wider, hotter beam, violent flicker, arcs jump to a nearby rogue.",
-	"railgun": "LV4: UNSTABLE — faster charge, massive violent Orbital Blaster orb, orange lightning. Whole line, gone.",
+	"railgun": "LV4: UNSTABLE — faster charge, massive orb, orange lightning. Whole line, gone.",
 	"seeker": "LV4: +2 bigger missiles, huge unstable splash, fire-and-smoke trails.",
-	"tesla": "LV4: UNSTABLE — huge violent shield bubble, everything inside takes heavy shock damage.",
+	"tesla": "LV4: UNSTABLE — huge shield bubble, heavy shock damage inside.",
 	"chain": "LV4: UNSTABLE — thicker arcs, branching sparks, +2 jumps.",
 	"flak": "LV4: triple shells, huge blast radius, shrapnel storm.",
 	"saw": "LV4: dual huge blades on a wide, fast orbit. A blender halo that eats bullets.",
@@ -1984,12 +1984,19 @@ func pad_poll() -> void:
 func card_rect(i: int) -> Rect2:
 	var n = choices.size()
 	if n <= 3:
-		return Rect2(70 + i * 285, 178, 260, 272)
+		return Rect2(70 + i * 285, 168, 260, 286)
 	var w = (W - 56.0 - float(n - 1) * 10.0) / float(n) # Reactor menu: up to 6 cards
-	return Rect2(28 + i * (w + 10.0), 178, w, 272)
+	return Rect2(28 + i * (w + 10.0), 168, w, 286)
 
 
 func overclock_row_rect(i: int) -> Rect2:
+	# Taller rows when few options, so Ascension details get 3 lines
+	# instead of spilling into the next row.
+	var n = overclock_options().size()
+	if n <= 4:
+		return Rect2(190, 138 + i * 52, 580, 46)
+	if n <= 6:
+		return Rect2(190, 138 + i * 44, 580, 40)
 	return Rect2(190, 138 + i * 36, 580, 32)
 
 
@@ -5465,9 +5472,8 @@ func synergy_note(id: String) -> String:
 			partner = ev[2]
 		var plvl: int = upgrades.get(partner, 0) if partner != "" else 0
 		if partner != "" and plvl >= 1 and plvl <= 3:
-			var track_label = "Weapon" if ev[5] == "WEAPON" else "Accessory"
 			notes.append([2 if plvl == 3 else 3,
-				"\n★ " + track_label + " Ascends with " + power_name(partner) + " -> " + ev[1] + " (consumes both)"])
+				"\n★ Ascends with " + power_name(partner) + " -> " + ev[1]])
 	for tr in TRIPLE_ASCENSIONS:
 		if upgrades.get(tr[0], 0) > 0:
 			continue
@@ -5482,9 +5488,8 @@ func synergy_note(id: String) -> String:
 					if clvl >= 1 and clvl <= 3:
 						owned_others += 1
 			if owned_others > 0:
-				var tlabel = "Weapon" if tr[6] == "WEAPON" else "Accessory"
 				notes.append([0 if owned_others == 2 else 1,
-					"\n★★★ " + tlabel + " Triple with " + " + ".join(PackedStringArray(others)) + " -> " + tr[1] + " (consumes all 3)"])
+					"\n★★★ Triple with " + " + ".join(PackedStringArray(others)) + " -> " + tr[1]])
 	notes.sort_custom(func(a, b): return a[0] < b[0])
 	var note = ""
 	for i in mini(2, notes.size()):
@@ -12023,46 +12028,49 @@ func draw_upgrade() -> void:
 		if u.id.begins_with("asc:"):
 			var aid4 = u.id.trim_prefix("asc:")
 			text(asc_tier_label(aid4, lvl) + " → " + ROMAN[clampi(lvl, 0, ROMAN.size() - 1)] + " / " + ROMAN[asc_max_level(aid4) - 1],
-				r.position + Vector2(0, 46), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 56), lvl, asc_max_level(aid4), GOLD)
+				r.position + Vector2(0, 42), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 50), lvl, asc_max_level(aid4), GOLD)
 		elif lvl > 0 and u.cat in ["WEAPON", "PASSIVE", "FUSION"]:
 			var tot = HYBRID_MAX_LEVEL if u.cat == "FUSION" else 3
-			text("LV %d / %d" % [lvl, tot], r.position + Vector2(0, 46), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 56), lvl, tot, cat_color)
+			text("LV %d / %d" % [lvl, tot], r.position + Vector2(0, 42), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 50), lvl, tot, cat_color)
 		elif lvl <= 0 and u.cat in ["WEAPON", "PASSIVE"]:
-			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 52), 0, 3, cat_color)
+			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 46), 0, 3, cat_color)
 		# icon medallion: glow ring, rotating dashed arc, reticle when selected
-		var med = r.position + Vector2(r.size.x / 2, 102)
-		glow_disc(self, med, 58.0, cat_color, 0.5 if hover else 0.3)
-		draw_circle(med, 46.0, Color(0.02, 0.04, 0.1, 0.85))
-		draw_arc(med, 46.0, 0, TAU, 44, Color(cat_color, 0.8), 2.2, true)
+		var med = r.position + Vector2(r.size.x / 2, 88)
+		glow_disc(self, med, 48.0, cat_color, 0.5 if hover else 0.3)
+		draw_circle(med, 38.0, Color(0.02, 0.04, 0.1, 0.85))
+		draw_arc(med, 38.0, 0, TAU, 44, Color(cat_color, 0.8), 2.2, true)
 		for k in 6:
 			var a0 = time * (0.9 if hover else 0.4) + TAU * float(k) / 6.0
-			draw_arc(med, 52.0, a0, a0 + 0.55, 10, Color(GOLD, 0.75 if hover else 0.4), 2.4, true)
+			draw_arc(med, 43.0, a0, a0 + 0.55, 10, Color(GOLD, 0.75 if hover else 0.4), 2.4, true)
 		if hover:
-			detail_reticle(med, 62.0, Color(GOLD, 0.85))
+			detail_reticle(med, 52.0, Color(GOLD, 0.85))
 		if u.id.begins_with("fused:"):
 			var comps: Array = fusions[int(u.id.trim_prefix("fused:"))].comps
-			draw_upgrade_icon(comps[0], med + Vector2(-24, 0), 0.72)
+			draw_upgrade_icon(comps[0], med + Vector2(-21, 0), 0.62)
 			if comps.size() > 1:
-				draw_upgrade_icon(comps[1], med + Vector2(24, 0), 0.72)
+				draw_upgrade_icon(comps[1], med + Vector2(21, 0), 0.62)
 			text("+", med + Vector2(-10, 8), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
 		elif u.id.begins_with("asc:"):
 			var comps3 = ascension_components(u.id.trim_prefix("asc:"))
-			draw_upgrade_icon(comps3[0], med + Vector2(-24, 0), 0.72)
+			draw_upgrade_icon(comps3[0], med + Vector2(-21, 0), 0.62)
 			if comps3.size() > 1:
-				draw_upgrade_icon(comps3[1], med + Vector2(24, 0), 0.72)
-			text("★", med + Vector2(-10, -34), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
+				draw_upgrade_icon(comps3[1], med + Vector2(21, 0), 0.62)
+			text("★", med + Vector2(-10, -28), 20, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
 		else:
-			draw_upgrade_icon(u.id, med, 1.05 if hover else 0.95)
+			draw_upgrade_icon(u.id, med, 0.9 if hover else 0.82)
 		var narrow = r.size.x < 190.0
-		draw_wrapped_text(u.name, r.position + Vector2(10, 170), 16 if narrow else 20, Color.WHITE, r.size.x - 20, true)
-		draw_wrapped_text(u.desc, r.position + Vector2(14, 192), 10 if (narrow or u.id.begins_with("asc:")) else 13,
-			Color(0.8, 0.94, 1.0), r.size.x - 28, true)
+		# Reserved zones (Dec 24 overlap fix): name 1 line, description
+		# auto-shrinking to fit an 84px zone, gain strip pinned at bottom.
+		# Description can never reach the gain strip.
+		draw_wrapped_text_fit(u.name, r.position + Vector2(10, 140), 15 if narrow else 19, Color.WHITE, r.size.x - 20, true, 1, 11)
+		draw_wrapped_text_fit(u.desc, r.position + Vector2(14, 158), 10 if narrow else 12,
+			Color(0.8, 0.94, 1.0), r.size.x - 28, true, 8, 9, 84.0)
 		# gain strip + key hint
-		ink_poly(self, rounded_pts(Rect2(r.position + Vector2(8, r.size.y - 44), Vector2(r.size.x - 16, 20)), 6.0),
+		ink_poly(self, rounded_pts(Rect2(r.position + Vector2(8, r.size.y - 42), Vector2(r.size.x - 16, 20)), 6.0),
 			Color(GOLD, 0.14 if hover else 0.08), 1.0, Color(GOLD, 0.55))
-		text(upgrade_gain_text(u, lvl), r.position + Vector2(0, r.size.y - 30), 10 if narrow else 11,
+		text(upgrade_gain_text(u, lvl), r.position + Vector2(0, r.size.y - 28), 10 if narrow else 11,
 			GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		text("[ %d ]" % (i + 1), r.position + Vector2(0, r.size.y - 8), 14, Color.WHITE if hover else GOLD,
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
@@ -12123,39 +12131,72 @@ func draw_overclock_list() -> void:
 				label += "  LV3 -> LV4" if overclock_step == 1 else "  LV3 — SACRIFICE"
 		elif list_mode == "fuse":
 			label += "  " + (asc_tier_label(u.id.trim_prefix("asc:"), int(upgrades.get(u.id.trim_prefix("asc:"), 0))) if u.id.begins_with("asc:") else "LV3")
-		text(label, Vector2(r.position.x + (118 if list_mode.begins_with("ascend") else 48), r.position.y + 21), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 260.0)
+		text(label, Vector2(r.position.x + (118 if list_mode.begins_with("ascend") else 48), r.position.y + 21), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 204.0 if list_mode.begins_with("ascend") else 274.0)
 		var detail: String = u.get("desc", "")
 		if list_mode.begins_with("ascend"):
-			detail = asc_plain_desc(u.id) + " " + consumes_text(u.id)
+			detail = asc_plain_desc(u.id) + (" Consumes all 3, one slot." if is_triple_ascension(u.id) else " Consumes both, one slot.")
 		elif list_mode == "overclock":
 			detail = OVERCLOCK_DESC.get(u.id, "") if overclock_step == 1 else "Lose all 3 levels and its effects."
-		var detail_cap = 150 if list_mode.begins_with("ascend") else 64
-		if detail.length() > detail_cap:
-			detail = detail.substr(0, detail_cap)
-		draw_wrapped_text(detail, Vector2(r.position.x + 330, r.position.y + 15), 10, Color(0.75, 0.85, 0.95), 198.0)
+		var detail_lines = 3 if r.size.y >= 46.0 else 2
+		draw_wrapped_text_fit(detail, Vector2(r.position.x + 322, r.position.y + 14), 10, Color(0.75, 0.85, 0.95), 206.0, false, detail_lines, 9)
 		text("[ %d ]" % (i + 1), Vector2(r.position.x + r.size.x - 44, r.position.y + 21), 14, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
 
 
-func draw_wrapped_text(s: String, pos: Vector2, size: int, color: Color, width: float, centered: bool = false) -> float:
-	var words = s.split(" ")
+func wrapped_lines(s: String, width: float, size: int) -> Array:
 	var lines: Array = []
-	var line = ""
-	for w in words:
-		var trial: String = w if line == "" else line + " " + w
-		if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width and line != "":
+	for para in s.split("\n"):
+		var line = ""
+		for w in para.split(" "):
+			if w == "":
+				continue
+			var trial: String = w if line == "" else line + " " + w
+			if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width and line != "":
+				lines.append(line)
+				line = w
+			else:
+				line = trial
+		if line != "":
 			lines.append(line)
-			line = w
-		else:
-			line = trial
-	if line != "":
-		lines.append(line)
+	return lines
+
+
+func draw_wrapped_text(s: String, pos: Vector2, size: int, color: Color, width: float, centered: bool = false) -> float:
 	var y = pos.y
-	for ln in lines:
+	for ln in wrapped_lines(s, width, size):
 		if centered:
 			text(ln, Vector2(pos.x, y), size, color, HORIZONTAL_ALIGNMENT_CENTER, width)
 		else:
 			text(ln, Vector2(pos.x, y), size, color, HORIZONTAL_ALIGNMENT_LEFT, width)
 		y += size + 5
+	return y - pos.y
+
+
+func draw_wrapped_text_fit(s: String, pos: Vector2, size: int, color: Color, width: float, centered: bool, max_lines: int, min_size: int = 9, max_height: float = 0.0) -> float:
+	# Bounded text for cards/rows: shrink until it fits max_lines;
+	# if still too long at min_size, truncate last line with ellipsis.
+	# Text drawn here can never spill past its reserved zone.
+	var use_size = size
+	var lines = wrapped_lines(s, width, use_size)
+	while (lines.size() > max_lines or (max_height > 0.0 and float(lines.size() * (use_size + 4) - 4) > max_height)) and use_size > min_size:
+		use_size -= 1
+		lines = wrapped_lines(s, width, use_size)
+	var allowed = max_lines
+	if max_height > 0.0:
+		allowed = mini(allowed, maxi(1, int((max_height + 4.0) / float(use_size + 4))))
+	if lines.size() > allowed:
+		lines = lines.slice(0, allowed)
+		max_lines = allowed
+		var last: String = lines[max_lines - 1]
+		while last.length() > 0 and font.get_string_size(last + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, use_size).x > width:
+			last = last.left(last.length() - 1).strip_edges()
+		lines[max_lines - 1] = last + "…"
+	var y = pos.y
+	for ln in lines:
+		if centered:
+			text(ln, Vector2(pos.x, y), use_size, color, HORIZONTAL_ALIGNMENT_CENTER, width)
+		else:
+			text(ln, Vector2(pos.x, y), use_size, color, HORIZONTAL_ALIGNMENT_LEFT, width)
+		y += use_size + 4
 	return y - pos.y
 
 
