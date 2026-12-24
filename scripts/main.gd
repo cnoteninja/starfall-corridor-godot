@@ -7626,8 +7626,415 @@ func draw_ship_overlay(pos: Vector2, angle: float, tint: Color, scale_f: float, 
 # --- Menu presentation (Dec 23): slick dystopian space-anime chrome ---
 # Nebula shows through a lighter veil; gold/cyan hairlines, corner brackets,
 # drifting shards and diagonal speed-lines tie every menu to the game art.
+# --- Signature detail language (Dec 23 detail pass) -------------------------
+# Slick space-UI chrome in the ship-art form: ink outlines, panel lines,
+# rivets, hatch, rim-lit edges, layered glow, ember/fragment motifs,
+# gold hairlines + cyan brackets, Japanese stencil accents. All positions
+# seeded/deterministic; scenery lives in margins, never over text.
+
+func detail_hash(i: int) -> float:
+	return fract(sin(float(i) * 127.1 + 311.7) * 43758.5453)
+
+
+func detail_rivets(r: Rect2, col: Color) -> void:
+	var pts = [r.position + Vector2(7, 7), r.position + Vector2(r.size.x - 7, 7),
+		r.position + Vector2(7, r.size.y - 7), r.position + Vector2(r.size.x - 7, r.size.y - 7)]
+	for p in pts:
+		draw_circle(p, 2.1, Color(col, 0.75))
+		draw_circle(p + Vector2(-0.6, -0.6), 0.8, Color(1, 1, 1, 0.8))
+
+
+func detail_hazard(pos: Vector2, length: float, col: Color) -> void:
+	var n = int(length / 9.0)
+	for i in n:
+		var x = pos.x + float(i) * 9.0
+		draw_line(Vector2(x, pos.y + 5.0), Vector2(x + 5.0, pos.y), Color(col, 0.8), 2.6, true)
+
+
+func detail_blueprint(r: Rect2, accent: Color) -> void:
+	# faint blueprint grid + diagonal hatch in two corners, inside a panel
+	var gx = r.position.x + 18.0
+	while gx < r.position.x + r.size.x - 8.0:
+		draw_line(Vector2(gx, r.position.y + 6), Vector2(gx, r.position.y + r.size.y - 6),
+			Color(accent, 0.045), 1.0)
+		gx += 26.0
+	var gy = r.position.y + 18.0
+	while gy < r.position.y + r.size.y - 8.0:
+		draw_line(Vector2(r.position.x + 6, gy), Vector2(r.position.x + r.size.x - 6, gy),
+			Color(accent, 0.045), 1.0)
+		gy += 26.0
+	for i in 5:
+		var o = float(i) * 7.0
+		draw_line(r.position + Vector2(2 + o, 30), r.position + Vector2(30, 2 + o),
+			Color(accent, 0.16), 1.2, true)
+		draw_line(r.position + r.size - Vector2(2 + o, 30), r.position + r.size - Vector2(30, 2 + o),
+			Color(accent, 0.16), 1.2, true)
+
+
+func detail_panel_chrome(r: Rect2, accent: Color, label: String) -> void:
+	# beveled double frame, rivets, hazard tab, stencil label — call right
+	# after the panel fill, before its text
+	detail_blueprint(r, accent)
+	outline_pts(self, rounded_pts(r.grow(-4.0), 10.0), Color(accent, 0.28), 1.2)
+	outline_pts(self, rounded_pts(r.grow(3.0), 15.0), Color(GOLD, 0.22), 1.0)
+	detail_rivets(r, accent)
+	detail_hazard(r.position + Vector2(r.size.x - 58, 5), 46.0, GOLD)
+	if label != "":
+		text(label, r.position + Vector2(14, 15), 8, Color(accent, 0.62),
+			HORIZONTAL_ALIGNMENT_LEFT, 260.0)
+
+
+func detail_scanlines(r: Rect2, alpha: float) -> void:
+	var y = r.position.y + 8.0
+	while y < r.position.y + r.size.y - 6.0:
+		draw_line(Vector2(r.position.x + 8, y), Vector2(r.position.x + r.size.x - 8, y),
+			Color(0.6, 0.95, 1.0, alpha), 1.0)
+		y += 7.0
+	# moving hologram sweep band
+	var sy = r.position.y + fmod(time * 46.0, r.size.y)
+	draw_line(Vector2(r.position.x + 8, sy), Vector2(r.position.x + r.size.x - 8, sy),
+		Color(CYAN, alpha * 3.2), 1.6, true)
+
+
+func detail_reticle(c: Vector2, r: float, col: Color) -> void:
+	for i in 4:
+		var a = PI / 4.0 + float(i) * PI / 2.0 + time * 0.18
+		var d = Vector2.from_angle(a)
+		draw_line(c + d * (r - 7.0), c + d * r, Color(col, 0.85), 2.0, true)
+		draw_line(c + d * r, c + d * r + Vector2(-d.y, d.x) * 7.0, Color(col, 0.85), 2.0, true)
+	draw_arc(c, r * 0.72, time * 0.5, time * 0.5 + TAU * 0.8, 36, Color(col, 0.35), 1.4, true)
+
+
+func detail_divider(y: float, x0: float, x1: float, col: Color) -> void:
+	var mid = (x0 + x1) * 0.5
+	draw_line(Vector2(x0, y), Vector2(mid - 16, y), Color(col, 0.55), 1.6, true)
+	draw_line(Vector2(mid + 16, y), Vector2(x1, y), Color(col, 0.55), 1.6, true)
+	ink_poly(self, PackedVector2Array([Vector2(mid, y - 6), Vector2(mid + 6, y),
+		Vector2(mid, y + 6), Vector2(mid - 6, y)]), Color(col, 0.95), 1.2)
+	draw_circle(Vector2(x0, y), 2.4, Color(col, 0.8))
+	draw_circle(Vector2(x1, y), 2.4, Color(col, 0.8))
+
+
+func detail_nebula_dust() -> void:
+	# layered parallax dust clouds, seeded, slow drift — depth behind menus
+	var cols = [Color(0.32, 0.2, 0.75), Color(0.1, 0.45, 0.8), Color(0.85, 0.35, 0.2),
+		Color(0.15, 0.7, 0.75), Color(0.55, 0.25, 0.85)]
+	for i in 16:
+		var cx = fmod(detail_hash(i * 3 + 1) * (W + 300.0) + time * (2.0 + float(i % 3)), W + 300.0) - 150.0
+		var cy = detail_hash(i * 3 + 2) * H
+		var rx = 90.0 + detail_hash(i * 3 + 3) * 190.0
+		var col = cols[i % cols.size()]
+		ink_poly(self, ellipse_pts(Vector2(cx, cy), rx, rx * 0.36, -0.32, 26),
+			Color(col, 0.05), 0.0)
+		ink_poly(self, ellipse_pts(Vector2(cx, cy), rx * 0.55, rx * 0.2, -0.32, 22),
+			Color(col, 0.055), 0.0)
+	# far star layer
+	for i in 70:
+		var sp = Vector2(detail_hash(i * 7 + 11) * W, detail_hash(i * 7 + 13) * H)
+		var tw = 0.3 + 0.7 * absf(sin(time * 1.3 + float(i) * 2.7))
+		draw_circle(sp, 0.8 + detail_hash(i) * 1.1, Color(0.85, 0.93, 1.0, 0.4 * tw))
+
+
+func detail_debris() -> void:
+	# floating ice/rock shards with rim light, margins + sparse field
+	for i in 18:
+		var px = fmod(detail_hash(i * 5 + 21) * (W + 80.0) + time * (5.0 + float(i % 4) * 3.0), W + 80.0) - 40.0
+		var py = detail_hash(i * 5 + 22) * H + sin(time * 0.7 + float(i) * 1.9) * 6.0
+		var sc = 3.0 + detail_hash(i * 5 + 23) * 8.0
+		var rot = time * (0.12 + float(i % 3) * 0.07) + float(i)
+		var pts = PackedVector2Array()
+		for k in 6:
+			var a = rot + TAU * float(k) / 6.0
+			var rr = sc * (0.62 + detail_hash(i * 31 + k) * 0.55)
+			pts.append(Vector2(px, py) + Vector2.from_angle(a) * rr)
+		ink_poly(self, pts, Color(0.1, 0.13, 0.22, 0.85), 1.3, Color(0.02, 0.03, 0.07, 0.9))
+		draw_line(pts[4], pts[5], Color(ICE, 0.75), 1.6, true)
+		draw_line(pts[5], pts[0], Color(ICE, 0.5), 1.3, true)
+
+
+func detail_derelict(c: Vector2, sc: float, flip: float, alpha: float) -> void:
+	# distant wreck silhouette: broken twin-boom hull, greebles, dead engine,
+	# one blinking nav light — margin scenery in the ship-art form
+	var hull = Color(0.045, 0.06, 0.11, alpha)
+	var edge = Color(0.45, 0.75, 1.0, alpha * 0.55)
+	var body = PackedVector2Array()
+	for p in [Vector2(-70, -8), Vector2(-30, -20), Vector2(38, -15), Vector2(78, -3),
+			Vector2(52, 8), Vector2(-8, 14), Vector2(-58, 10)]:
+		body.append(c + Vector2(p.x * flip, p.y) * sc)
+	ink_poly(self, body, hull, 1.6, edge)
+	for sgn in [-1.0, 1.0]:
+		var boom = PackedVector2Array()
+		for p in [Vector2(-64, 20 * sgn), Vector2(6, 26 * sgn), Vector2(44, 20 * sgn),
+				Vector2(10, 13 * sgn), Vector2(-46, 12 * sgn)]:
+			boom.append(c + Vector2(p.x * flip, p.y) * sc)
+		ink_poly(self, boom, hull, 1.4, edge)
+	# snapped boom tip + exposed ribs
+	for i in 4:
+		var bx = c + Vector2((30.0 + float(i) * 9.0) * flip, 24.0) * sc
+		draw_line(bx, bx + Vector2(4.0 * flip, 9.0) * sc, edge, 1.4, true)
+	# panel lines + greeble blocks
+	for i in 6:
+		var gx = c + Vector2((-52.0 + float(i) * 19.0) * flip, -14.0) * sc
+		draw_line(gx, gx + Vector2(0, 24.0 * sc), Color(edge, alpha * 0.35), 1.0, true)
+	for i in 5:
+		var gp = c + Vector2((-44.0 + float(i) * 23.0) * flip, -22.0 - float(i % 2) * 5.0) * sc
+		draw_rect(Rect2(gp, Vector2(11, 6) * sc), hull)
+		draw_rect(Rect2(gp, Vector2(11, 6) * sc), edge, false, 1.0)
+	# antenna + blinking nav light
+	var mast = c + Vector2(-18.0 * flip, -20.0) * sc
+	draw_line(mast, mast + Vector2(-6.0 * flip, -26.0) * sc, edge, 1.4, true)
+	if fmod(time, 1.8) < 0.22:
+		glow_disc(self, mast + Vector2(-6.0 * flip, -26.0) * sc, 9.0 * sc, RED, 0.9)
+	draw_circle(c + Vector2(58.0 * flip, 0) * sc, 3.0 * sc, Color(1.0, 0.6, 0.3, alpha * 0.8))
+
+
+func detail_seal(c: Vector2, r: float) -> void:
+	# Planetfall contract stamp: double ring, shattered-sun star, orbit ticks
+	glow_disc(self, c, r * 1.5, GOLD, 0.4)
+	draw_arc(c, r, 0, TAU, 48, Color(GOLD, 0.85), 2.4, true)
+	draw_arc(c, r * 0.8, 0, TAU, 44, Color(CYAN, 0.6), 1.6, true)
+	for i in 24:
+		var a = TAU * float(i) / 24.0 + time * 0.1
+		draw_line(c + Vector2.from_angle(a) * r * 0.88, c + Vector2.from_angle(a) * r * 0.97,
+			Color(GOLD, 0.65), 1.4, true)
+	ink_poly(self, star_pts(c, r * 0.58, r * 0.26, 8, time * 0.2), Color(GOLD, 0.92), 1.8)
+	draw_circle(c, r * 0.2, Color(1.0, 0.62, 0.2, 0.95))
+	draw_circle(c, r * 0.1, Color.WHITE)
+	text("PLANETFALL", c + Vector2(-r, r + 16), 9, Color(GOLD, 0.85),
+		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
+	text("COMMAND", c + Vector2(-r, r + 28), 9, Color(CYAN, 0.8),
+		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
+
+
+func detail_vertical_jp(x: float, y: float, s: String, col: Color) -> void:
+	for i in s.length():
+		text(s[i], Vector2(x, y + float(i) * 21.0), 15, Color(col, 0.66),
+			HORIZONTAL_ALIGNMENT_CENTER, 24.0)
+	draw_line(Vector2(x + 12, y - 16), Vector2(x + 12, y + float(s.length()) * 21.0),
+		Color(col, 0.35), 1.2, true)
+
+
+func detail_faction_emblem(c: Vector2, id: String, col: Color, sc: float) -> void:
+	# one glyph per faction, drawn in ink + faction color
+	match id:
+		"lancer": # Iron Concord: anvil chevrons
+			for i in 3:
+				var y = c.y + (float(i) - 1.0) * 8.0 * sc
+				draw_polyline(PackedVector2Array([c + Vector2(-11, -4) * sc + Vector2(0, y - c.y),
+					c + Vector2(0, 4) * sc + Vector2(0, y - c.y),
+					c + Vector2(11, -4) * sc + Vector2(0, y - c.y)]), Color(col, 0.95), 2.6 * sc, true)
+		"bastion", "pyre": # Dawnbound: rising sun over horizon
+			draw_arc(c, 10.0 * sc, PI, TAU, 24, Color(col, 0.95), 2.6 * sc, true)
+			for i in 5:
+				var a = PI + PI * float(i) / 4.0
+				draw_line(c + Vector2.from_angle(a) * 13.0 * sc,
+					c + Vector2.from_angle(a) * 17.0 * sc, Color(col, 0.9), 2.2 * sc, true)
+			draw_line(c + Vector2(-15, 3) * sc, c + Vector2(15, 3) * sc, Color(col, 0.95), 2.6 * sc, true)
+		"wraith": # Wakeborn: ark sail crescent
+			draw_arc(c, 12.0 * sc, -PI * 0.42, PI * 0.62, 28, Color(col, 0.95), 2.8 * sc, true)
+			draw_arc(c + Vector2(6, 0) * sc, 10.0 * sc, -PI * 0.4, PI * 0.6, 24,
+				Color(col, 0.55), 2.0 * sc, true)
+			draw_circle(c + Vector2(-9, -9) * sc, 2.2 * sc, Color(col, 0.95))
+		"carrier": # Helion: corporate ring + core
+			draw_arc(c, 12.0 * sc, 0, TAU, 32, Color(col, 0.95), 2.8 * sc, true)
+			draw_arc(c, 7.0 * sc, time * 0.8, time * 0.8 + TAU * 0.7, 24, Color(col, 0.7), 2.0 * sc, true)
+			draw_circle(c, 3.0 * sc, Color(col, 0.95))
+		"scavenger_ship": # Merc Guild: crossed wrenches as claw marks
+			for sgn in [-1.0, 1.0]:
+				draw_line(c + Vector2(-10 * sgn, -12) * sc, c + Vector2(8 * sgn, 12) * sc,
+					Color(col, 0.95), 3.0 * sc, true)
+				draw_circle(c + Vector2(-10 * sgn, -12) * sc, 3.4 * sc, Color(col, 0.9))
+		"glasswing": # Listener: eye / ear spiral
+			draw_arc(c, 12.0 * sc, 0, TAU * 0.85, 32, Color(col, 0.95), 2.4 * sc, true)
+			draw_arc(c, 7.5 * sc, TAU * 0.3, TAU * 1.15, 28, Color(col, 0.75), 2.2 * sc, true)
+			draw_circle(c, 2.6 * sc, Color.WHITE)
+		_: # Planetfall / Ember Runner: fragment diamond in ring
+			draw_arc(c, 13.0 * sc, 0, TAU, 32, Color(col, 0.8), 2.0 * sc, true)
+			ink_poly(self, PackedVector2Array([c + Vector2(0, -11) * sc, c + Vector2(7, 0) * sc,
+				c + Vector2(0, 11) * sc, c + Vector2(-7, 0) * sc]), Color(col, 0.95), 1.6)
+			draw_circle(c, 2.4 * sc, Color.WHITE)
+
+
+func detail_zone_vignette(i: int, c: Vector2, unlocked: bool) -> void:
+	# scenic motif per zone, drawn behind/around the node
+	var a = 0.9 if unlocked else 0.55
+	match i:
+		0: # Asteroid Belt: tumbling rocks with rim light
+			for k in 7:
+				var ang = float(k) * 2.4 + time * 0.05
+				var p = c + Vector2.from_angle(ang) * (30.0 + detail_hash(k) * 16.0)
+				var sc = 3.5 + detail_hash(k + 40) * 5.0
+				var pts = PackedVector2Array()
+				for j in 6:
+					var aa = time * 0.2 + float(k) + TAU * float(j) / 6.0
+					pts.append(p + Vector2.from_angle(aa) * sc * (0.65 + detail_hash(k * 9 + j) * 0.5))
+				ink_poly(self, pts, Color(0.14, 0.11, 0.1, a), 1.3, Color(0.02, 0.02, 0.04, a))
+				draw_line(pts[4], pts[5], Color(ICE, 0.7 * a), 1.5, true)
+		1: # Derelict Fleet: mini wrecks
+			detail_derelict(c + Vector2(-26, -20), 0.34, 1.0, 0.85 * a)
+			detail_derelict(c + Vector2(30, 18), 0.26, -1.0, 0.7 * a)
+			detail_derelict(c + Vector2(6, -34), 0.2, 1.0, 0.55 * a)
+		2: # Nebula Shallows: swirling gas wisps
+			for k in 4:
+				var rr = 20.0 + float(k) * 9.0
+				draw_arc(c, rr, time * (0.22 + float(k) * 0.06) + float(k),
+					time * (0.22 + float(k) * 0.06) + float(k) + TAU * 0.55, 36,
+					Color(PURPLE, (0.5 - float(k) * 0.09) * a), 3.2 - float(k) * 0.5, true)
+			glow_disc(self, c, 30.0, PURPLE, 0.4 * a)
+		3: # Ice Ring: crystal glints + ring band
+			ink_poly(self, ellipse_pts(c, 46.0, 13.0, -0.28, 40), Color(ICE, 0.1 * a), 1.4,
+				Color(ICE, 0.5 * a))
+			for k in 8:
+				var ang = float(k) * TAU / 8.0 + time * 0.14
+				var p = c + Vector2(cos(ang) * 46.0, sin(ang) * 13.0).rotated(-0.28)
+				var tw = 0.4 + 0.6 * absf(sin(time * 2.6 + float(k) * 1.8))
+				ink_poly(self, PackedVector2Array([p + Vector2(0, -6), p + Vector2(3, 0),
+					p + Vector2(0, 6), p + Vector2(-3, 0)]), Color(ICE, 0.85 * tw * a), 0.0)
+		4: # Solar Flare Run: corona rays
+			for k in 12:
+				var ang = TAU * float(k) / 12.0 + time * 0.1
+				var len = 30.0 + 12.0 * sin(time * 3.0 + float(k) * 1.7)
+				draw_line(c + Vector2.from_angle(ang) * 20.0,
+					c + Vector2.from_angle(ang) * (20.0 + len),
+					Color(ORANGE, 0.55 * a), 2.4, true)
+			glow_disc(self, c, 42.0, ORANGE, 0.55 * a)
+		5: # Black Market Port: station ring + docked pods
+			draw_arc(c, 34.0, time * 0.25, time * 0.25 + TAU, 44, Color(0.3, 0.95, 0.82, 0.65 * a), 3.0, true)
+			draw_arc(c, 25.0, -time * 0.35, -time * 0.35 + TAU * 0.8, 40,
+				Color(GOLD, 0.55 * a), 2.0, true)
+			for k in 4:
+				var ang = TAU * float(k) / 4.0 + time * 0.25
+				var p = c + Vector2.from_angle(ang) * 34.0
+				draw_rect(Rect2(p - Vector2(5, 4), Vector2(10, 8)), Color(0.08, 0.12, 0.16, a))
+				draw_rect(Rect2(p - Vector2(5, 4), Vector2(10, 8)), Color(0.3, 0.95, 0.82, 0.8 * a), false, 1.2)
+				draw_circle(p, 1.8, Color(1.0, 0.8, 0.4, a))
+		6: # Dead Star: accretion swirl into black core
+			for k in 3:
+				var rr = 18.0 + float(k) * 11.0
+				draw_arc(c, rr, -time * (0.9 - float(k) * 0.2) + float(k) * 2.1,
+					-time * (0.9 - float(k) * 0.2) + float(k) * 2.1 + TAU * 0.62, 40,
+					Color(0.72, 0.5, 1.0, (0.75 - float(k) * 0.18) * a), 3.4 - float(k) * 0.8, true)
+			draw_circle(c, 13.0, Color(0, 0, 0, 0.97))
+			draw_arc(c, 13.0, 0, TAU, 36, Color(0.85, 0.65, 1.0, 0.9 * a), 1.8, true)
+		7: # Gatekeeper Door: monumental gate glyph
+			var gw = 30.0
+			var gh = 44.0
+			ink_poly(self, PackedVector2Array([c + Vector2(-gw, gh * 0.6), c + Vector2(-gw, -gh * 0.35),
+				c + Vector2(0, -gh * 0.62), c + Vector2(gw, -gh * 0.35), c + Vector2(gw, gh * 0.6),
+				c + Vector2(gw * 0.62, gh * 0.6), c + Vector2(gw * 0.62, -gh * 0.22),
+				c + Vector2(0, -gh * 0.4), c + Vector2(-gw * 0.62, -gh * 0.22),
+				c + Vector2(-gw * 0.62, gh * 0.6)]), Color(0.1, 0.08, 0.18, 0.92 * a), 2.0,
+				Color(0.85, 0.65, 1.0, 0.85 * a))
+			draw_line(c + Vector2(0, -gh * 0.4), c + Vector2(0, gh * 0.6),
+				Color(ICE, (0.5 + 0.4 * sin(time * 2.2)) * a), 2.2, true)
+			glow_disc(self, c, 26.0, PURPLE, 0.45 * a)
+
+
+func detail_vespera(c: Vector2) -> void:
+	# frozen home planet: shaded sphere, ice caps, crack lines, atmo rim
+	glow_disc(self, c, 34.0, Color(0.45, 0.75, 1.0), 0.6)
+	draw_circle(c, 14.0, Color(0.16, 0.34, 0.72))
+	draw_circle(c + Vector2(-4, -4), 10.5, Color(0.35, 0.58, 0.95))
+	draw_circle(c + Vector2(-6, -7), 6.5, Color(0.72, 0.88, 1.0))
+	ink_poly(self, ellipse_pts(c + Vector2(0, -11), 8.0, 3.4, 0.0, 20), Color(0.92, 0.97, 1.0, 0.95), 0.0)
+	ink_poly(self, ellipse_pts(c + Vector2(1, 11), 7.0, 3.0, 0.0, 20), Color(0.85, 0.93, 1.0, 0.9), 0.0)
+	for k in 4:
+		var a0 = -0.9 + float(k) * 0.55
+		draw_line(c + Vector2.from_angle(a0) * 4.0,
+			c + Vector2.from_angle(a0 + 0.35) * 12.5, Color(ICE, 0.65), 1.2, true)
+	draw_arc(c, 15.5, -PI * 0.85, PI * 0.35, 36, Color(ICE, 0.9), 2.0, true)
+	draw_arc(c, 19.0, time * 0.5, time * 0.5 + TAU * 0.72, 36, Color(GOLD, 0.8), 2.0, true)
+	# tiny moon
+	var mp = c + Vector2.from_angle(time * 0.35) * 27.0
+	draw_circle(mp, 3.2, Color(0.75, 0.82, 0.95))
+	draw_circle(mp + Vector2(-1, -1), 1.4, Color.WHITE)
+
+
+func detail_compass(c: Vector2) -> void:
+	draw_arc(c, 21.0, 0, TAU, 40, Color(CYAN, 0.55), 1.6, true)
+	draw_arc(c, 15.0, 0, TAU, 36, Color(CYAN, 0.3), 1.2, true)
+	for i in 8:
+		var a = TAU * float(i) / 8.0
+		var len = 19.0 if i % 2 == 0 else 12.0
+		draw_line(c, c + Vector2.from_angle(a) * len,
+			Color(GOLD if i == 6 else CYAN, 0.85), 2.0 if i % 2 == 0 else 1.2, true)
+	ink_poly(self, PackedVector2Array([c + Vector2(0, -24), c + Vector2(4, -15),
+		c + Vector2(-4, -15)]), GOLD, 1.0)
+	text("COREWARD", c + Vector2(-32, 36), 8, Color(CYAN, 0.75),
+		HORIZONTAL_ALIGNMENT_CENTER, 64.0)
+
+
+func detail_hangar(r: Rect2, fcol: Color) -> void:
+	# gantry silhouettes, light cones, floor grid, drifting steam/embers
+	for sgn in [0.0, 1.0]:
+		var gx = r.position.x + 16.0 + sgn * (r.size.x - 44.0)
+		draw_rect(Rect2(gx, r.position.y + 58, 12, r.size.y - 128), Color(0.03, 0.045, 0.09, 0.92))
+		draw_rect(Rect2(gx, r.position.y + 58, 12, r.size.y - 128), Color(fcol, 0.4), false, 1.4)
+		for i in 7:
+			var y = r.position.y + 70.0 + float(i) * 38.0
+			draw_line(Vector2(gx, y), Vector2(gx + 12, y + 18), Color(fcol, 0.32), 1.4, true)
+			draw_line(Vector2(gx + 12, y), Vector2(gx, y + 18), Color(fcol, 0.32), 1.4, true)
+		# work lights down the gantry
+		for i in 4:
+			var lp = Vector2(gx + 6, r.position.y + 92.0 + float(i) * 66.0)
+			var blink = 0.45 + 0.55 * absf(sin(time * 2.4 + float(i) * 1.6 + sgn * 3.0))
+			glow_disc(self, lp, 11.0, Color(1.0, 0.8, 0.45), 0.55 * blink)
+	# overhead crane beam + hanging cables
+	draw_rect(Rect2(r.position.x + 16, r.position.y + 52, r.size.x - 32, 8), Color(0.03, 0.045, 0.09, 0.92))
+	draw_rect(Rect2(r.position.x + 16, r.position.y + 52, r.size.x - 32, 8), Color(fcol, 0.4), false, 1.4)
+	detail_hazard(r.position + Vector2(24, 53), 70.0, GOLD)
+	detail_hazard(r.position + Vector2(r.size.x - 94, 53), 70.0, GOLD)
+	for i in 3:
+		var cx = r.position.x + 90.0 + float(i) * 128.0
+		var sway = sin(time * 0.9 + float(i) * 2.1) * 5.0
+		draw_line(Vector2(cx, r.position.y + 60), Vector2(cx + sway, r.position.y + 108),
+			Color(0.5, 0.62, 0.8, 0.55), 1.6, true)
+		draw_circle(Vector2(cx + sway, r.position.y + 112), 3.4, Color(GOLD, 0.85))
+	# light cones from top corners
+	for sgn in [0.0, 1.0]:
+		var apex = r.position + Vector2(40.0 + sgn * (r.size.x - 80.0), 62.0)
+		var base_c = r.position + Vector2(r.size.x * (0.34 + sgn * 0.32), r.size.y - 66.0)
+		ink_poly(self, PackedVector2Array([apex, base_c + Vector2(-78, 0), base_c + Vector2(78, 0)]),
+			Color(1.0, 0.88, 0.6, 0.045), 0.0)
+	# floor: perspective grid + reflection sheen
+	var fy = r.position.y + r.size.y - 62.0
+	draw_line(Vector2(r.position.x + 12, fy), Vector2(r.position.x + r.size.x - 12, fy),
+		Color(fcol, 0.65), 2.0, true)
+	for i in 9:
+		var fx = r.position.x + 30.0 + float(i) * (r.size.x - 60.0) / 8.0
+		draw_line(Vector2(fx, fy), Vector2(r.position.x + r.size.x * 0.5 + (fx - r.position.x - r.size.x * 0.5) * 1.35, fy + 34.0),
+			Color(CYAN, 0.16), 1.2, true)
+	for i in 3:
+		var gy = fy + 9.0 + float(i) * 10.0
+		draw_line(Vector2(r.position.x + 20, gy), Vector2(r.position.x + r.size.x - 20, gy),
+			Color(CYAN, 0.12), 1.2, true)
+	# steam puffs at floor vents
+	for i in 6:
+		var vx = r.position.x + 52.0 + float(i) * 66.0
+		var ph = fmod(time * 0.32 + detail_hash(i + 77), 1.0)
+		draw_circle(Vector2(vx + sin(time + float(i)) * 4.0, fy - ph * 42.0),
+			5.0 + ph * 13.0, Color(0.75, 0.85, 1.0, 0.1 * (1.0 - ph)))
+
+
+func detail_grain() -> void:
+	# film grain specks (seeded, reshuffled by frame bucket) + edge vignette
+	var bucket = int(time * 9.0)
+	for i in 90:
+		var p = Vector2(detail_hash(i * 3 + bucket) * W, detail_hash(i * 5 + bucket * 7) * H)
+		draw_circle(p, 0.9, Color(1, 1, 1, 0.05))
+	for i in 6:
+		var a = 0.16 - float(i) * 0.024
+		draw_rect(Rect2(0, float(i) * 7.0, W, 7), Color(0.0, 0.0, 0.03, a))
+		draw_rect(Rect2(0, H - float(i + 1) * 7.0, W, 7), Color(0.0, 0.0, 0.03, a))
+		draw_rect(Rect2(float(i) * 7.0, 0, 7, H), Color(0.0, 0.0, 0.03, a))
+		draw_rect(Rect2(W - float(i + 1) * 7.0, 0, 7, H), Color(0.0, 0.0, 0.03, a))
+
+
+
 func draw_menu_backdrop(veil: float = 0.62) -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.045, veil))
+	detail_nebula_dust()
+	detail_debris()
 	# diagonal speed-lines, slow drift
 	for i in 14:
 		var sx = fmod(float(i) * 173.0 + time * (14.0 + float(i % 4) * 7.0), W + 320.0) - 160.0
@@ -7648,6 +8055,16 @@ func draw_menu_backdrop(veil: float = 0.62) -> void:
 	draw_line(Vector2(0, 26), Vector2(W, 26), Color(GOLD, 0.35), 1.6)
 	draw_line(Vector2(0, H - 26), Vector2(W, H - 26), Color(GOLD, 0.35), 1.6)
 	draw_corner_brackets(Rect2(14, 14, W - 28, H - 28), Color(CYAN, 0.5), 26.0, 2.2)
+	# reticle ticks + stencil labels: signature contract-board frame
+	for i in 12:
+		var tx = 70.0 + float(i) * 74.0
+		draw_line(Vector2(tx, 20), Vector2(tx, 27 if i % 3 == 0 else 24), Color(CYAN, 0.4), 1.4, true)
+		draw_line(Vector2(tx, H - 20), Vector2(tx, H - 27 if i % 3 == 0 else H - 24), Color(CYAN, 0.4), 1.4, true)
+	text("PLANETFALL COMMAND // CONTRACT BOARD", Vector2(34, H - 34), 8, Color(CYAN, 0.5),
+		HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+	text("VESPERA RELIEF · FRAGMENT RECOVERY", Vector2(W - 334, H - 34), 8, Color(GOLD, 0.5),
+		HORIZONTAL_ALIGNMENT_RIGHT, 300.0)
+	detail_grain()
 
 
 func draw_corner_brackets(r: Rect2, col: Color, ln: float, w: float) -> void:
@@ -7668,8 +8085,16 @@ func draw_card_frame(r: Rect2, selected: bool, border: Color, fill: Color) -> vo
 	# top accent bar
 	draw_line(r.position + Vector2(14, 3), r.position + Vector2(r.size.x - 14, 3),
 		Color(border, 0.85 if selected else 0.45), 2.4, true)
+	outline_pts(self, rounded_pts(r.grow(-3.5), 9.0), Color(border, 0.3 if selected else 0.16), 1.0)
+	detail_rivets(r, border)
+	# panel-line ticks down the left edge, ship-hull style
+	for i in 3:
+		var ty = r.position.y + 9.0 + float(i) * (r.size.y - 18.0) / 2.0
+		draw_line(Vector2(r.position.x + 3, ty), Vector2(r.position.x + 8, ty),
+			Color(border, 0.55), 1.4, true)
 	if selected:
 		draw_corner_brackets(r.grow(3.0), Color(GOLD, 0.9), 18.0, 2.6)
+		detail_hazard(r.position + Vector2(r.size.x - 52, r.size.y - 8), 40.0, GOLD)
 
 
 
@@ -7680,7 +8105,20 @@ func draw_stages() -> void:
 	text("D-pad/stick chart · A: choose zone · X: daily contract · B: back" if pad_active else "Arrows/WASD chart · Enter/click: choose zone · C: daily contract · ESC: back", Vector2(0, 98), 12, Color(0.55, 0.62, 0.75))
 	var map_r = Rect2(28, 108, 628, 438)
 	ink_poly(self, rounded_pts(map_r, 14.0), Color(0.01, 0.025, 0.09, 0.72), 1.8, Color(CYAN, 0.45))
+	detail_panel_chrome(map_r, CYAN, "CHART 07 // SHATTERED-SUN CORRIDOR")
 	draw_corner_brackets(map_r.grow(3.0), Color(GOLD, 0.65), 20.0, 2.2)
+	# coordinate labels + compass + scale bar
+	for i in 6:
+		text("R%d" % (i * 2), Vector2(52 + i * 112, 126), 8, Color(CYAN, 0.5),
+			HORIZONTAL_ALIGNMENT_CENTER, 40.0)
+		text("Θ%d" % (i * 15), Vector2(36, 168 + i * 74), 8, Color(CYAN, 0.5),
+			HORIZONTAL_ALIGNMENT_LEFT, 40.0)
+	detail_compass(Vector2(612, 152))
+	draw_line(Vector2(470, 532), Vector2(620, 532), Color(CYAN, 0.65), 2.0, true)
+	for i in 4:
+		draw_line(Vector2(470 + i * 50, 526), Vector2(470 + i * 50, 538), Color(CYAN, 0.65), 2.0, true)
+	text("1 FRAGMENT-LENGTH", Vector2(470, 522), 8, Color(CYAN, 0.6),
+		HORIZONTAL_ALIGNMENT_CENTER, 150.0)
 	# Faction influence regions (subtle chart washes + labels).
 	var regions = [
 		[Vector2(150, 452), 118.0, 58.0, GOLD, "VESPERA · PLANETFALL"],
@@ -7691,6 +8129,12 @@ func draw_stages() -> void:
 	]
 	for rg in regions:
 		ink_poly(self, ellipse_pts(rg[0], rg[1], rg[2], -0.18, 36), Color(rg[3], 0.055), 1.2, Color(rg[3], 0.22))
+		# hatched border band: faction territory, chart-style
+		for hi in 22:
+			var ha = TAU * float(hi) / 22.0
+			var hp1 = rg[0] + Vector2(cos(ha) * rg[1], sin(ha) * rg[2]).rotated(-0.18)
+			var hp2 = rg[0] + Vector2(cos(ha) * rg[1] * 0.9, sin(ha) * rg[2] * 0.9).rotated(-0.18)
+			draw_line(hp1, hp2, Color(rg[3], 0.3), 1.4, true)
 		text(str(rg[4]), rg[0] + Vector2(-120, rg[2] - 4), 9, Color(rg[3], 0.58), HORIZONTAL_ALIGNMENT_CENTER, 240.0)
 	# Chart grid + twinkling field stars.
 	for gx in range(88, 650, 56):
@@ -7706,6 +8150,7 @@ func draw_stages() -> void:
 	glow_disc(self, vespera, 30.0, Color(0.45, 0.75, 1.0), 0.55)
 	draw_circle(vespera, 13.0, Color(0.22, 0.48, 0.9))
 	draw_arc(vespera, 18.0, time * 0.5, time * 0.5 + TAU * 0.72, 28, Color(GOLD, 0.75), 2.0, true)
+	detail_vespera(vespera)
 	text("VESPERA", vespera + Vector2(-55, 34), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 110.0)
 	text("home is freezing", vespera + Vector2(-65, 49), 9, Color(0.72, 0.82, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 130.0)
 	for seg in 7:
@@ -7721,6 +8166,12 @@ func draw_stages() -> void:
 			var pulse = 0.5 + 0.5 * sin(time * 3.0 - t0 * 9.0 - float(i))
 			var col = Color(CYAN, 0.24 + 0.34 * pulse) if i == 0 else Color(0.62, 0.68, 0.85, 0.2 + 0.18 * pulse)
 			draw_line(a2.lerp(b2, t0), a2.lerp(b2, t0 + 0.045), col, 2.2 if i == 0 else 1.6, true)
+		# direction chevron at route midpoint
+		var mid_r = a2.lerp(b2, 0.5)
+		var rdir = (b2 - a2).normalized()
+		var rperp = Vector2(-rdir.y, rdir.x)
+		draw_polyline(PackedVector2Array([mid_r - rdir * 6.0 + rperp * 6.0, mid_r + rdir * 7.0,
+			mid_r - rdir * 6.0 - rperp * 6.0]), Color(GOLD, 0.85) if i == 0 else Color(CYAN, 0.5), 2.2, true)
 	# Zone nodes.
 	for i in STAGES.size():
 		var st: Dictionary = STAGES[i]
@@ -7728,6 +8179,7 @@ func draw_stages() -> void:
 		var unlocked: bool = st.unlocked
 		var selected = i == stage_sel
 		var node_col = GOLD if unlocked else Color(0.58, 0.64, 0.78)
+		detail_zone_vignette(i, c, unlocked)
 		if selected:
 			glow_disc(self, c, 48.0, GOLD if unlocked else CYAN, 0.72)
 			draw_arc(c, 34.0 + sin(time * 5.0) * 2.0, time * 1.8, time * 1.8 + TAU * 0.82, 40, Color(GOLD, 0.95), 2.6, true)
@@ -7751,6 +8203,13 @@ func draw_stages() -> void:
 	var sel: Dictionary = STAGES[stage_sel]
 	var panel = Rect2(672, 108, 260, 438)
 	ink_poly(self, rounded_pts(panel, 14.0), Color(0.02, 0.03, 0.1, 0.95), 1.8, Color(GOLD, 0.6))
+	detail_panel_chrome(panel, GOLD, "CONTRACT DOSSIER")
+	detail_scanlines(panel, 0.028)
+	# fragment watermark diamond, top-right of dossier
+	var wm = panel.position + Vector2(222, 44)
+	ink_poly(self, PackedVector2Array([wm + Vector2(0, -26), wm + Vector2(16, 0),
+		wm + Vector2(0, 26), wm + Vector2(-16, 0)]), Color(1.0, 0.72, 0.3, 0.16), 1.4,
+		Color(GOLD, 0.4))
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.65), 18.0, 2.2)
 	text("ZONE %d / 8" % (stage_sel + 1), panel.position + Vector2(18, 30), 12, CYAN, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	text_ink(str(sel.name), panel.position + Vector2(18, 62), 23, GOLD if sel.unlocked else Color(0.78, 0.82, 0.92), 5, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
@@ -7794,9 +8253,12 @@ func draw_ships() -> void:
 	# Hero showcase.
 	var show = Rect2(28, 100, 438, 398)
 	ink_poly(self, rounded_pts(show, 16.0), Color(0.015, 0.025, 0.09, 0.9), 1.8, Color(fcol, 0.65))
+	detail_panel_chrome(show, fcol, "HANGAR BAY 07 // LIVE FEED")
+	detail_hangar(show, fcol)
 	draw_corner_brackets(show.grow(3.0), Color(GOLD, 0.7), 22.0, 2.4)
 	ink_poly(self, PackedVector2Array([show.position + Vector2(18, 16), show.position + Vector2(300, 16), show.position + Vector2(272, 48), show.position + Vector2(18, 48)]), Color(fcol, 0.82), 1.4, INK)
 	text("???" if sel_locked else str(sel.faction), show.position + Vector2(30, 38), 13, Color(0.02, 0.03, 0.08), HORIZONTAL_ALIGNMENT_LEFT, 250.0)
+	detail_faction_emblem(show.position + Vector2(show.size.x - 44, 32), str(sel.id), fcol, 1.15)
 	var center = show.position + Vector2(show.size.x * 0.5, 218 + sin(time * 2.0) * 7.0)
 	glow_disc(self, center, 132.0, fcol, 0.5)
 	draw_arc(center, 118.0, time * 0.7, time * 0.7 + TAU * 0.78, 56, Color(fcol, 0.55), 2.4, true)
@@ -7804,6 +8266,13 @@ func draw_ships() -> void:
 	for tick in 24:
 		var ta = TAU * float(tick) / 24.0 + time * 0.12
 		draw_line(center + Vector2.from_angle(ta) * 126.0, center + Vector2.from_angle(ta) * (136.0 if tick % 6 == 0 else 131.0), Color(CYAN, 0.4), 1.4, true)
+	# engine idle flicker + floor reflection sheen under the hull
+	var flick = 0.75 + 0.25 * sin(time * 23.0) * sin(time * 7.3)
+	glow_disc(self, center + Vector2(-34, 74), 26.0 * flick, Color(0.45, 0.78, 1.0), 0.65)
+	glow_disc(self, center + Vector2(34, 74), 26.0 * flick, Color(0.45, 0.78, 1.0), 0.65)
+	ink_poly(self, ellipse_pts(Vector2(center.x, show.position.y + show.size.y - 58), 118.0, 13.0, 0, 36),
+		Color(fcol, 0.13), 0.0)
+	detail_reticle(center, 142.0, Color(fcol, 0.8))
 	if not sel_owned:
 		draw_hero(center + Vector2(4, -3), -PI / 2, Color(0.3, 0.8, 1.0, 0.42), 2.0, str(sel.id))
 	draw_hero(center, -PI / 2, Color.WHITE if sel_owned else Color(0.015, 0.015, 0.04, 0.98), 2.0, str(sel.id))
@@ -7813,6 +8282,9 @@ func draw_ships() -> void:
 	# Detail panel.
 	var panel = Rect2(482, 100, 450, 398)
 	ink_poly(self, rounded_pts(panel, 16.0), Color(0.02, 0.03, 0.1, 0.95), 1.8, Color(GOLD, 0.55))
+	detail_panel_chrome(panel, GOLD, "PILOT FILE // HIRER ON RECORD")
+	detail_scanlines(panel, 0.03)
+	detail_faction_emblem(panel.position + Vector2(panel.size.x - 42, 44), str(sel.id), fcol, 1.5)
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.6), 20.0, 2.2)
 	if sel_locked:
 		text_ink("???", panel.position + Vector2(24, 58), 34, Color(0.72, 0.78, 0.9), 6, HORIZONTAL_ALIGNMENT_LEFT, 402.0)
@@ -7837,6 +8309,12 @@ func draw_ships() -> void:
 			var bcol = fcol if bi % 2 == 0 else GOLD
 			draw_rect(Rect2(bx, by - 6, 300.0 * frac, 10), Color(bcol, 0.92))
 			draw_rect(Rect2(bx, by - 6, 300.0 * frac, 3), Color(1, 1, 1, 0.38))
+			for seg_i in 15:
+				var sx2 = bx + float(seg_i + 1) * 20.0
+				draw_line(Vector2(sx2, by - 6), Vector2(sx2, by + 4), Color(0.02, 0.03, 0.08, 0.85), 2.0)
+			outline_pts(self, rounded_pts(Rect2(bx, by - 6, 300, 10), 3.0), Color(bcol, 0.5), 1.0)
+			text("%d" % int(roundf(float(bars[bi][1]) * 100.0)), Vector2(bx + 306, by + 4), 10,
+				Color(bcol, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 40.0)
 	# Action button.
 	var action2 = "LOCKED — FOR NOW"
 	if not sel_locked:
@@ -9073,6 +9551,9 @@ func draw_intro() -> void:
 	# Skippable story presentation: wrapped lines inside a panel, never clipped.
 	draw_menu_backdrop(0.55)
 	ink_poly(self, rounded_pts(Rect2(70, 78, W - 140, 452), 16.0), Color(0.02, 0.01, 0.08, 0.82), 1.6, Color(GOLD, 0.45))
+	detail_panel_chrome(Rect2(70, 78, W - 140, 452), GOLD, "TRANSMISSION // COMMANDER JUNE PARK")
+	detail_seal(Vector2(W - 138, 452), 30.0)
+	detail_derelict(Vector2(150, 452), 0.62, 1.0, 0.7)
 	draw_corner_brackets(Rect2(62, 70, W - 124, 468), Color(GOLD, 0.8), 30.0, 2.6)
 	var elapsed = 8.0 - intro_t
 	var lines = [
@@ -9094,6 +9575,15 @@ func draw_intro() -> void:
 
 func draw_title() -> void:
 	draw_menu_backdrop(0.34)
+	# margin derelicts + vertical Japanese accents + contract seal
+	detail_derelict(Vector2(128, 300 + sin(time * 0.6) * 5.0), 0.95, 1.0, 0.9)
+	detail_derelict(Vector2(842, 210 + sin(time * 0.5 + 2.0) * 5.0), 0.72, -1.0, 0.8)
+	detail_derelict(Vector2(868, 452 + sin(time * 0.45 + 4.0) * 4.0), 0.5, -1.0, 0.62)
+	detail_vertical_jp(30, 238, "星屑回廊契約", ICE)
+	detail_vertical_jp(906, 300, "太陽を取り戻せ", GOLD)
+	detail_seal(Vector2(838, 368), 34.0)
+	text("EST. VESPERA · YEAR OF THE LONG NIGHT", Vector2(688, 492), 8, Color(CYAN, 0.55),
+		HORIZONTAL_ALIGNMENT_CENTER, 300.0)
 	# Parallax field stars over the nebula.
 	for i in 110:
 		var px = fmod(float(i) * 89.0 + time * (3.0 + float(i % 4) * 2.0), W)
@@ -9115,6 +9605,16 @@ func draw_title() -> void:
 	text("STARFALL CORRIDOR", Vector2(0, 112), 64, GOLD)
 	text("STARFALL CORRIDOR", Vector2(0, 110), 64, Color(1.0, 0.97, 0.9))
 	text("ス タ ー フ ォ ー ル 回 廊", Vector2(0, 146), 20, ICE)
+	# animated scanline sweep across the logo + flanking fragment diamonds
+	var sweep_x = 190.0 + fmod(time * 130.0, 580.0)
+	draw_line(Vector2(sweep_x, 72), Vector2(sweep_x - 26, 124), Color(ICE, 0.4), 3.0, true)
+	draw_line(Vector2(sweep_x + 7, 72), Vector2(sweep_x - 19, 124), Color(1, 1, 1, 0.28), 1.6, true)
+	for sgn2 in [-1.0, 1.0]:
+		var dc2 = Vector2(W / 2 + sgn2 * 332.0, 104)
+		ink_poly(self, PackedVector2Array([dc2 + Vector2(0, -17), dc2 + Vector2(11, 0),
+			dc2 + Vector2(0, 17), dc2 + Vector2(-11, 0)]), Color(1.0, 0.72, 0.3, 0.95), 1.6)
+		draw_circle(dc2, 3.2, Color.WHITE)
+		glow_disc(self, dc2, 24.0, ORANGE, 0.5)
 	text("VESPERA IS FREEZING // GET PAID. CHOOSE A SIDE. BRING BACK A SUNRISE.", Vector2(0, 172), 13, Color(CYAN, 0.9))
 	draw_line(Vector2(W / 2 - 220, 190), Vector2(W / 2 + 220, 190), Color(GOLD, 0.65), 2.0, true)
 	text("DEMO · ZONE 1 ASTEROID BELT", Vector2(34, 48), 12, MAGENTA, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
@@ -9141,6 +9641,9 @@ func draw_title() -> void:
 		text("›" if selected else "·", r.position + Vector2(8, 26), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 28.0)
 		text(str(items[i][0]), r.position + Vector2(38, 25), 19 if selected else 17, Color.WHITE if selected else Color(0.78, 0.85, 0.96), HORIZONTAL_ALIGNMENT_LEFT, 170.0)
 		text(str(items[i][1]), r.position + Vector2(205, 24), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 112.0)
+		text("0%d" % (i + 1), r.position + Vector2(r.size.x - 30, 13), 8, Color(GOLD, 0.6),
+			HORIZONTAL_ALIGNMENT_CENTER, 24.0)
+	detail_divider(558, 250, 710, GOLD)
 	var dc = daily_contract()
 	var dc_done = bool(contract_done.get(today_key(), false))
 	text("DAILY CONTRACT: %s — %s (+◆%d on win%s)" % [dc.name, dc.desc, int(dc.bonus), ", DONE TODAY" if dc_done else ", toggle on star map"], Vector2(70, 574), 13, Color(1.0, 0.82, 0.4), HORIZONTAL_ALIGNMENT_CENTER, W - 140.0)
@@ -9150,6 +9653,14 @@ func draw_title() -> void:
 
 func draw_options() -> void:
 	draw_menu_backdrop(0.52)
+	detail_derelict(Vector2(112, 330 + sin(time * 0.55) * 5.0), 0.8, 1.0, 0.8)
+	detail_derelict(Vector2(856, 300 + sin(time * 0.5 + 1.0) * 5.0), 0.66, -1.0, 0.72)
+	detail_vertical_jp(36, 250, "船体調整", ICE)
+	detail_vertical_jp(902, 250, "回廊仕様", GOLD)
+	var opt_panel = Rect2(240, 152, 480, 452)
+	ink_poly(self, rounded_pts(opt_panel, 16.0), Color(0.015, 0.025, 0.09, 0.82), 1.6, Color(CYAN, 0.4))
+	detail_panel_chrome(opt_panel, CYAN, "SHIP SYSTEMS // TUNING BAY")
+	detail_scanlines(opt_panel, 0.022)
 	text_ink("OPTIONS", Vector2(0, 72), 42, GOLD, 8)
 	text("Tune the ship. The corridor stays hostile.", Vector2(0, 102), 15, Color(0.87, 0.96, 1.0))
 	text("D-pad/stick choose · ◀ ▶ adjust · A cycle · B back" if pad_active else "Arrows/WASD choose · ◀ ▶ adjust · Enter cycle · ESC back", Vector2(0, 126), 12, Color(0.55, 0.62, 0.75))
@@ -9181,6 +9692,10 @@ func draw_options() -> void:
 			draw_rect(Rect2(r.position + Vector2(238, 15), Vector2(104.0 * frac, 10)), Color(GOLD if selected else CYAN, 0.92))
 		text(str(rows[i][1]), r.position + Vector2(348, 27), 15, GOLD if selected else CYAN, HORIZONTAL_ALIGNMENT_CENTER, 86.0)
 		text(str(rows[i][2]), r.position + Vector2(42, 39), 9, Color(0.55, 0.64, 0.78), HORIZONTAL_ALIGNMENT_LEFT, 190.0)
+		var dia = r.position + Vector2(434, 20)
+		ink_poly(self, PackedVector2Array([dia + Vector2(0, -6), dia + Vector2(4, 0),
+			dia + Vector2(0, 6), dia + Vector2(-4, 0)]),
+			Color(GOLD, 0.95) if selected else Color(CYAN, 0.4), 1.0)
 	text("Settings save automatically.", Vector2(0, 622), 12, Color(0.62, 0.7, 0.84))
 
 
@@ -9791,6 +10306,11 @@ func draw_meta_link(a: Vector2, b: Vector2, col: Color, strength: float, seed: f
 		var t = fmod(time * 0.45 + seed, 1.0)
 		var p = a.lerp(b, t)
 		glow_disc(self, p, 9.0, GOLD, 0.85)
+		var perp = Vector2(-(b - a).normalized().y, (b - a).normalized().x)
+		for sp_i in 3:
+			var st2 = fmod(t + float(sp_i) * 0.33, 1.0)
+			var spp = a.lerp(b, st2) + perp * sin(time * 6.0 + seed * 9.0 + float(sp_i) * 2.1) * 5.0
+			draw_circle(spp, 1.7, Color(1.0, 0.9, 0.6, 0.85))
 	elif strength >= 1.0:
 		draw_line(a, b, Color(col, 0.55), 1.8, true)
 		var t2 = fmod(time * 0.3 + seed, 1.0)
@@ -9801,6 +10321,10 @@ func draw_meta_link(a: Vector2, b: Vector2, col: Color, strength: float, seed: f
 
 func draw_meta() -> void:
 	draw_menu_backdrop(0.42)
+	detail_derelict(Vector2(96, 300 + sin(time * 0.5) * 4.0), 0.55, 1.0, 0.55)
+	detail_derelict(Vector2(872, 290 + sin(time * 0.55 + 2.0) * 4.0), 0.5, -1.0, 0.5)
+	detail_vertical_jp(24, 190, "契約星図", ICE)
+	detail_vertical_jp(912, 190, "欠片回収", GOLD)
 	# twinkling field stars behind the constellation
 	for i in 90:
 		var sx = fmod(float(i) * 137.31 + 41.0, W)
@@ -9871,6 +10395,14 @@ func draw_meta() -> void:
 	draw_circle(META_CORE, 5.5, Color.WHITE)
 	draw_arc(META_CORE, 33.0, time * 0.7, time * 0.7 + TAU * 0.72, 40, Color(GOLD, 0.8), 2.4, true)
 	draw_arc(META_CORE, 39.0, -time * 0.5, -time * 0.5 + TAU * 0.55, 40, Color(CYAN, 0.55), 1.8, true)
+	# layered corona prominences + reticle around the core
+	for k in 9:
+		var ca = TAU * float(k) / 9.0 + time * 0.16
+		var clen = 44.0 + 14.0 * sin(time * 2.6 + float(k) * 1.9)
+		draw_line(META_CORE + Vector2.from_angle(ca) * 30.0,
+			META_CORE + Vector2.from_angle(ca) * clen, Color(ORANGE, 0.5), 2.6, true)
+		draw_circle(META_CORE + Vector2.from_angle(ca) * clen, 2.4, Color(1.0, 0.8, 0.45, 0.8))
+	detail_reticle(META_CORE, 58.0, Color(GOLD, 0.75))
 	text("CONTRACT CORE", META_CORE + Vector2(-70, 56), 10, Color(GOLD, 0.85),
 		HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	# constellation nodes
@@ -9900,6 +10432,11 @@ func draw_meta() -> void:
 			3.0 if sel else 1.8, Color.WHITE if sel else (GOLD if active else (GREEN if owned else col)))
 		if active:
 			draw_arc(pos, r + 3.5, 0, TAU, 40, GOLD, 2.0, true)
+		if owned or sel:
+			for tick_i in 12:
+				var ta2 = TAU * float(tick_i) / 12.0 + time * 0.3
+				draw_line(pos + Vector2.from_angle(ta2) * (r + 8.5),
+					pos + Vector2.from_angle(ta2) * (r + 12.0), Color(col, 0.65), 1.5, true)
 		draw_upgrade_icon(meta_node_icon(node.id), pos, r / 34.0)
 		if not owned and not afford:
 			draw_circle(pos, r, Color(0.01, 0.01, 0.05, 0.55))
@@ -9947,6 +10484,8 @@ func draw_meta() -> void:
 	var sel_col = meta_branch_color(sel_node.kind)
 	var panel = Rect2(52, 482, W - 104, 126)
 	ink_poly(self, rounded_pts(panel, 12.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(sel_col, 0.65))
+	detail_panel_chrome(panel, sel_col, "STAR FILE // CONTRACT UNLOCK")
+	detail_scanlines(panel, 0.026)
 	draw_corner_brackets(panel.grow(3.0), Color(GOLD, 0.8), 17.0, 2.4)
 	draw_line(panel.position + Vector2(14, 3), panel.position + Vector2(panel.size.x - 14, 3),
 		Color(sel_col, 0.85), 2.4, true)
@@ -9999,6 +10538,10 @@ func draw_pause() -> void:
 	# build view panel
 	var panel = Rect2(60, 130, W - 120, 300)
 	ink_poly(self, rounded_pts(panel, 12.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(CYAN, 0.5))
+	detail_panel_chrome(panel, CYAN, "LOADOUT MANIFEST // HOLDING PATTERN")
+	detail_scanlines(panel, 0.024)
+	detail_faction_emblem(panel.position + Vector2(panel.size.x - 40, 34),
+		str(player.get("ship_id", selected_ship)), GOLD, 1.3)
 	draw_corner_brackets(panel.grow(3.0), Color(GOLD, 0.7), 18.0, 2.2)
 	text("YOUR BUILD — " + str(ship_def(str(player.get("ship_id", selected_ship))).name),
 		panel.position + Vector2(20, 30), 16, ICE, HORIZONTAL_ALIGNMENT_LEFT, 420.0)
@@ -10080,6 +10623,12 @@ func draw_end(won: bool) -> void:
 	# summary panel
 	var panel = Rect2(70, 108, W - 140, 330)
 	ink_poly(self, rounded_pts(panel, 14.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(GOLD, 0.55))
+	detail_panel_chrome(panel, GOLD, "CONTRACT DEBRIEF // PLANETFALL COMMAND")
+	detail_scanlines(panel, 0.024)
+	if won:
+		detail_seal(panel.position + Vector2(panel.size.x - 58, 62), 30.0)
+	else:
+		detail_derelict(panel.position + Vector2(panel.size.x - 86, 54), 0.5, -1.0, 0.75)
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.65), 20.0, 2.2)
 	var ship_name = str(ship_def(str(player.get("ship_id", selected_ship))).name)
 	text("RUN SUMMARY — %s · ASTEROID BELT" % ship_name, panel.position + Vector2(22, 32), 16, ICE,
@@ -10153,6 +10702,8 @@ func draw_records() -> void:
 	var overall = record_for("overall")
 	var panel = Rect2(70, 100, W - 140, 92)
 	ink_poly(self, rounded_pts(panel, 12.0), Color(0.16, 0.12, 0.02, 0.94), 1.8, Color(GOLD, 0.6))
+	detail_panel_chrome(panel, GOLD, "CONTRACT LEDGER // ALL RUNNERS")
+	detail_seal(panel.position + Vector2(panel.size.x - 52, 46), 26.0)
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.6), 16.0, 2.0)
 	text("OVERALL", panel.position + Vector2(20, 30), 17, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 200.0)
 	text("Runs %d · Wins %d · Total kills %d · Best kills %d" % [int(overall.runs), int(overall.wins), int(overall.kills), int(overall.best_kills)],
@@ -10168,6 +10719,11 @@ func draw_records() -> void:
 		var demo_locked = not owned and not bool(ship.get("demo", true))
 		ink_poly(self, rounded_pts(r, 10.0), Color(0.03, 0.05, 0.12, 0.93), 1.6,
 			Color(GOLD, 0.7) if selected_ship == ship.id else Color(1, 1, 1, 0.22))
+		detail_rivets(r, ship_faction_color(str(ship.id)))
+		draw_line(r.position + Vector2(10, 3), r.position + Vector2(r.size.x - 10, 3),
+			Color(ship_faction_color(str(ship.id)), 0.8), 2.4, true)
+		detail_faction_emblem(r.position + Vector2(r.size.x - 30, 30), str(ship.id),
+			ship_faction_color(str(ship.id)), 1.05)
 		var tint = Color.WHITE if owned else Color(0.015, 0.015, 0.04, 0.97)
 		if not owned:
 			draw_hero(r.position + Vector2(46, 45), -PI / 2, Color(0.25, 0.75, 1.0, 0.4), 0.52, ship.id)
