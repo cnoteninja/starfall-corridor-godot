@@ -440,6 +440,17 @@ var run_specials_used = 0
 var boss_spawn_run_time = -1.0
 var boss_kill_time = 0.0 # seconds from boss spawn to kill, 0 = no kill
 var summary_sel = 0
+# Continue-to-next-zone (Christopher, Dec 24): beating a zone offers the
+# next zone with a FRESH build — upgrades do not carry over. Same ship,
+# salvage banked at victory, daily contract modifier continues. Totals
+# below keep records/banking delta-correct across zones in one run.
+var run_zones_cleared = 0
+var total_run_time = 0.0 # finished zones; run_time = current zone clock
+var banked_run_kills = 0 # already banked at a zone victory (continue)
+var banked_shards = 0
+var banked_auto_salvage = 0
+var last_auto_salvage = 0 # auto-salvage included in latest zone pay
+var run_record_counted = false # overall runs+1 once per continuous run
 var rush_done = [false, false]
 var ship_bar_t = 0.0
 var title_sel = 0
@@ -1208,8 +1219,26 @@ func contract_rect() -> Rect2:
 	return Rect2(180, 560, 600, 62)
 
 
+func summary_button_count() -> int:
+	return 4 if state == "win" else 3
+
+
 func summary_button_rect(i: int) -> Rect2:
+	if state == "win":
+		return Rect2(52 + i * 220, 556, 204, 44)
 	return Rect2(150 + i * 230, 556, 210, 44)
+
+
+func can_continue() -> bool:
+	# Next zone exists in the demo only after Zone 1 (Emberheart opens 2).
+	return state == "win" and selected_stage == 0 and zone_unlocked(1)
+
+
+func summary_labels() -> Array:
+	if state == "win":
+		var cont = "CONTINUE TO ZONE 2" if can_continue() else "ZONE 3 — COMING SOON"
+		return [cont, "REPLAY ZONE %d" % (selected_stage + 1), "STAR MAP", "TITLE"]
+	return ["RUN AGAIN", "CHANGE SHIP", "TITLE"]
 
 
 func fmt_time(t: float) -> String:
@@ -1235,13 +1264,21 @@ func record_for(key: String) -> Dictionary:
 
 
 func finalize_run_records(won: bool) -> void:
-	# Called once per run from save_best (run_banked guard there).
+	# Called once per zone segment from save_best (run_banked guard there).
+	# Continue runs bank per zone: kills are delta-only, overall runs count
+	# once, wins count per zone cleared, per-zone record keyed zone0/zone1.
 	new_records = []
 	var ship_id = str(player.get("ship_id", selected_ship))
-	for key in ["overall", ship_id]:
+	var delta_kills = maxi(0, run_kills - banked_run_kills)
+	var total_time = total_run_time + run_time
+	for key in ["overall", ship_id, "zone%d" % selected_stage]:
 		var r = record_for(key)
-		r.runs = int(r.runs) + 1
-		r.kills = int(r.kills) + run_kills
+		if key == "overall" or key == ship_id:
+			if not run_record_counted:
+				r.runs = int(r.runs) + 1
+		else:
+			r.runs = int(r.runs) + 1 # one attempt per zone segment
+		r.kills = int(r.kills) + delta_kills
 		if won:
 			r.wins = int(r.wins) + 1
 			if float(r.best_clear) <= 0.0 or run_time < float(r.best_clear):
@@ -1256,15 +1293,17 @@ func finalize_run_records(won: bool) -> void:
 			r.best_kills = run_kills
 			if key == "overall" and run_kills > 0:
 				new_records.append("MOST KILLS %d" % run_kills)
-		if run_time > float(r.longest):
-			r.longest = run_time
+		var longest_t = total_time if key != "zone%d" % selected_stage else run_time
+		if longest_t > float(r.longest):
+			r.longest = longest_t
 			if key == "overall" and not won:
-				new_records.append("LONGEST SURVIVAL " + fmt_time(run_time))
+				new_records.append("LONGEST SURVIVAL " + fmt_time(total_time))
 		if best_chain > int(r.best_streak):
 			r.best_streak = best_chain
 			if key == "overall" and best_chain >= 10:
 				new_records.append("BEST STREAK x%d" % best_chain)
 		records[key] = r
+	run_record_counted = true
 	if score > best_score:
 		new_records.append("BEST SCORE %d" % score)
 
@@ -1310,8 +1349,36 @@ func build_entries() -> Array:
 	return out
 
 
+func continue_to_next_zone() -> void:
+	if not can_continue():
+		play_sfx(snd_hit, -6.0, 0.7) # Zone 3 locked in the demo
+		return
+	# Fresh build in the next zone (Christopher, Dec 24): upgrades do NOT
+	# carry over. Same ship, salvage already banked, contract continues.
+	run_zones_cleared += 1
+	total_run_time += run_time
+	selected_stage = 1
+	stage_sel = 1
+	play_sfx(snd_ui_confirm, -4.0)
+	start_run(true)
+
+
 func summary_activate(i: int) -> void:
-	summary_sel = clampi(i, 0, 2)
+	summary_sel = clampi(i, 0, summary_button_count() - 1)
+	if state == "win":
+		match summary_sel:
+			0:
+				continue_to_next_zone()
+			1:
+				play_sfx(snd_ui_confirm, -4.0)
+				start_run()
+			2:
+				play_sfx(snd_ui_confirm, -4.0)
+				open_stage_select()
+			3:
+				play_sfx(snd_ui_confirm, -4.0)
+				state = "title"
+		return
 	play_sfx(snd_ui_confirm, -4.0)
 	match summary_sel:
 		0:
@@ -1322,7 +1389,21 @@ func summary_activate(i: int) -> void:
 			state = "title"
 
 
-func start_run() -> void:
+func start_run(continued: bool = false) -> void:
+	# continued = next zone after victory: fresh build/ship stats/drafts,
+	# but run totals, banked deltas, and the daily contract carry over.
+	var keep = {}
+	if continued:
+		keep = {"score": score, "shards": shards, "run_kills": run_kills,
+			"best_chain": best_chain, "evo_count": evo_count,
+			"fusion_count": fusion_count, "oc_count": oc_count,
+			"run_specials_used": run_specials_used,
+			"contract_active": contract_active, "contract_id": contract_id,
+			"contract_date": contract_date}
+	else:
+		run_zones_cleared = 0; total_run_time = 0.0
+		banked_run_kills = 0; banked_shards = 0; banked_auto_salvage = 0
+		run_record_counted = false
 	reset_player()
 	bullets.clear(); ebullets.clear(); enemies.clear(); particles.clear()
 	pickups.clear(); floaters.clear(); rings.clear(); arcs.clear(); afterimages.clear()
@@ -1343,17 +1424,34 @@ func start_run() -> void:
 		weapon_slots = 4; passive_slots = 2
 	elif sel_protocol == "protocol_deep" and meta_unlocks.has("protocol_deep"):
 		weapon_slots = 2; passive_slots = 4
-	run_banked = false; last_salvage = 0; run_auto_salvage = 0; dash_prev = true # launch key held != dash
+	run_banked = false; last_salvage = 0; dash_prev = true # launch key held != dash
+	if not continued:
+		run_auto_salvage = 0
 	run_specials_used = 0; boss_spawn_run_time = -1.0; boss_kill_time = 0.0
 	summary_sel = 0; new_records = []; contract_bonus_paid = 0
-	contract_active = contract_on
-	contract_date = today_key()
-	contract_id = str(daily_contract().id) if contract_active else ""
+	if continued:
+		contract_active = bool(keep.contract_active)
+		contract_id = str(keep.contract_id)
+		contract_date = str(keep.contract_date)
+	else:
+		contract_active = contract_on
+		contract_date = today_key()
+		contract_id = str(daily_contract().id) if contract_active else ""
 	mini_done = [false, false]; carrier_done = [false, false, false, false]; rush_done = [false, false]; list_mode = ""; surge_timer = 118.0
-	run_time = 0.0; score = 0; shards = 0; multiplier = 1.0; mult_timer = 0.0
-	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.7 # brief breath before first trickle
+	run_time = 0.0; multiplier = 1.0; mult_timer = 0.0
+	if continued:
+		score = int(keep.score); shards = int(keep.shards)
+		run_kills = int(keep.run_kills); best_chain = int(keep.best_chain)
+		evo_count = int(keep.evo_count); fusion_count = int(keep.fusion_count)
+		oc_count = int(keep.oc_count)
+		run_specials_used = int(keep.run_specials_used)
+	else:
+		score = 0; shards = 0; best_chain = 0; evo_count = 0; oc_count = 0
+	streak = 0; spawn_timer = 1.2 if continued else 0.7 # brief breath before first trickle
 	overclock_step = 0; overclock_target = ""
-	banner_text = ""; banner_t = 0.0; sector_t = 4.6 if selected_stage == 1 else 3.4
+	banner_text = "FRESH BUILD — UPGRADES DO NOT CARRY OVER" if continued else ""
+	banner_t = 2.6 if continued else 0.0
+	sector_t = 4.6 if selected_stage == 1 else 3.4
 	paused = false
 	apply_ship()
 	if meta_unlocks.has("magnet_qol"):
@@ -1572,10 +1670,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif state == "dead" or state == "win":
 			if k == KEY_R:
 				start_run()
+			elif k == KEY_C and state == "win":
+				continue_to_next_zone()
 			elif k == KEY_LEFT or k == KEY_A:
 				summary_sel = maxi(0, summary_sel - 1)
 			elif k == KEY_RIGHT or k == KEY_D:
-				summary_sel = mini(2, summary_sel + 1)
+				summary_sel = mini(summary_button_count() - 1, summary_sel + 1)
 			elif k == KEY_ENTER or k == KEY_SPACE:
 				summary_activate(summary_sel)
 			elif k == KEY_ESCAPE:
@@ -1727,14 +1827,10 @@ func _unhandled_input(event: InputEvent) -> void:
 						choose_upgrade(i)
 						break
 		elif state in ["dead", "win"]:
-			var clicked_summary = false
-			for i in 3:
+			for i in summary_button_count():
 				if summary_button_rect(i).has_point(mp):
 					summary_activate(i)
-					clicked_summary = true
 					break
-			if not clicked_summary:
-				summary_activate(0)
 
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
@@ -1958,7 +2054,7 @@ func pad_poll() -> void:
 			if dl:
 				summary_sel = maxi(0, summary_sel - 1)
 			elif dr:
-				summary_sel = mini(2, summary_sel + 1)
+				summary_sel = mini(summary_button_count() - 1, summary_sel + 1)
 			elif b:
 				state = "title"
 			elif a or start:
@@ -4597,6 +4693,7 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		pending_draft = 0; pending_reactors = 0; pending_boss = false
 		fragments_recovered[zone_fragment_id()] = true # fragment recovered (unlocks next zone)
 		state = "win"
+		summary_sel = 0 if selected_stage == 0 else 1 # CONTINUE preselected; REPLAY after Zone 2
 		save_best()
 		# Title theme returns at the next bar boundary (update_music), so the
 		# boss-death sting rings out before the menu score crossfades in.
@@ -5262,6 +5359,7 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 		rumble(0.9, 1.0, 0.6)
 		pending_draft = 0; pending_reactors = 0; pending_boss = false
 		state = "dead"
+		summary_sel = 0
 		save_best()
 
 
@@ -6708,7 +6806,13 @@ func save_best() -> void:
 		# Salvage banks win or lose: kills + shards + boss bonus.
 		run_banked = true
 		finalize_run_records(state == "win") # before best_* update: NEW RECORD flags
-		last_salvage = int(roundf((float(run_kills) + float(shards) / 2.0 + (250.0 if state == "win" else 0.0)) * float(player.get("ship_salvage_mult", 1.0)))) + run_auto_salvage
+		# Delta banking: a continued run banks each zone once, never twice.
+		var delta_kills = maxi(0, run_kills - banked_run_kills)
+		var delta_shards = maxi(0, shards - banked_shards)
+		var delta_auto = maxi(0, run_auto_salvage - banked_auto_salvage)
+		last_salvage = int(roundf((float(delta_kills) + float(delta_shards) / 2.0 + (250.0 if state == "win" else 0.0)) * float(player.get("ship_salvage_mult", 1.0)))) + delta_auto
+		banked_run_kills = run_kills; banked_shards = shards
+		banked_auto_salvage = run_auto_salvage; last_auto_salvage = delta_auto
 		contract_bonus_paid = 0
 		if contract_active and state == "win" and not bool(contract_done.get(contract_date, false)):
 			contract_done[contract_date] = true
@@ -12881,7 +12985,7 @@ func draw_hud() -> void:
 			text("VULNERABLE!", Vector2(bx, 78), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, bw)
 		# Plain HP bar only — phases are discovered, not announced (Dec 23)
 	draw_reactor_markers()
-	if run_time < 26.0 and state == "playing":
+	if run_time < 26.0 and state == "playing" and run_zones_cleared == 0:
 		var hints = ["Left stick move — right stick aim + fire", "A dash through danger",
 			"Powers cap at LV3 — 3 weapons + 3 accessories", "Gold carriers + mini-bosses drop Fusion Reactors"] if pad_active else ["WASD move — mouse aim — hold click fire", "SHIFT / SPACE dash through danger",
 			"Powers cap at LV3 — 3 weapons + 3 accessories", "Gold carriers + mini-bosses drop Fusion Reactors"]
@@ -14532,7 +14636,7 @@ func draw_pause() -> void:
 	for i in mini(4, recipes.size()):
 		text(recipes[i], panel.position + Vector2(20, ry + 22 + i * 18), 12, Color(0.85, 0.9, 0.98),
 			HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
-	text("Score %d · Kills %d · Time %s · F3 FPS · Quality Q%d" % [score, run_kills, fmt_time(run_time), quality],
+	text("Score %d · Kills %d · Time %s · F3 FPS · Quality Q%d" % [score, run_kills, fmt_time(total_run_time + run_time), quality],
 		Vector2(0, 470), 15, GOLD)
 	if contract_active:
 		text("DAILY CONTRACT ACTIVE: %s" % str(daily_contract().name), Vector2(0, 496), 14, Color(1.0, 0.82, 0.4))
@@ -14565,10 +14669,10 @@ func draw_end(won: bool) -> void:
 		detail_derelict(panel.position + Vector2(panel.size.x - 86, 54), 0.5, -1.0, 0.75)
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.65), 20.0, 2.2)
 	var ship_name = str(ship_def(str(player.get("ship_id", selected_ship))).name)
-	text("RUN SUMMARY — %s · %s" % [ship_name, str(STAGES[selected_stage].name)], panel.position + Vector2(22, 32), 16, ICE,
+	text("RUN SUMMARY — %s · %s%s" % [ship_name, str(STAGES[selected_stage].name), " · ZONES CLEARED %d" % run_zones_cleared if run_zones_cleared > 0 else ""], panel.position + Vector2(22, 32), 16, ICE,
 		HORIZONTAL_ALIGNMENT_LEFT, 520.0)
 	var stats = [
-		["KILLS", str(run_kills)], ["TIME", fmt_time(run_time)],
+		["KILLS", str(run_kills)], ["TIME", fmt_time(total_run_time + run_time)],
 		["SCORE", str(score)], ["BEST STREAK", "x%d" % best_chain],
 		["SHARDS", "◆ %d" % shards], ["SPECIALS USED", str(run_specials_used)],
 		["ASCENSIONS", str(evo_count)], ["FUSIONS / OVERCLOCKS", "%d / %d" % [fusion_count, oc_count]],
@@ -14579,8 +14683,8 @@ func draw_end(won: bool) -> void:
 		text(str(stats[i][0]), Vector2(x, y), 11, Color(0.6, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 186.0)
 		text(str(stats[i][1]), Vector2(x, y + 26), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 186.0)
 	var pay = "CONTRACT PAY ◆ %d    BANKED TOTAL ◆ %d" % [last_salvage, salvage]
-	if run_auto_salvage > 0:
-		pay += "    (includes auto-salvage ◆ %d)" % run_auto_salvage
+	if last_auto_salvage > 0:
+		pay += "    (includes auto-salvage ◆ %d)" % last_auto_salvage
 	if contract_bonus_paid > 0:
 		pay += "    (includes daily contract bonus ◆ %d)" % contract_bonus_paid
 	elif contract_active:
@@ -14628,11 +14732,17 @@ func draw_end(won: bool) -> void:
 		text("New unlock available — U on the title screen.", Vector2(0, 468), 14, GREEN)
 	text("Arrows/D-pad choose · Enter/A confirm · R run again · ESC/B title" if pad_active else "Arrows choose · Enter/click confirm · R run again · ESC title",
 		Vector2(0, 496), 13, Color(0.55, 0.62, 0.75))
-	var labels = ["RUN AGAIN", "CHANGE SHIP", "TITLE"]
-	for i in 3:
+	if won:
+		# Plain fresh-start terms (Christopher, Dec 24): no upgrade carry-over.
+		var cont_note = "CONTINUE: fresh build in Zone 2 — upgrades do not carry over · same ship · salvage already banked" if can_continue() else "Zone 3 is not in this demo yet. Keelstar is secured."
+		text(cont_note, Vector2(0, 526), 14, Color(0.85, 0.95, 0.92))
+	var labels = summary_labels()
+	for i in labels.size():
 		var r = summary_button_rect(i)
-		draw_card_frame(r, i == summary_sel, GOLD if i == 0 else CYAN, Color(0.04, 0.08, 0.18, 0.94))
-		text(labels[i], r.position + Vector2(0, 29), 16, GOLD if i == summary_sel else Color.WHITE,
+		var locked_cont = won and i == 0 and not can_continue()
+		draw_card_frame(r, i == summary_sel and not locked_cont, GOLD if i == 0 else CYAN, Color(0.04, 0.08, 0.18, 0.94))
+		var lbl_col = Color(0.45, 0.5, 0.6) if locked_cont else (GOLD if i == summary_sel else Color.WHITE)
+		text(labels[i], r.position + Vector2(0, 29), 15 if won else 16, lbl_col,
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
