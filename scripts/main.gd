@@ -8,14 +8,16 @@ extends Node2D
 ## boss (guaranteed by 4:00). Arena rework Dec 23: longer/wider corridor,
 ## camera follow, dense converging enemies, spawn-entry protection.
 ## Ball x Pit rules: powers cap LV3, 3 weapon + 3 accessory slots (Christopher, Dec 23).
-## Roster rework Dec 23, 2026: 9 weapons + 11 accessories; Sub-Zero added Dec 24 as weapon #10. Railgun renamed
+## Roster rework Dec 23, 2026: 9 weapons + 11 accessories; Sub-Zero added Dec 24 as weapon #10.
+## Dec 24, 2026 (Christopher): Armor Plating / Aegis Shield / Spite Armor removed;
+## Salvage Collector + Dash Capacitor added instead (net 10 accessories). Railgun renamed
 ## Orbital Blaster (id "railgun" kept). Separate Ascension tracks Dec 23:
-## 10 weapon+weapon + 11 accessory+accessory Ascensions, 5 weapon Triples
+## 11 weapon+weapon + 11 accessory+accessory Ascensions, 5 weapon Triples
 ## + 5 accessory Triples. Cross-mixed recipes removed (code parked inert).
 ## Fuse stays cross-category (fusion, not Ascension).
 ## Rapid/Split/Ricochet/Drone reclassified to accessories; Flak Cannon,
 ## Plasma Saw, Singularity Mines, Hullborer Hive weapons added; Scavenger
-## Core / Detonator Rounds / Spite Armor accessories added. Cuts same day:
+## Core / Detonator Rounds accessories added. Cuts same day:
 ## Armor+Repair merged, Shard Vacuum -> base magnet QoL, Ion Thrusters /
 ## Dash Capacitor / Targeting Computer removed from draft (code parked).
 ## Fusion Reactors spread across the run (Christopher, Dec 24: 1-2 more,
@@ -64,12 +66,11 @@ const UPGRADES := [
 	{"id": "ricochet", "cat": "PASSIVE", "name": "Ricochet Rounds", "desc": "Shots bounce off corridor walls, +45% damage per bounce."},
 	{"id": "drone", "cat": "PASSIVE", "name": "Orbit Drone", "desc": "A drone orbits your ship and auto-fires at the nearest enemy."},
 	{"id": "reactor", "cat": "PASSIVE", "name": "Reactor Core", "desc": "+18% damage and +5% fire rate. Damage focus."},
-	{"id": "armor", "cat": "PASSIVE", "name": "Armor Plating", "desc": "+35 max hull and repair 45. Plating with nanites built in."},
 	{"id": "crit", "cat": "PASSIVE", "name": "Crit Core", "desc": "+10% crit chance and +0.7x crit damage. Gold starbursts."},
-	{"id": "shield", "cat": "PASSIVE", "name": "Aegis Shield", "desc": "Blocks one hit completely, shockwaves enemy bullets away."},
 	{"id": "scavenger", "cat": "PASSIVE", "name": "Scavenger Core", "desc": "Kills restore hull, capped per second. Sustain, not immortality."},
 	{"id": "detonator", "cat": "PASSIVE", "name": "Detonator Rounds", "desc": "Kills explode, damaging nearby rogues. Explosions can chain."},
-	{"id": "spite", "cat": "PASSIVE", "name": "Spite Armor", "desc": "Contact damage reflects back at the attacker with knockback. Hull hits only."},
+	{"id": "magnet", "cat": "PASSIVE", "name": "Salvage Collector", "desc": "Pulls shards and repairs in from much farther. Every few shards pays a bonus shard, and repair pickups restore 30% more hull per level."},
+	{"id": "dash", "cat": "PASSIVE", "name": "Dash Capacitor", "desc": "Dash recharges 20% faster per level. Dashing through ships damages and knocks them back."},
 ]
 
 # Ascensions: [id, name, component_a, component_b, desc, track].
@@ -96,16 +97,16 @@ const EVOLUTIONS := [
 	["cryostorm", "Cryo Storm", "subzero", "tesla", "Sub-Zero fires +2 shards faster; frozen ships shatter in a frost nova that chills nearby ships inside a harder Tesla bubble.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
 	["glasscannon", "Glass Cannon", "reactor", "crit", "Huge damage and crit, hull capped low. Kill first or die.", "PASSIVE"],
-	["bastion", "Bastion", "armor", "shield", "+2 Aegis, shield recharges, contact thorns. A flying fortress.", "PASSIVE"],
+	["harvestfield", "Harvest Field", "magnet", "scavenger", "Huge collector field. Kills heal more, repairs restore much more, overheal becomes a shield.", "PASSIVE"],
 	["pinball", "Pinball Barrage", "split", "ricochet", "Shots bounce enemy-to-enemy, gaining damage. Pure chaos.", "PASSIVE"],
 	["carrier", "Carrier Wing", "split", "drone", "+2 orbit drones, drones fire split shots. Your squadron.", "PASSIVE"],
 	["overdrive", "Overdrive", "rapid", "reactor", "Hold fire to build heat. Every 10th shot is an overcharged slug. Release to vent.", "PASSIVE"],
-	["blooddebt", "Blood Debt", "scavenger", "spite", "Reflected contact damage heals you. Every hit they land, they pay for.", "PASSIVE"],
+	["slipstream", "Slipstream", "dash", "rapid", "Dash recharges far faster, dash hits harder, cannons cycle 15% faster. Never stop moving.", "PASSIVE"],
 	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%.", "PASSIVE"],
 	["bulletstorm", "Bullet Storm", "rapid", "ricochet", "Fire rate +35%, +2 bounces, bounces hit 60% harder.", "PASSIVE"],
 	["clusterrounds", "Cluster Rounds", "detonator", "split", "+1 projectile; kill explosions are bigger and spray shrapnel.", "PASSIVE"],
-	["carrionplating", "Carrion Plating", "armor", "scavenger", "Overheal becomes an ablative shield. Death feeds the hull.", "PASSIVE"],
-	["mirrorbastion", "Mirror Bastion", "spite", "shield", "+2 Aegis; blocked hits reflect as a nova. Hit the mirror, break.", "PASSIVE"],
+	["phaseassassin", "Phase Assassin", "dash", "crit", "Dash through ships for heavy damage; your next shots after a dash always crit.", "PASSIVE"],
+	["tractorwing", "Tractor Wing", "magnet", "drone", "+1 orbit drone and a huge collector field. Your wing sweeps the corridor clean.", "PASSIVE"],
 ]
 
 # Triple Ascensions: [id, name, comp_a, comp_b, comp_c, desc, track].
@@ -120,8 +121,8 @@ const TRIPLE_ASCENSIONS := [
 	["abszero", "ABSOLUTE ZERO", "tesla", "chain", "hullborer", "Frozen storm: LV4 Tesla bubble, frost-bitten drone bugs slow their hosts, frost novas slow everything nearby.", "WEAPON"],
 	# --- ACCESSORY triples (Christopher, Dec 23: three accessories, crazy ones)
 	["glassstar", "GLASS STAR", "reactor", "crit", "rapid", "Damage, crit and fire rate through the roof, hull capped at 70. A star that shatters or shines.", "PASSIVE"],
-	["eternalbastion", "ETERNAL BASTION", "armor", "shield", "spite", "Recharging Aegis, max thorns, huge hull. Near-unkillable.", "PASSIVE"],
-	["carriongod", "CARRION GOD", "scavenger", "detonator", "armor", "Kills heal, explode and build overheal shield. Death itself feeds you.", "PASSIVE"],
+	["slipstreamsov", "SLIPSTREAM SOVEREIGN", "dash", "magnet", "rapid", "Near-constant dashing that hits harder, vacuum collector field, faster cannons. You are the weather.", "PASSIVE"],
+	["carriongod", "CARRION GOD", "scavenger", "detonator", "magnet", "Kills heal, explode and build overheal shield; the collector field drags every scrap home.", "PASSIVE"],
 	["swarmsovereign", "SWARM SOVEREIGN", "drone", "split", "ricochet", "Drone fleet firing split ricochet shots everywhere. Bullet cathedral, accessory edition.", "PASSIVE"],
 	["bloodengine", "BLOOD ENGINE", "scavenger", "rapid", "detonator", "Kill chains heal, explode and spin the cannons faster. Momentum is life.", "PASSIVE"],
 ]
@@ -143,12 +144,11 @@ const OVERCLOCK_DESC := {
 	"ricochet": "LV4: +2 bounces, each bounce hits 70% harder.",
 	"drone": "LV4: +2 sparking overdrive drones. Your own escort wing.",
 	"reactor": "LV4: +30% damage and +10% fire rate.",
-	"armor": "LV4: +70 max hull and repair 100.",
 	"crit": "LV4: +15% crit chance and +1.2x crit damage.",
-	"shield": "LV4: +2 Aegis charges.",
 	"scavenger": "LV4: 1.5 hull per kill, up to 8 hull/sec.",
 	"detonator": "LV4: huge kill explosions that chain deep.",
-	"spite": "LV4: reflect 900% of contact damage, massive knockback.",
+	"magnet": "LV4: enormous collector field, bonus shard every 2 shards, repairs restore +120%.",
+	"dash": "LV4: dash recharges in under half a second and hits like a lance.",
 }
 
 const ASC_MAX_LEVEL := 6 # Ascension draft cap (LV1 already ~= base LV3+)
@@ -197,24 +197,24 @@ const ASC_PLAIN_DESC := {
 	"lanceofdawn": "Ion Cannon + Orbital Blaster: max beam and max orb, crits deal 5x damage.",
 	"cryostorm": "Sub-Zero + Tesla Shield: +2 faster ice shards, frozen ships shatter into a frost nova, electric bubble shocks harder.",
 	"glasscannon": "Reactor Core + Crit Core: much more damage and crit, but your max hull is capped low.",
-	"bastion": "Armor Plating + Aegis Shield: +2 shield blocks, shields recharge, contact damage hurts attackers.",
+	"harvestfield": "Salvage Collector + Scavenger Core: huge pickup field, kills heal more, repair pickups restore much more, healing past full hull becomes a shield.",
 	"pinball": "Split Shot + Ricochet Rounds: shots bounce from enemy to enemy and gain damage.",
 	"carrier": "Split Shot + Orbit Drone: +2 drones, and your drones fire split shots.",
 	"overdrive": "Overclocked Cannons + Reactor Core: holding fire builds heat; every 10th shot is a huge slug.",
-	"blooddebt": "Scavenger Core + Spite Armor: damage reflected back at attackers also heals you.",
+	"slipstream": "Dash Capacitor + Overclocked Cannons: dash recharges far faster and hits harder; cannons fire 15% faster.",
 	"hive": "Orbit Drone + Reactor Core: +2 drones with split shots and 15% faster fire rate.",
 	"bulletstorm": "Overclocked Cannons + Ricochet Rounds: 35% faster fire, +2 bounces, bounces hit harder.",
 	"clusterrounds": "Detonator Rounds + Split Shot: +1 projectile, kill explosions are bigger and spray shrapnel.",
-	"carrionplating": "Armor Plating + Scavenger Core: healing past full hull becomes a shield that absorbs damage.",
-	"mirrorbastion": "Spite Armor + Aegis Shield: +2 shield blocks; blocked hits explode back as a nova.",
+	"phaseassassin": "Dash Capacitor + Crit Core: dashing through ships deals heavy damage and your next shots always crit.",
+	"tractorwing": "Salvage Collector + Orbit Drone: +1 drone and a huge field that pulls shards and repairs to you.",
 	"zeus": "Ion + Chain + Tesla: max beam, huge electric bubble, lightning strikes hit enemies across the screen.",
 	"solar": "Orbital Blaster + Seekers + Flak: giant always-crit orb that explodes, missile swarm, bomblet flak.",
 	"horizon": "Ion + Orbital Blaster + Tesla: max beam and orb, gravity pulses pull enemies in and crush them.",
 	"skyfall": "Ion + Flak + Hullborer Hive: max beam, rapid bomblet flak, and bug barrages infest nearby ships.",
 	"abszero": "Tesla + Chain + Hullborer Hive: max electric bubble, bugs slow the ships they chew, frost novas slow nearby enemies.",
 	"glassstar": "Reactor + Crit + Rapid: huge damage, crit and fire rate, but max hull capped at 70.",
-	"eternalbastion": "Armor + Aegis + Spite: recharging shields, max reflected damage, much more hull.",
-	"carriongod": "Scavenger + Detonator + Armor: kills heal you, explode, and build an overheal shield.",
+	"slipstreamsov": "Dash Capacitor + Salvage Collector + Overclocked Cannons: dash almost constantly with shockwaves, vacuum up every pickup, cannons fire faster.",
+	"carriongod": "Scavenger + Detonator + Salvage Collector: kills heal you, explode, and build an overheal shield; pickups fly to you.",
 	"swarmsovereign": "Drone + Split + Ricochet: drone fleet firing split shots that bounce everywhere.",
 	"bloodengine": "Scavenger + Rapid + Detonator: kill chains heal you, explode, and speed up your cannons.",
 }
@@ -301,7 +301,7 @@ const META_NODES := [
 	{"id": "acc_dash", "name": "Start: Split Shot", "cost": 480, "desc": "Option to launch with Split Shot LV1.", "kind": "accessory"},
 	{"id": "start_tesla", "name": "Start: Tesla Shield", "cost": 600, "desc": "Option to launch with Tesla Shield LV1.", "kind": "weapon"},
 	{"id": "start_chain", "name": "Start: Chain Lightning", "cost": 600, "desc": "Option to launch with Chain Lightning LV1.", "kind": "weapon"},
-	{"id": "acc_shield", "name": "Start: Aegis Shield", "cost": 560, "desc": "Option to launch with Aegis Shield LV1.", "kind": "accessory"},
+	{"id": "acc_shield", "name": "Start: Salvage Collector", "cost": 560, "desc": "Option to launch with Salvage Collector LV1.", "kind": "accessory"},
 	{"id": "start_flak", "name": "Start: Flak Cannon", "cost": 560, "desc": "Option to launch with Flak Cannon LV1.", "kind": "weapon"},
 	{"id": "start_saw", "name": "Start: Plasma Saw", "cost": 600, "desc": "Option to launch with Plasma Saw LV1.", "kind": "weapon"},
 	{"id": "start_mines", "name": "Start: Singularity Mines", "cost": 640, "desc": "Option to launch with Singularity Mines LV1.", "kind": "weapon"},
@@ -341,7 +341,7 @@ const SHIPS := [
 		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Sable Rook's plan: forge the fragments into a controlled sun - foundry heart and deterrent in one.", "special": "LANCEFALL", "special_desc": "Lances streak through everything in their paths. Weak vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound Covenant", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
-		"loadout": "Aegis + Spite Armor LV1", "perk": "Hull 150 · shield start · thorns", "weak": "22% slower · bigger target.", "demo": false, "story": "Mother Seraphine Vale blessed this hull. The Dawnbound plan: gather the holy remains and resurrect their god as the Returning God.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
+		"loadout": "Dash Capacitor + Salvage Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": false, "story": "Mother Seraphine Vale blessed this hull. The Dawnbound plan: gather the holy remains and resurrect their god as the Returning God.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
 	{"id": "wraith", "name": "WRAITH", "faction": "Wakeborn Fleet", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
 		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": false, "story": "Tamsin Arlo hired a ghost. The Wakeborn plan: a portable sun the nomad fleet can anchor around - a home in the dark, at last.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
@@ -607,7 +607,6 @@ var saw_trail: Array = [] # capped afterimage ghosts {pos, r, life, rot}
 var snd_mine_drop = null
 var snd_hullborer = null
 var snd_subzero = null
-var snd_spite = null
 var snd_z2 = {} # Zone 2 enemy/boss SFX by key
 var prev_card_sel = 0
 var prev_meta_sel = 0
@@ -1008,8 +1007,7 @@ func update_graphics_nodes() -> void:
 		Color(1.0, 0.62, 0.25) if oc("tesla") else Color(0.0, 0.9, 1.0),
 		1.25 if oc("tesla") else 0.9)
 	_update_bubble(shield_poly, alive and player.get("shield", 0) > 0,
-		46.0 if oc("shield") else 36.0,
-		Color(1.0, 0.75, 0.35) if oc("shield") else Color(0.3, 0.95, 1.0), 1.5)
+		36.0, Color(0.3, 0.95, 1.0), 1.5) # Cathedral Bell shield charges
 	# Engine particles.
 	if engine_fx != null:
 		engine_fx.emitting = alive and not paused
@@ -1081,8 +1079,8 @@ func reset_player() -> void:
 		"singmines": 0, "mines_timer": 0.0, "hullborer": 0, "hullborer_timer": 0.0, "hullborer_sfx_t": 0.0,
 		"subzero": 0, "subzero_timer": 0.0, "subzero_sfx_t": 0.0,
 		"scavenger": 0, "scav_budget": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
-		"spite": 0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
-		"shield_recharge_t": 0.0, "blood_heat": 0.0, "hull_cap": 0.0, # 0 = no cap; Glass Cannon/GLASS STAR set it
+		"collector": 0, "collector_count": 0, "dashcap": 0, "dash_hits": [], "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
+		"blood_heat": 0.0, "hull_cap": 0.0, # 0 = no cap; Glass Cannon/GLASS STAR set it
 		"ship_id": selected_ship, "ship_salvage_mult": 1.0, "ship_drone_mult": 1.0,
 		"ship_flak_mult": 1.0, "ship_hullborer_mult": 1.0, "cloak_t": 0.0, "backstab_t": 0.0,
 		"ship_base_hp": 100.0, "ship_cannon_mult": 1.0,
@@ -1118,8 +1116,8 @@ func apply_ship() -> void:
 			player.dash_cd_max *= 0.65; player.crit += 0.10
 		"bastion":
 			player.max_hp = 150.0; player.hp = 150.0; player.speed *= 0.78; player.r = 16.0
-			apply_start_power("shield") # Aegis LV1 occupies a passive slot like Spite
-			apply_start_power("spite")
+			apply_start_power("dash") # armor accessories removed Dec 24: mobility + collector start
+			apply_start_power("magnet")
 		"wraith":
 			player.max_hp = 70.0; player.hp = 70.0; player.speed *= 1.12; player.dash_cd_max *= 0.8
 		"carrier":
@@ -1651,7 +1649,7 @@ func start_run(continued: bool = false) -> void:
 	# acc_magnet/acc_dash ids kept for save compat (repurposed Dec 23);
 	# start_drone was a weapon start pre-rework, so also check the legacy
 	# weapon-selection slot for an accessory start.
-	var acc_map = {"acc_magnet": "scavenger", "acc_dash": "split", "acc_shield": "shield",
+	var acc_map = {"acc_magnet": "scavenger", "acc_dash": "split", "acc_shield": "magnet", # acc_shield id kept: Aegis removed Dec 24, node now starts Salvage Collector
 		"start_drone": "drone"}
 	for sel in [sel_start_acc, sel_start_weapon]:
 		if acc_map.has(sel) and meta_unlocks.has(sel):
@@ -2565,23 +2563,15 @@ func update_player(delta: float) -> void:
 	player.backstab_t = maxf(0.0, float(player.get("backstab_t", 0.0)) - delta)
 	player.pyre_overheat_t = maxf(0.0, float(player.get("pyre_overheat_t", 0.0)) - delta)
 	player.blood_heat = maxf(0.0, player.blood_heat - delta * 0.12)
-	var shield_cap = 6 if upgrades.get("eternalbastion", 0) > 0 else (5 if upgrades.get("bastion", 0) > 0 else 0) # Bastion: LV3 Aegis +2
-	if shield_cap > 0 and player.shield < shield_cap:
-		player.shield_recharge_t += delta
-		var recharge_time = 6.0 if upgrades.get("eternalbastion", 0) > 0 else 12.0
-		if player.shield_recharge_t >= recharge_time:
-			player.shield_recharge_t = 0.0
-			player.shield += 1
-			add_floater(player.pos + Vector2(0, -40), "AEGIS RECHARGED", ICE, 15, 0.9)
-			burst(player.pos, Color(0.49, 0.98, 1.0), 18, 220.0)
-	elif shield_cap > 0:
-		player.shield_recharge_t = 0.0 # full: no banked recharge progress
 	var dashing: bool = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_SPACE) or pad_btn(JOY_BUTTON_A) or pad_axis(JOY_AXIS_TRIGGER_RIGHT) > 0.4 or pad_axis(JOY_AXIS_TRIGGER_LEFT) > 0.4
 	var dash_edge: bool = dashing and not dash_prev # held through card/title/death picks: no free dash
 	dash_prev = dashing
 	if dash_edge and player.dash_cd <= 0.0 and dir != Vector2.ZERO:
 		player.dash_time = 0.18
 		player.dash_cd = player.dash_cd_max
+		player.dash_hits = []
+		if upgrades.get("phaseassassin", 0) > 0 or upgrades.get("slipstreamsov", 0) > 0:
+			player.backstab_t = maxf(float(player.get("backstab_t", 0.0)), 1.2) # next shots crit
 		if player.get("ship_id", "") == "wraith":
 			player.cloak_t = 1.4
 			player.backstab_t = 1.4
@@ -2592,6 +2582,22 @@ func update_player(delta: float) -> void:
 		rings.append({"pos": player.pos, "r": 12.0, "grow": 260.0, "life": 0.28, "max": 0.28, "color": Color(0.49, 0.98, 1.0)})
 	if player.dash_time > 0.0:
 		player.dash_time -= delta
+		var dash_lvl = effective_level("dash")
+		if dash_lvl > 0 or upgrades.get("slipstream", 0) > 0 or upgrades.get("phaseassassin", 0) > 0 or upgrades.get("slipstreamsov", 0) > 0:
+			# Dash Capacitor: dashing through ships damages + knocks them back, once per ship per dash.
+			var dash_dmg = player.damage * (2.0 + 1.5 * float(maxi(dash_lvl, 1))) * (1.8 if upgrades.get("phaseassassin", 0) > 0 else 1.0) * (2.2 if upgrades.get("slipstreamsov", 0) > 0 else 1.0)
+			for e in enemies.duplicate():
+				if e.get("dead", false) or not e.get("entered", true) or e in player.dash_hits:
+					continue
+				if e.pos.distance_to(player.pos) < e.r + 36.0:
+					player.dash_hits.append(e)
+					var away: Vector2 = (e.pos - player.pos).normalized()
+					e["kb"] = (away if away != Vector2.ZERO else Vector2.UP) * 420.0
+					burst(e.pos, Color(0.49, 0.98, 1.0), 10, 260.0)
+					damage_enemy(e, dash_dmg, true, true)
+			if state == "boss" and not boss.is_empty() and not boss in player.dash_hits and boss.pos.distance_to(player.pos) < boss.r + 40.0:
+				player.dash_hits.append(boss)
+				damage_boss(dash_dmg)
 		afterimages.append({"pos": player.pos, "angle": player.angle, "life": 0.3})
 		ghosts.append({"pos": player.pos, "angle": player.angle, "life": 0.28, "max": 0.28})
 	else:
@@ -4123,7 +4129,7 @@ func update_enemies(delta: float) -> void:
 						push += diff.normalized() * (min_d - sqrt(d2))
 		if push != Vector2.ZERO:
 			e.pos += push * minf(1.0, delta * 6.0)
-	for e in enemies.duplicate(): # snapshot: spite/detonator kills erase mid-loop
+	for e in enemies.duplicate(): # snapshot: detonator kills erase mid-loop
 		if e.get("dead", false):
 			enemies.erase(e)
 			continue
@@ -5952,15 +5958,15 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 		# Non-carrier mini-boss: big repair instead of a second Reactor
 		pickups.append({"pos": e.pos, "vel": Vector2(0, 30), "r": 11.0, "reactor": false, "repair": float(e.repair_drop)})
 	elif e.get("elite", false):
-		# Elites always drop repair (+20)
-		pickups.append({"pos": e.pos, "vel": Vector2(0, 30), "r": 10.0, "reactor": false, "repair": 20.0})
+		# Elites always drop repair (+25, raised Dec 24)
+		pickups.append({"pos": e.pos, "vel": Vector2(0, 30), "r": 10.0, "reactor": false, "repair": 25.0})
 	elif randf() < 0.55:
 		pickups.append({"pos": e.pos, "vel": Vector2(randf_range(-30, 30), 40), "r": 5.0, "reactor": false, "repair": 0.0})
 	# Scavenger Core: heal per kill, token-bucket capped per second
 	var scav_lvl = effective_level("scavenger")
 	if scav_lvl > 0 and player.hp > 0.0:
 		var per_kill: float = [0.35, 0.6, 0.9, 1.5][clampi(scav_lvl, 1, 4) - 1]
-		if upgrades.get("carriongod", 0) > 0 or upgrades.get("bloodengine", 0) > 0:
+		if upgrades.get("carriongod", 0) > 0 or upgrades.get("bloodengine", 0) > 0 or upgrades.get("harvestfield", 0) > 0:
 			per_kill *= 1.8
 		var want = minf(per_kill, player.scav_budget)
 		var healed = minf(want, player.max_hp - player.hp)
@@ -6018,7 +6024,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 func overheal_cap() -> float:
 	if upgrades.get("carriongod", 0) > 0:
 		return 120.0
-	if upgrades.get("carrionplating", 0) > 0:
+	if upgrades.get("harvestfield", 0) > 0:
 		return 60.0
 	return 0.0
 
@@ -6026,7 +6032,7 @@ func overheal_cap() -> float:
 func heal_player(amount: float, show_floater: bool = true) -> float:
 	var healed = minf(amount, player.max_hp - player.hp)
 	if healed < amount and overheal_cap() > 0.0:
-		# Carrion Plating / CARRION GOD: overflow becomes ablative shield
+		# Harvest Field / CARRION GOD: overflow becomes ablative shield
 		player.overheal = minf(overheal_cap(), player.overheal + (amount - healed))
 	if healed <= 0.0:
 		return 0.0
@@ -6050,65 +6056,16 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 	note_damage_direction(src_pos, amount)
 	if player.shield > 0:
 		player.shield -= 1
-		player.shield_recharge_t = 0.0 # recharge restarts from the consume
 		player.invuln = 1.2
 		burst(player.pos, Color(0.49, 0.98, 1.0), 40, 340.0)
 		spawn_debris(player.pos, Color(0.49, 0.98, 1.0), 10, 340.0)
 		starbursts.append({"pos": player.pos, "r": 14.0, "grow": 520.0, "life": 0.3, "max": 0.3, "color": Color(0.49, 0.98, 1.0)})
 		ebullets = ebullets.filter(func(b): return b.pos.distance_to(player.pos) > 190.0)
 		rings.append({"pos": player.pos, "r": 20.0, "grow": 620.0, "life": 0.35, "max": 0.35, "color": Color(0.49, 0.98, 1.0)})
-		add_floater(player.pos + Vector2(0, -34), "AEGIS!", Color(0.49, 0.98, 1.0), 20, 0.9)
+		add_floater(player.pos + Vector2(0, -34), "SHIELD!", Color(0.49, 0.98, 1.0), 20, 0.9)
 		play_sfx(snd_shield, -1.4)
-		if upgrades.get("mirrorbastion", 0) > 0 or upgrades.get("eternalbastion", 0) > 0:
-			# Mirror Bastion / ETERNAL BASTION: blocked hit reflects as nova
-			var nova_r = 230.0 if upgrades.get("eternalbastion", 0) > 0 else 180.0
-			rings.append({"pos": player.pos, "r": 24.0, "grow": nova_r / 0.3, "life": 0.4, "max": 0.4, "color": Color(1.0, 0.36, 0.88)})
-			burst(player.pos, Color(1.0, 0.36, 0.88), 30, 380.0)
-			for e in enemies_near(player.pos, nova_r + 44.0).duplicate():
-				if e.get("dead", false) or not e.get("entered", true):
-					continue
-				if e.pos.distance_to(player.pos) < nova_r + e.r:
-					var away2: Vector2 = (e.pos - player.pos).normalized()
-					e["kb"] = (away2 if away2 != Vector2.ZERO else Vector2.UP) * 520.0
-					damage_enemy(e, player.damage * 4.0, true, true)
-			if state == "boss" and not boss.is_empty() and boss.pos.distance_to(player.pos) < nova_r + boss.r:
-				damage_boss(player.damage * 4.0) # mirror nova hits the boss too
-			play_sfx(snd_nova, -4.0, 1.1)
 		return
 	play_sfx(snd_hit, -1.4, 1.0, 3)
-	# Spite Armor: reflect contact damage to the attacker + knockback.
-	# Hull damage only — Aegis blocks and i-frames above return first,
-	# and enemy bullets pass no attacker, so they never reflect.
-	var spite_lvl = effective_level("spite")
-	if upgrades.get("eternalbastion", 0) > 0:
-		spite_lvl = maxi(spite_lvl, 4) # ETERNAL BASTION max thorns
-	elif upgrades.get("mirrorbastion", 0) > 0:
-		spite_lvl = maxi(spite_lvl, 3)
-	elif upgrades.get("bastion", 0) > 0:
-		spite_lvl = maxi(spite_lvl, 2) # Bastion thorns
-	if spite_lvl > 0 and attacker != null and typeof(attacker) == TYPE_DICTIONARY:
-		var reflect = amount * [2.0, 3.5, 5.5, 9.0][clampi(spite_lvl, 1, 4) - 1]
-		var kb_pow: float = [260.0, 340.0, 440.0, 620.0][clampi(spite_lvl, 1, 4) - 1]
-		play_sfx_at(snd_spite, -4.0, randf_range(0.9, 1.05), player.pos)
-		rings.append({"pos": player.pos, "r": 16.0, "grow": 460.0, "life": 0.3, "max": 0.3, "color": Color(1.0, 0.36, 0.88)})
-		burst(player.pos, Color(1.0, 0.36, 0.88), 16, 280.0)
-		add_arc(player.pos, attacker.pos, Color(1.0, 0.36, 0.88), 4.6)
-		spawn_debris(attacker.pos, Color(1.0, 0.36, 0.88), 5, 320.0)
-		if attacker.get("is_boss", false):
-			var boss_at: Vector2 = boss.pos # capture: damage_boss may clear boss (win)
-			damage_boss(reflect)
-			add_floater(boss_at + Vector2(0, -70), "SPITE " + str(int(reflect * 10)), Color(1.0, 0.36, 0.88), 18, 0.8)
-		elif not attacker.get("dead", false):
-			var away: Vector2 = (attacker.pos - player.pos).normalized()
-			if away == Vector2.ZERO:
-				away = Vector2.UP
-			attacker["kb"] = away * kb_pow
-			add_floater(attacker.pos + Vector2(0, -30), "SPITE " + str(int(reflect * 10)), Color(1.0, 0.36, 0.88), 18, 0.8)
-			damage_enemy(attacker, reflect, true, false)
-		if upgrades.get("blooddebt", 0) > 0 or upgrades.get("carriongod", 0) > 0:
-			heal_player(minf(12.0, reflect * 0.5))
-		if state in ["win", "dead"]:
-			return # spite killed the boss: the win stands, no hull damage after
 	if player.overheal > 0.0:
 		var absorbed = minf(player.overheal, amount)
 		player.overheal -= absorbed
@@ -6184,11 +6141,23 @@ func update_pickups(delta: float) -> void:
 			burst(p.pos, GREEN if repair_amt > 0.0 else Color(1.0, 0.82, 0.4), 10 if repair_amt > 0.0 else 6, 140.0 if repair_amt > 0.0 else 120.0)
 			rings.append({"pos": player.pos, "r": 8.0, "grow": 240.0, "life": 0.24, "max": 0.24, "color": GREEN if repair_amt > 0.0 else (PURPLE if p.reactor else GOLD)})
 			if repair_amt > 0.0:
-				heal_player(repair_amt)
+				var coll_lvl = effective_level("magnet")
+				var repair_mult = 1.0 + 0.3 * float(coll_lvl)
+				if upgrades.get("harvestfield", 0) > 0 or upgrades.get("carriongod", 0) > 0:
+					repair_mult *= 1.6
+				heal_player(repair_amt * repair_mult)
 			elif p.reactor:
 				pending_reactors += 1 # presented at frame end / after current pick
 			else:
 				shards += 1
+				var coll_lvl2 = effective_level("magnet")
+				if coll_lvl2 > 0:
+					player.collector_count = int(player.get("collector_count", 0)) + 1
+					var every = [6, 4, 3, 2][clampi(coll_lvl2, 1, 4) - 1]
+					if int(player.collector_count) % every == 0:
+						shards += 1 # Salvage Collector bonus shard
+						if randf() < 0.35:
+							add_floater(player.pos + Vector2(0, -42), "COLLECTOR +1◆", GOLD, 14, 0.8)
 		elif (p.reactor or repair_amt > 0.0) and d > 850.0:
 			p.vel = (player.pos - p.pos).normalized() * 320.0 # reactor/repair never gets lost
 		elif not p.reactor and repair_amt <= 0.0 and d > 1300.0:
@@ -6849,7 +6818,7 @@ func choose_upgrade(i: int) -> void:
 		upgrades[u.id] = upgrades.get(u.id, 0) + 1
 	if u.cat in ["ASCENSION", "TRIPLE", "SURGE"]:
 		rumble(0.5, 0.85, 0.45)
-	heal_player(4.0) # small draft-pick repair
+	heal_player(6.0) # draft-pick repair (raised Dec 24: armor accessories removed)
 	banner_text = (asc_tier_label(u.id.trim_prefix("asc:"), int(upgrades.get(u.id.trim_prefix("asc:"), 1))) + " — " + u.name.replace("★ ", "").replace("★★★ ", "")).to_upper() if u.id.begins_with("asc:") else u.name.to_upper()
 	banner_t = 1.6
 	burst(player.pos, Color(1.0, 0.82, 0.4), 46, 320.0)
@@ -6957,7 +6926,7 @@ func apply_ascension(id: String) -> bool:
 
 
 func finish_reactor_pick(banner: String, accent: Color, ceremony = null, big: bool = false) -> void:
-	heal_player(4.0) # small reactor-pick repair
+	heal_player(6.0) # reactor-pick repair (raised Dec 24)
 	banner_text = banner
 	banner_t = 2.4 if big else 1.8
 	burst(player.pos, accent, 130 if big else 56, 460.0 if big else 360.0)
@@ -7047,7 +7016,7 @@ func choose_overclock_option(i: int) -> void:
 
 func enforce_hull_cap() -> void:
 	# Glass Cannon / GLASS STAR hull cap is persistent: later max-hull
-	# gains (Armor, Bastion, Overclock...) and remove_power floors
+	# gains and remove_power floors
 	# can never raise max_hp above it.
 	if player.get("hull_cap", 0.0) > 0.0:
 		player.max_hp = minf(player.max_hp, float(player.hull_cap))
@@ -7075,16 +7044,8 @@ func remove_power(id: String) -> void:
 		"chain": player.chain = maxi(0, player.chain - 3)
 		"drone": player.drones = maxi(0, player.drones - 3)
 		"reactor": player.fire_rate /= pow(1.05, 3); player.damage /= pow(1.18, 3)
-		"armor":
-			player.max_hp = maxf(float(player.get("ship_base_hp", 100.0)), player.max_hp - 105.0)
-			player.hp = minf(player.hp, player.max_hp)
 		"targeting": player.crit = maxf(0.0, player.crit - 0.36)
 		"speed": player.speed /= pow(1.2, 3)
-		"magnet": player.magnet = maxf(70.0, player.magnet - 510.0)
-		"shield": player.shield = maxi(0, player.shield - 3)
-		"dash":
-			player.dash_cd_max /= pow(0.55, 3)
-			player.dash_cd = minf(player.dash_cd, player.dash_cd_max)
 		"crit":
 			player.crit = maxf(0.0, player.crit - 0.30)
 			player.crit_mult = maxf(3.0, player.crit_mult - 2.1)
@@ -7102,7 +7063,8 @@ func remove_power(id: String) -> void:
 		"subzero": player.subzero = maxi(0, player.subzero - 3); bullets = bullets.filter(func(b): return not b.get("cryo", false))
 		"scavenger": player.scavenger = maxi(0, player.scavenger - 3); player.scav_budget = 0.0
 		"detonator": player.detonator = maxi(0, player.detonator - 3)
-		"spite": player.spite = maxi(0, player.spite - 3)
+		"magnet": player.collector = maxi(0, player.collector - 3); player.magnet = maxf(190.0, player.magnet - 450.0)
+		"dash": player.dashcap = maxi(0, player.dashcap - 3); player.dash_cd_max /= pow(0.8, 3)
 	enforce_hull_cap()
 
 
@@ -7124,16 +7086,10 @@ func apply_overclock(id: String) -> void:
 		"chain": player.chain += 2
 		"drone": player.drones += 2
 		"reactor": player.fire_rate *= 1.10; player.damage *= 1.30
-		"armor":
-			player.max_hp += 70.0
-			player.hp = minf(player.max_hp, player.hp + 100.0)
 		"targeting":
 			player.crit += 0.20
 			player.crit_mult = maxf(player.crit_mult, 4.5)
 		"speed": player.speed *= 1.35
-		"magnet": player.magnet += 300.0
-		"shield": player.shield += 2
-		"dash": player.dash_cd_max *= 0.4
 		"crit":
 			player.crit += 0.15
 			player.crit_mult += 1.2
@@ -7147,7 +7103,8 @@ func apply_overclock(id: String) -> void:
 		"subzero": player.subzero = 4; player.subzero_timer = minf(player.subzero_timer, 0.35)
 		"scavenger": player.scavenger = 4
 		"detonator": player.detonator = 4
-		"spite": player.spite = 4
+		"magnet": player.collector = 4; player.magnet += 260.0
+		"dash": player.dashcap = 4; player.dash_cd_max *= 0.55
 	enforce_hull_cap()
 
 
@@ -7203,18 +7160,12 @@ func apply_upgrade(id: String) -> void:
 		"chain": player.chain += 1
 		"drone": player.drones += 1
 		"reactor": player.fire_rate *= 1.05; player.damage *= 1.18
-		"armor": # merged Armor Plating + Repair Nanites (Dec 23 cut)
-			player.max_hp += 35.0
-			player.hp = minf(player.max_hp, player.hp + 45.0)
 		"targeting": player.crit += 0.12 # parked Dec 23 (cut from draft)
 		"speed": player.speed *= 1.2
-		"magnet": player.magnet += 170.0 # parked Dec 23 (base QoL now)
-		"shield": player.shield += 1
-		"dash": player.dash_cd_max *= 0.55
 		"crit": # Crit Core covers chance + damage (Targeting Computer cut Dec 23)
 			player.crit += 0.10
 			player.crit_mult += 0.7
-		"heal": # parked Dec 23 (merged into Armor Plating); kept inert
+		"heal": # parked Dec 23; kept inert
 			player.max_hp += 15.0
 			player.hp = minf(player.max_hp, player.hp + 50.0)
 		"flak":
@@ -7236,7 +7187,8 @@ func apply_upgrade(id: String) -> void:
 				player.subzero_timer = 0.45
 		"scavenger": player.scavenger += 1
 		"detonator": player.detonator += 1
-		"spite": player.spite += 1
+		"magnet": player.collector += 1; player.magnet += 150.0 # Salvage Collector (Dec 24)
+		"dash": player.dashcap += 1; player.dash_cd_max *= 0.8 # Dash Capacitor (Dec 24)
 		"salvage", "salvage_r":
 			player.hp = minf(player.max_hp, player.hp + 50.0)
 			score += 2000
@@ -7294,21 +7246,20 @@ func apply_upgrade(id: String) -> void:
 			var gc_cap = minf(player.max_hp, maxf(60.0, player.max_hp - 40.0)) # Glasswing 45: cap must not RAISE hull
 			player.hull_cap = gc_cap if player.get("hull_cap", 0.0) <= 0.0 else minf(float(player.hull_cap), gc_cap)
 			player.max_hp = float(player.hull_cap); player.hp = minf(player.hp, player.max_hp)
-		"bastion": player.shield = mini(5, player.shield + 2); player.max_hp += 30.0; player.hp = minf(player.max_hp, player.hp + 30.0) # recharge+thorns via flags
+		"harvestfield": player.magnet += 220.0; player.damage *= 1.1 # overheal/repair via flags
 		"pinball": player.ricochet += 3; player.damage *= 1.4
 		"carrier": player.drones += 2; player.drone_split = 1
 		"overdrive": player.overdrive = 1; player.heat = 0.0; player.heat_shots = 0
-		"blooddebt": player.max_hp += 20.0; player.hp = minf(player.max_hp, player.hp + 20.0)
+		"slipstream": player.dash_cd_max *= 0.7; player.fire_rate *= 1.15
 		"hive": player.drones += 2; player.drone_split = 1; player.fire_rate *= 1.15
 		"bulletstorm": player.fire_rate *= 1.35; player.ricochet += 2; player.damage *= 1.2
 		"clusterrounds": player.projectiles += 1; player.damage *= 1.1 # bigger kill explosions + shrapnel via kill_enemy
-		"carrionplating": player.max_hp += 30.0; player.hp = minf(player.max_hp, player.hp + 30.0) # overheal shield via heal_player
-		"mirrorbastion": player.shield = mini(5, player.shield + 2) # blocked-hit nova via damage_player
+		"phaseassassin": player.crit += 0.15; player.crit_mult += 1.0 # post-dash crit via update_player
+		"tractorwing": player.drones += 1; player.magnet += 200.0; player.damage *= 1.1
 		# --- Parked cross-mixed Ascensions (removed Dec 23, code inert)
 		"ionstorm": player.chain += 2; player.fire_rate *= 1.25
 		"godslug": player.crit_mult = 6.0; player.damage *= 1.3
 		"swarm": player.seekers += 3
-		"aegisfield": player.shield += 1
 		"tempest": player.tempest = 1; player.fire_rate *= 1.35
 		"clustercat": player.damage *= 1.15
 		"buzzsaw": player.damage *= 1.1
@@ -7339,11 +7290,10 @@ func apply_upgrade(id: String) -> void:
 			var gs_cap = minf(70.0, player.max_hp) # Glasswing 45: cap must not RAISE hull
 			player.hull_cap = gs_cap if player.get("hull_cap", 0.0) <= 0.0 else minf(float(player.hull_cap), gs_cap)
 			player.max_hp = float(player.hull_cap); player.hp = minf(player.hp, player.max_hp)
-		"eternalbastion":
-			player.shield = mini(6, player.shield + 3); player.max_hp += 60.0
-			player.hp = minf(player.max_hp, player.hp + 60.0) # recharge+max thorns via flags
+		"slipstreamsov":
+			player.dash_cd_max *= 0.45; player.magnet += 320.0; player.fire_rate *= 1.35; player.damage *= 1.2
 		"carriongod":
-			player.max_hp += 50.0; player.hp = minf(player.max_hp, player.hp + 50.0) # overheal/explosions via flags
+			player.magnet += 260.0; player.damage *= 1.15 # overheal/explosions/repair via flags
 		"swarmsovereign":
 			player.drones += 4; player.drone_split = 1; player.projectiles += 2
 			player.ricochet += 3; player.damage *= 1.2
@@ -7928,8 +7878,6 @@ func _make_audio() -> void:
 	if snd_hullborer == null: snd_hullborer = _bake_chitter()
 	snd_subzero = _load_wav("res://assets/sfx_subzero.ogg", false)
 	if snd_subzero == null: snd_subzero = _bake_ice_crackle()
-	snd_spite = _load_wav("res://assets/sfx_spite.ogg", false)
-	if snd_spite == null: snd_spite = _bake_low_thock(260.0, 90.0, 0.2, 0.12)
 	# Audio pack: boss stingers + per-ship specials (tools/render_audio_pack.py).
 	# Fallbacks keep every ship identifiable even if a file goes missing.
 	snd_sting_boss_intro = _load_wav("res://assets/sfx_sting_boss_intro.ogg", false)
@@ -12912,11 +12860,11 @@ func draw_fx_layer(ci) -> void:
 	if player.get("tesla", 0) > 0 and state in ["playing", "boss", "warning"]:
 		var radius = tesla_radius()
 		var oc_tesla = oc("tesla")
-		var aegis = upgrades.get("stormfield", 0) > 0 or upgrades.get("razorstorm", 0) > 0
+		var tesla_asc = upgrades.get("stormfield", 0) > 0 or upgrades.get("razorstorm", 0) > 0
 		var bubble_col = Color(1.0, 0.62, 0.25) if oc_tesla else Color(0.0, 0.9, 1.0)
 		ci.draw_circle(player.pos, radius, Color(bubble_col, 0.045 if oc_tesla else 0.035))
 		ci.draw_circle(player.pos, radius * 0.95, Color(bubble_col, 0.035))
-		ci.draw_arc(player.pos, radius * 0.97, 0, TAU, 72, Color(bubble_col, 0.24 if aegis else 0.20), radius * 0.07, true)
+		ci.draw_arc(player.pos, radius * 0.97, 0, TAU, 72, Color(bubble_col, 0.24 if tesla_asc else 0.20), radius * 0.07, true)
 		for ring_i in 3:
 			var rr = radius * [0.38, 0.68, 0.94][ring_i]
 			var rot = time * (0.25 if ring_i % 2 == 0 else -0.18) + float(ring_i) * 0.35
@@ -12937,7 +12885,7 @@ func draw_fx_layer(ci) -> void:
 			glow_disc(ci, np, 11.0, bubble_col, 0.65)
 			if quality == 0 and ni % 2 == 0:
 				ci.draw_line(player.pos + Vector2.from_angle(na) * radius * 0.55, np, Color(bubble_col, 0.16), 1.6, true)
-		for k in (12 if oc_tesla else (6 if aegis else 4)):
+		for k in (12 if oc_tesla else (6 if tesla_asc else 4)):
 			var a0 = randf() * TAU
 			var span = randf_range(0.5, 1.3)
 			var p0 = player.pos + Vector2.from_angle(a0) * radius
@@ -12984,7 +12932,7 @@ func draw_fx_layer(ci) -> void:
 			triple_col = PURPLE
 		elif upgrades.get("glassstar", 0) > 0:
 			triple_col = Color(1.0, 0.95, 0.8)
-		elif upgrades.get("eternalbastion", 0) > 0:
+		elif upgrades.get("slipstreamsov", 0) > 0:
 			triple_col = Color(0.49, 0.98, 1.0)
 		elif upgrades.get("carriongod", 0) > 0:
 			triple_col = GREEN
@@ -13006,13 +12954,6 @@ func draw_fx_layer(ci) -> void:
 		for si in mini(int(player.shield), 6):
 			var sa2 = time * 2.6 + TAU * float(si) / 6.0
 			ci.draw_circle(player.pos + Vector2.from_angle(sa2) * 38.0, 3.0, Color(0.49, 0.98, 1.0, 0.95))
-	if alive and effective_level("spite") > 0:
-		for tk in 8:
-			var ta2 = time * 1.8 + TAU * float(tk) / 8.0
-			var tp3 = player.pos + Vector2.from_angle(ta2) * 34.0
-			ci.draw_colored_polygon(PackedVector2Array([tp3 + Vector2.from_angle(ta2) * 13.0,
-				tp3 + Vector2.from_angle(ta2 + 0.32) * 4.0, tp3 + Vector2.from_angle(ta2 - 0.32) * 4.0]),
-				Color(1.0, 0.36, 0.88, 0.75))
 	if alive and float(player.get("overheal", 0.0)) > 0.0:
 		var ofrac = clampf(float(player.overheal) / maxf(overheal_cap(), 1.0), 0.0, 1.0)
 		ci.draw_arc(player.pos, 44.0, -PI / 2, -PI / 2 + TAU * ofrac, 40, Color(GREEN, 0.8), 4.0, true)
@@ -13493,9 +13434,9 @@ func draw_ebullet(b: Dictionary) -> void:
 
 
 func draw_shield_hex() -> void:
-	# Aegis hex shield: faceted energy plates, inner hex, node bolts,
+	# Shield-charge hex: faceted energy plates, inner hex, node bolts,
 	# crackle arcs — a built shield, not an outline hexagon.
-	var oc_shield = oc("shield")
+	var oc_shield = false # Aegis accessory removed Dec 24; shield charges are ship-special only
 	var scol = Color(1.0, 0.66, 0.28) if oc_shield else Color(0.35, 0.9, 1.0)
 	var base_r = 40.0 if oc_shield else 30.0
 	var rot = time * (3.2 if oc_shield else 1.5)
@@ -13741,9 +13682,9 @@ func draw_hud() -> void:
 		var a = 0.55 + sin(time * 12.0) * 0.35
 		text_ink("HULL CRITICAL", Vector2(0, 66), 20, Color(RED, a), 5)
 	if player.shield > 0:
-		text("AEGIS x%d" % player.shield, Vector2(18, 76), 15, ICE, HORIZONTAL_ALIGNMENT_LEFT, 240.0)
+		text("SHIELD x%d" % player.shield, Vector2(18, 76), 15, ICE, HORIZONTAL_ALIGNMENT_LEFT, 240.0)
 	if player.get("overheal", 0.0) > 0.0:
-		text("CARRION SHIELD %d" % int(player.overheal), Vector2(130, 76), 15, GREEN, HORIZONTAL_ALIGNMENT_LEFT, 180.0)
+		text("OVERHEAL %d" % int(player.overheal), Vector2(130, 76), 15, GREEN, HORIZONTAL_ALIGNMENT_LEFT, 180.0)
 	text("SHIP  " + str(ship_def(str(player.get("ship_id", selected_ship))).name), Vector2(18, 96), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 240.0)
 	if player.get("ship_id", "") == "pyre":
 		text("HEAT %d%%" % int(float(player.get("pyre_heat", 0.0)) * 100.0), Vector2(150, 96), 13, ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 110.0)
@@ -14407,7 +14348,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				var y = -18.0 + i * 12.0
 				icon_line(center, sc, Vector2(-34, y), Vector2(-6, y), CYAN, 4.0)
 			icon_poly(center + Vector2(12, 0) * sc, sc, [Vector2(22, 0), Vector2(-10, -13), Vector2(-4, 0), Vector2(-10, 13)], Color.WHITE)
-		"magnet", "singularity":
+		"magnet", "tractorwing", "harvestfield", "singularity":
 			if id == "singularity":
 				draw_circle(center, 16.0 * sc, Color(0.05, 0.01, 0.1))
 				var acc = ellipse_pts(center, 34 * sc, 12 * sc, 0.3, 36)
@@ -14419,11 +14360,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				icon_line(center, sc, Vector2(22, -6), Vector2(22, 24), RED, 13.0)
 				icon_line(center, sc, Vector2(-22, 14), Vector2(-22, 26), Color(0.9, 0.93, 0.96), 13.0)
 				icon_line(center, sc, Vector2(22, 14), Vector2(22, 26), Color(0.9, 0.93, 0.96), 13.0)
-		"shield", "aegisfield", "bastion", "mirrorbastion", "eternalbastion":
-			icon_poly(center, sc, [Vector2(0, -32), Vector2(24, -20), Vector2(24, 6), Vector2(0, 32), Vector2(-24, 6), Vector2(-24, -20)],
-				Color(0.18, 0.52, 0.64), 3.0)
-			icon_poly(center, sc, [Vector2(0, -14), Vector2(10, 0), Vector2(0, 14), Vector2(-10, 0)], Color.WHITE, 1.8)
-		"dash":
+		"dash", "slipstream", "phaseassassin", "slipstreamsov":
 			for i in 3:
 				var x = -26.0 + i * 24.0
 				icon_line(center, sc, Vector2(x, -22), Vector2(x + 16, 0), CYAN, 6.0)
@@ -14510,12 +14447,6 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				orb.append(orb[0])
 				draw_polyline(orb, Color(PURPLE, 0.8), 2.2 * sc, true)
 			draw_circle(center, 7.0 * sc, GOLD)
-		"armor":
-			icon_poly(center, sc, [Vector2(0, -30), Vector2(26, -16), Vector2(20, 22), Vector2(0, 32), Vector2(-20, 22), Vector2(-26, -16)],
-				Color(0.45, 0.52, 0.65))
-			icon_line(center, sc, Vector2(0, -30), Vector2(0, 32), Color(0.2, 0.25, 0.35), 3.0)
-			for p in [Vector2(-16, -12), Vector2(16, -12), Vector2(-12, 16), Vector2(12, 16)]:
-				draw_circle(center + p * sc, 3.2 * sc, Color(0.85, 0.88, 0.92))
 		"targeting":
 			draw_arc(center, 26.0 * sc, 0, TAU, 40, RED, 3.5 * sc, true)
 			draw_arc(center, 13.0 * sc, 0, TAU, 32, RED, 2.6 * sc, true)
@@ -14578,7 +14509,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			if id == "skyfall":
 				draw_circle(center + Vector2(-28, -28) * sc, 6.0 * sc, Color(0.55, 0.95, 0.42))
 				draw_circle(center + Vector2(28, -28) * sc, 6.0 * sc, Color(0.55, 0.95, 0.42))
-		"scavenger", "blooddebt", "carrionplating", "carriongod":
+		"scavenger", "harvestfield", "carriongod":
 			icon_poly(center, sc, [Vector2(-8, -28), Vector2(8, -28), Vector2(8, -8), Vector2(28, -8), Vector2(28, 8),
 				Vector2(8, 8), Vector2(8, 28), Vector2(-8, 28), Vector2(-8, 8), Vector2(-28, 8), Vector2(-28, -8), Vector2(-8, -8)], GREEN if id == "scavenger" else Color(1.0, 0.36, 0.88))
 			draw_arc(center, 34.0 * sc, time, time + PI * 1.4, 32, GOLD, 3.0 * sc, true)
@@ -14588,11 +14519,6 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			draw_circle(center, 5.0 * sc, Color.WHITE)
 			if id == "chainreaction" or id == "clusterrounds" or id == "bloodengine":
 				icon_poly(center + Vector2(22, -22) * sc, sc * 0.6, [Vector2(6, -20), Vector2(-10, 3), Vector2(-1, 3), Vector2(-7, 22), Vector2(12, -4), Vector2(2, -4)], PURPLE)
-		"spite":
-			icon_poly(center, sc, [Vector2(0, -32), Vector2(26, -18), Vector2(20, 22), Vector2(0, 34), Vector2(-20, 22), Vector2(-26, -18)], Color(0.55, 0.2, 0.45))
-			for a in [0.0, PI / 2, PI, PI * 1.5]:
-				icon_line(center, sc, Vector2.from_angle(a) * 8.0, Vector2.from_angle(a) * 30.0, Color(1.0, 0.36, 0.88), 4.0)
-			draw_circle(center, 6.0 * sc, Color.WHITE)
 		"subzero", "cryostorm":
 			if id == "cryostorm":
 				draw_arc(center, 34.0 * sc, 0, TAU, 44, Color(CYAN, 0.8), 3.2 * sc, true)
@@ -15171,7 +15097,7 @@ func meta_node_icon(id: String) -> String:
 		"acc_dash": return "split"
 		"start_tesla": return "tesla"
 		"start_chain": return "chain"
-		"acc_shield": return "shield"
+		"acc_shield": return "magnet"
 		"start_flak": return "flak"
 		"start_saw": return "saw"
 		"start_mines": return "singmines"

@@ -46,7 +46,7 @@ procedural synthesis remains as fallback if a file is missing.
   beam, muzzle/explosion flashes, reactor pickups, boss core, warning pulse,
   overclock flicker. CanvasModulate darkens ambient slightly so lights pop.
 - **Hex shield shader** (`assets/shield.gdshader`) for Tesla Shield bubble
-  and Aegis shield; HDR hit-flash tints; death-ghost dissolve sprites.
+  and shield-charge hex; HDR hit-flash tints; death-ghost dissolve sprites.
 - **Parallax nebula** background + GPU engine-trail particles.
 
 ## Controls
@@ -91,14 +91,14 @@ procedural synthesis remains as fallback if a file is missing.
   3 accessory slots**. Roster (Dec 23, 2026 rework): **10 weapons** (Ion
   Cannon, **Orbital Blaster** — formerly Railgun, Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
-  Hullborer Hive, Sub-Zero**) + **11 accessories** (Overclocked Cannons, Split Shot,
-  Ricochet Rounds, Orbit Drone, Reactor Core, Armor Plating, Crit Core,
-  Aegis Shield, **Scavenger Core, Detonator Rounds, Spite Armor**).
+  Hullborer Hive, Sub-Zero**) + **10 accessories** (Overclocked Cannons, Split Shot,
+  Ricochet Rounds, Orbit Drone, Reactor Core, Crit Core,
+  **Scavenger Core, Detonator Rounds, Salvage Collector, Dash Capacitor**).
   Reactor Core is the damage accessory, Overclocked Cannons the fire-rate
-  one; Crit Core covers crit chance + crit damage. Armor Plating merged
-  with Repair Nanites; shard magnet is generous base QoL (Wide Scoop meta
-  unlock widens it further); Ion Thrusters / Dash Capacitor / Targeting
-  Computer were cut from the draft. First draft at 10 kills, then a pick every 30 kills
+  one; Crit Core covers crit chance + crit damage. Dec 24, 2026 (Christopher):
+  Armor Plating / Aegis Shield / Spite Armor removed; Salvage Collector
+  (pickup field, bonus shards, stronger repairs) and Dash Capacitor (faster
+  dash that damages ships you pass through) added instead. First draft at 10 kills, then a pick every 30 kills
   (~19 draft picks/run + 6 Reactor choices), drafts weighted hard toward
   finishing LV3s and Ascension partners (synergy labeled on cards),
   1 reroll + 1 banish per run.
@@ -111,16 +111,15 @@ procedural synthesis remains as fallback if a file is missing.
   SOLAR ECLIPSE Orbital Blaster+Seekers+Flak, EVENT HORIZON
   Ion+Orbital Blaster+Tesla, HULLBREAKER PROTOCOL Ion+Flak+Hullborer, ABSOLUTE
   ZERO Tesla+Chain+Hullborer; **5 accessory forms**: GLASS STAR
-  Reactor+Crit+Rapid, ETERNAL BASTION Armor+Aegis+Spite, CARRION GOD
-  Scavenger+Detonator+Armor, SWARM SOVEREIGN Drone+Split+Ricochet,
+  Reactor+Crit+Rapid, SLIPSTREAM SOVEREIGN Dash+Collector+Rapid, CARRION GOD
+  Scavenger+Detonator+Collector, SWARM SOVEREIGN Drone+Split+Ricochet,
   BLOOD ENGINE Scavenger+Rapid+Detonator — consumes all 3),
   **Weapon Ascend** (11 weapon+weapon pairs: Tempest Beam, Storm Field,
   Homing Sun, Cluster Sun, Skyfall Swarm, Razor Storm, Judgement Storm,
   Minefield Barrage, Grinder Field, Lance of Dawn),
   **Accessory Ascend** (11 accessory+accessory pairs: Glass Cannon,
-  Bastion, Pinball Barrage, Carrier Wing, Overdrive, Blood Debt, Hive
-  Carrier, Bullet Storm, Cluster Rounds, Carrion Plating, Mirror
-  Bastion) — **separate tracks, never cross-mixed** (Christopher, Dec 23,
+  Harvest Field, Pinball Barrage, Carrier Wing, Overdrive, Slipstream, Hive
+  Carrier, Bullet Storm, Cluster Rounds, Phase Assassin, Tractor Wing) — **separate tracks, never cross-mixed** (Christopher, Dec 23,
   2026; cross recipes like Godslug/Tempest Engine removed, code parked).
   Ascending **consumes both components**, slots freed, evolved form keeps
   merged effects + bonus; consumed powers can't re-draft.
@@ -151,11 +150,12 @@ procedural synthesis remains as fallback if a file is missing.
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —
-  10 weapons, 11 accessories, 22 ascensions (11 weapon + 11 accessory,
+  10 weapons, 10 accessories, 22 ascensions (11 weapon + 11 accessory,
   separate tracks), 10 triples (5 weapon + 5 accessory). Overdrive
   (rapid+reactor): heat, every 10th volley an overcharged slug, release
-  to vent a shockwave. Spite Armor reflects contact (hull) damage only —
-  Aegis blocks, i-frames, and enemy bullets never reflect.
+  to vent a shockwave. Salvage Collector widens the pickup field, pays bonus
+  shards, and strengthens repair pickups; Dash Capacitor speeds dash recharge
+  and damages ships dashed through.
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.
 - Kill-streak banners, shard pickups with a soft low tick (bell ping removed Dec 23), chunky 90s RTS
   kill boom, Eva-style orchestral march over a driving trance rhythm
@@ -193,7 +193,7 @@ procedural synthesis remains as fallback if a file is missing.
 
 - **Nova Torpedoes + Supernova ascension** — parked Dec 23, 2026 at Christopher's word ("remove 6"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
 - **Gravity Well + Singularity ascension** — parked Dec 23, 2026 at Christopher's word ("remove this one for now"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
-- **Shard Vacuum / Ion Thrusters / Dash Capacitor / Targeting Computer / Repair Nanites** — cut Dec 23, 2026 ("those are good cuts"): magnet is base QoL, Armor Plating absorbed Repair Nanites, Crit Core absorbed Targeting. Code parked inert in `main.gd`. Old meta node ids kept for save compat (`acc_magnet` now starts Scavenger Core, `acc_dash` now starts Split Shot, `start_drone` is an accessory start).
+- **Shard Vacuum / Ion Thrusters / Targeting Computer / Repair Nanites** — cut Dec 23, 2026. **Armor Plating / Aegis Shield / Spite Armor** — removed Dec 24, 2026 at Christopher's word; Salvage Collector + Dash Capacitor added instead (net 10 accessories). Old meta node ids kept for save compat (`acc_magnet` starts Scavenger Core, `acc_dash` starts Split Shot, `acc_shield` now starts Salvage Collector, `start_drone` is an accessory start). Bastion ship now starts Dash Capacitor + Salvage Collector LV1 (Cathedral Bell special still grants shield charges + repair).
 
 
 Sub-Zero (Dec 24, 2026): periodic ice shards chill/weaken ships; 3 stacks freeze normal ships (5 for elite/mini/reactor), frozen ships shatter on hard hits/kills. Bosses never freeze — chill slows attack cadence and weakens hull/parts. Ascends with Tesla Shield into Cryo Storm.
