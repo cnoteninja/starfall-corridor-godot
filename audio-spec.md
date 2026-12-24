@@ -6,6 +6,22 @@
 > intensity layers + layered SFX with variants/positional audio/ducking.
 > The procedural bakes described below remain in code as fallback only.
 > This spec is kept as history of the HTML parity pass.
+>
+> **Update Dec 23, 2026 evening — dedicated intro + title score**
+> (Christopher: "The story and intro start screen needs it's own musical
+> score"): `tools/render_intro_title.py` renders
+> `assets/music_intro_score.ogg` (32.4 s one-shot cinematic arc synced to
+> the 8 intro beats: shatter boom/glass shards, frozen geothermal piano,
+> low-string contract swell, 8-note fragment figure, four rival-faction
+> hits, dominant choice suspension, warm home solo, ignition swell) and
+> `assets/music_title_theme.ogg` (8-bar 84 BPM Dm-Bb-Gm-A loop, 22.857 s,
+> fragment motif as signature melody, wrap-rendered seamless seam).
+> Music variants 5/6 in `main.gd`: score plays over the intro (SFX beat
+> cues only when music is off), 1.2 s crossfade to the title theme on
+> finish/skip, theme continues uninterrupted across all menu screens,
+> gameplay dynamic system takes over on launch, theme returns at the next
+> bar boundary after death/win. Mute/volume/muffle/pause-duck unchanged.
+>
 
 Source of truth: `~/workspace/games/starfall-corridor/index.html` lines 72–247 (synth +
 scheduler), 275–500 (call sites), 341–345 (upgrade arpeggio), 1357–1360 (low hull, visual

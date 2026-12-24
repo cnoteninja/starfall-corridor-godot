@@ -451,7 +451,8 @@ var snd_streak = null
 var ion_player = null
 var music_players: Array = []
 var music_streams: Array = []
-var music_variant = -1
+var music_variant = -1 # 0-4 gameplay loops, 5 intro score, 6 title theme
+var music_fade_dur = 0.7
 var music_bar = 0
 var music_last_pos = 0.0
 var music_loops = 0
@@ -902,7 +903,13 @@ func ship_faction_color(id: String) -> Color:
 func set_music_on(on: bool) -> void:
 	music_on = on
 	if music_on:
-		set_music_variant(desired_music_variant(), float(music_bar % 8) * BAR_DUR)
+		var want = desired_music_variant()
+		var offset = 0.0
+		if want == 5:
+			offset = intro_elapsed # rejoin the score where the beats are
+		elif want <= 4:
+			offset = float(music_bar % 8) * BAR_DUR
+		set_music_variant(want, offset)
 	else:
 		for mp in music_players:
 			mp.stop()
@@ -3820,8 +3827,8 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		fragments_recovered["emberheart"] = true # Zone 1 fragment recovered
 		state = "win"
 		save_best()
-		if music_on:
-			set_music_variant(desired_music_variant(), music_loop_pos())
+		# Title theme returns at the next bar boundary (update_music), so the
+		# boss-death sting rings out before the menu score crossfades in.
 
 
 func seeker_explode(b: Dictionary, exclude, skip_boss: bool = false) -> void:
@@ -5946,8 +5953,17 @@ func _make_audio() -> void:
 	else:
 		music_streams = rendered
 		music_loop_dur = LOOP_DUR
+	# Dedicated intro + title score (tools/render_intro_title.py): variant 5
+	# is the one-shot cinematic intro arc, variant 6 the looping title theme
+	# that continues across every menu screen. Sparse loop is the fallback.
+	var intro_score = _load_wav("res://assets/music_intro_score.ogg", false)
+	var title_theme = _load_wav("res://assets/music_title_theme.ogg", true)
+	if title_theme is AudioStreamOggVorbis:
+		title_theme.loop_end = 22.857143 # exact 8 bars at 84 BPM
+	music_streams.append(intro_score if intro_score != null else music_streams[0])
+	music_streams.append(title_theme if title_theme != null else music_streams[0])
 	if music_on:
-		set_music_variant(0, 0.0)
+		set_music_variant(5, 0.0) # boot straight into the story score
 
 
 func pick_sfx_player(players: Array, idx: int, prios: Array, seqs: Array, priority: int) -> Array:
@@ -6077,8 +6093,10 @@ func desired_music_variant() -> int:
 	# bands keep it from flapping when density hovers at a threshold.
 	if state in ["warning", "boss"]:
 		return 4
-	if state in ["intro", "title", "options", "stages", "ships", "meta", "records", "dead", "win"]:
-		return 0
+	if state == "intro":
+		return 5 # dedicated story score, one-shot arc over the 8 beats
+	if state in ["title", "options", "stages", "ships", "meta", "records", "dead", "win"]:
+		return 6 # title theme, continuous across menus, returns after a run
 	if state == "upgrade":
 		return music_variant if music_variant in [0, 1, 2, 3, 4] else 1 # hold through drafts
 	var i = music_intensity
@@ -6097,20 +6115,33 @@ func desired_music_variant() -> int:
 func set_music_variant(v: int, offset: float) -> void:
 	if not music_on or music_players.is_empty() or music_streams.is_empty():
 		return
+	v = clampi(v, 0, music_streams.size() - 1)
+	var old_variant = music_variant
 	var old = music_active
 	var nxt = old
 	if music_variant >= 0 and music_players[old].playing and v != music_variant:
 		nxt = 1 - old
+	# Offset domain differs per stream family: gameplay loops wrap on the
+	# 124 BPM loop, the title theme on its 84 BPM loop, the intro score is
+	# a one-shot joined at the elapsed beat time.
+	var start_pos = fmod(offset, music_loop_dur)
+	if v == 6:
+		start_pos = fmod(offset, 22.857143)
+	elif v == 5:
+		start_pos = clampf(offset, 0.0, 31.0)
 	var p = music_players[nxt]
 	p.stream = music_streams[v]
 	p.volume_db = music_vol_db if nxt == old else -40.0
-	p.play(fmod(offset, music_loop_dur))
+	p.play(start_pos)
 	music_variant = v
 	music_active = nxt
 	music_player = p
-	music_last_pos = fmod(offset, music_loop_dur)
+	music_last_pos = start_pos
 	if nxt != old:
-		music_fade = 0.7
+		# Intro -> title gets a longer cinematic crossfade (also on skip);
+		# every other handoff keeps the snappy bar-boundary fade.
+		music_fade_dur = 1.2 if old_variant == 5 and v == 6 else 0.7
+		music_fade = music_fade_dur
 
 
 func update_music(delta: float) -> void:
@@ -6136,7 +6167,7 @@ func update_music(delta: float) -> void:
 	var base_db = music_vol_db + music_duck + (-7.0 if paused else 0.0)
 	if music_fade > 0.0:
 		music_fade -= delta
-		var prog = clampf(1.0 - music_fade / 0.7, 0.0, 1.0)
+		var prog = clampf(1.0 - music_fade / music_fade_dur, 0.0, 1.0)
 		var other = music_players[1 - music_active]
 		other.volume_db = base_db + linear_to_db(maxf(cos(prog * PI * 0.5), 0.001))
 		music_players[music_active].volume_db = base_db + linear_to_db(maxf(sin(prog * PI * 0.5), 0.001))
@@ -6147,6 +6178,14 @@ func update_music(delta: float) -> void:
 		music_players[music_active].volume_db = base_db
 	if not music_on:
 		return
+	# Menu screens own the title theme: entering any of them (intro finish
+	# or skip, summary -> title) crossfades to it once, then it continues
+	# uninterrupted between menus — no restarts, no bar-boundary switching.
+	if state in ["title", "options", "stages", "ships", "meta", "records"] and music_variant != 6:
+		set_music_variant(6, 0.0)
+		return
+	if music_variant >= 5:
+		return # intro score / title theme: no intensity or bar logic
 	var p = music_players[music_active]
 	if not p.playing:
 		return
@@ -6160,7 +6199,9 @@ func update_music(delta: float) -> void:
 		music_bar = bar
 		var want = desired_music_variant()
 		if want != music_variant:
-			set_music_variant(want, fmod(total, music_loop_dur))
+			# Dead/win return to the title theme from its downbeat; gameplay
+			# variants keep phase with the running loop.
+			set_music_variant(want, 0.0 if want >= 5 else fmod(total, music_loop_dur))
 
 
 # --- synthesis primitives (phase-integrated; never sin(TAU*f(t)*t)) ---
@@ -9652,7 +9693,10 @@ func intro_type_dur(beat: int) -> float:
 func intro_enter_beat(beat: int) -> void:
 	intro_beat = clampi(beat, 0, INTRO_BEATS.size() - 1)
 	intro_beat_t = 0.0
-	# Audio cues ride the existing SFX/stingers; mute/volume/muffle apply.
+	# The dedicated score carries the beats; SFX cues only fill in when
+	# music is off, so nothing doubles over the composed hits.
+	if music_on:
+		return
 	match intro_beat:
 		1: # shard burst aftermath over freezing Vespera
 			if snd_boom_big != null:
