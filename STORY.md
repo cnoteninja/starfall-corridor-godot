@@ -10,7 +10,7 @@ Our sun shattered. Its burning core fragments scattered down the corridor,
 and every desperate power with ships is racing to claim them. You are a
 space mercenary — a shard-runner — hired by a freezing home planet to bring
 back a sun. But home is only one bidder. Industrial empires, a star-cult, a
-corporate consortium, and a homeless ark fleet all want the fragments, and
+corporate consortium, and a nomad ark fleet all want the fragments, and
 sooner or later you will have to choose whose future you are carrying.
 
 **Get paid. Choose a side. Try not to die in the dark between stars.**
@@ -198,7 +198,7 @@ player best. They are also the least able to pay.
 - **Ending if sided:** **A Home in the Dark.** The fragments become the
   Wakeborn sun. The fleet anchors around it and builds its first permanent
   city. Vespera must negotiate for heat — or find another way to live.
-- **Dark edge:** saving the homeless may mean taking the sunrise from the
+- **Dark edge:** saving the nomads may mean taking the sunrise from the
   freezing.
 
 ## The Gatekeeper and the Listener
@@ -365,7 +365,7 @@ Zone 1 demo slice:
   didn't hire a hero. They hired a mercenary. Eight burning fragments
   scattered down the corridor. Together, they might be a sun again. But
   we're not the only ones racing. An empire. A star-cult. A corporation.
-  A homeless fleet. Every one of them will pay. Every one of them will
+  A nomad fleet. Every one of them will pay. Every one of them will
   ask you to choose. Home can't outbid them. Home is just home. Get paid.
   Choose a side. Bring back a sunrise."
 - Zone 1 contract card: Asteroid Belt, Boulder King, Emberheart;

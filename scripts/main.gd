@@ -310,7 +310,7 @@ const INTRO_BEATS := [
 	{"kicker": "THE LONG NIGHT", "dur": 3.8, "lines": ["Vespera's oceans are icing over.", "The heat ration won't last the year."]},
 	{"kicker": "THE CONTRACT", "dur": 3.8, "lines": ["Planetfall Command didn't hire a hero.", "They hired a mercenary."]},
 	{"kicker": "EIGHT FRAGMENTS", "dur": 4.0, "lines": ["Eight burning fragments scattered down the corridor.", "Together, they might be a sun again."]},
-	{"kicker": "THE RACE", "dur": 4.2, "lines": ["But we're not the only ones racing.", "An empire. A star-cult. A corporation. A homeless fleet."]},
+	{"kicker": "THE RACE", "dur": 4.2, "lines": ["But we're not the only ones racing.", "An empire. A star-cult. A corporation. A nomad fleet."]},
 	{"kicker": "THE PRICE", "dur": 3.8, "lines": ["Every one of them will pay.", "Every one of them will ask you to choose."]},
 	{"kicker": "HOME", "dur": 3.8, "lines": ["Home can't outbid them.", "Home is just home."]},
 	{"kicker": "SUNRISE", "dur": 4.2, "lines": ["Get paid. Choose a side.", "Bring back a sunrise."]},
