@@ -7633,7 +7633,7 @@ func draw_ship_overlay(pos: Vector2, angle: float, tint: Color, scale_f: float, 
 # seeded/deterministic; scenery lives in margins, never over text.
 
 func detail_hash(i: int) -> float:
-	return fract(sin(float(i) * 127.1 + 311.7) * 43758.5453)
+	return fmod(sin(float(i) * 127.1 + 311.7) * 43758.5453, 1.0)
 
 
 func detail_rivets(r: Rect2, col: Color) -> void:
