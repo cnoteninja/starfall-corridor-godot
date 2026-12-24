@@ -8,8 +8,8 @@
 
 Our sun shattered. Its burning core fragments scattered down the corridor,
 and every desperate power with ships is racing to claim them. You are a
-space mercenary — a shard-runner — hired by a freezing home planet to bring
-back a sun. But home is only one bidder. Industrial empires, a star-cult, a
+space mercenary — a shard-runner — hired by a home planet living on borrowed
+core heat under a permanently dark sky to bring back a sun. But home is only one bidder. Industrial empires, a star-cult, a
 corporate consortium, and a nomad ark fleet all want the fragments, and
 sooner or later you will have to choose whose future you are carrying.
 
@@ -36,6 +36,31 @@ Nobody agrees on what the fragments are:
 The corridor was already dangerous. The Starfall made it a gold rush with
 guns.
 
+## Vespera in the dark — geothermal survival
+
+Canon added Dec 23, 2026 (Christopher): **the planet stays heated due to
+geothermal tech using the planet core and greenhouse gases — but this is
+limited, and the dark sky is forever unless a new sun is made.**
+
+- **Core heat:** deep geothermal taps draw on Vespera's planetary core,
+  piping heat to cities, greenhouses, and under-ice habitats. Surface life
+  has largely retreated indoors, underground, or under ice; the oceans
+  icing over and failing crops are what the surface looks like now.
+- **Greenhouse canopy:** engineered greenhouse gases are deliberately
+  maintained in the atmosphere to trap what core heat reaches the surface.
+  It is a blanket, not a sun: no daylight, no real seasons, weak growing
+  light, and constant atmospheric management.
+- **The limits (the countdown):** the core taps are cooling the accessible
+  mantle faster than it reheats, so output falls every year; the canopy
+  leaks and must be replenished with gases Vespera can barely afford to
+  make; and the tap network itself is aging emergency infrastructure that
+  fails district by district. The **heat ration** is the core-heat budget
+  made personal — how much warmth a household is allowed this month.
+- **The stakes:** geothermal survival is a bridge, not a future. If no new
+  sun is assembled from the fragments, Vespera does not die in a day — it
+  dims, district by district, under a sky that stays dark forever. Every
+  other faction's world faces its own version of the same arithmetic.
+
 ## The player
 
 You are an independent shard-runner flying the white twin-boom gunship marked
@@ -57,8 +82,10 @@ The player's name, face, and personal history remain intentionally open.
 
 **Rename candidates:** Vespera, Planetfall Command.
 
-Vespera is the player's home planet and first employer. Since the Starfall,
-its oceans are icing over, crops are failing, and cities are rationing heat.
+Vespera is the player's home planet and first employer. Since the Starfall
+it survives on geothermal core taps and a greenhouse-gas canopy (see
+*Vespera in the dark*): oceans icing over, crops failing, cities rationing
+core heat, and a sky that stays black until a new sun is made.
 Planetfall Command is the emergency authority trying to keep civilization
 alive long enough for a mercenary to rebuild its sun.
 
@@ -69,6 +96,8 @@ and increasingly divided over whether survival justifies anything done in
 their name.
 
 - **Motive:** recover all eight fragments and reignite Vespera's sun.
+- **Fragment plan:** reassemble a true sun in Vespera's sky — not a weapon,
+  not a product, just morning again before the core heat runs out.
 - **Handler:** Commander **June Park** — calm, exhausted, honest about the
   odds. She signs the contract and sends the comms. **Rename candidate.**
 - **What they offer the player:** steady contract pay, rescue/reconstruction
@@ -98,6 +127,8 @@ empire that can protect it.
 
 - **Motive:** seize the fragments for industrial power, fleet supremacy, and
   energy monopoly; weaponize at least one fragment if necessary.
+- **Fragment plan:** forge a controlled sun — a throttled forge-heart that
+  powers Dravos industry and deters every fleet that might challenge it.
 - **Rival captain:** **Sable Rook**, Concord shard-runner and former test
   pilot. Precise, dry, competitive. She respects the player and will still
   shoot first if the contract requires it. **Rename candidate.**
@@ -127,6 +158,9 @@ zealots.
 
 - **Motive:** gather the fragments for sacred reassembly — or prevent
   reassembly if the Covenant decides the god must remain scattered.
+- **Fragment plan:** resurrect the dead star-god in sacred rite over
+  Ilyara. To them the fragments are remains, not fuel — the plan is a
+  resurrection, not a repair.
 - **Rival captain:** **Mother Seraphine Vale**, priest-pilot of the
   Dawnbound. Gentle voice, absolute conviction, terrifying in a dogfight.
   **Rename candidate.**
@@ -158,6 +192,8 @@ doing it.
 
 - **Motive:** acquire and monetize the fragments; auction the completed sun
   or lease its energy to the highest bidders.
+- **Fragment plan:** own and meter the sunrise — ignite the sun over a
+  Helion world and lease daylight back to freezing planets by subscription.
 - **Rival captain / broker-pilot:** **Niko Brandt**, Helion recovery agent.
   Charming, funny, always has a better offer, and has never once flown a
   contract he could not renegotiate. **Rename candidate.**
@@ -188,6 +224,8 @@ player best. They are also the least able to pay.
 
 - **Motive:** claim at least one major fragment — ideally the completed
   core — to found a permanent Wakeborn home.
+- **Fragment plan:** a portable sun for the nomad fleet — anchor the arks
+  around it, stop running, and build the Wakeborn's first permanent home.
 - **Rival captain:** **Tamsin Arlo**, ark-fleet shard-runner. Practical,
   warm, ruthless when the fleet is threatened. She races the player because
   her people cannot afford to lose. **Rename candidate.**
@@ -210,6 +248,9 @@ installation. The Wakeborn refuse to name it.
 
 Something was present when the star died. Something has been listening to
 every fragment recovered since. It does not want the star put back together.
+**Its fragment plan is unknown** — every other faction's plan can be read,
+priced, or preached; the Listener's cannot, and that unreadability is the
+point. Do not explain it early.
 
 **Working name:** **The Listener**. **Rename candidate.**
 
@@ -345,6 +386,87 @@ banked from a run is contract pay, recovered material, and hazard compensation
 **Death line:** “Contract insurance recovered your core. Vespera is still
 freezing. Fly again.”
 
+## Story builder — generating content from this canon
+
+Christopher, Dec 23, 2026: **"use this as a story builder."** The geothermal
+countdown, the permanent dark, and the five distinct fragment plans are the
+engine that generates future story content. Framework, not scripts:
+
+### The three generators
+
+1. **The countdown (geothermal clock):** every zone cleared — and every
+   death/rebuild — Vespera's core-heat budget falls. Heat-ration milestones
+   land between zones as June Park comms: a district goes dark, the canopy
+   thins, ration cuts deepen, then (late) a tap fails outright. The clock
+   makes delay and death cost something visible at home.
+2. **The plans (five incompatible futures):** each faction's fragment plan
+   (forge / god / monopoly / portable home / true sunrise) is a lens.
+   Any new beat is generated by asking: *what does this fragment, boss, or
+   zone mean through each plan?* A fragment is never just loot — it is a
+   foundry heart, a god's rib, inventory, a hearth, or morning.
+3. **The dark (permanent stakes):** no sun means no dawn for anyone, ever.
+   Every offer, taunt, and ending is priced against forever-dark — that is
+   why reasonable people do unreasonable things in this story.
+
+### Per-zone story beats (what the fragment means)
+
+| Zone | Beat generator |
+|---|---|
+| 1 Asteroid Belt | Proof of concept: first recovery proves reassembly is possible; every faction starts listening. Heat ration: first cut announced. |
+| 2 Derelict Fleet | Helion paperwork vs Wakeborn families in the hulls — monopoly plan vs home plan over the same wreck. |
+| 3 Nebula Shallows | Dawnbound sacred claim; is the Witch prophet, exile, or fraud? Faith plan vs everyone else's arithmetic. |
+| 4 Ice Ring | A preview of Vespera's future: cold fire, Concord blockade, forge plan with guns. Ration milestone: a district dims. |
+| 5 Solar Flare Run | The Concord plan made metal — a fragment already being industrialized. Steal it, sabotage it, or sell to it. |
+| 6 Black Market Port | All plans in one docking ring: auction, protest, smugglers, spies. Bids become explicit; side choice gets a price tag. |
+| 7 Dead Star | Plans collide; neutrality ends. Rival captains argue their futures face to face. The countdown turns critical. |
+| 8 Gatekeeper Door | Every plan arrives; the Listener's unreadable plan makes its offer. Deliver, defect, keep, bargain, or share. |
+
+### Faction escalation as fragments are recovered
+
+- **0–1 fragments:** polite signals, a Helion feeler, June Park's contract.
+- **2–3:** formal approaches (Dawnbound rite, Concord commission); rival
+  captains race you openly; prices and comms start tracking reputation.
+- **4–5:** bids with teeth — Helion debt offers, Wakeborn belonging,
+  Concord threats; refusing a faction has visible costs.
+- **6–7:** no neutral ground; captains help or hunt based on record;
+  Planetfall itself may order denial of fragments to other dying worlds.
+- **8:** the Door. Every surviving plan is present in person.
+
+### Mid-game side-choice structure
+
+After each zone from Zone 2 onward, a **bid beat**: one faction makes a
+concrete offer tied to its plan (pay, tech, sanctuary, belonging, home),
+June Park answers with the heat-ration truth, and the player accepts,
+refuses, or plays for time. Acceptance moves reputation and unlocks that
+faction's ship/perks; refusal is remembered. Hard commitment is forced at
+Zone 7, betrayal stays possible at Zone 8.
+
+### Boss motivations tied to plans
+
+Bosses are plan-holders or plan-blockers, never random: the Boulder King
+hoards a sun he calls his; the Salvage Baron prices one; the Nebula Witch
+preaches over one; the Frost Admiral blockades one for the forge; the
+Forge Tyrant is building the Concord plan; the Dockmaster auctions one;
+the Void Reaper guards the grave of all plans; the Gatekeeper serves the
+one plan nobody can read.
+
+### Ending branches (one per plan)
+
+First Sunrise (Vespera) · The Iron Dawn (Concord forge/deterrent) · The
+Returning God (Dawnbound resurrection) · Sunrise, Sponsored (Helion
+metered daylight) · A Home in the Dark (Wakeborn portable sun) · the
+Listener's bargain (star stays broken) · keep the core · share the sunrise
+(hard, earned). Each ending answers the countdown differently: who gets
+morning, who pays for it, and who stays in the dark.
+
+### Hooks for Zones 2–8 writing
+
+Write each zone from its row above: open with a heat-ration milestone or a
+bid, mid-zone rival-captain contact through that faction's plan lens, boss
+taunt naming what the fragment is *to them*, close with June Park's
+countdown update and one new offer. Keep lines short; story in comms, zone
+cards, and boss lines — no long cutscenes.
+
 ## Tone
 
 90s space-anime epic meets mercenary gallows humor. Big feelings, clear
@@ -360,14 +482,15 @@ The emotional core is not “save the galaxy.” It is smaller and harder:
 Zone 1 demo slice:
 
 - cinematic 8-beat intro (Dec 23, 2026 rework; skippable, hold/ESC/B):
-  "The night our sun shattered, home started freezing. Vespera's oceans
-  are icing over. The heat ration won't last the year. Planetfall Command
-  didn't hire a hero. They hired a mercenary. Eight burning fragments
-  scattered down the corridor. Together, they might be a sun again. But
-  we're not the only ones racing. An empire. A star-cult. A corporation.
-  A nomad fleet. Every one of them will pay. Every one of them will
-  ask you to choose. Home can't outbid them. Home is just home. Get paid.
-  Choose a side. Bring back a sunrise."
+  "The night our sun shattered, home started freezing. Core heat and
+  greenhouse skies keep us alive. But both are running out. The dark is
+  forever. Planetfall Command didn't hire a hero. They hired a mercenary.
+  Eight burning fragments scattered down the corridor. Together, they
+  might be a sun again. But we're not the only ones racing. An empire. A
+  star-cult. A corporation. A nomad fleet. Each has a plan for a new sun.
+  Each will pay. Every one will ask you to choose. Home can't outbid them.
+  Home just wants morning. Home is just home. Get paid. Choose a side.
+  Bring back a sunrise."
 - Zone 1 contract card: Asteroid Belt, Boulder King, Emberheart;
 - boss warning line from the Boulder King;
 - death screen contract-insurance line;

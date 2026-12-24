@@ -255,19 +255,19 @@ const META_CORE_LINKS := [0, 2, 5, 7, 18] # one spoke per branch
 const SHIPS := [
 	{"id": "standard07", "name": "EMBER RUNNER", "faction": "Vespera · Planetfall Command", "cost": 0,
 		"tint": Color(1.0, 1.0, 1.0), "sx": 1.0, "sy": 1.0,
-		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall Command hired you. Commander June Park signed the contract: bring Vespera a sunrise, whatever it takes.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
+		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall Command hired you. June Park signed it: gather the fragments, rebuild a true sun over Vespera before the core heat runs out.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
-		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Captain Sable Rook expects results - and first claim on every fragment.", "special": "LANCEFALL", "special_desc": "Lances streak through everything in their paths. Weak vs boss ships."},
+		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Sable Rook's plan: forge the fragments into a controlled sun - foundry heart and deterrent in one.", "special": "LANCEFALL", "special_desc": "Lances streak through everything in their paths. Weak vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound Covenant", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
-		"loadout": "Aegis + Spite Armor LV1", "perk": "Hull 150 · shield start · thorns", "weak": "22% slower · bigger target.", "demo": false, "story": "Mother Seraphine Vale blessed this hull for the Dawnbound. Its pilot carries a cathedral into the dark.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
+		"loadout": "Aegis + Spite Armor LV1", "perk": "Hull 150 · shield start · thorns", "weak": "22% slower · bigger target.", "demo": false, "story": "Mother Seraphine Vale blessed this hull. The Dawnbound plan: gather the holy remains and resurrect their god as the Returning God.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
 	{"id": "wraith", "name": "WRAITH", "faction": "Wakeborn Fleet", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
-		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": false, "story": "Tamsin Arlo of the Wakeborn Ark hired a ghost. No home, no flag - just a promise of somewhere to land.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
+		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": false, "story": "Tamsin Arlo hired a ghost. The Wakeborn plan: a portable sun the nomad fleet can anchor around - a home in the dark, at last.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
 	{"id": "carrier", "name": "CARRIER", "faction": "Helion Combine", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
-		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": false, "story": "Niko Brandt and the Helion Combine bought this carrier outright. Every fragment has a price. So do you.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
+		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": false, "story": "Niko Brandt bought this carrier outright. Helion's plan: own the sunrise, meter the daylight, and lease morning back to freezing worlds.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Dawnbound splinter", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
 		"loadout": "Flak Cannon LV1", "perk": "Flak/Meteor +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": false, "story": "A Dawnbound splinter sect stole this ship and set it burning. They hired a pilot who wants the sun angry.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
@@ -276,7 +276,7 @@ const SHIPS := [
 		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Merc Guild hired you on percentage. Salvage rights, hazard pay, and no questions about the cargo.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Independent · Listener-touched", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
-		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": false, "story": "Nobody hired this pilot. The Listener touched the hull, and something on the other side started paying.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
+		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": false, "story": "Nobody hired this pilot. The Listener touched the hull. Its plan for the fragments is the one nobody can read - and it is paying.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
 ]
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
@@ -290,14 +290,14 @@ var special_flash_col = Color.WHITE # where ship-select Back goes: title or stag
 # Stage select (Christopher, Dec 23): title -> stage select -> ship select.
 # Demo: Zone 1 playable, Zones 2-8 locked previews of the full campaign.
 const STAGES := [
-	{"name": "ASTEROID BELT", "boss": "Boulder King", "fragment": "EMBERHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Independent claim · Planetfall contract", "lore": "June Park signs the order. Every rival faction is listening for the first recovery.", "taunt": "MY ROCK. MY SUN. COME AND FREEZE."},
-	{"name": "DERELICT FLEET", "boss": "Salvage Baron", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Helion salvage claim · Wakeborn wrecks", "lore": "Helion owns the paperwork. Wakeborn families live in the hulls.", "taunt": "Every wreck here has a price. So do you."},
-	{"name": "NEBULA SHALLOWS", "boss": "Nebula Witch", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false, "pos": Vector2(348, 388), "threat": 2, "faction": "Dawnbound sacred site", "lore": "A holy place, a prophet, or a fraud with excellent sensors.", "taunt": "The god is scattered. Come and kneel in the pieces."},
-	{"name": "ICE RING", "boss": "Frost Admiral", "fragment": "PALE CROWN", "note": "What Vespera becomes, if you fail.", "unlocked": false, "pos": Vector2(428, 282), "threat": 3, "faction": "Iron Concord naval blockade", "lore": "A fragment radiating cold fire, ringed by Concord guns.", "taunt": "Turn back, mercenary. Winter has a fleet now."},
-	{"name": "SOLAR FLARE RUN", "boss": "Forge Tyrant", "fragment": "FORGEHEART", "note": "The Iron Concord forge never cools.", "unlocked": false, "pos": Vector2(518, 338), "threat": 4, "faction": "Dravos foundry-ship", "lore": "The Concord is trying to industrialize a piece of the sun.", "taunt": "Bring me the heart. I will give it work."},
-	{"name": "BLACK MARKET PORT", "boss": "Dockmaster", "fragment": "GILDED SEED", "note": "Helion Combine prices everything. Even suns.", "unlocked": false, "pos": Vector2(586, 224), "threat": 4, "faction": "Helion auction · every faction present", "lore": "Auction, protest, smugglers, and spies share one docking ring.", "taunt": "No credit. No mercy. Bidding starts at a sunrise."},
-	{"name": "DEAD STAR", "boss": "Void Reaper", "fragment": "WIDOW'S EYE", "note": "The Wakeborn buried their home here.", "unlocked": false, "pos": Vector2(498, 148), "threat": 5, "faction": "No faction controls this zone", "lore": "Rival captains converge. Neutrality ends here.", "taunt": "Choose a side, shard-runner. The dark already has."},
-	{"name": "GATEKEEPER DOOR", "boss": "The Listener", "fragment": "FIRST LIGHT", "note": "Something on the other side is listening.", "unlocked": false, "pos": Vector2(628, 112), "threat": 5, "faction": "Every surviving faction arrives", "lore": "The final fragment, the final offer, the final choice.", "taunt": "I heard every sunrise you sold."},
+	{"name": "ASTEROID BELT", "boss": "Boulder King", "fragment": "EMBERHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall plan: rebuild Vespera's sun", "lore": "June Park signs the order. Core heat is rationed, the sky stays black, and every rival is listening.", "taunt": "MY ROCK. MY SUN. COME AND FREEZE."},
+	{"name": "DERELICT FLEET", "boss": "Salvage Baron", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Helion claim · Wakeborn wrecks", "lore": "Helion would meter this sunrise. Wakeborn families in the hulls would live under it. Both need Keelstar.", "taunt": "Every wreck here has a price. So do you."},
+	{"name": "NEBULA SHALLOWS", "boss": "Nebula Witch", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false, "pos": Vector2(348, 388), "threat": 2, "faction": "Dawnbound sacred site", "lore": "To the Dawnbound, Veilfire is a piece of their dead god. Their plan is resurrection, not repair.", "taunt": "The god is scattered. Come and kneel in the pieces."},
+	{"name": "ICE RING", "boss": "Frost Admiral", "fragment": "PALE CROWN", "note": "What Vespera becomes, if you fail.", "unlocked": false, "pos": Vector2(428, 282), "threat": 3, "faction": "Iron Concord naval blockade", "lore": "The Concord rings cold fire with guns. Their plan: a forged sun no fleet would dare challenge.", "taunt": "Turn back, mercenary. Winter has a fleet now."},
+	{"name": "SOLAR FLARE RUN", "boss": "Forge Tyrant", "fragment": "FORGEHEART", "note": "The Iron Concord forge never cools.", "unlocked": false, "pos": Vector2(518, 338), "threat": 4, "faction": "Dravos foundry-ship", "lore": "Forgeheart is the Concord plan made metal: a sun with a throttle, a foundry, and a threat.", "taunt": "Bring me the heart. I will give it work."},
+	{"name": "BLACK MARKET PORT", "boss": "Dockmaster", "fragment": "GILDED SEED", "note": "Helion Combine prices everything. Even suns.", "unlocked": false, "pos": Vector2(586, 224), "threat": 4, "faction": "Helion auction · every faction present", "lore": "Helion will auction the Gilded Seed. Dawnbound protest, Wakeborn smuggle, Concord spies watch.", "taunt": "No credit. No mercy. Bidding starts at a sunrise."},
+	{"name": "DEAD STAR", "boss": "Void Reaper", "fragment": "WIDOW'S EYE", "note": "The Wakeborn buried their home here.", "unlocked": false, "pos": Vector2(498, 148), "threat": 5, "faction": "No faction controls this zone", "lore": "Every faction plan collides here: forge, god, monopoly, home, sunrise. Neutrality ends.", "taunt": "Choose a side, shard-runner. The dark already has."},
+	{"name": "GATEKEEPER DOOR", "boss": "The Listener", "fragment": "FIRST LIGHT", "note": "Something on the other side is listening.", "unlocked": false, "pos": Vector2(628, 112), "threat": 5, "faction": "Every surviving faction arrives", "lore": "First Light. Every plan arrives. The Listener's plan is still unread. Final choice.", "taunt": "I heard every sunrise you sold."},
 ]
 var salvage = 0 # contract pay / recovered material, banked win or lose
 var last_salvage = 0
@@ -307,12 +307,12 @@ var side_choice = "" # future allegiance: vespera / iron_concord / dawnbound / h
 # 8 cinematic beats, typewriter lines, evolving visuals, skippable.
 const INTRO_BEATS := [
 	{"kicker": "THE STARFALL", "dur": 3.6, "lines": ["The night our sun shattered,", "home started freezing."]},
-	{"kicker": "THE LONG NIGHT", "dur": 3.8, "lines": ["Vespera's oceans are icing over.", "The heat ration won't last the year."]},
+	{"kicker": "THE LONG NIGHT", "dur": 3.8, "lines": ["Core heat and greenhouse skies keep us alive.", "But both are running out. The dark is forever."]},
 	{"kicker": "THE CONTRACT", "dur": 3.8, "lines": ["Planetfall Command didn't hire a hero.", "They hired a mercenary."]},
 	{"kicker": "EIGHT FRAGMENTS", "dur": 4.0, "lines": ["Eight burning fragments scattered down the corridor.", "Together, they might be a sun again."]},
 	{"kicker": "THE RACE", "dur": 4.2, "lines": ["But we're not the only ones racing.", "An empire. A star-cult. A corporation. A nomad fleet."]},
-	{"kicker": "THE PRICE", "dur": 3.8, "lines": ["Every one of them will pay.", "Every one of them will ask you to choose."]},
-	{"kicker": "HOME", "dur": 3.8, "lines": ["Home can't outbid them.", "Home is just home."]},
+	{"kicker": "THE PRICE", "dur": 3.8, "lines": ["Each has a plan for a new sun. Each will pay.", "Every one will ask you to choose."]},
+	{"kicker": "HOME", "dur": 3.8, "lines": ["Home can't outbid them. Home just wants morning.", "Home is just home."]},
 	{"kicker": "SUNRISE", "dur": 4.2, "lines": ["Get paid. Choose a side.", "Bring back a sunrise."]},
 ]
 var intro_beat = 0
@@ -9966,7 +9966,7 @@ func draw_title() -> void:
 			dc2 + Vector2(0, 17), dc2 + Vector2(-11, 0)]), Color(1.0, 0.72, 0.3, 0.95), 1.6)
 		draw_circle(dc2, 3.2, Color.WHITE)
 		glow_disc(self, dc2, 24.0, ORANGE, 0.5)
-	text("VESPERA IS FREEZING // GET PAID. CHOOSE A SIDE. BRING BACK A SUNRISE.", Vector2(0, 172), 13, Color(CYAN, 0.9))
+	text("THE DARK IS FOREVER // GET PAID. CHOOSE A SIDE. BRING BACK A SUNRISE.", Vector2(0, 172), 13, Color(CYAN, 0.9))
 	draw_line(Vector2(W / 2 - 220, 190), Vector2(W / 2 + 220, 190), Color(GOLD, 0.65), 2.0, true)
 	text("DEMO · ZONE 1 ASTEROID BELT", Vector2(34, 48), 12, MAGENTA, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 	text("CONTRACT PAY ◆ %d" % salvage, Vector2(W - 334, 48), 14, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300.0)
