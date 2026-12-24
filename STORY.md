@@ -359,7 +359,15 @@ The emotional core is not “save the galaxy.” It is smaller and harder:
 
 Zone 1 demo slice:
 
-- skippable title intro crawl;
+- cinematic 8-beat intro (Dec 23, 2026 rework; skippable, hold/ESC/B):
+  "The night our sun shattered, home started freezing. Vespera's oceans
+  are icing over. The heat ration won't last the year. Planetfall Command
+  didn't hire a hero. They hired a mercenary. Eight burning fragments
+  scattered down the corridor. Together, they might be a sun again. But
+  we're not the only ones racing. An empire. A star-cult. A corporation.
+  A homeless fleet. Every one of them will pay. Every one of them will
+  ask you to choose. Home can't outbid them. Home is just home. Get paid.
+  Choose a side. Bring back a sunrise."
 - Zone 1 contract card: Asteroid Belt, Boulder King, Emberheart;
 - boss warning line from the Boulder King;
 - death screen contract-insurance line;

@@ -303,7 +303,24 @@ var salvage = 0 # contract pay / recovered material, banked win or lose
 var last_salvage = 0
 var fragments_recovered = {} # story progress: {"emberheart": true, ...}
 var side_choice = "" # future allegiance: vespera / iron_concord / dawnbound / helion / wakeborn / independent
-var intro_t = 0.0
+# Intro rework (Dec 23 evening, Christopher: text + presentation).
+# 8 cinematic beats, typewriter lines, evolving visuals, skippable.
+const INTRO_BEATS := [
+	{"kicker": "THE STARFALL", "dur": 3.6, "lines": ["The night our sun shattered,", "home started freezing."]},
+	{"kicker": "THE LONG NIGHT", "dur": 3.8, "lines": ["Vespera's oceans are icing over.", "The heat ration won't last the year."]},
+	{"kicker": "THE CONTRACT", "dur": 3.8, "lines": ["Planetfall Command didn't hire a hero.", "They hired a mercenary."]},
+	{"kicker": "EIGHT FRAGMENTS", "dur": 4.0, "lines": ["Eight burning fragments scattered down the corridor.", "Together, they might be a sun again."]},
+	{"kicker": "THE RACE", "dur": 4.2, "lines": ["But we're not the only ones racing.", "An empire. A star-cult. A corporation. A homeless fleet."]},
+	{"kicker": "THE PRICE", "dur": 3.8, "lines": ["Every one of them will pay.", "Every one of them will ask you to choose."]},
+	{"kicker": "HOME", "dur": 3.8, "lines": ["Home can't outbid them.", "Home is just home."]},
+	{"kicker": "SUNRISE", "dur": 4.2, "lines": ["Get paid. Choose a side.", "Bring back a sunrise."]},
+]
+var intro_beat = 0
+var intro_beat_t = 0.0
+var intro_elapsed = 0.0
+var intro_out_t = -1.0 # >=0: fading to title
+var intro_hold_t = 0.0
+var intro_seen = false
 var run_banked = false
 var meta_unlocks = {}
 var sel_start_weapon = ""
@@ -516,7 +533,7 @@ func _ready() -> void:
 	reset_player()
 	update_camera(0.0, true)
 	state = "intro"
-	intro_t = 8.0
+	intro_enter_beat(0)
 	# Additive-blend FX layer (Godot-native glow beyond HTML layered alpha).
 	# Guarded: if the draw signal is unavailable, FX still draw in main _draw.
 	additive = Node2D.new()
@@ -1339,7 +1356,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if k == KEY_F3:
 			perf_show = not perf_show
 		elif state == "intro":
-			state = "title" # any key skips the story crawl
+			if k == KEY_ESCAPE:
+				intro_finish() # ESC skips straight to title
+			else:
+				intro_advance() # any other key: complete line, then next beat
 		elif state == "title" and k == KEY_U:
 			state = "meta"
 			meta_sel = 0
@@ -1514,7 +1534,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		pad_active = false
 		var mp: Vector2 = get_global_mouse_position()
 		if state == "intro":
-			state = "title" # click skips the story crawl
+			intro_advance() # click: complete line, then next beat
 		elif state == "records":
 			state = "title"
 		elif state == "stages" and contract_rect().has_point(mp):
@@ -1677,8 +1697,10 @@ func pad_poll() -> void:
 		start_run()
 	match state:
 		"intro":
-			if a or b or start or x_btn or y or dl or dr or du or dd:
-				state = "title"
+			if b:
+				intro_finish() # B skips straight to title
+			elif a or start or x_btn or y or dl or dr or du or dd:
+				intro_advance()
 		"title":
 			if pad_pressed(JOY_BUTTON_BACK):
 				state = "records"
@@ -1869,9 +1891,7 @@ func _process(delta: float) -> void:
 	if sector_t > 0.0 and not paused and state == "playing": # zone card must not fade under pause/upgrade
 		sector_t -= delta
 	if state == "intro":
-		intro_t -= delta
-		if intro_t <= 0.0:
-			state = "title"
+		update_intro(delta)
 	if hurt_flash > 0.0:
 		hurt_flash = maxf(0.0, hurt_flash - delta * 1.6)
 	hitstop_cd = maxf(0.0, hitstop_cd - delta)
@@ -5620,6 +5640,7 @@ func persist_save() -> void:
 	cfg.set_value("settings", "quality", quality)
 	cfg.set_value("story", "fragments_recovered", fragments_recovered)
 	cfg.set_value("story", "side_choice", side_choice)
+	cfg.set_value("story", "intro_seen", intro_seen)
 	cfg.set_value("ships", "selected", selected_ship)
 	cfg.set_value("ships", "unlocks", ship_unlocks)
 	cfg.set_value("meta", "records", records)
@@ -5702,6 +5723,7 @@ func _load_best() -> void:
 				if bool(raw_contract[key]):
 					contract_done[str(key)] = true
 		contract_on = bool(cfg.get_value("meta", "contract_on", false))
+		intro_seen = bool(cfg.get_value("story", "intro_seen", false))
 
 # ---------------------------------------------------------------- audio
 # Procedural synthesis, no audio files. 44100 Hz, phase-integrated sweeps,
@@ -9614,30 +9636,292 @@ func draw_hud() -> void:
 		text(hints[hi], Vector2(0, H - 36), 16, Color(0.87, 0.96, 1.0, fade))
 
 
-func draw_intro() -> void:
-	# Skippable story presentation: wrapped lines inside a panel, never clipped.
-	draw_menu_backdrop(0.55)
-	ink_poly(self, rounded_pts(Rect2(70, 78, W - 140, 452), 16.0), Color(0.02, 0.01, 0.08, 0.82), 1.6, Color(GOLD, 0.45))
-	detail_panel_chrome(Rect2(70, 78, W - 140, 452), GOLD, "TRANSMISSION // COMMANDER JUNE PARK")
-	detail_seal(Vector2(W - 138, 452), 30.0)
-	detail_derelict(Vector2(150, 452), 0.62, 1.0, 0.7)
-	draw_corner_brackets(Rect2(62, 70, W - 124, 468), Color(GOLD, 0.8), 30.0, 2.6)
-	var elapsed = 8.0 - intro_t
-	var lines = [
-		"Our sun shattered. Its burning heart scattered down the corridor.",
-		"Vespera is freezing. Planetfall Command hired a mercenary to bring back a sunrise.",
-		"But empires, cults, corporations, and the homeless are racing for the fragments too.",
-		"Eight fragments. Five factions. One sun. Choose whose future you carry.",
-	]
-	text_ink("STARFALL CORRIDOR", Vector2(90, 142), 34, GOLD, 7, HORIZONTAL_ALIGNMENT_CENTER, W - 180.0)
-	draw_line(Vector2(W / 2 - 180, 162), Vector2(W / 2 + 180, 162), Color(GOLD, 0.65), 2.0)
-	var y = 214.0
-	for i in lines.size():
-		var a = clampf((elapsed - float(i) * 1.15) * 1.4, 0.0, 1.0)
-		var col = GOLD if i == lines.size() - 1 else Color(0.92, 0.94, 1.0)
-		y += draw_wrapped_text(lines[i], Vector2(130, y), 21, Color(col, a), W - 260.0, true) + 26.0
-	text("PRESS ANY KEY TO SKIP", Vector2(0, H - 54), 14, Color(0.65, 0.72, 0.85, 0.75 + sin(time * 4.0) * 0.2))
+# ---------------------------------------------------------------- intro
+# Cinematic story intro (Dec 23 evening rework): 8 beats, typewriter
+# transmission panel, visuals evolve beat by beat — shattered sun, freezing
+# Vespera, contract seal, fragment chart, rival emblems, hero ignition.
+# Any key/click/A completes the line then advances; hold or ESC/B skips.
 
+func intro_type_dur(beat: int) -> float:
+	var chars = 0
+	for ln in INTRO_BEATS[beat].lines:
+		chars += str(ln).length()
+	return float(chars) / 30.0 + 0.25
+
+
+func intro_enter_beat(beat: int) -> void:
+	intro_beat = clampi(beat, 0, INTRO_BEATS.size() - 1)
+	intro_beat_t = 0.0
+	# Audio cues ride the existing SFX/stingers; mute/volume/muffle apply.
+	match intro_beat:
+		1: # shard burst aftermath over freezing Vespera
+			if snd_boom_big != null:
+				play_sfx(snd_boom_big, -7.0, 0.82, 4)
+		3: # fragment chart draws in
+			if snd_ui_confirm != null:
+				play_sfx(snd_ui_confirm, -8.0, 0.9, 2)
+		4: # rival emblems flash in
+			if snd_sting_armor_break != null:
+				play_sfx(snd_sting_armor_break, -10.0, 1.0, 3)
+		7: # engines ignite into the title handoff
+			if snd_launch != null:
+				play_sfx(snd_launch, -6.0, 0.92, 4)
+			if snd_sting_boss_intro != null:
+				play_sfx(snd_sting_boss_intro, -11.0, 1.0, 3)
+
+
+func intro_advance() -> void:
+	if state != "intro" or intro_out_t >= 0.0:
+		return
+	if intro_beat_t < intro_type_dur(intro_beat):
+		intro_beat_t = intro_type_dur(intro_beat) # complete the line first
+	elif intro_beat < INTRO_BEATS.size() - 1:
+		intro_enter_beat(intro_beat + 1)
+	else:
+		intro_finish()
+
+
+func intro_finish() -> void:
+	if intro_out_t >= 0.0:
+		return
+	intro_out_t = 0.0
+	if not intro_seen:
+		intro_seen = true
+		persist_save()
+
+
+func update_intro(delta: float) -> void:
+	intro_elapsed += delta
+	intro_beat_t += delta
+	if intro_out_t >= 0.0:
+		intro_out_t += delta
+		if intro_out_t >= 0.5:
+			intro_out_t = -1.0
+			state = "title"
+		return
+	# Hold advance input ~0.8s to skip the whole intro.
+	var held = Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_ENTER) \
+		or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
+		or (pad_id >= 0 and Input.is_joy_button_pressed(pad_id, JOY_BUTTON_A))
+	intro_hold_t = intro_hold_t + delta if held else 0.0
+	if intro_hold_t > 0.8:
+		intro_finish()
+		return
+	var dur = float(INTRO_BEATS[intro_beat].dur)
+	if intro_seen:
+		dur *= 0.8 # returning players get a brisker cut, still skippable
+	if intro_beat_t >= dur:
+		if intro_beat < INTRO_BEATS.size() - 1:
+			intro_enter_beat(intro_beat + 1)
+		else:
+			intro_finish()
+
+
+func intro_diamond(c: Vector2, r: float, col: Color, filled: bool) -> void:
+	var pts = PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.62, 0),
+		c + Vector2(0, r), c + Vector2(-r * 0.62, 0)])
+	if filled:
+		ink_poly(self, pts, col, 1.4)
+		draw_circle(c, r * 0.22, Color.WHITE)
+		glow_disc(self, c, r * 1.7, col, 0.55)
+	else:
+		outline_pts(self, pts, Color(col, 0.45), 1.4)
+
+
+func draw_intro_visual() -> void:
+	var c = Vector2(W / 2, 212)
+	var bt = intro_beat_t
+	match intro_beat:
+		0: # the sun, cracking; Vespera small and dim below-left
+			draw_sun_orb(self, c + Vector2(60, -14), 52.0, 0.0, 1)
+			for k in 5: # jagged crack lines across the disc
+				var a0 = -2.4 + float(k) * 0.85
+				var p0 = c + Vector2(60, -14) + Vector2.from_angle(a0) * 50.0
+				var p1 = c + Vector2(60, -14) + Vector2.from_angle(a0 + 2.6) * 18.0
+				var mid = (p0 + p1) * 0.5 + Vector2(detail_hash(k * 7) - 0.5, detail_hash(k * 13) - 0.5) * 26.0
+				draw_polyline(PackedVector2Array([p0, mid, p1]), Color(0.05, 0.01, 0.02, 0.9), 3.2, true)
+				draw_polyline(PackedVector2Array([p0, mid, p1]), Color(1.0, 0.85, 0.5, 0.55), 1.2, true)
+			draw_set_transform(Vector2(252, 308), 0.0, Vector2(1.7, 1.7))
+			detail_vespera(Vector2.ZERO)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			text("VESPERA", Vector2(192, 356), 11, Color(ICE, 0.8),
+				HORIZONTAL_ALIGNMENT_CENTER, 120.0)
+		1: # freezing Vespera, shard streaks, heat ration draining
+			for k in 14: # burning shards streaking down-corridor
+				var sx = fmod(detail_hash(k * 3) * 900.0 + bt * (260.0 + float(k % 4) * 70.0), 1060.0) - 60.0
+				var sy = 70.0 + detail_hash(k * 5) * 250.0
+				var ln = 34.0 + float(k % 3) * 18.0
+				draw_line(Vector2(sx, sy), Vector2(sx - ln, sy + ln * 0.3),
+					Color(1.0, 0.66, 0.3, 0.75), 2.4, true)
+				intro_diamond(Vector2(sx, sy), 5.0, Color(1.0, 0.72, 0.32, 0.95), true)
+			draw_set_transform(Vector2(392, 218), 0.0, Vector2(4.4, 4.4))
+			detail_vespera(Vector2.ZERO)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			# ice creep ring closing over the planet
+			var creep = clampf(bt / 3.2, 0.0, 1.0)
+			draw_arc(Vector2(392, 218), 74.0, -PI / 2, -PI / 2 + TAU * creep, 48,
+				Color(ICE, 0.85), 3.0, true)
+			# heat ration gauge
+			var gx = 612.0
+			text("HEAT RATION", Vector2(gx - 70, 168), 11, Color(ICE, 0.85),
+				HORIZONTAL_ALIGNMENT_CENTER, 140.0)
+			draw_rect(Rect2(gx - 62, 180, 124, 12), Color(1, 1, 1, 0.1))
+			var heat = clampf(0.62 - bt * 0.11, 0.08, 0.62)
+			draw_rect(Rect2(gx - 62, 180, 124.0 * heat, 12), Color(1.0, 0.5, 0.25, 0.95))
+			draw_rect(Rect2(gx - 62, 180, 124, 12), Color(ICE, 0.6), false, 1.4)
+			text("VESPERA", Vector2(332, 322), 13, GOLD,
+				HORIZONTAL_ALIGNMENT_CENTER, 120.0)
+		2: # contract seal + signature; hero silhouette waiting
+			detail_seal(c + Vector2(-150, -6), 58.0)
+			draw_hero(c + Vector2(168, 6 + sin(time * 1.8) * 4.0), 0.0,
+				Color(0.55, 0.62, 0.78), 1.55)
+			draw_line(Vector2(150, 322), Vector2(470, 322), Color(GOLD, 0.55), 1.6, true)
+			text("Cmdr. June Park — Planetfall Command", Vector2(110, 346), 13,
+				Color(0.85, 0.9, 1.0, 0.9), HORIZONTAL_ALIGNMENT_LEFT, 380.0)
+			text("CONTRACT 07 // FRAGMENT RECOVERY", Vector2(520, 346), 11,
+				Color(CYAN, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, 330.0)
+		3: # fragment chart: route draws through 8 burning diamonds
+			var names = ["EMBERHEART", "KEELSTAR", "VEILFIRE", "PALE CROWN",
+				"FORGEHEART", "GILDED SEED", "WIDOW'S EYE", "FIRST LIGHT"]
+			var pts: Array = []
+			for i in 8:
+				pts.append(Vector2(150.0 + float(i) * 94.0,
+					212.0 + sin(float(i) * 1.15) * 62.0))
+			var drawn = clampf(bt / 2.4, 0.0, 1.0) * 7.0
+			for i in 7:
+				var seg = clampf(drawn - float(i), 0.0, 1.0)
+				if seg <= 0.0:
+					continue
+				var a = pts[i]
+				var b = a.lerp(pts[i + 1], seg)
+				draw_line(a, b, Color(GOLD, 0.16), 6.0, true)
+				draw_line(a, b, Color(GOLD, 0.75), 2.0, true)
+			for i in 8:
+				var lit = bt > 0.3 + float(i) * 0.3
+				var pulse = 1.0 + 0.14 * sin(time * 4.0 + float(i) * 1.3)
+				intro_diamond(pts[i], 15.0 * pulse, Color(1.0, 0.72, 0.32, 0.98), lit)
+				text(names[i], pts[i] + Vector2(-55, 40), 9,
+					Color(GOLD, 0.9) if lit else Color(0.6, 0.68, 0.84, 0.7),
+					HORIZONTAL_ALIGNMENT_CENTER, 110.0)
+		4, 5: # rival emblems flash in; beat 5: the choice diamond
+			var rivals = [
+				["lancer", "IRON CONCORD", "Sable Rook", ORANGE],
+				["bastion", "DAWNBOUND", "Mother Seraphine Vale", GOLD],
+				["carrier", "HELION COMBINE", "Niko Brandt", Color(0.3, 0.95, 0.82)],
+				["wraith", "WAKEBORN FLEET", "Tamsin Arlo", CYAN],
+			]
+			for i in 4:
+				var appear = clampf((bt - float(i) * 0.45) * 2.6, 0.0, 1.0)
+				if intro_beat == 5:
+					appear = 1.0
+				if appear <= 0.0:
+					continue
+				var ec = Vector2(196.0 + float(i) * 190.0, 196)
+				if intro_beat == 5: # pull toward the choice, dimmed
+					ec = ec.lerp(Vector2(W / 2, 196), 0.34)
+					draw_line(ec, Vector2(W / 2, 196), Color(GOLD, 0.3), 1.6, true)
+				var rcol: Color = rivals[i][3]
+				var dim = 0.55 if intro_beat == 5 else 1.0
+				glow_disc(self, ec, 52.0, rcol, 0.5 * appear * dim)
+				draw_arc(ec, 44.0, time * 0.4, time * 0.4 + TAU * 0.78, 40,
+					Color(rcol, 0.75 * appear * dim), 2.2, true)
+				detail_faction_emblem(ec, str(rivals[i][0]),
+					Color(rcol, appear * dim), 1.9 * (0.8 + 0.2 * appear))
+				text(str(rivals[i][1]), ec + Vector2(-85, 74), 12,
+					Color(rcol, appear), HORIZONTAL_ALIGNMENT_CENTER, 170.0)
+				text(str(rivals[i][2]), ec + Vector2(-85, 92), 10,
+					Color(0.78, 0.85, 0.96, appear * 0.9),
+					HORIZONTAL_ALIGNMENT_CENTER, 170.0)
+			if intro_beat == 5:
+				var pulse2 = 1.0 + 0.16 * sin(time * 5.0)
+				intro_diamond(Vector2(W / 2, 196), 24.0 * pulse2,
+					Color(1.0, 0.82, 0.4, 0.98), true)
+		6: # home, and the mercenary in the dark between
+			draw_set_transform(Vector2(268, 214), 0.0, Vector2(3.6, 3.6))
+			detail_vespera(Vector2.ZERO)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			text("VESPERA", Vector2(208, 306), 12, GOLD,
+				HORIZONTAL_ALIGNMENT_CENTER, 120.0)
+			draw_hero(Vector2(648, 214 + sin(time * 1.6) * 4.0), PI,
+				Color(0.42, 0.48, 0.62), 1.8)
+			for k in 9: # sparse ember trail between ship and home
+				var tp = Vector2(648, 214).lerp(Vector2(330, 214), float(k) / 8.0)
+				tp.y += sin(time * 2.0 + float(k) * 1.4) * 7.0
+				draw_circle(tp, 2.0, Color(1.0, 0.72, 0.32, 0.35 + 0.3 * sin(time * 3.0 + float(k))))
+		7: # ignition: hero lights up, fragment arc, warm rim on Vespera
+			var ign = clampf(bt / 1.6, 0.0, 1.0)
+			draw_set_transform(Vector2(196, 300), 0.0, Vector2(2.2, 2.2))
+			detail_vespera(Vector2.ZERO)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			draw_arc(Vector2(196, 300), 36.0, -PI * 0.7, PI * 0.25, 36,
+				Color(1.0, 0.72, 0.32, 0.85 * ign), 3.0, true)
+			for i in 8: # recovered-sunrise arc of fragment diamonds
+				var a = PI * (0.12 + 0.76 * float(i) / 7.0)
+				var dp = Vector2(W / 2, 330) + Vector2(cos(a) * -330.0, -sin(a) * 215.0)
+				var lit2 = bt > 0.25 + float(i) * 0.22
+				intro_diamond(dp, 11.0, Color(1.0, 0.72, 0.32, 0.98), lit2)
+			var hp = Vector2(W / 2 - 40.0 + ign * 90.0, 222 + sin(time * 2.0) * 4.0)
+			glow_disc(self, hp + Vector2(-70, 0), 60.0 * ign, Color(0.5, 0.8, 1.0), 0.8 * ign)
+			for trail_i in 14:
+				var tx = hp.x - 78.0 - float(trail_i) * 15.0
+				draw_circle(Vector2(tx, hp.y + sin(time * 6.0 + float(trail_i)) * 2.5),
+					(5.5 - float(trail_i) * 0.32) * ign,
+					Color(0.45, 0.78, 1.0, (0.4 - float(trail_i) * 0.026) * ign))
+			draw_hero(hp, 0.0, Color(0.6, 0.66, 0.8).lerp(Color.WHITE, ign), 2.1)
+
+
+func draw_intro() -> void:
+	# Cinematic beats over the signature backdrop; transmission panel below.
+	draw_menu_backdrop(0.78)
+	# near-black opening that lifts as the story warms up
+	var dark = [0.5, 0.38, 0.3, 0.22, 0.18, 0.18, 0.26, 0.1][intro_beat]
+	draw_rect(Rect2(0, 0, W, H), Color(0.0, 0.0, 0.02, dark))
+	detail_derelict(Vector2(96, 150 + sin(time * 0.5) * 4.0), 0.55, 1.0, 0.5)
+	detail_vertical_jp(30, 210, "太陽を取り戻せ", GOLD)
+	detail_vertical_jp(906, 210, "星屑回廊契約", ICE)
+	draw_intro_visual()
+	# letterbox bars animate in, gold hairline on the inner edge
+	var lb = 46.0 * clampf(intro_elapsed / 0.8, 0.0, 1.0)
+	draw_rect(Rect2(0, 0, W, lb), Color.BLACK)
+	draw_rect(Rect2(0, H - lb, W, lb), Color.BLACK)
+	draw_line(Vector2(0, lb), Vector2(W, lb), Color(GOLD, 0.65), 1.8)
+	draw_line(Vector2(0, H - lb), Vector2(W, H - lb), Color(GOLD, 0.65), 1.8)
+	# progress: eight fragment diamonds filling beat by beat
+	for i in INTRO_BEATS.size():
+		var dp = Vector2(W / 2 - 105.0 + float(i) * 30.0, 398)
+		intro_diamond(dp, 8.0, Color(1.0, 0.72, 0.32, 0.98), i <= intro_beat)
+	# transmission panel with typewriter lines
+	var panel = Rect2(120, 424, W - 240, 146)
+	ink_poly(self, rounded_pts(panel, 14.0), Color(0.015, 0.02, 0.08, 0.88), 1.6,
+		Color(GOLD, 0.5))
+	detail_panel_chrome(panel, GOLD, "TRANSMISSION // COMMANDER JUNE PARK")
+	detail_scanlines(panel, 0.02)
+	intro_diamond(Vector2(panel.position.x + panel.size.x - 40, panel.position.y + 38), 11.0, Color(1.0, 0.72, 0.32, 0.95), true)
+	var beat = INTRO_BEATS[intro_beat]
+	text("%02d / %02d — %s" % [intro_beat + 1, INTRO_BEATS.size(), str(beat.kicker)],
+		panel.position + Vector2(28, 40), 11, Color(CYAN, 0.85),
+		HORIZONTAL_ALIGNMENT_LEFT, 340.0)
+	var budget = int(intro_beat_t * 30.0)
+	var rise = (1.0 - clampf(intro_beat_t * 3.0, 0.0, 1.0)) * 8.0
+	var final = intro_beat == INTRO_BEATS.size() - 1
+	for li in beat.lines.size():
+		var full = str(beat.lines[li])
+		var shown = full.substr(0, clampi(budget, 0, full.length()))
+		budget -= full.length()
+		var col = GOLD if final else Color(0.93, 0.95, 1.0)
+		var sz = 28 if final else 22
+		if shown != "":
+			text_ink(shown, Vector2(panel.position.x + 40, panel.position.y + 82 + float(li) * 38.0 + rise),
+				sz, col, 5, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 80.0)
+		if budget < 0 and li == 0:
+			break
+	var hint = "ENTER / CLICK — NEXT · HOLD / ESC — SKIP"
+	if pad_active:
+		hint = "A — NEXT · HOLD A / B — SKIP"
+	text(hint, Vector2(0, H - 58), 12,
+		Color(0.65, 0.72, 0.85, 0.7 + sin(time * 4.0) * 0.2))
+	if intro_out_t >= 0.0: # fade to black into the title screen
+		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, clampf(intro_out_t / 0.5, 0.0, 1.0)))
 
 
 func draw_title() -> void:
