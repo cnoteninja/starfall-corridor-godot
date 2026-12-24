@@ -737,3 +737,36 @@ magnet hauler steals shards only (no player drag), scrap latch chews
 only (no slow), Baron harpoon is a damaging cable (dash breaks, no
 pull), scrap vortex pulls shards/debris only. Flight control is never
 taken away.
+
+### Zone 2 music v3 — fuller haunted overarching-theme score (Dec 24, 2026)
+
+Christopher heard v2 and said: "Ok It's a good start but it needs more
+and it needs to kinda have the overeaching theme we already developed"
+and "but I like the haunting sound like a space graveyard." Recomposed
+in `tools/render_zone2_music_v3.py`, same filenames/variants 7-10, same
+124 BPM 8-bar 682,839-frame phase-lock and RMS targets.
+
+Theme usage: the title theme's exact eight-bar signature melody is now
+the lead (broken + clean piano, string ensemble, domra, warped/clean
+choir, rusted brass, fragment-glass sparkle), over Dm-Bb-Gm-A in the
+first phrase. The second phrase corrupts Bb to Eb Neapolitan while
+keeping the melody recognizable; one wrong piano ghost remains in the
+Eb phrase. The v2 Slavic line survives as a call-and-response counter
+in the theme's long-note gaps.
+
+Fuller arrangement: title pads/clean choir under warped choir, reed
+organ, sustained strings, slow detuned-string ostinato, brass choir,
+moving cello/sub bass with approach notes, half-time march plus surge
+and crane layers, plate/chain fills, phrase-swell envelopes (statement,
+build, haunted strip-back, lift into the seam). Haunting keeper:
+4.2 s circular abyss reverb, dotted delay at 0.46 feedback plus long
+echo taps, distant detuned choir, sparse broken-piano/glass echoes,
+hull groans, shortwave ghosts, sonar answers, tape hiss/crackle and
+periodic wow/flutter. Sparse remains cold and spacious around long
+theme notes; groove/surge/boss add the full score without returning to
+Zone 1's four-on-floor/16th-bass/arp engine. Mastering compression,
+tape bed and wow are circular/periodic so the loop seam is exact.
+
+Verified decoded: sparse rms .0849 peak .306 seam ratio .13;
+groove .1552/.549/.27; surge .1752/.604/.23; boss .1902/.623/.27.
+All four exactly 682,839 frames / 15.483878 s.
