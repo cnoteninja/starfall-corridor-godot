@@ -25,6 +25,10 @@ extends Node2D
 ## run-defining form, Fuse any two LV3 powers into a hybrid (restarts
 ## LV1, frees a slot), Overclock one to LV4 by sacrificing another LV3,
 ## or Surge.
+## Ascension ceiling raised Dec 24, 2026 (Christopher): Ascended LV1 is a
+## prestige tier ~= base LV3+ (it consumed two/three LV3s); Ascensions draft
+## to LV6, Triples to LV7, Overclock pushes one tier beyond, Ascended+Ascended
+## Fuse into LV5 hybrids. Each Ascended level is a full tier, never a reset.
 ## Graphics pass Dec 23: painted sprites (assets/, procedural fallback kept),
 ## Forward+ renderer, pooled 2D lights, bloom, shield shader, parallax nebula.
 
@@ -142,6 +146,77 @@ const OVERCLOCK_DESC := {
 	"detonator": "LV4: huge kill explosions that chain deep.",
 	"spite": "LV4: reflect 900% of contact damage, massive knockback.",
 }
+
+const ASC_MAX_LEVEL := 6 # Ascension draft cap (LV1 already ~= base LV3+)
+const TRIPLE_MAX_LEVEL := 7 # Triple draft cap (LV1 ~= three base LV3s)
+const HYBRID_MAX_LEVEL := 5 # generic/Ascended hybrids draft cap
+const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
+
+func asc_max_level(id: String) -> int:
+	return TRIPLE_MAX_LEVEL if is_triple_ascension(id) else ASC_MAX_LEVEL
+
+
+func asc_tier_label(id: String, lvl: int) -> String:
+	# Prestige framing: Ascended I already outranks a base LV3.
+	var stars = "★★★" if is_triple_ascension(id) else "★"
+	return stars + " ASCENDED " + ROMAN[clampi(lvl - 1, 0, ROMAN.size() - 1)]
+
+
+func asc_power_note(id: String, lvl: int) -> String:
+	# Plain power comparison so LV1 never reads as a reset/weaker.
+	if is_triple_ascension(id):
+		return "Power tier: beyond three LV3s (+" + str(lvl - 1) + " tiers)"
+	return "Power tier: LV3+ base (+" + str(lvl - 1) + " tiers)"
+
+
+func asc_next_gain(id: String, lvl: int) -> String:
+	var triple = is_triple_ascension(id)
+	var gain = "+25% damage, +8% fire rate, +1 chain jump, nova proc grows" if triple else "+18% damage, +6% fire rate, bigger shots, +2% crit"
+	if lvl + 1 >= 4:
+		gain += ", ASCENSION NOVA unlocks/grows"
+	if lvl + 1 >= 6:
+		gain += ", chain nova arcs"
+	return gain
+
+
+const ASC_PLAIN_DESC := {
+	"tempestbeam": "Ion Cannon + Chain Lightning: max beam, cannon hits arc lightning to nearby enemies.",
+	"stormfield": "Ion Cannon + Tesla Shield: max beam inside a huge electric bubble that shocks enemies.",
+	"homingsun": "Orbital Blaster + Seeker Missiles: huge always-crit orb, plus 2 stronger homing missiles.",
+	"clustersun": "Orbital Blaster + Flak Cannon: orb crits for 5x, flak bursts into exploding bomblets.",
+	"skyfallswarm": "Seeker Missiles + Meteor Caller: +3 homing missiles and +1 meteor every call.",
+	"razorstorm": "Tesla Shield + Plasma Saw: extra faster saw blade inside a stronger electric bubble.",
+	"judgementstorm": "Chain Lightning + Meteor Caller: meteors always crit and target elites, lightning jumps further.",
+	"minefield": "Flak Cannon + Singularity Mines: bomblet flak plus armored mines that pull enemies in.",
+	"grinderfield": "Plasma Saw + Singularity Mines: faster saw halo plus mines that pull enemies into it.",
+	"lanceofdawn": "Ion Cannon + Orbital Blaster: max beam and max orb, crits deal 5x damage.",
+	"glasscannon": "Reactor Core + Crit Core: much more damage and crit, but your max hull is capped low.",
+	"bastion": "Armor Plating + Aegis Shield: +2 shield blocks, shields recharge, contact damage hurts attackers.",
+	"pinball": "Split Shot + Ricochet Rounds: shots bounce from enemy to enemy and gain damage.",
+	"carrier": "Split Shot + Orbit Drone: +2 drones, and your drones fire split shots.",
+	"overdrive": "Overclocked Cannons + Reactor Core: holding fire builds heat; every 10th shot is a huge slug.",
+	"blooddebt": "Scavenger Core + Spite Armor: damage reflected back at attackers also heals you.",
+	"hive": "Orbit Drone + Reactor Core: +2 drones with split shots and 15% faster fire rate.",
+	"bulletstorm": "Overclocked Cannons + Ricochet Rounds: 35% faster fire, +2 bounces, bounces hit harder.",
+	"clusterrounds": "Detonator Rounds + Split Shot: +1 projectile, kill explosions are bigger and spray shrapnel.",
+	"carrionplating": "Armor Plating + Scavenger Core: healing past full hull becomes a shield that absorbs damage.",
+	"mirrorbastion": "Spite Armor + Aegis Shield: +2 shield blocks; blocked hits explode back as a nova.",
+	"zeus": "Ion + Chain + Tesla: max beam, huge electric bubble, lightning strikes hit enemies across the screen.",
+	"solar": "Orbital Blaster + Seekers + Flak: giant always-crit orb that explodes, missile swarm, bomblet flak.",
+	"horizon": "Ion + Orbital Blaster + Tesla: max beam and orb, gravity pulses pull enemies in and crush them.",
+	"skyfall": "Ion + Flak + Meteor: max beam, rapid bomblet flak, meteor barrages fall around you.",
+	"abszero": "Tesla + Chain + Meteor: max electric bubble, meteors freeze enemies, frost novas slow nearby enemies.",
+	"glassstar": "Reactor + Crit + Rapid: huge damage, crit and fire rate, but max hull capped at 70.",
+	"eternalbastion": "Armor + Aegis + Spite: recharging shields, max reflected damage, much more hull.",
+	"carriongod": "Scavenger + Detonator + Armor: kills heal you, explode, and build an overheal shield.",
+	"swarmsovereign": "Drone + Split + Ricochet: drone fleet firing split shots that bounce everywhere.",
+	"bloodengine": "Scavenger + Rapid + Detonator: kill chains heal you, explode, and speed up your cannons.",
+}
+
+
+func asc_plain_desc(id: String) -> String:
+	return str(ASC_PLAIN_DESC.get(id, ascension_entry(id).get("desc", "")))
+
 
 var state = "title" # title / playing / upgrade / warning / boss / dead / win
 var paused = false
@@ -801,7 +876,7 @@ func reset_player() -> void:
 		"ship_id": selected_ship, "ship_salvage_mult": 1.0, "ship_drone_mult": 1.0,
 		"ship_flak_mult": 1.0, "ship_meteor_mult": 1.0, "cloak_t": 0.0, "backstab_t": 0.0,
 		"ship_base_hp": 100.0, "ship_cannon_mult": 1.0,
-		"pyre_heat": 0.0, "pyre_overheat_t": 0.0,
+		"pyre_heat": 0.0, "pyre_overheat_t": 0.0, "asc_nova": 0, "asc_nova_t": 0.0,
 	}
 
 
@@ -1215,10 +1290,10 @@ func build_entries() -> Array:
 				out.append({"name": fused_name(f), "lvl": int(f.level), "icons": f.comps, "cat": cat})
 		for ev in EVOLUTIONS:
 			if ev[5] == cat and upgrades.get(ev[0], 0) > 0:
-				out.append({"name": "★ " + ev[1], "lvl": int(upgrades[ev[0]]), "icons": [ev[2], ev[3]], "cat": cat})
+				out.append({"name": "★ " + ev[1], "lvl": int(upgrades[ev[0]]), "icons": [ev[2], ev[3]], "cat": cat, "asc": ev[0], "desc": asc_plain_desc(ev[0])})
 		for tr in TRIPLE_ASCENSIONS:
 			if tr[6] == cat and upgrades.get(tr[0], 0) > 0:
-				out.append({"name": "★★★ " + tr[1], "lvl": int(upgrades[tr[0]]), "icons": [tr[2], tr[3]], "cat": cat})
+				out.append({"name": "★★★ " + tr[1], "lvl": int(upgrades[tr[0]]), "icons": [tr[2], tr[3]], "cat": cat, "asc": tr[0], "desc": asc_plain_desc(tr[0])})
 	return out
 
 
@@ -2285,6 +2360,26 @@ func vent_heat(auto: bool) -> void:
 
 
 func update_triples(delta: float) -> void:
+	# Ascension Nova (tier IV+): periodic gold nova + chain arcs (VI+).
+	if int(player.get("asc_nova", 0)) > 0:
+		player.asc_nova_t = float(player.get("asc_nova_t", 0.0)) - delta
+		if player.asc_nova_t <= 0.0:
+			var nova_lvl: int = player.asc_nova
+			player.asc_nova_t = maxf(1.6, 3.4 - float(nova_lvl) * 0.35)
+			var nr = 190.0 + float(nova_lvl) * 45.0
+			rings.append({"pos": player.pos, "r": 24.0, "grow": nr / 0.35, "life": 0.45, "max": 0.45, "color": GOLD})
+			flashes.append({"pos": player.pos, "r": 120.0 + float(nova_lvl) * 25.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.85, 0.45)})
+			burst(player.pos, GOLD, 30 + nova_lvl * 10, 380.0)
+			for e in enemies_near(player.pos, nr + 44.0).duplicate():
+				if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+					continue
+				if e.pos.distance_to(player.pos) < nr + e.r:
+					damage_enemy(e, player.damage * (2.5 + float(nova_lvl) * 1.5), true, true)
+					if nova_lvl >= 3:
+						add_arc(player.pos, e.pos, Color(1.0, 0.85, 0.45), 4.0)
+			if state == "boss" and not boss.is_empty() and boss.pos.distance_to(player.pos) < nr + boss.r:
+				damage_boss(player.damage * (2.5 + float(nova_lvl) * 1.5))
+			play_sfx(snd_nova, -5.0, 0.9)
 	# Triple Ascension active effects: ZEUS strikes, HORIZON pulses.
 	if upgrades.get("zeus", 0) > 0:
 		player.triple_t -= delta
@@ -5266,9 +5361,10 @@ func overclock_eligible() -> Array:
 		if upgrades.get(u.id, 0) == 3 and not ascension_locked(u.id):
 			out.append(u)
 	for ae in owned_ascensions():
-		if int(upgrades.get(ae.id, 0)) == 3:
+		var alvl2: int = upgrades.get(ae.id, 0)
+		if alvl2 >= 3 and alvl2 <= asc_max_level(ae.id):
 			out.append({"id": "asc:" + ae.id, "cat": ae.cat, "name": ae.name,
-				"desc": "LV3 Ascension — Overclock it to LV4, or sacrifice it."})
+				"desc": asc_tier_label(ae.id, alvl2) + " — Overclock to " + asc_tier_label(ae.id, alvl2 + 1) + ", or sacrifice it."})
 	return out
 
 
@@ -5285,9 +5381,10 @@ func fusion_eligible() -> Array:
 			out.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
 				"desc": "LV3 hybrid — fuse again to carry all its effects onward."})
 	for ae in owned_ascensions():
-		if int(upgrades.get(ae.id, 0)) == 3:
-			out.append({"id": "asc:" + ae.id, "cat": "ASCENSION", "name": ae.name,
-				"desc": "LV3 Ascension — fuse it onward, components and bonus carry into the hybrid."})
+		var flvl: int = upgrades.get(ae.id, 0)
+		if flvl >= 3:
+			out.append({"id": "asc:" + ae.id, "cat": ae.cat, "name": ae.name,
+				"desc": asc_tier_label(ae.id, flvl) + " — fuse onward (Ascended+Ascended = crazier LV5 hybrid). Bonus carries."})
 	return out
 
 
@@ -5403,9 +5500,9 @@ func draft_weight(u: Dictionary) -> float:
 	elif lvl == 1:
 		w = maxf(w, 2.2)
 	if u.id.begins_with("asc:"):
-		var aid = u.id.trim_prefix("asc:")
-		upgrades[aid] = mini(3, int(upgrades.get(aid, 0)) + 1)
-		apply_upgrade(aid) # bonus package stacks per level
+		# Late-game chase: higher Ascended tiers rarer but still offered.
+		var alvl3: int = upgrades.get(u.id.trim_prefix("asc:"), 0)
+		w = maxf(w, 5.0 - float(alvl3) * 0.45)
 	elif u.id.begins_with("fused:"):
 		w = maxf(w, 3.5)
 	return w
@@ -5436,14 +5533,14 @@ func build_draft_choices() -> Array:
 		pool.append(card)
 	for ae in owned_ascensions():
 		var alvl: int = upgrades.get(ae.id, 0)
-		if alvl < 3 and not banished.has("asc:" + ae.id):
+		if alvl < asc_max_level(ae.id) and not banished.has("asc:" + ae.id):
 			pool.append({"id": "asc:" + ae.id, "cat": ae.cat, "name": ae.name,
-				"desc": "Ascended LV" + str(alvl) + " -> LV" + str(alvl + 1) + ": its bonus package stacks again. LV3 can Fuse/Overclock."})
+				"desc": asc_plain_desc(ae.id) + " Next tier: " + asc_next_gain(ae.id, alvl) + "."})
 	for i in fusions.size():
 		var f: Dictionary = fusions[i]
-		if int(f.level) < 3 and not banished.has(hybrid_key(f)):
+		if int(f.level) < HYBRID_MAX_LEVEL and not banished.has(hybrid_key(f)):
 			pool.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
-				"desc": "Hybrid LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + ": both effects grow together."})
+				"desc": "Hybrid LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + " / " + str(HYBRID_MAX_LEVEL) + ": all effects grow together" + (" + hybrid surge." if int(f.level) >= 3 else ".")})
 	var picked: Array = []
 	while picked.size() < 3 and pool.size() > 0:
 		var total = 0.0
@@ -5460,7 +5557,7 @@ func build_draft_choices() -> Array:
 		pool.remove_at(idx)
 	while picked.size() < 3:
 		picked.append({"id": "salvage", "cat": "PASSIVE", "name": "Salvage",
-			"desc": "Everything is maxed. +50 hull repair and +2000 score."})
+			"desc": "No draftable powers left. +50 hull repair and +2000 score."})
 	return picked
 
 
@@ -5549,12 +5646,12 @@ func offer_upgrades(from_reactor: bool) -> void:
 				"desc": "Accessory + accessory LV3 pair into a named form. Consumes both, takes one accessory slot."})
 		if fusion_eligible().size() >= 2:
 			choices.append({"id": "fuse", "cat": "FUSION", "name": "FUSE",
-				"desc": "Merge ANY two LV3 powers into a hybrid with both effects. Restarts at LV1, frees a slot."})
+				"desc": "Merge two LV3+ powers (Ascended+Ascended too) into a hybrid, drafts to LV5. Frees a slot."})
 		if overclock_eligible().size() >= 2:
 			choices.append({"id": "overclock", "cat": "OVERCLOCK", "name": "OVERCLOCK",
-				"desc": "Push one LV3 power to LV4 by sacrificing a different LV3 power. You choose both."})
+				"desc": "Push one LV3 power to LV4 — or an Ascended tier beyond its cap — by sacrificing a different LV3+ power."})
 		choices.append({"id": "fission", "cat": "SURGE", "name": "SURGE",
-			"desc": "Randomly level up 1-5 of your powers (max LV3). Score if all maxed."})
+			"desc": "Randomly level up 1-5 powers (Ascensions included, to their caps). Score if none can grow."})
 	else:
 		choices = build_draft_choices()
 	card_sel = 0
@@ -5578,9 +5675,15 @@ func choose_upgrade(i: int) -> void:
 			return
 		if true:
 			var f: Dictionary = fusions[fi]
-			f.level = mini(3, int(f.level) + 1)
+			f.level = mini(HYBRID_MAX_LEVEL, int(f.level) + 1)
 			for cid in f.comps:
 				apply_upgrade(cid)
+			if int(f.level) > 3:
+				apply_hybrid_surge(f)
+	elif u.id.begins_with("asc:"):
+		var aid3 = u.id.trim_prefix("asc:")
+		upgrades[aid3] = mini(asc_max_level(aid3), int(upgrades.get(aid3, 0)) + 1)
+		apply_upgrade(aid3) # bonus package + tier surge stack
 	elif u.cat in ["ASCENSION", "TRIPLE"]:
 		apply_ascension(u.id) # consumes components, evolved form + bonus
 		hitstop = maxf(hitstop, 0.26 if u.cat == "TRIPLE" else 0.14)
@@ -5593,7 +5696,7 @@ func choose_upgrade(i: int) -> void:
 	if u.cat in ["ASCENSION", "TRIPLE", "SURGE"]:
 		rumble(0.5, 0.85, 0.45)
 	heal_player(4.0) # small draft-pick repair
-	banner_text = u.name.to_upper()
+	banner_text = (asc_tier_label(u.id.trim_prefix("asc:"), int(upgrades.get(u.id.trim_prefix("asc:"), 1))) + " — " + u.name.replace("★ ", "").replace("★★★ ", "")).to_upper() if u.id.begins_with("asc:") else u.name.to_upper()
 	banner_t = 1.6
 	burst(player.pos, Color(1.0, 0.82, 0.4), 46, 320.0)
 	burst(player.pos, Color(0.49, 0.98, 1.0), 30, 220.0)
@@ -5631,7 +5734,7 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 	for entry_id in [first_id, second_id]:
 		if entry_id.begins_with("asc:"):
 			var aid2 = entry_id.trim_prefix("asc:")
-			if int(upgrades.get(aid2, 0)) != 3:
+			if int(upgrades.get(aid2, 0)) < 3:
 				return ""
 			for cid in ascension_components(aid2):
 				if cid in comps:
@@ -5663,10 +5766,16 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 	for cid in comps:
 		if power_cat(cid) == "WEAPON":
 			cat = "WEAPON"
-	var hybrid = {"comps": comps, "level": 1, "cat": cat}
+	# Ascended+Ascended (4-6 components) starts at LV3: it consumed
+	# prestige tiers, so it never reads as a reset. Plain pair LV1.
+	var start_lvl = 3 if comps.size() >= 4 else 1
+	var hybrid = {"comps": comps, "level": start_lvl, "cat": cat}
 	fusions.append(hybrid)
 	for cid in comps:
 		apply_upgrade(cid)
+	if start_lvl > 1:
+		apply_hybrid_surge(hybrid)
+		apply_hybrid_surge(hybrid)
 	fusion_count += 1
 	return fused_name(hybrid)
 
@@ -5689,7 +5798,7 @@ func apply_ascension(id: String) -> bool:
 	upgrades[id] = 1
 	evo_count += 1
 	apply_upgrade(id)
-	add_floater(player.pos + Vector2(0, -58), consumes_text(id), GOLD, 15, 1.8)
+	add_floater(player.pos + Vector2(0, -58), asc_tier_label(id, 1) + " — already beyond base LV3. " + consumes_text(id), GOLD, 14, 2.2)
 	return true
 
 
@@ -5767,9 +5876,9 @@ func choose_overclock_option(i: int) -> void:
 		upgrades[second_id] = 0
 	if first_id.begins_with("asc:"):
 		var taid = first_id.trim_prefix("asc:")
-		upgrades[taid] = 4
-		apply_upgrade(taid) # bonus stacks again
-		player.damage *= 1.25; player.fire_rate *= 1.10 # unstable LV4 surge
+		upgrades[taid] = int(upgrades.get(taid, 0)) + 1 # one tier beyond draft cap
+		apply_upgrade(taid) # bonus + tier surge stack again
+		player.damage *= 1.25; player.fire_rate *= 1.10 # unstable overclock surge
 	else:
 		upgrades[first_id] = 4
 		apply_overclock(first_id)
@@ -5777,7 +5886,7 @@ func choose_overclock_option(i: int) -> void:
 	rumble(0.6, 0.95, 0.55)
 	add_floater(player.pos + Vector2(0, -44), power_name(second_id) + " sacrificed", Color(1.0, 0.6, 0.5), 16, 1.4)
 	play_sfx(snd_nova, -3.0, 0.8)
-	finish_reactor_pick("OVERCLOCK: " + power_name(first_id).to_upper() + " LV4", ORANGE, snd_ceremony_oc)
+	finish_reactor_pick("OVERCLOCK: " + power_name(first_id).to_upper() + (" " + asc_tier_label(first_id.trim_prefix("asc:"), int(upgrades.get(first_id.trim_prefix("asc:"), 1))) if first_id.begins_with("asc:") else " LV4"), ORANGE, snd_ceremony_oc)
 
 
 func enforce_hull_cap() -> void:
@@ -5884,7 +5993,39 @@ func apply_overclock(id: String) -> void:
 	enforce_hull_cap()
 
 
+func apply_hybrid_surge(f: Dictionary) -> void:
+	# Hybrid LV4-5: full-tier surge per level beyond LV3.
+	player.damage *= 1.16
+	player.fire_rate *= 1.05
+	player.bullet_r += 0.4
+	player.crit += 0.02
+	player.asc_nova = maxi(int(player.get("asc_nova", 0)), 2)
+
+
+func apply_ascension_surge(id: String) -> void:
+	# Each Ascended tier beyond I is a full tier: strong scaling plus
+	# threshold behavior (nova proc at IV+, chain nova at VI+).
+	var lvl: int = upgrades.get(id, 1)
+	if lvl <= 1:
+		return
+	var triple = is_triple_ascension(id)
+	player.damage *= 1.25 if triple else 1.18
+	player.fire_rate *= 1.08 if triple else 1.06
+	player.bullet_r += 0.6 if triple else 0.4
+	player.crit += 0.03 if triple else 0.02
+	if triple:
+		player.chain += 1
+	if lvl >= 4:
+		player.asc_nova = maxi(int(player.get("asc_nova", 0)), lvl - 3 + (1 if triple else 0))
+		player.asc_nova_t = minf(float(player.get("asc_nova_t", 0.0)), 1.0)
+	if lvl >= 6:
+		player.chain += 1
+		player.projectiles += 1
+
+
 func apply_upgrade(id: String) -> void:
+	if not ascension_entry(id).is_empty():
+		apply_ascension_surge(id)
 	match id:
 		"ion": player.ion += 1
 		"railgun":
@@ -5944,10 +6085,10 @@ func apply_upgrade(id: String) -> void:
 				if lvl > 0 and lvl < 3 and not banished.has(u.id):
 					pool.append(u.id)
 			for i in fusions.size():
-				if int(fusions[i].level) < 3 and not banished.has(hybrid_key(fusions[i])):
+				if int(fusions[i].level) < HYBRID_MAX_LEVEL and not banished.has(hybrid_key(fusions[i])):
 					pool.append("fused:" + str(i))
 			for ae in owned_ascensions():
-				if int(upgrades.get(ae.id, 0)) < 3:
+				if int(upgrades.get(ae.id, 0)) < asc_max_level(ae.id):
 					pool.append("asc:" + ae.id)
 			pool.shuffle()
 			var want = randi_range(1, 5)
@@ -5955,13 +6096,15 @@ func apply_upgrade(id: String) -> void:
 			for pid in pool.slice(0, want):
 				if pid.begins_with("asc:"):
 					var said2 = pid.trim_prefix("asc:")
+					upgrades[said2] = mini(asc_max_level(said2), int(upgrades.get(said2, 0)) + 1)
 					apply_upgrade(said2)
-					upgrades[said2] = mini(3, int(upgrades.get(said2, 0)) + 1)
 				elif pid.begins_with("fused:"):
 					var f: Dictionary = fusions[int(pid.trim_prefix("fused:"))]
-					f.level = mini(3, int(f.level) + 1)
+					f.level = mini(HYBRID_MAX_LEVEL, int(f.level) + 1)
 					for cid in f.comps:
 						apply_upgrade(cid)
+					if int(f.level) > 3:
+						apply_hybrid_surge(f)
 				else:
 					apply_upgrade(pid)
 					upgrades[pid] = upgrades.get(pid, 0) + 1
@@ -11519,7 +11662,7 @@ func draw_upgrade() -> void:
 		draw_loadout()
 		return
 	text_ink("FUSION REACTOR" if reactor_mode else "CHOOSE AN UPGRADE", Vector2(0, 64), 36, ICE, 7)
-	var sub = "Triple / Weapon Ascend / Accessory Ascend / Fuse / Overclock / Surge." if reactor_mode else "Powers cap at LV3. 3 weapons + 3 accessories."
+	var sub = "Triple / Weapon Ascend / Accessory Ascend / Fuse / Overclock / Surge." if reactor_mode else "Base powers cap LV3. Ascended I already beats LV3 — tiers climb to VI/VII."
 	text(("D-pad + A to pick. " if pad_active else ("Pick 1-6 or click. " if reactor_mode else "Pick 1-3 or click. ")) + sub, Vector2(0, 92), 15, Color(0.75, 0.94, 1.0))
 	if not reactor_mode:
 		for btn in [[reroll_rect(), "REROLL x" + str(rerolls) + (" (X)" if pad_active else " (R)"), rerolls > 0],
@@ -11563,8 +11706,12 @@ func draw_upgrade() -> void:
 		var lvl: int = effective_level(u.id)
 		if u.id.begins_with("fused:"):
 			lvl = int(fusions[int(u.id.trim_prefix("fused:"))].level)
-		if lvl > 0 and u.cat in ["WEAPON", "PASSIVE", "FUSION"]:
-			text("LV %d / 3" % lvl, r.position + Vector2(0, 50), 14, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		if u.id.begins_with("asc:"):
+			var aid4 = u.id.trim_prefix("asc:")
+			lvl = int(upgrades.get(aid4, 0))
+			text(asc_tier_label(aid4, lvl) + " -> " + ROMAN[clampi(lvl, 0, ROMAN.size() - 1)] + " / " + ROMAN[asc_max_level(aid4) - 1], r.position + Vector2(0, 50), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		elif lvl > 0 and u.cat in ["WEAPON", "PASSIVE", "FUSION"]:
+			text("LV %d / %d" % [lvl, HYBRID_MAX_LEVEL if u.cat == "FUSION" else 3], r.position + Vector2(0, 50), 14, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		var med = r.position + Vector2(r.size.x / 2, 104)
 		draw_circle(med, 46.0, Color(1, 1, 1, 0.07))
 		draw_arc(med, 46.0, 0, TAU, 44, Color(0.49, 0.98, 1.0, 0.45), 2.0, true)
@@ -11574,10 +11721,16 @@ func draw_upgrade() -> void:
 			if comps.size() > 1:
 				draw_upgrade_icon(comps[1], med + Vector2(24, 0), 0.72)
 			text("+", med + Vector2(-10, 8), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
+		elif u.id.begins_with("asc:"):
+			var comps3 = ascension_components(u.id.trim_prefix("asc:"))
+			draw_upgrade_icon(comps3[0], med + Vector2(-24, 0), 0.72)
+			if comps3.size() > 1:
+				draw_upgrade_icon(comps3[1], med + Vector2(24, 0), 0.72)
+			text("★", med + Vector2(-10, -34), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
 		else:
 			draw_upgrade_icon(u.id, med, 1.0)
 		draw_wrapped_text(u.name, r.position + Vector2(12, 178), 20, Color.WHITE, r.size.x - 24, true)
-		draw_wrapped_text(u.desc, r.position + Vector2(16, 206), 14, Color(0.75, 0.94, 1.0), r.size.x - 32, true)
+		draw_wrapped_text(u.desc, r.position + Vector2(16, 200), 11 if u.id.begins_with("asc:") else 14, Color(0.75, 0.94, 1.0), r.size.x - 32, true)
 		text("[ %d ]" % (i + 1), r.position + Vector2(0, r.size.y - 16), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	draw_loadout()
 
@@ -11594,13 +11747,13 @@ func draw_overclock_list() -> void:
 		text("Any two LV3 powers merge into a hybrid with both effects. Restarts LV1, frees a slot.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
 	elif list_mode == "fuse":
 		text_ink("FUSE — CHOOSE SECOND LV3", Vector2(0, 64), 34, PURPLE, 7)
-		text("The hybrid carries both effects and can level to LV3 again. Hybrids cannot Ascend/Overclock.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
+		text("Hybrid carries all effects, drafts to LV5. Ascended+Ascended starts LV3. Hybrids cannot Ascend/Overclock.", Vector2(0, 94), 15, Color(0.75, 0.94, 1.0))
 	elif overclock_step == 1:
 		text_ink("OVERCLOCK — CHOOSE POWER", Vector2(0, 64), 34, ORANGE, 7)
-		text("Push one LV3 power to LV4. Next, you sacrifice a different LV3 power.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
+		text("Push one LV3 power to LV4, or an Ascended tier beyond its cap. Next, sacrifice a different LV3+ power.", Vector2(0, 94), 15, Color(0.75, 0.94, 1.0))
 	else:
 		text_ink("CHOOSE SACRIFICE", Vector2(0, 64), 34, ORANGE, 7)
-		text(power_name(overclock_target) + " goes to LV4. The sacrificed power is lost entirely, slot freed.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
+		text(power_name(overclock_target) + " climbs one tier. The sacrificed power is lost entirely, slot freed.", Vector2(0, 94), 16, Color(0.75, 0.94, 1.0))
 	text("D-pad + A pick — B: BACK to Reactor menu (not consumed)." if pad_active else "Click / 1-8 pick — ESC / right-click / BACK: Reactor menu (not consumed).", Vector2(352, 118), 13, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_LEFT, 430.0)
 	var br = back_rect()
 	var br_hover = br.has_point(mouse)
@@ -11624,17 +11777,23 @@ func draw_overclock_list() -> void:
 			draw_upgrade_icon(u.id, Vector2(r.position.x + 24, r.get_center().y), 0.42)
 		var label = u.name
 		if list_mode == "overclock":
-			label += "  LV3 -> LV4" if overclock_step == 1 else "  LV3 — SACRIFICE"
+			if u.id.begins_with("asc:"):
+				var aid5 = u.id.trim_prefix("asc:")
+				var al5: int = upgrades.get(aid5, 0)
+				label += "  " + asc_tier_label(aid5, al5) + (" -> " + ROMAN[clampi(al5, 0, ROMAN.size() - 1)] if overclock_step == 1 else " — SACRIFICE")
+			else:
+				label += "  LV3 -> LV4" if overclock_step == 1 else "  LV3 — SACRIFICE"
 		elif list_mode == "fuse":
-			label += "  LV3"
+			label += "  " + (asc_tier_label(u.id.trim_prefix("asc:"), int(upgrades.get(u.id.trim_prefix("asc:"), 0))) if u.id.begins_with("asc:") else "LV3")
 		text(label, Vector2(r.position.x + 48, r.position.y + 21), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 		var detail: String = u.get("desc", "")
 		if list_mode.begins_with("ascend"):
-			detail = consumes_text(u.id) # the cost must stay visible, not overflow
+			detail = asc_plain_desc(u.id) + " " + consumes_text(u.id)
 		elif list_mode == "overclock":
 			detail = OVERCLOCK_DESC.get(u.id, "") if overclock_step == 1 else "Lose all 3 levels and its effects."
-		if detail.length() > 64:
-			detail = detail.substr(0, 64)
+		var detail_cap = 150 if list_mode.begins_with("ascend") else 64
+		if detail.length() > detail_cap:
+			detail = detail.substr(0, detail_cap)
 		draw_wrapped_text(detail, Vector2(r.position.x + 330, r.position.y + 15), 10, Color(0.75, 0.85, 0.95), 198.0)
 		text("[ %d ]" % (i + 1), Vector2(r.position.x + r.size.x - 44, r.position.y + 21), 14, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
 
@@ -11708,10 +11867,10 @@ func draw_slots(cat: String, y: float) -> void:
 			owned.append({"name": fused_name(f), "lvl": int(f.level), "icons": f.comps, "hybrid": true})
 	for ev in EVOLUTIONS:
 		if ev[5] == cat and upgrades.get(ev[0], 0) > 0:
-			owned.append({"name": "★ " + ev[1], "lvl": int(upgrades[ev[0]]), "icons": [ev[2], ev[3]], "hybrid": true})
+			owned.append({"name": "★ " + ev[1], "lvl": int(upgrades[ev[0]]), "icons": [ev[2], ev[3]], "hybrid": true, "asc": ev[0]})
 	for tr in TRIPLE_ASCENSIONS:
 		if tr[6] == cat and upgrades.get(tr[0], 0) > 0:
-			owned.append({"name": "★★★ " + tr[1], "lvl": int(upgrades[tr[0]]), "icons": [tr[2], tr[3]], "hybrid": true})
+			owned.append({"name": "★★★ " + tr[1], "lvl": int(upgrades[tr[0]]), "icons": [tr[2], tr[3]], "hybrid": true, "asc": tr[0]})
 	for i in (weapon_slots if cat == "WEAPON" else passive_slots):
 		var slot_w = 705.0 / float(weapon_slots if cat == "WEAPON" else passive_slots)
 		var x = 185.0 + i * slot_w
@@ -11731,14 +11890,17 @@ func draw_slots(cat: String, y: float) -> void:
 			if label.length() > 24:
 				label = label.substr(0, 24)
 			text(label, Vector2(tx, y + 17), 11, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, x + slot_w - 10.0 - tx)
-			for p in (4 if lvl >= 4 else 3):
-				var pc = Vector2(tx + 8 + p * 15, y + 29)
-				var pip_color = ORANGE if p >= 3 else (PURPLE if o.hybrid else (GOLD if lvl >= 3 else cat_color))
-				draw_circle(pc, 4.4, pip_color if p < lvl else Color(1, 1, 1, 0.18))
-				outline_pts(self, ellipse_pts(pc, 4.4, 4.4, 0, 14), Color(INK, 0.6), 1.0)
-			if lvl >= 4:
+			var pip_total = asc_max_level(str(o.asc)) if o.has("asc") else (HYBRID_MAX_LEVEL if o.hybrid else (4 if lvl >= 4 else 3))
+			for p in pip_total:
+				var pc = Vector2(tx + 8 + p * 13, y + 29)
+				var pip_color = GOLD if o.has("asc") else (ORANGE if p >= 3 else (PURPLE if o.hybrid else (GOLD if lvl >= 3 else cat_color)))
+				draw_circle(pc, 4.0, pip_color if p < lvl else Color(1, 1, 1, 0.18))
+				outline_pts(self, ellipse_pts(pc, 4.0, 4.0, 0, 14), Color(INK, 0.6), 1.0)
+			if o.has("asc"):
+				text(asc_tier_label(str(o.asc), lvl), Vector2(tx + 8 + pip_total * 13 + 4, y + 33), 9, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 90.0)
+			elif lvl >= 4:
 				text("LV4", Vector2(x + 180, y + 33), 10, ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
-			elif lvl >= 3:
+			elif lvl >= 3 and not o.hybrid:
 				text("MAX", Vector2(x + 180, y + 33), 10, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
 		else:
 			ink_poly(self, rounded_pts(rect, 9.0), Color(1, 1, 1, 0.02), 1.4, Color(1, 1, 1, 0.16))
@@ -12116,8 +12278,15 @@ func draw_pause() -> void:
 		if label.length() > 26:
 			label = label.substr(0, 26)
 		text(label, Vector2(tx, y + 17), 11, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, x + 254 - tx)
-		text("LV%d" % int(e.lvl), Vector2(tx, y + 32), 10, GOLD if int(e.lvl) >= 3 else Color(0.7, 0.8, 0.92),
-			HORIZONTAL_ALIGNMENT_LEFT, 60.0)
+		if e.has("asc"):
+			var pdesc: String = str(e.get("desc", ""))
+			if pdesc.length() > 44:
+				pdesc = pdesc.substr(0, 44) + "…"
+			text(asc_tier_label(str(e.asc), int(e.lvl)) + " · " + pdesc, Vector2(tx, y + 32), 8, GOLD,
+				HORIZONTAL_ALIGNMENT_LEFT, x + 254 - tx)
+		else:
+			text("LV%d" % int(e.lvl), Vector2(tx, y + 32), 10, GOLD if int(e.lvl) >= 3 else Color(0.7, 0.8, 0.92),
+				HORIZONTAL_ALIGNMENT_LEFT, 60.0)
 	# Ascension recipes you're partway to
 	var recipes: Array = []
 	for ev in EVOLUTIONS:
@@ -12227,8 +12396,13 @@ func draw_end(won: bool) -> void:
 		var label: String = e.name
 		if label.length() > 20:
 			label = label.substr(0, 20)
-		text("%s LV%d" % [label, int(e.lvl)], Vector2(tx, y + 20), 10, Color.WHITE,
+		text(("%s %s" % [label, ROMAN[clampi(int(e.lvl) - 1, 0, ROMAN.size() - 1)]]) if e.has("asc") else "%s LV%d" % [label, int(e.lvl)], Vector2(tx, y + 15 if e.has("asc") else y + 20), 10, GOLD if e.has("asc") else Color.WHITE,
 			HORIZONTAL_ALIGNMENT_LEFT, x + 182 - tx)
+		if e.has("asc"):
+			var sdesc: String = str(e.get("desc", ""))
+			if sdesc.length() > 34:
+				sdesc = sdesc.substr(0, 34) + "…"
+			text(sdesc, Vector2(tx, y + 27), 7, Color(0.75, 0.85, 0.95), HORIZONTAL_ALIGNMENT_LEFT, x + 182 - tx)
 	var cheapest = -1
 	for node in META_NODES:
 		if not meta_unlocks.has(node.id) and salvage >= int(node.cost):
