@@ -50,7 +50,7 @@ const UPGRADES := [
 	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Shield", "desc": "Shield bubble shocks everything inside it. Personal space, enforced."},
 	{"id": "chain", "cat": "WEAPON", "name": "Chain Lightning", "desc": "Hits arc purple lightning to +1 nearby enemy, 80% damage."},
 	{"id": "flak", "cat": "WEAPON", "name": "Flak Cannon", "desc": "Lobs explosive shells at rogue clusters. Bursts into a shrapnel cone."},
-	{"id": "saw", "cat": "WEAPON", "name": "Plasma Saw", "desc": "A plasma blade orbits your ship, shredding anything it touches."},
+	{"id": "saw", "cat": "WEAPON", "name": "Plasma Saw", "desc": "Plasma blades orbit your ship, shredding and burning anything they touch. Blades cut enemy bullets out of the air. Dash to spin them faster and hit harder."},
 	{"id": "singmines", "cat": "WEAPON", "name": "Singularity Mines", "desc": "Drops mines behind you. They pull rogues in, then explode."},
 	{"id": "meteor", "cat": "WEAPON", "name": "Meteor Caller", "desc": "Calls meteors onto the densest rogue clusters. Watch the circles."},
 	{"id": "rapid", "cat": "PASSIVE", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. Fire rate, pure and simple."},
@@ -127,7 +127,7 @@ const OVERCLOCK_DESC := {
 	"tesla": "LV4: UNSTABLE — huge violent shield bubble, everything inside takes heavy shock damage.",
 	"chain": "LV4: UNSTABLE — thicker arcs, branching sparks, +2 jumps.",
 	"flak": "LV4: triple shells, huge blast radius, shrapnel storm.",
-	"saw": "LV4: dual huge blades on a wide, fast orbit. A blender halo.",
+	"saw": "LV4: dual huge blades on a wide, fast orbit. A blender halo that eats bullets.",
 	"singmines": "LV4: rapid drops, enormous pull radius, crushing blasts.",
 	"meteor": "LV4: five meteors per call, huge impacts, screen-shaking.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
@@ -500,6 +500,8 @@ var snd_low_hull = null
 var snd_surge_warn = null
 var snd_flak = null
 var snd_saw = null
+var saw_prev_pos: Array = [] # last tick blade positions for swept-arc hits + trails
+var saw_trail: Array = [] # capped afterimage ghosts {pos, r, life, rot}
 var snd_mine_drop = null
 var snd_meteor = null
 var snd_spite = null
@@ -2608,11 +2610,15 @@ func explode_flak(b: Dictionary) -> void:
 func saw_params() -> Dictionary:
 	var lvl = clampi(effective_level("saw"), 1, 4)
 	var buzz = upgrades.get("razorstorm", 0) > 0 or upgrades.get("grinderfield", 0) > 0
+	# Tick is 0.12s (was 0.22): dmg_mult is PER TICK, so contact DPS =
+	# 3.5x / 4.8x / 6.5x / 9.6x player.damage per blade (was 3.2/4.3/5.7/8.6)
+	# — slightly stronger AND far smoother. Burn adds 1.2s of 35% tick DPS.
 	return {"lvl": lvl, "count": [1, 1, 2, 2][lvl - 1] + (1 if buzz else 0),
-		"orbit_r": [72.0, 82.0, 92.0, 110.0][lvl - 1] + (18.0 if buzz else 0.0),
-		"orbit_speed": [2.6, 3.1, 3.6, 4.6][lvl - 1] * (1.45 if buzz else 1.0),
-		"blade_r": [20.0, 23.0, 26.0, 34.0][lvl - 1] * (1.25 if buzz else 1.0),
-		"dmg_mult": [0.7, 0.95, 1.25, 1.9][lvl - 1]}
+		"orbit_r": [76.0, 86.0, 96.0, 114.0][lvl - 1] + (18.0 if buzz else 0.0),
+		"orbit_speed": [3.0, 3.5, 4.0, 5.0][lvl - 1] * (1.45 if buzz else 1.0),
+		"blade_r": [22.0, 25.0, 28.0, 36.0][lvl - 1] * (1.25 if buzz else 1.0),
+		"dmg_mult": [0.42, 0.58, 0.78, 1.15][lvl - 1],
+		"burn_dps_mult": [1.2, 1.7, 2.3, 3.4][lvl - 1]}
 
 
 func saw_blade_pos(i: int, sp: Dictionary) -> Vector2:
@@ -2703,29 +2709,62 @@ func update_new_weapons(delta: float) -> void:
 	# --- Plasma Saw
 	if effective_level("saw") > 0:
 		var sp = saw_params()
-		player.saw_angle += float(sp.orbit_speed) * delta
+		var dash_slash = player.dash_time > 0.0 # dash-slash: spin x2.2, hit x1.5
+		player.saw_angle += float(sp.orbit_speed) * (2.2 if dash_slash else 1.0) * delta
 		player.saw_sfx_t = maxf(0.0, player.saw_sfx_t - delta)
 		player.saw_tick -= delta
+		# afterimage ghosts (capped) for the motion trail
+		for gi in range(saw_trail.size() - 1, -1, -1):
+			saw_trail[gi].life = float(saw_trail[gi].life) - delta
+			if float(saw_trail[gi].life) <= 0.0:
+				saw_trail.remove_at(gi)
 		if player.saw_tick <= 0.0:
-			player.saw_tick = 0.22
-			var tick_dmg = player.damage * float(sp.dmg_mult)
+			player.saw_tick = 0.12
+			var tick_dmg = player.damage * float(sp.dmg_mult) * (1.5 if dash_slash else 1.0)
+			var new_prev: Array = []
 			for i in int(sp.count):
 				var bp = saw_blade_pos(i, sp)
+				new_prev.append(bp)
+				if saw_trail.size() < 36:
+					saw_trail.append({"pos": bp, "r": float(sp.blade_r), "life": 0.22, "rot": time * 22.0 + float(i) * 1.7})
+				# swept arc: test current + midpoint from last tick so fast
+				# blades never tunnel through enemies between ticks
+				var probes = [bp]
+				if i < saw_prev_pos.size():
+					probes.append((bp + saw_prev_pos[i]) * 0.5)
 				var touched = false
-				for e in enemies_near(bp, float(sp.blade_r) + 44.0).duplicate():
-					if e.get("dead", false) or not e.get("entered", true):
-						continue
-					if e.pos.distance_to(bp) < float(sp.blade_r) + e.r:
+				var hit_ids = {}
+				for probe in probes:
+					for e in enemies_near(probe, float(sp.blade_r) + 44.0).duplicate():
+						if e.get("dead", false) or not e.get("entered", true):
+							continue
+						if hit_ids.has(str(e.pos)):
+							continue
+						if e.pos.distance_to(probe) < float(sp.blade_r) + e.r:
+							hit_ids[str(e.pos)] = true
+							touched = true
+							burst(e.pos, Color(0.45, 1.0, 0.85), 5, 280.0)
+							e["saw_burn_t"] = 1.2
+							e["saw_burn_dps"] = player.damage * float(sp.burn_dps_mult)
+							damage_enemy(e, tick_dmg, true, false)
+					if not boss.is_empty() and state == "boss" and boss.pos.distance_to(probe) < float(sp.blade_r) + boss.r and not hit_ids.has("boss"):
+						hit_ids["boss"] = true
 						touched = true
-						burst(e.pos, Color(1.0, 0.82, 0.4), 4, 240.0)
-						damage_enemy(e, tick_dmg, true, false)
-				if not boss.is_empty() and state == "boss" and boss.pos.distance_to(bp) < float(sp.blade_r) + boss.r:
-					touched = true
-					burst(bp, Color(1.0, 0.82, 0.4), 6, 260.0)
-					damage_boss(tick_dmg, bp, true)
+						burst(probe, Color(0.45, 1.0, 0.85), 7, 300.0)
+						damage_boss(tick_dmg, probe, true)
+				# blades cut enemy bullets out of the air (risk/reward defense)
+				for bi in range(ebullets.size() - 1, -1, -1):
+					if ebullets[bi].pos.distance_to(bp) < float(sp.blade_r) + 6.0:
+						burst(ebullets[bi].pos, Color(0.6, 1.0, 0.95), 4, 220.0)
+						ebullets.remove_at(bi)
+						touched = true
 				if touched and player.saw_sfx_t <= 0.0:
-					player.saw_sfx_t = 0.2
-					play_sfx_at(snd_saw, -6.0, randf_range(0.9, 1.1), bp)
+					player.saw_sfx_t = 0.14
+					play_sfx_at(snd_saw, -5.0, randf_range(1.0, 1.25) if dash_slash else randf_range(0.9, 1.1), bp)
+			saw_prev_pos = new_prev
+	else:
+		saw_prev_pos.clear()
+		saw_trail.clear()
 	# --- Singularity Mines
 	if effective_level("singmines") > 0:
 		var mp = mine_params()
@@ -3455,6 +3494,14 @@ func update_enemies(delta: float) -> void:
 		if frozen_t > 0.0:
 			e["frozen_t"] = maxf(0.0, frozen_t - delta)
 			e.vel *= 0.05 # Listener Scream freeze
+		var burn_t = float(e.get("saw_burn_t", 0.0))
+		if burn_t > 0.0 and not e.get("dead", false):
+			e["saw_burn_t"] = maxf(0.0, burn_t - delta)
+			e["saw_burn_tick"] = float(e.get("saw_burn_tick", 0.0)) - delta
+			if float(e["saw_burn_tick"]) <= 0.0:
+				e["saw_burn_tick"] = 0.3
+				burst(e.pos, Color(1.0, 0.55, 0.25), 3, 160.0)
+				damage_enemy(e, float(e.get("saw_burn_dps", 0.0)) * 0.3, true, false)
 		var kb: Vector2 = e.get("kb", Vector2.ZERO)
 		if kb.length() > 1.0:
 			e.pos += kb * delta
@@ -10268,16 +10315,33 @@ func draw_fx_layer(ci) -> void:
 		for seg in 9:
 			var d0 = 70.0 + full_r + float(seg) * 62.0
 			ci.draw_line(player.pos + rdir * d0, player.pos + rdir * (d0 + 30.0), Color(rcol, 0.06 + frac * 0.2), 2.5, true)
-	# Plasma Saw: orbit ring + spinning toothed blades
+	# Plasma Saw: white-hot core, cyan-magenta plasma, arcs, afterimages
 	if effective_level("saw") > 0 and state in ["playing", "boss", "warning"]:
 		var sp = saw_params()
-		ci.draw_arc(player.pos, float(sp.orbit_r), 0, TAU, 56, Color(0.22, 1.0, 0.6, 0.16), 2.0, true)
+		var dash_slash = player.dash_time > 0.0
+		ci.draw_arc(player.pos, float(sp.orbit_r), 0, TAU, 64, Color(0.3, 0.95, 1.0, 0.20 if dash_slash else 0.12), 2.5, true)
+		ci.draw_arc(player.pos, float(sp.orbit_r), time * 1.7, time * 1.7 + 1.9, 28, Color(1.0, 0.35, 0.9, 0.35), 3.5, true)
+		for g in saw_trail:
+			var ga = clampf(float(g.life) / 0.22, 0.0, 1.0) * 0.30
+			ci.draw_colored_polygon(star_pts(g.pos, float(g.r) * 1.05, float(g.r) * 0.66, 9, float(g.rot)), Color(0.3, 0.95, 1.0, ga))
 		for i in int(sp.count):
 			var bp = saw_blade_pos(i, sp)
-			glow_disc(ci, bp, float(sp.blade_r) * 1.9, Color(0.22, 1.0, 0.6), 0.55)
-			ci.draw_colored_polygon(star_pts(bp, float(sp.blade_r), float(sp.blade_r) * 0.62, 9, time * 16.0 + float(i)), Color(0.75, 1.0, 0.85, 0.95))
-			ci.draw_colored_polygon(star_pts(bp, float(sp.blade_r) * 0.72, float(sp.blade_r) * 0.45, 9, -time * 11.0), Color(0.22, 1.0, 0.6, 0.9))
-			ci.draw_circle(bp, float(sp.blade_r) * 0.3, Color.WHITE)
+			var br = float(sp.blade_r) * (1.18 if dash_slash else 1.0)
+			var spin = time * (34.0 if dash_slash else 22.0) + float(i) * 1.7
+			glow_disc(ci, bp, br * 2.3, Color(0.25, 0.9, 1.0), 0.75 if dash_slash else 0.55)
+			glow_disc(ci, bp, br * 1.45, Color(1.0, 0.35, 0.9), 0.40)
+			ci.draw_colored_polygon(star_pts(bp, br * 1.12, br * 0.68, 9, spin), Color(0.35, 0.95, 1.0, 0.55))
+			ci.draw_colored_polygon(star_pts(bp, br, br * 0.60, 9, spin), Color(0.82, 1.0, 1.0, 0.98))
+			ci.draw_colored_polygon(star_pts(bp, br * 0.70, br * 0.42, 9, -spin * 0.7), Color(0.25, 0.95, 0.85, 0.95))
+			# energy filaments crackling off the rim (seeded by time slice)
+			for k in 3:
+				var fa = spin * 0.9 + float(k) * 2.1 + sin(time * 31.0 + float(k * 7 + i * 3)) * 0.5
+				var f0 = bp + Vector2.from_angle(fa) * br * 0.95
+				var f1 = bp + Vector2.from_angle(fa + 0.35) * br * 1.45
+				var fm = (f0 + f1) * 0.5 + Vector2.from_angle(fa + PI / 2.0) * sin(time * 47.0 + float(k)) * 5.0
+				ci.draw_polyline(PackedVector2Array([f0, fm, f1]), Color(0.75, 1.0, 1.0, 0.85), 2.0, true)
+			ci.draw_circle(bp, br * 0.30, Color.WHITE)
+			ci.draw_arc(bp, br * 0.46, -spin, -spin + 4.2, 24, Color(1.0, 1.0, 1.0, 0.9), 2.5, true)
 	# Singularity Mines: dark core, pull ring, fuse flash
 	var mine_mp = mine_params() if not sing_mines.is_empty() else {}
 	for m in sing_mines:
