@@ -231,6 +231,25 @@ const META_NODES := [
 	{"id": "protocol_wide", "name": "Protocol: Wide", "cost": 1000, "desc": "Option: 4 weapon slots, 2 accessory slots.", "kind": "protocol"},
 	{"id": "protocol_deep", "name": "Protocol: Deep", "cost": 1000, "desc": "Option: 2 weapon slots, 4 accessory slots.", "kind": "protocol"},
 ]
+# Constellation presentation (Dec 23 evening, Christopher: cooler than
+# "little boxes"): polar position per META_NODES entry (angle deg, radius).
+# Angle = branch sector, radius = cost tier. Mechanics/costs/save unchanged.
+const META_POLAR := [
+	Vector2(-158, 105), Vector2(-132, 120), Vector2(-98, 118), Vector2(-84, 146),
+	Vector2(-116, 150), Vector2(-66, 152), Vector2(-46, 168), Vector2(128, 155),
+	Vector2(150, 178), Vector2(-10, 192), Vector2(12, 208), Vector2(170, 198),
+	Vector2(-27, 182), Vector2(33, 192), Vector2(50, 216), Vector2(112, 232),
+	Vector2(67, 240), Vector2(-146, 238), Vector2(80, 252), Vector2(94, 236),
+]
+# Energy links between constellation nodes (branch chains; core spokes added
+# in draw). Index pairs into META_NODES.
+const META_LINKS := [
+	[0, 1], [1, 4], [4, 17], [2, 3],
+	[5, 6], [6, 12], [12, 9], [9, 10], [10, 13], [13, 14], [14, 16],
+	[15, 7], [7, 8], [8, 11], [18, 19],
+]
+const META_CORE := Vector2(480, 258)
+const META_CORE_LINKS := [0, 2, 5, 7, 18] # one spoke per branch
 # Ship select (Christopher, Dec 23: "Do it all"): distinct silhouette/tint,
 # starting loadout, perk, weakness, faction tie, contract-pay unlock.
 const SHIPS := [
@@ -292,6 +311,10 @@ var sel_start_acc = ""
 var sel_trail = ""
 var sel_protocol = ""
 var meta_sel = 0
+var meta_buy_idx = -1 # purchase ceremony: node index + timer (presentation only)
+var meta_buy_t = 0.0
+var meta_buy_guard_t = 0.0 # brief lock so a double-click can't toggle a fresh buy off
+var meta_salvage_shown = -1.0 # animated contract-pay counter on the unlock screen
 var weapon_slots = 3
 var passive_slots = 3
 var pre_upgrade_state = "playing"
@@ -1224,13 +1247,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			if k == KEY_ESCAPE or k == KEY_U:
 				state = "title"
 			elif k == KEY_LEFT or k == KEY_A:
-				meta_sel = maxi(0, meta_sel - 1)
+				meta_move(Vector2.LEFT)
 			elif k == KEY_RIGHT or k == KEY_D:
-				meta_sel = mini(META_NODES.size() - 1, meta_sel + 1)
+				meta_move(Vector2.RIGHT)
 			elif k == KEY_UP or k == KEY_W:
-				meta_sel = maxi(0, meta_sel - 4)
+				meta_move(Vector2.UP)
 			elif k == KEY_DOWN or k == KEY_S:
-				meta_sel = mini(META_NODES.size() - 1, meta_sel + 4)
+				meta_move(Vector2.DOWN)
 			elif k == KEY_ENTER or k == KEY_SPACE:
 				meta_activate(meta_sel)
 		elif state == "title" and (k == KEY_ENTER or k == KEY_SPACE):
@@ -1311,6 +1334,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			if stage_card_rect(i).has_point(smp):
 				stage_sel = i
 				break
+	if event is InputEventMouseMotion and state == "meta":
+		var mmp: Vector2 = get_global_mouse_position()
+		for i in META_NODES.size():
+			if mmp.distance_to(meta_node_pos(i)) <= meta_node_radius(i) + 10.0:
+				meta_sel = i
+				break
 	if event is InputEventMouseMotion and state == "ships":
 		var hmp: Vector2 = get_global_mouse_position()
 		for i in SHIPS.size():
@@ -1339,7 +1368,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				state = "title"
 		elif state == "meta":
 			for i in META_NODES.size():
-				if meta_node_rect(i).has_point(mp):
+				if mp.distance_to(meta_node_pos(i)) <= meta_node_radius(i) + 10.0:
 					meta_sel = i
 					meta_activate(i)
 					break
@@ -1539,15 +1568,27 @@ func pad_poll() -> void:
 			if b or start:
 				state = "title"
 			elif dl:
-				meta_sel = maxi(0, meta_sel - 1)
+				meta_move(Vector2.LEFT)
 			elif dr:
-				meta_sel = mini(META_NODES.size() - 1, meta_sel + 1)
+				meta_move(Vector2.RIGHT)
 			elif du:
-				meta_sel = maxi(0, meta_sel - 4)
+				meta_move(Vector2.UP)
 			elif dd:
-				meta_sel = mini(META_NODES.size() - 1, meta_sel + 4)
+				meta_move(Vector2.DOWN)
 			elif a:
 				meta_activate(meta_sel)
+			else:
+				# left-stick flick travels the constellation too (edge-triggered)
+				var msx = pad_axis(JOY_AXIS_LEFT_X)
+				var msy = pad_axis(JOY_AXIS_LEFT_Y)
+				var msign = Vector2(1 if msx > 0.6 else (-1 if msx < -0.6 else 0),
+					1 if msy > 0.6 else (-1 if msy < -0.6 else 0))
+				if msign != Vector2.ZERO and pad_prev.get("meta_stick", Vector2.ZERO) == Vector2.ZERO:
+					meta_move(Vector2.RIGHT if absf(msx) >= absf(msy) and msx > 0.0 else
+						(Vector2.LEFT if absf(msx) >= absf(msy) else
+						(Vector2.DOWN if msy > 0.0 else Vector2.UP)))
+					pad_active = true
+				pad_prev["meta_stick"] = msign
 		"dead", "win":
 			if dl:
 				summary_sel = maxi(0, summary_sel - 1)
@@ -1665,6 +1706,14 @@ func _process(delta: float) -> void:
 	if state == "meta" and meta_sel != prev_meta_sel:
 		play_sfx(snd_ui_hover, -6.0)
 	prev_meta_sel = meta_sel
+	meta_buy_t = maxf(0.0, meta_buy_t - delta)
+	meta_buy_guard_t = maxf(0.0, meta_buy_guard_t - delta)
+	if meta_salvage_shown < 0.0 or state != "meta":
+		meta_salvage_shown = float(salvage)
+	elif absf(meta_salvage_shown - float(salvage)) > 0.5:
+		meta_salvage_shown = lerpf(meta_salvage_shown, float(salvage), clampf(delta * 7.0, 0.0, 1.0))
+	else:
+		meta_salvage_shown = float(salvage)
 	if state in ["playing", "boss"] and not paused and not player.is_empty() and player.hp > 0.0 and player.hp <= player.max_hp * 0.25:
 		# Heartbeat: faster as hull drops (1.15s at 25% -> ~0.7s near death)
 		low_hull_t -= delta
@@ -9272,8 +9321,70 @@ func draw_slots(cat: String, y: float) -> void:
 			text("— EMPTY SLOT —", Vector2(x, y + 24), 11, Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, slot_w - 10.0)
 
 
-func meta_node_rect(i: int) -> Rect2:
-	return Rect2(52 + (i % 4) * 222, 120 + (i / 4) * 82, 210, 74)
+func meta_node_pos(i: int) -> Vector2:
+	var pol: Vector2 = META_POLAR[i]
+	var a = deg_to_rad(pol.x)
+	return META_CORE + Vector2(cos(a) * pol.y * 1.66, sin(a) * pol.y * 0.78)
+
+
+func meta_node_radius(i: int) -> float:
+	# Capstone-priced nodes read as bigger stars.
+	return 13.0 + clampf(float(int(META_NODES[i].cost) - 240) / 760.0, 0.0, 1.0) * 6.0
+
+
+func meta_branch_color(kind: String) -> Color:
+	match kind:
+		"weapon": return ORANGE
+		"accessory": return GREEN
+		"trail": return PURPLE
+		"protocol": return Color(1.0, 0.45, 0.85)
+		_: return CYAN # agency
+
+
+func meta_node_icon(id: String) -> String:
+	match id:
+		"reroll2", "reroll3": return "fuse"
+		"banish2": return "abszero"
+		"trail_gold": return "solar"
+		"trail_purple": return "gravity"
+		"magnet_qol": return "magnet"
+		"start_rail": return "railgun"
+		"start_seeker": return "seeker"
+		"acc_magnet": return "scavenger"
+		"acc_dash": return "split"
+		"start_tesla": return "tesla"
+		"start_chain": return "chain"
+		"acc_shield": return "shield"
+		"start_flak": return "flak"
+		"start_saw": return "saw"
+		"start_mines": return "singmines"
+		"start_drone": return "drone"
+		"start_meteor": return "meteor"
+		"protocol_wide": return "ascend_weapon"
+		"protocol_deep": return "ascend_accessory"
+		_: return "crit"
+
+
+func meta_move(dir: Vector2) -> void:
+	# Spatial selection: nearest node in the pressed direction, penalizing
+	# sideways drift so D-pad/arrows walk the constellation predictably.
+	var from = meta_node_pos(meta_sel)
+	var best = -1
+	var best_score = 1e9
+	for i in META_NODES.size():
+		if i == meta_sel:
+			continue
+		var d = meta_node_pos(i) - from
+		var along = d.dot(dir)
+		if along < 12.0:
+			continue
+		var side = absf(d.dot(Vector2(-dir.y, dir.x)))
+		var score = along + side * 2.2
+		if score < best_score:
+			best_score = score
+			best = i
+	if best >= 0:
+		meta_sel = best
 
 
 func meta_selected(node_id: String) -> bool:
@@ -9283,15 +9394,24 @@ func meta_selected(node_id: String) -> bool:
 func meta_activate(i: int) -> void:
 	if i < 0 or i >= META_NODES.size():
 		return
+	if meta_buy_guard_t > 0.0 and i == meta_buy_idx:
+		return # swallow the double-click right after a purchase
 	var node: Dictionary = META_NODES[i]
 	if not meta_unlocks.has(node.id):
 		if salvage < int(node.cost):
 			play_sfx(snd_hit, -6.0, 0.7)
+			rumble(0.25, 0.0, 0.12)
 			return
+		meta_salvage_shown = float(salvage) # counter animates down from here
 		salvage -= int(node.cost)
 		meta_unlocks[node.id] = true
+		meta_buy_idx = i
+		meta_buy_t = 0.9
+		meta_buy_guard_t = 0.4
 		play_sfx(snd_meta_buy if snd_meta_buy != null else snd_evolution, -4.0, 1.0)
 		rumble(0.4, 0.7, 0.35)
+	elif node.kind != "agency":
+		play_sfx(snd_ui_confirm, -6.0, 1.05)
 	# selectable kinds toggle as the active choice for next runs
 	match node.kind:
 		"weapon": sel_start_weapon = "" if sel_start_weapon == node.id else node.id
@@ -9301,29 +9421,207 @@ func meta_activate(i: int) -> void:
 	persist_save()
 
 
+func draw_meta_link(a: Vector2, b: Vector2, col: Color, strength: float, seed: float) -> void:
+	# strength: 0 = dormant, 1 = one end owned, 2 = both owned (energy flows)
+	if strength >= 2.0:
+		glow_polyline(self, PackedVector2Array([a, b]), Color(GOLD, 0.85), 2.2, 0.8)
+		var t = fmod(time * 0.45 + seed, 1.0)
+		var p = a.lerp(b, t)
+		glow_disc(self, p, 9.0, GOLD, 0.85)
+	elif strength >= 1.0:
+		draw_line(a, b, Color(col, 0.55), 1.8, true)
+		var t2 = fmod(time * 0.3 + seed, 1.0)
+		draw_circle(a.lerp(b, t2), 2.4, Color(col, 0.8))
+	else:
+		draw_line(a, b, Color(col, 0.16), 1.2, true)
+
+
 func draw_meta() -> void:
-	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.88))
-	text_ink("CONTRACT UNLOCKS", Vector2(0, 56), 36, GOLD, 7)
-	text("Contract pay ◆ %d    ·    variety & agency only — no stat grind" % salvage, Vector2(0, 86), 17, Color(0.87, 0.96, 1.0))
-	text("Click / D-pad + A: buy or select for next run.  ESC / B: back." if pad_active else "Click or arrows + Enter: buy or select for next run.  ESC: back.",
-		Vector2(0, 110), 13, Color(0.55, 0.62, 0.75))
-	var mouse = get_global_mouse_position()
+	draw_menu_backdrop(0.42)
+	# twinkling field stars behind the constellation
+	for i in 90:
+		var sx = fmod(float(i) * 137.31 + 41.0, W)
+		var sy = fmod(float(i) * 89.17 + 23.0, H - 170.0) + 8.0
+		var tw = 0.25 + 0.75 * absf(sin(time * (0.7 + float(i % 5) * 0.23) + float(i) * 1.71))
+		draw_circle(Vector2(sx, sy), 1.0 + float(i % 3) * 0.55, Color(0.82, 0.92, 1.0, 0.5 * tw))
+	# header
+	text_ink("CONTRACT UNLOCKS", Vector2(0, 46), 34, GOLD, 7)
+	text("variety & agency only — no stat grind", Vector2(0, 70), 13, Color(0.62, 0.72, 0.88))
+	var owned_count = 0
+	for node in META_NODES:
+		if meta_unlocks.has(node.id):
+			owned_count += 1
+	text("STARS LIT  %d / %d" % [owned_count, META_NODES.size()], Vector2(34, 46), 15, ICE,
+		HORIZONTAL_ALIGNMENT_LEFT, 220.0)
+	# contract-pay balance, prominent top-right with shard glyph
+	var bal = Rect2(W - 252, 22, 218, 46)
+	ink_poly(self, rounded_pts(bal, 10.0), Color(0.05, 0.04, 0.12, 0.92), 1.8, Color(GOLD, 0.75))
+	draw_corner_brackets(bal.grow(2.0), Color(GOLD, 0.65), 13.0, 2.0)
+	var shard_c = bal.position + Vector2(30, 23)
+	ink_poly(self, PackedVector2Array([shard_c + Vector2(0, -15), shard_c + Vector2(10, 0),
+		shard_c + Vector2(0, 15), shard_c + Vector2(-10, 0)]), GOLD, 1.6)
+	draw_circle(shard_c, 3.2, Color.WHITE)
+	text("CONTRACT PAY", bal.position + Vector2(52, 19), 10, Color(0.68, 0.78, 0.95),
+		HORIZONTAL_ALIGNMENT_LEFT, 150.0)
+	text_ink("◆ %d" % int(roundf(meta_salvage_shown)), bal.position + Vector2(52, 41), 21, GOLD, 4,
+		HORIZONTAL_ALIGNMENT_LEFT, 160.0)
+	# orbit rings (cost tiers) behind everything
+	for ring_r in [120.0, 170.0, 220.0, 258.0]:
+		var ring = ellipse_pts(META_CORE, ring_r * 1.66, ring_r * 0.78, 0.0, 72)
+		ring.append(ring[0])
+		draw_polyline(ring, Color(CYAN, 0.07), 1.2, true)
+	# branch sector labels
+	text("AGENCY", Vector2(96, 128), 12, Color(CYAN, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
+	text("TRAILS", Vector2(410, 112), 12, Color(PURPLE, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
+	text("WEAPONS", Vector2(760, 128), 12, Color(ORANGE, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
+	text("ACCESSORIES", Vector2(66, 408), 12, Color(GREEN, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 150.0)
+	text("PROTOCOLS", Vector2(430, 478), 12, Color(1.0, 0.45, 0.85, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
+	# energy links: core spokes, then branch chains
+	for idx in META_CORE_LINKS:
+		var spoke_node: Dictionary = META_NODES[idx]
+		var spoke_owned = meta_unlocks.has(spoke_node.id)
+		draw_meta_link(META_CORE, meta_node_pos(idx), meta_branch_color(spoke_node.kind),
+			2.0 if spoke_owned else 0.0, float(idx) * 0.37)
+	for li in META_LINKS.size():
+		var pair: Array = META_LINKS[li]
+		var na: Dictionary = META_NODES[pair[0]]
+		var nb: Dictionary = META_NODES[pair[1]]
+		var oa = meta_unlocks.has(na.id)
+		var ob = meta_unlocks.has(nb.id)
+		var strength = 2.0 if (oa and ob) else (1.0 if (oa or ob) else 0.0)
+		draw_meta_link(meta_node_pos(pair[0]), meta_node_pos(pair[1]),
+			meta_branch_color(na.kind), strength, float(li) * 0.61)
+	# selected node's links flare white-gold on top
+	for li in META_LINKS.size():
+		var pair2: Array = META_LINKS[li]
+		if meta_sel == pair2[0] or meta_sel == pair2[1]:
+			glow_polyline(self, PackedVector2Array([meta_node_pos(pair2[0]), meta_node_pos(pair2[1])]),
+				Color(1.0, 0.95, 0.8, 0.9), 2.0, 0.55 + 0.3 * sin(time * 5.0))
+	if meta_sel in META_CORE_LINKS:
+		glow_polyline(self, PackedVector2Array([META_CORE, meta_node_pos(meta_sel)]),
+			Color(1.0, 0.95, 0.8, 0.9), 2.0, 0.55 + 0.3 * sin(time * 5.0))
+	# contract core: the shattered-sun heart every branch hangs from
+	var core_pulse = 0.5 + 0.5 * sin(time * 2.1)
+	glow_disc(self, META_CORE, 52.0 + core_pulse * 8.0, ORANGE, 0.75)
+	ink_poly(self, star_pts(META_CORE, 25.0, 11.0, 8, time * 0.25), GOLD, 2.2)
+	draw_circle(META_CORE, 10.5, Color(1.0, 0.62, 0.2))
+	draw_circle(META_CORE, 5.5, Color.WHITE)
+	draw_arc(META_CORE, 33.0, time * 0.7, time * 0.7 + TAU * 0.72, 40, Color(GOLD, 0.8), 2.4, true)
+	draw_arc(META_CORE, 39.0, -time * 0.5, -time * 0.5 + TAU * 0.55, 40, Color(CYAN, 0.55), 1.8, true)
+	text("CONTRACT CORE", META_CORE + Vector2(-70, 56), 10, Color(GOLD, 0.85),
+		HORIZONTAL_ALIGNMENT_CENTER, 140.0)
+	# constellation nodes
 	for i in META_NODES.size():
 		var node: Dictionary = META_NODES[i]
-		var r = meta_node_rect(i)
+		var pos = meta_node_pos(i)
 		var owned = meta_unlocks.has(node.id)
 		var active = meta_selected(node.id)
 		var afford = salvage >= int(node.cost)
-		var hover = r.has_point(mouse) or i == meta_sel
-		var border = GOLD if active else (GREEN if owned else (CYAN if afford else Color(1, 1, 1, 0.25)))
-		ink_poly(self, rounded_pts(r, 10.0), Color(0.16, 0.12, 0.02, 0.95) if active else Color(0.04, 0.06, 0.14, 0.94),
-			3.2 if hover else 1.8, Color.WHITE if hover else border)
-		text(node.name, r.position + Vector2(8, 20), 13, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 16)
-		draw_wrapped_text(node.desc, r.position + Vector2(8, 37), 11, Color(0.75, 0.85, 0.95), r.size.x - 16)
-		var foot = "ACTIVE" if active else ("OWNED" if owned else "◆ " + str(int(node.cost)))
-		text(foot, r.position + Vector2(8, r.size.y - 10), 13, GOLD if active else (GREEN if owned else (GOLD if afford else Color(1, 0.5, 0.5))),
-			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 16)
-	text("Earn contract pay every run, win or lose: kills + shards + 250 for the fragment.", Vector2(0, H - 26), 13, Color(0.55, 0.62, 0.75))
+		var sel = i == meta_sel
+		var col = meta_branch_color(node.kind)
+		var r = meta_node_radius(i) * (1.22 + 0.07 * sin(time * 5.0) if sel else 1.0)
+		if owned:
+			glow_disc(self, pos, r * 2.5, GOLD if active else col, 0.85)
+		elif afford:
+			glow_disc(self, pos, r * 2.1, col, 0.5 + 0.3 * sin(time * 3.4 + float(i)))
+		else:
+			glow_disc(self, pos, r * 1.5, col, 0.22)
+		# rotating dashed halo ring on affordable / selected
+		if sel or (afford and not owned):
+			for seg in 6:
+				var a0 = time * (1.6 if sel else 0.8) + float(seg) * TAU / 6.0
+				draw_arc(pos, r + 6.0, a0, a0 + TAU / 9.0, 10,
+					Color.WHITE if sel else Color(col, 0.75), 2.2 if sel else 1.6, true)
+		ink_poly(self, ellipse_pts(pos, r, r, 0, 36),
+			Color(0.16, 0.12, 0.02, 0.96) if active else Color(0.03, 0.05, 0.13, 0.96),
+			3.0 if sel else 1.8, Color.WHITE if sel else (GOLD if active else (GREEN if owned else col)))
+		if active:
+			draw_arc(pos, r + 3.5, 0, TAU, 40, GOLD, 2.0, true)
+		draw_upgrade_icon(meta_node_icon(node.id), pos, r / 34.0)
+		if not owned and not afford:
+			draw_circle(pos, r, Color(0.01, 0.01, 0.05, 0.55))
+		if owned:
+			var badge = pos + Vector2(r * 0.78, -r * 0.78)
+			draw_circle(badge, 8.0, GREEN)
+			outline_pts(self, ellipse_pts(badge, 8.0, 8.0, 0, 18), INK, 1.4)
+			draw_polyline(PackedVector2Array([badge + Vector2(-4, 0), badge + Vector2(-1, 3.4),
+				badge + Vector2(4.4, -3.6)]), Color(0.02, 0.1, 0.05), 2.4, true)
+		if sel:
+			draw_corner_brackets(Rect2(pos - Vector2(r + 13, r + 13), Vector2((r + 13) * 2, (r + 13) * 2)),
+				Color(GOLD, 0.95), 13.0, 2.6)
+		# name + cost label (above the star for the bottom row)
+		var short_name: String = node.name
+		if short_name.begins_with("Start: "):
+			short_name = short_name.substr(7)
+		var above = pos.y > 408.0
+		var ly = pos.y - r - 24.0 if above else pos.y + r + 15.0
+		text_ink(short_name, Vector2(pos.x - 58, ly), 11 if sel else 10,
+			Color.WHITE if sel else (Color(0.9, 0.95, 1.0) if owned or afford else Color(0.55, 0.6, 0.72)),
+			3, HORIZONTAL_ALIGNMENT_CENTER, 116.0)
+		if not owned:
+			text("◆ %d" % int(node.cost), Vector2(pos.x - 40, ly + 13.0), 10,
+				GOLD if afford else Color(1.0, 0.45, 0.45), HORIZONTAL_ALIGNMENT_CENTER, 80.0)
+		elif active:
+			text("ACTIVE", Vector2(pos.x - 40, ly + 13.0), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
+	# purchase ceremony: shockwave ring + shard burst
+	if meta_buy_t > 0.0 and meta_buy_idx >= 0:
+		var bp = meta_node_pos(meta_buy_idx)
+		var bt = 1.0 - meta_buy_t / 0.9
+		draw_arc(bp, 18.0 + bt * 95.0, 0, TAU, 48, Color(GOLD, (1.0 - bt) * 0.9), 3.5, true)
+		draw_arc(bp, 10.0 + bt * 58.0, 0, TAU, 40, Color(CYAN, (1.0 - bt) * 0.7), 2.4, true)
+		for s_i in 18:
+			var sa = float(s_i) * TAU / 18.0 + 0.3
+			var sp = bp + Vector2.from_angle(sa) * (16.0 + bt * (62.0 + float(s_i % 4) * 13.0))
+			var ss = 3.4 * (1.0 - bt) + 0.8
+			ink_poly(self, PackedVector2Array([sp + Vector2(0, -ss * 2.0), sp + Vector2(ss, 0),
+				sp + Vector2(0, ss * 2.0), sp + Vector2(-ss, 0)]),
+				Color(1.0, 0.82, 0.4, 1.0 - bt), 0.0)
+	# detail panel for the selected star
+	var sel_node: Dictionary = META_NODES[meta_sel]
+	var sel_owned = meta_unlocks.has(sel_node.id)
+	var sel_active = meta_selected(sel_node.id)
+	var sel_afford = salvage >= int(sel_node.cost)
+	var sel_col = meta_branch_color(sel_node.kind)
+	var panel = Rect2(52, 482, W - 104, 126)
+	ink_poly(self, rounded_pts(panel, 12.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(sel_col, 0.65))
+	draw_corner_brackets(panel.grow(3.0), Color(GOLD, 0.8), 17.0, 2.4)
+	draw_line(panel.position + Vector2(14, 3), panel.position + Vector2(panel.size.x - 14, 3),
+		Color(sel_col, 0.85), 2.4, true)
+	var icon_c = panel.position + Vector2(62, 58)
+	glow_disc(self, icon_c, 46.0, sel_col, 0.6)
+	draw_arc(icon_c, 40.0, time * 0.9, time * 0.9 + TAU * 0.75, 44, Color(sel_col, 0.8), 2.2, true)
+	draw_upgrade_icon(meta_node_icon(sel_node.id), icon_c, 1.05)
+	text_ink(sel_node.name, panel.position + Vector2(122, 36), 23, Color.WHITE, 5,
+		HORIZONTAL_ALIGNMENT_LEFT, 470.0)
+	text(str(sel_node.kind).to_upper() + " BRANCH · NO PREREQUISITES", panel.position + Vector2(122, 58),
+		11, Color(sel_col, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 420.0)
+	draw_wrapped_text(sel_node.desc, panel.position + Vector2(122, 82), 14,
+		Color(0.82, 0.9, 0.98), 470.0)
+	var status = "ACTIVE FOR NEXT RUN" if sel_active else ("OWNED" if sel_owned else
+		("◆ %d" % int(sel_node.cost)))
+	text_ink(status, panel.position + Vector2(panel.size.x - 238, 44), 24,
+		GOLD if sel_active or sel_afford else (GREEN if sel_owned else Color(1.0, 0.45, 0.45)), 5,
+		HORIZONTAL_ALIGNMENT_CENTER, 220.0)
+	var prompt = ""
+	if sel_owned:
+		if sel_node.kind == "agency":
+			prompt = "Permanent. Always on."
+		elif sel_active:
+			prompt = "Enter / A / click: stand down"
+		else:
+			prompt = "Enter / A / click: set active"
+	elif sel_afford:
+		prompt = "Enter / A / click: UNLOCK"
+	else:
+		prompt = "Need ◆ %d more" % (int(sel_node.cost) - salvage)
+	text(prompt, panel.position + Vector2(panel.size.x - 238, 74), 13,
+		Color(0.75, 0.85, 0.97), HORIZONTAL_ALIGNMENT_CENTER, 220.0)
+	text("Earn contract pay every run, win or lose: kills + shards + 250 for the fragment.",
+		panel.position + Vector2(panel.size.x - 238, 98), 10, Color(0.5, 0.58, 0.72),
+		HORIZONTAL_ALIGNMENT_CENTER, 220.0)
+	text("Arrows / WASD / D-pad: travel the constellation · Enter / A / click: unlock or select · ESC / B: back" if not pad_active else
+		"D-pad / stick: travel the constellation · A: unlock or select · B: back",
+		Vector2(0, H - 12), 12, Color(0.55, 0.62, 0.75))
 
 
 
