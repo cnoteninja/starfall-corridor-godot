@@ -1238,3 +1238,12 @@ Already at parity or better in Godot: corridor sine formula, star count/sizes,
 kill burst counts/colors, ring numbers, ion/tesla radii formulas, banner,
 pause/end structure, segmented boss bar, hurt-flash trigger, reactor pickup
 readability, enemy HP bar (addition), chain multi-jump (HTML single).
+
+## Scenery rule (Dec 24, 2026)
+Scenery is finished solid artwork, never placeholder outlines or ghost
+shapes (Christopher: "only the shapes and not the actual artwork").
+Every margin/background prop: solid gradient-shaded fill, facet/panel
+detail, texture marks, windows/lights, dark ink edge, rim light on the
+lit edge only. Scenery stays dimmer than gameplay by value contrast,
+not by transparency. Translucency is for light/atmosphere effects only
+(glow, fog, searchlight cones), never for solid objects.

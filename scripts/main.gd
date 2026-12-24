@@ -8558,66 +8558,70 @@ func draw_moon() -> void:
 
 func draw_station_ring() -> void:
 	var c = Vector2(150, 470)
-	draw_arc(c, 86, 0.4 - 0.5, 4.4 - 0.5, 56, Color(0.55, 0.63, 0.75, 0.5), 13.0, true)
+	# solid broken ring: shaded arc body, module blocks, spokes, windows
+	draw_arc(c, 86, -0.1, 3.9, 56, Color(0.13, 0.17, 0.24), 17.0, true)
+	draw_arc(c, 86, -0.1, 3.9, 56, Color(0.34, 0.42, 0.55), 11.0, true)
+	draw_arc(c, 81, -0.1, 3.9, 56, Color(0.52, 0.62, 0.76), 3.0, true)
+	draw_arc(c, 93, -0.1, 3.9, 56, Color(0.05, 0.07, 0.12), 2.4, true)
 	for i in 9:
-		var a = 0.55 + float(i) * 0.44 - 0.5
-		draw_arc(c, 86, a, a + 0.07, 6, Color(0.08, 0.1, 0.17, 0.9), 13.0, true)
-	draw_arc(c, 93, 0.4 - 0.5, 4.4 - 0.5, 56, Color(0.0, 0.9, 1.0, 0.35), 2.0, true)
-	for i in 14:
-		if i % 3 == 0:
-			continue
-		var a = 0.5 + float(i) * 0.27 - 0.5
-		var p = c + Vector2.from_angle(a) * 86.0
-		var flick = 0.55 + 0.35 * sin(time * 3.0 + float(i) * 1.7)
-		var col = Color(1.0, 0.18, 0.58, 0.8) if i % 4 == 0 else Color(1.0, 0.75, 0.35, flick)
-		draw_rect(Rect2(p - Vector2(2, 1.5), Vector2(4, 3)), col)
-	var beacon = c + Vector2.from_angle(4.4 - 0.5) * 86.0
+		var a = 0.05 + float(i) * 0.44
+		var mp = c + Vector2.from_angle(a) * 86.0
+		solid_poly(sc_rect(mp, Vector2(13, 9), a + PI * 0.5), Color(0.3, 0.38, 0.5),
+			Color(0.6, 0.85, 0.95), i * 3)
+		draw_circle(mp, 2.4, Color(1.0, 0.78, 0.45, 0.9) if i % 3 != 0 else Color(0.15, 0.2, 0.28))
+	for i in 4:
+		var a2 = 0.4 + float(i) * 0.95
+		draw_line(c + Vector2.from_angle(a2) * 30.0, c + Vector2.from_angle(a2) * 78.0,
+			Color(0.28, 0.36, 0.48), 5.0, true)
+	solid_poly(sc_rect(c, Vector2(17, 13), 0.3), Color(0.36, 0.44, 0.56), Color(0.65, 0.9, 1.0), 5)
+	sc_windows(c, 0.3, 0.0, -13.0, 13.0, 2, Color(1.0, 0.78, 0.45))
+	var beacon = c + Vector2.from_angle(3.9) * 86.0
 	if int(time * 1.4) % 2 == 0:
 		glow_disc(self, beacon, 12.0, RED, 0.6)
-	draw_circle(beacon, 3.0, Color(1.0, 0.22, 0.38, 0.95))
+	draw_circle(beacon, 3.4, Color(1.0, 0.22, 0.38))
+	draw_circle(beacon + Vector2(-1, -1), 1.4, Color(1, 1, 1, 0.9))
 
 
 func draw_capital_wreck() -> void:
 	var c = Vector2(818, 430)
 	var rot = 0.22
-	var hull = [Vector2(-90, -13), Vector2(40, -19), Vector2(96, -6), Vector2(96, 8), Vector2(30, 17), Vector2(-90, 11)]
-	var pts = PackedVector2Array()
-	for p in hull:
-		pts.append(c + p.rotated(rot))
-	ink_poly(self, pts, Color(0.05, 0.06, 0.13, 0.92), 1.6, Color(0.47, 0.59, 0.78, 0.4))
-	for r in [Rect2(-30, -34, 44, 17), Rect2(48, -30, 10, 24)]:
-		var rp = PackedVector2Array()
-		for corner in [r.position, r.position + Vector2(r.size.x, 0), r.position + r.size, r.position + Vector2(0, r.size.y)]:
-			rp.append(c + corner.rotated(rot))
-		ink_poly(self, rp, Color(0.05, 0.06, 0.13, 0.92), 1.4, Color(0.47, 0.59, 0.78, 0.4))
-	for i in 11:
-		if i % 3 == 1:
-			continue
-		var p = c + Vector2(-76 + i * 15, -3).rotated(rot)
-		var col = Color(0.47, 0.9, 1.0, 0.7) if i % 4 == 0 else Color(1.0, 0.75, 0.35, 0.55 + 0.25 * sin(time * 2.0 + i))
-		draw_rect(Rect2(p - Vector2(2.5, 1.7), Vector2(5, 3.4)), col)
-	draw_line(c + Vector2(-90, -6).rotated(rot), c + Vector2(-118, -22).rotated(rot), Color(1.0, 0.47, 0.24, 0.5), 2.0, true)
-	draw_line(c + Vector2(-90, 6).rotated(rot), c + Vector2(-116, 20).rotated(rot), Color(1.0, 0.47, 0.24, 0.5), 2.0, true)
+	var hull = sc_poly(c, [Vector2(-96, -14), Vector2(38, -22), Vector2(98, -7),
+		Vector2(92, 9), Vector2(28, 19), Vector2(-88, 13), Vector2(-104, 0)], rot)
+	solid_poly(hull, Color(0.3, 0.38, 0.46), Color(0.65, 0.85, 0.95), 7)
+	solid_poly(sc_rect(c + Vector2(-8, -27).rotated(rot), Vector2(27, 11), rot),
+		Color(0.38, 0.46, 0.54), Color(0.7, 0.9, 1.0), 11)
+	solid_poly(sc_rect(c + Vector2(54, -24).rotated(rot), Vector2(7, 15), rot),
+		Color(0.34, 0.4, 0.48), Color(0.65, 0.85, 0.95), 13)
+	sc_panels(c, rot, Vector2(78, 15), 7, Color(0.08, 0.11, 0.16), 6)
+	sc_windows(c, rot, -6.0, -80.0, 70.0, 3, Color(1.0, 0.78, 0.45))
+	sc_marks(c, rot, 19, Vector2(76, 12), Color(0.45, 0.27, 0.16), Color(0.6, 0.68, 0.76), 12)
+	draw_line(c + Vector2(-92, 12).rotated(rot), c + Vector2(84, 4).rotated(rot),
+		Color(0.85, 0.42, 0.2), 4.5, true)
+	for e in [-9.0, 7.0]:
+		var ep = c + Vector2(-104, e).rotated(rot)
+		solid_poly(sc_poly(ep, [Vector2(4, -6), Vector2(-13, -9), Vector2(-16, 0),
+			Vector2(-13, 9), Vector2(4, 6)], rot), Color(0.22, 0.27, 0.34), Color(0.6, 0.8, 0.9), 17)
+		draw_circle(ep + Vector2(-13, 0).rotated(rot), 4.5, Color(0.05, 0.06, 0.1))
 
 
 func draw_fleet() -> void:
 	var ships = [[300.0, 86.0, 0.5, 0.1], [660.0, 64.0, 0.38, -0.06], [520.0, 120.0, 0.28, 0.16]]
+	var si = 0
 	for sh in ships:
 		var c = Vector2(sh[0], sh[1])
 		var sc = sh[2]
 		var rot = sh[3]
-		var hull = [Vector2(-70, -8), Vector2(50, -12), Vector2(84, 0), Vector2(50, 12), Vector2(-70, 8)]
-		var pts = PackedVector2Array()
-		for p in hull:
-			pts.append(c + (p * sc).rotated(rot))
-		ink_poly(self, pts, Color(0.03, 0.024, 0.09, 0.85), 1.2, Color(0.4, 0.5, 0.7, 0.35))
-		var tower = PackedVector2Array()
-		for corner in [Vector2(-16, -26), Vector2(18, -26), Vector2(18, -11), Vector2(-16, -11)]:
-			tower.append(c + (corner * sc).rotated(rot))
-		ink_poly(self, tower, Color(0.03, 0.024, 0.09, 0.85), 1.0, Color(0.4, 0.5, 0.7, 0.35))
-		for i in 6:
-			var p = c + (Vector2(-52 + i * 18, -2) * sc).rotated(rot)
-			draw_rect(Rect2(p - Vector2(1.5, 0.8), Vector2(3, 1.6)), Color(1.0, 0.75, 0.35, 0.65))
+		var hull = PackedVector2Array()
+		for p in [Vector2(-72, -9), Vector2(48, -13), Vector2(86, 0), Vector2(48, 13), Vector2(-72, 9)]:
+			hull.append(c + (p * sc).rotated(rot))
+		solid_poly(hull, Color(0.26, 0.32, 0.44), Color(0.6, 0.8, 0.95), si * 7 + 3)
+		solid_poly(sc_rect(c + (Vector2(0, -19) * sc).rotated(rot), Vector2(19, 8) * sc, rot),
+			Color(0.34, 0.42, 0.54), Color(0.65, 0.85, 1.0), si * 5 + 1)
+		sc_windows(c, rot, -2.0 * sc, -56.0 * sc, 56.0 * sc, si, Color(1.0, 0.78, 0.45))
+		var ep = c + (Vector2(-78, 0) * sc).rotated(rot)
+		glow_disc(self, ep, 13.0 * sc + 5.0, Color(0.55, 0.8, 1.0), 0.55)
+		draw_circle(ep, 3.0 * sc + 1.0, Color(0.85, 0.95, 1.0))
+		si += 1
 
 
 func draw_corridor() -> void:
@@ -8630,8 +8634,8 @@ func draw_corridor() -> void:
 		pts_l.append(Vector2(WORLD_CX - corridor_half(y), y))
 		pts_r.append(Vector2(WORLD_CX + corridor_half(y), y))
 	# gradient trench walls (dark outward, translucent at rail)
-	var wall_dark = Color(0.0, 0.05, 0.06, 0.92) if selected_stage == 1 else Color(0.07, 0.03, 0.02, 0.88)
-	var wall_edge = Color(0.02, 0.14, 0.15, 0.24) if selected_stage == 1 else Color(0.2, 0.1, 0.05, 0.2)
+	var wall_dark = Color(0.05, 0.11, 0.12) if selected_stage == 1 else Color(0.16, 0.09, 0.06)
+	var wall_edge = Color(0.1, 0.22, 0.23) if selected_stage == 1 else Color(0.3, 0.18, 0.11)
 	var wall_l = PackedVector2Array([Vector2(cam.x - 40.0, y0)])
 	wall_l.append_array(pts_l)
 	wall_l.append(Vector2(cam.x - 40.0, y1))
@@ -8670,6 +8674,21 @@ func draw_corridor() -> void:
 		draw_line(Vector2(cam.x + W + 10.0, rib), Vector2(WORLD_CX + half, rib + 14), Color(0.35, 0.45, 0.75, 0.16), 1.4, true)
 		draw_line(Vector2(WORLD_CX - half, rib + 54.0), Vector2(WORLD_CX - half + 26, rib + 74.0), Color(0.24, 0.47, 1.0, 0.55), 2.0, true)
 		draw_line(Vector2(WORLD_CX + half, rib + 54.0), Vector2(WORLD_CX + half - 26, rib + 74.0), Color(0.24, 0.47, 1.0, 0.55), 2.0, true)
+		# solid margin wall plates: plated trench walls with seams and bolts
+		for wside in [-1.0, 1.0]:
+			var whalf = corridor_half(rib + 54.0)
+			var wx0 = WORLD_CX + wside * (whalf + 26.0)
+			var wx1 = WORLD_CX + wside * (whalf + 240.0)
+			var wcol = Color(0.09, 0.18, 0.19) if selected_stage == 1 else Color(0.24, 0.14, 0.09)
+			if int(rib / 108.0) % 2 == 0:
+				wcol = wcol.lightened(0.16)
+			draw_rect(Rect2(minf(wx0, wx1), rib + 3.0, absf(wx1 - wx0), 102.0), wcol)
+			draw_line(Vector2(wx0, rib + 3.0), Vector2(wx1, rib + 3.0), Color(0, 0, 0, 0.5), 2.4, true)
+			draw_line(Vector2(wx0, rib + 6.0), Vector2(wx1, rib + 6.0), Color(1, 1, 1, 0.13), 1.4, true)
+			for wbolt in 3:
+				var bx = wx0 + wside * (36.0 + float(wbolt) * 68.0)
+				draw_circle(Vector2(bx, rib + 16.0), 2.6, Color(0.04, 0.05, 0.07))
+				draw_circle(Vector2(bx - 0.8, rib + 15.2), 1.1, Color(0.85, 0.9, 0.94, 0.7))
 		rib += 108.0
 	# neon rails: glow pass + core + travelling energy dashes
 	var rail_col = Color(0.2, 0.95, 0.82) if selected_stage == 1 else Color(1.0, 0.62, 0.28)
@@ -8709,74 +8728,234 @@ func draw_corridor() -> void:
 		row += 1
 
 
+# --- Finished scenery artwork helpers (Dec 24) ---------------------------
+# Rule: scenery is solid finished art, never placeholder outlines. Every
+# prop gets a solid gradient-shaded fill, facet/panel detail, texture
+# marks and a dark ink edge; rim light only on the lit edge. Scenery
+# stays dimmer than gameplay by value, not by transparency.
+func sc_centroid(pts: PackedVector2Array) -> Vector2:
+	var acc = Vector2.ZERO
+	for p in pts:
+		acc += p
+	return acc / maxf(1.0, float(pts.size()))
+
+
+func sc_scaled(pts: PackedVector2Array, f: float, shift: Vector2) -> PackedVector2Array:
+	var ctr = sc_centroid(pts)
+	var out = PackedVector2Array()
+	for p in pts:
+		out.append(ctr + (p - ctr) * f + shift)
+	return out
+
+
+func sc_poly(c: Vector2, locals: Array, rot: float) -> PackedVector2Array:
+	var out = PackedVector2Array()
+	for lp in locals:
+		out.append(c + lp.rotated(rot))
+	return out
+
+
+func sc_rect(c: Vector2, half: Vector2, rot: float) -> PackedVector2Array:
+	return sc_poly(c, [Vector2(-half.x, -half.y), Vector2(half.x, -half.y),
+		Vector2(half.x, half.y), Vector2(-half.x, half.y)], rot)
+
+
+func solid_poly(pts: PackedVector2Array, base: Color, rim: Color, seed_i: int = 0) -> void:
+	if pts.size() < 3:
+		return
+	var shadow = PackedVector2Array()
+	var ymin = pts[0].y
+	var ymax = pts[0].y
+	for p in pts:
+		shadow.append(p + Vector2(7, 9))
+		ymin = minf(ymin, p.y)
+		ymax = maxf(ymax, p.y)
+	draw_colored_polygon(shadow, Color(0.0, 0.0, 0.02, 0.4))
+	var solid = Color(base.r, base.g, base.b, 1.0)
+	grad_poly(self, pts, solid.lightened(0.3), solid.darkened(0.42), ymin, ymax,
+		2.4, Color(0.015, 0.02, 0.045))
+	draw_colored_polygon(sc_scaled(pts, 0.8, Vector2(-2, -3)), solid.lightened(0.1))
+	draw_colored_polygon(sc_scaled(pts, 0.52, Vector2(-3, -5)), solid.lightened(0.26))
+	var ctr = sc_centroid(pts)
+	for i in pts.size():
+		if (i + seed_i) % 2 == 0:
+			draw_line(ctr, pts[i], Color(0, 0, 0, 0.22), 1.4, true)
+	# rim light on the two highest vertices (lit top edge only)
+	var top_a = pts[0]
+	var top_b = pts[0]
+	for p in pts:
+		if p.y < top_a.y:
+			top_b = top_a
+			top_a = p
+		elif p.y < top_b.y:
+			top_b = p
+	draw_line(top_a, top_b, Color(rim, 0.9), 2.6, true)
+	# seeded texture marks: scratches, chips, rust/rock speckle
+	var inner = sc_scaled(pts, 0.72, Vector2.ZERO)
+	for m in 7:
+		var a = inner[(seed_i + m * 2) % inner.size()]
+		var b = inner[(seed_i + m * 2 + 1) % inner.size()]
+		var mp = a.lerp(b, lvl_hash(seed_i * 31 + m * 17))
+		var ms = 2.0 + lvl_hash(seed_i * 7 + m) * 4.0
+		var mcol = solid.darkened(0.5) if m % 2 == 0 else solid.lightened(0.45)
+		draw_colored_polygon(PackedVector2Array([mp + Vector2(-ms, 0), mp + Vector2(0, -ms * 0.6),
+			mp + Vector2(ms, 0), mp + Vector2(0, ms * 0.6)]), Color(mcol, 0.75))
+
+
+func sc_marks(c: Vector2, rot: float, seed_i: int, spread: Vector2, dark: Color, light: Color, n: int = 10) -> void:
+	for m in n:
+		var lx = (lvl_hash(seed_i * 13 + m * 29) * 2.0 - 1.0) * spread.x
+		var ly = (lvl_hash(seed_i * 19 + m * 37) * 2.0 - 1.0) * spread.y
+		var mp = c + Vector2(lx, ly).rotated(rot)
+		var ms = 2.5 + lvl_hash(seed_i + m * 11) * 6.0
+		var mcol = dark if m % 3 != 0 else light
+		var quad = sc_poly(mp, [Vector2(-ms, -ms * 0.35), Vector2(ms, -ms * 0.2),
+			Vector2(ms * 0.7, ms * 0.45), Vector2(-ms * 0.8, ms * 0.35)], rot + float(m) * 0.4)
+		draw_colored_polygon(quad, Color(mcol, 0.8))
+
+
+func sc_panels(c: Vector2, rot: float, half: Vector2, seed_i: int, seam: Color, n: int = 4) -> void:
+	for i in n:
+		var fx = -half.x + (float(i) + 1.0) * (2.0 * half.x) / float(n + 1)
+		draw_line(c + Vector2(fx, -half.y + 2).rotated(rot),
+			c + Vector2(fx, half.y - 2).rotated(rot), Color(seam, 0.55), 1.6, true)
+		draw_line(c + Vector2(fx + 1.6, -half.y + 2).rotated(rot),
+			c + Vector2(fx + 1.6, half.y - 2).rotated(rot), Color(1, 1, 1, 0.16), 1.0, true)
+	draw_line(c + Vector2(-half.x + 2, 0).rotated(rot),
+		c + Vector2(half.x - 2, 0).rotated(rot), Color(seam, 0.45), 1.6, true)
+	for corner in [Vector2(-half.x + 5, -half.y + 5), Vector2(half.x - 5, -half.y + 5),
+			Vector2(half.x - 5, half.y - 5), Vector2(-half.x + 5, half.y - 5)]:
+		var rp = c + corner.rotated(rot)
+		draw_circle(rp, 2.0, Color(0.05, 0.06, 0.09))
+		draw_circle(rp + Vector2(-0.6, -0.6), 0.9, Color(0.85, 0.9, 0.95, 0.8))
+	# vent slats
+	var vent_c = c + Vector2(half.x * 0.45, half.y * 0.45).rotated(rot)
+	draw_colored_polygon(sc_rect(vent_c, Vector2(11, 7), rot), Color(0.04, 0.05, 0.08))
+	for v in 3:
+		var vy = -4.0 + float(v) * 4.0
+		draw_line(vent_c + Vector2(-9, vy).rotated(rot), vent_c + Vector2(9, vy).rotated(rot),
+			Color(seam, 0.7), 1.6, true)
+
+
+func sc_windows(c: Vector2, rot: float, y: float, x0: float, x1: float, seed_i: int, lit_col: Color) -> void:
+	var count = maxi(2, int((x1 - x0) / 20.0))
+	for i in count:
+		var wx = x0 + (float(i) + 0.5) * (x1 - x0) / float(count)
+		var wp = c + Vector2(wx, y).rotated(rot)
+		draw_colored_polygon(sc_rect(wp, Vector2(5.5, 4.0), rot), Color(0.03, 0.04, 0.07))
+		var lit = (i + seed_i) % 3 != 0
+		var inner_col = Color(lit_col, 0.65 + 0.3 * sin(time * 1.7 + float(i * 2 + seed_i))) if lit else Color(0.1, 0.16, 0.2)
+		draw_colored_polygon(sc_rect(wp, Vector2(4.0, 2.6), rot), inner_col)
+		draw_line(wp + Vector2(0, -2.6).rotated(rot), wp + Vector2(0, 2.6).rotated(rot),
+			Color(0.03, 0.04, 0.07, 0.8), 1.2, true)
+
+
+func sc_frost(c: Vector2, rot: float, seed_i: int, spread: Vector2, n: int = 4) -> void:
+	for i in n:
+		var lx = (lvl_hash(seed_i * 23 + i * 41) * 2.0 - 1.0) * spread.x
+		var ly = (lvl_hash(seed_i * 29 + i * 43) * 2.0 - 1.0) * spread.y
+		var fp = c + Vector2(lx, ly).rotated(rot)
+		var fr = 6.0 + lvl_hash(seed_i + i * 7) * 9.0
+		var patch = PackedVector2Array()
+		for k in 7:
+			var a = TAU * float(k) / 7.0 + float(i)
+			patch.append(fp + Vector2.from_angle(a) * fr * (0.65 + lvl_hash(seed_i + i * 13 + k) * 0.5))
+		draw_colored_polygon(patch, Color(0.82, 0.93, 0.96, 0.88))
+		draw_colored_polygon(sc_scaled(patch, 0.55, Vector2(-1, -2)), Color(0.95, 0.99, 1.0, 0.9))
+
+
 func draw_derelict_margin(c: Vector2, side: float, hsh: int) -> void:
-	# Dead-ship scenery: broken twin-boom hulls, cargo pods, tether cables,
-	# blinking nav lights, searchlight sweeps. Margins only, never gameplay.
+	# Dead-ship scenery, finished solid art: broken twin-boom hulls with
+	# plating/windows/engines, ribbed cargo pods, bent debris plates.
 	var kind = hsh % 3
 	var rot = side * (0.5 + float(hsh % 40) / 90.0)
-	var hull_col = Color(0.16, 0.24, 0.26, 0.95)
-	var rust_col = Color(0.42, 0.26, 0.16, 0.95)
+	var hull_col = Color(0.34, 0.45, 0.47)
+	var rust_col = Color(0.56, 0.36, 0.22)
 	if kind == 0:
-		# broken twin-boom wreck, one boom sheared off
 		for boom in [-1.0, 1.0]:
+			var bp = c + Vector2(0, boom * 27).rotated(rot)
 			if boom > 0.0 and hsh % 2 == 0:
-				continue # sheared boom: jagged stub only
-			var bp = c + Vector2(0, boom * 26).rotated(rot)
-			var pts = PackedVector2Array()
-			for lp in [Vector2(-72, -9), Vector2(38, -12), Vector2(74, 0), Vector2(38, 12), Vector2(-72, 9)]:
-				pts.append(bp + lp.rotated(rot))
-			ink_poly(self, pts, hull_col, 2.0, Color(0.35, 0.75, 0.7, 0.5))
-			for wi in 5:
-				if (wi + hsh) % 3 == 0:
-					continue
-				var wp = bp + Vector2(-48 + wi * 22, -2).rotated(rot)
-				draw_rect(Rect2(wp - Vector2(2.5, 1.7), Vector2(5, 3.4)),
-					Color(1.0, 0.75, 0.35, 0.4 + 0.3 * sin(time * 1.6 + float(wi + hsh))))
-		var spine = PackedVector2Array()
-		for lp2 in [Vector2(-30, -34), Vector2(6, -34), Vector2(6, 34), Vector2(-30, 34)]:
-			spine.append(c + lp2.rotated(rot))
-		ink_poly(self, spine, rust_col, 2.0, Color(0.35, 0.75, 0.7, 0.45))
-		# tether cable trailing off the wreck
+				# sheared boom: solid jagged stub with exposed decks
+				var stub = sc_poly(bp, [Vector2(-74, -10), Vector2(-6, -13), Vector2(4, -4),
+					Vector2(-8, 2), Vector2(2, 9), Vector2(-14, 13), Vector2(-74, 10)], rot)
+				solid_poly(stub, hull_col.darkened(0.12), Color(0.55, 0.92, 0.88), hsh)
+				for di in 3:
+					var dy = -7.0 + float(di) * 7.0
+					draw_line(bp + Vector2(-66, dy).rotated(rot), bp + Vector2(-12, dy).rotated(rot),
+						Color(0.12, 0.18, 0.2), 2.0, true)
+				sc_windows(bp, rot, -3.0, -64.0, -20.0, hsh, Color(1.0, 0.78, 0.45))
+				continue
+			var pts = sc_poly(bp, [Vector2(-74, -10), Vector2(36, -14), Vector2(76, -2),
+				Vector2(70, 9), Vector2(30, 14), Vector2(-70, 11)], rot)
+			solid_poly(pts, hull_col, Color(0.55, 0.92, 0.88), hsh + int(boom))
+			sc_panels(bp, rot, Vector2(58, 10), hsh, Color(0.1, 0.16, 0.18), 5)
+			sc_windows(bp, rot, -4.0, -58.0, 48.0, hsh + int(boom), Color(1.0, 0.78, 0.45))
+			sc_marks(bp, rot, hsh + 31, Vector2(56, 8), Color(0.5, 0.3, 0.17), Color(0.55, 0.66, 0.66), 8)
+			draw_line(bp + Vector2(-68, 9).rotated(rot), bp + Vector2(62, 5).rotated(rot),
+				Color(0.82, 0.44, 0.2), 4.0, true)
+			var ep = bp + Vector2(-80, 0).rotated(rot)
+			solid_poly(sc_poly(ep, [Vector2(6, -7), Vector2(-11, -10), Vector2(-15, 0),
+				Vector2(-11, 10), Vector2(6, 7)], rot), Color(0.24, 0.32, 0.35), Color(0.5, 0.88, 0.85), hsh + 3)
+			draw_circle(ep + Vector2(-12, 0).rotated(rot), 4.6, Color(0.04, 0.06, 0.08))
+		var spine = sc_rect(c + Vector2(-14, 0).rotated(rot), Vector2(19, 36), rot)
+		solid_poly(spine, rust_col, Color(0.95, 0.68, 0.4), hsh + 5)
+		sc_panels(c + Vector2(-14, 0).rotated(rot), rot, Vector2(16, 32), hsh + 5,
+			Color(0.16, 0.1, 0.06), 2)
+		solid_poly(sc_rect(c + Vector2(-14, -8).rotated(rot), Vector2(12, 9), rot),
+			Color(0.42, 0.52, 0.53), Color(0.6, 0.94, 0.9), hsh + 9)
+		sc_windows(c + Vector2(-14, -8).rotated(rot), rot, 0.0, -9.0, 9.0, hsh, Color(0.65, 0.95, 0.92))
 		var cable = PackedVector2Array()
 		for ci in 9:
 			var ct = float(ci) / 8.0
-			cable.append(c + Vector2(-72 - ct * 90.0, sin(ct * 5.0 + time * 0.6 + float(hsh)) * 14.0).rotated(rot))
-		draw_polyline(cable, Color(0.6, 0.7, 0.72, 0.45), 1.8, true)
+			cable.append(c + Vector2(-84 - ct * 92.0, sin(ct * 5.0 + time * 0.6 + float(hsh)) * 14.0).rotated(rot))
+		draw_polyline(cable, Color(0.16, 0.2, 0.22), 3.6, true)
+		draw_polyline(cable, Color(0.62, 0.72, 0.72), 1.7, true)
 	elif kind == 1:
-		# cargo pod cluster with hazard stripes
 		for pi in 3:
-			var pp = c + Vector2(float(pi - 1) * 44.0, float((pi + hsh) % 2) * 26.0 - 13.0).rotated(rot)
-			var pod = PackedVector2Array()
-			for lp3 in [Vector2(-20, -13), Vector2(20, -13), Vector2(20, 13), Vector2(-20, 13)]:
-				pod.append(pp + lp3.rotated(rot + float(pi) * 0.22))
-			ink_poly(self, pod, rust_col if pi % 2 == 0 else hull_col, 2.0, Color(0.35, 0.75, 0.7, 0.45))
-			draw_line(pp + Vector2(-20, 4).rotated(rot), pp + Vector2(20, 4).rotated(rot),
-				Color(0.91, 0.71, 0.0, 0.7), 3.0, true)
+			var pp = c + Vector2(float(pi - 1) * 47.0, float((pi + hsh) % 2) * 30.0 - 15.0).rotated(rot)
+			var prot = rot + float(pi) * 0.22
+			var pod_col = rust_col if pi % 2 == 0 else Color(0.3, 0.46, 0.47)
+			solid_poly(sc_rect(pp, Vector2(23, 16), prot), pod_col, Color(0.6, 0.94, 0.9), hsh + pi)
+			for ri in 5:
+				var rx = -16.0 + float(ri) * 8.0
+				draw_line(pp + Vector2(rx, -14).rotated(prot), pp + Vector2(rx, 14).rotated(prot),
+					Color(0, 0, 0, 0.4), 2.4, true)
+				draw_line(pp + Vector2(rx + 2.2, -14).rotated(prot), pp + Vector2(rx + 2.2, 14).rotated(prot),
+					Color(1, 1, 1, 0.22), 1.2, true)
+			draw_colored_polygon(sc_rect(pp + Vector2(14, 0).rotated(prot), Vector2(6, 12), prot),
+				pod_col.darkened(0.35))
+			for hi in 3:
+				var hy = -10.0 + float(hi) * 10.0
+				draw_line(pp + Vector2(-22, hy + 6).rotated(prot), pp + Vector2(-8, hy - 4).rotated(prot),
+					Color(0.95, 0.76, 0.2), 3.4, true)
+			sc_marks(pp, prot, hsh + pi * 7, Vector2(18, 11), Color(0.34, 0.2, 0.12),
+				Color(0.7, 0.76, 0.74), 6)
 	else:
-		# debris field: hull plates + drifting shards
 		for di in 7:
-			var dp = c + Vector2(float((hsh * (di + 3)) % 130) - 65.0,
-				float((hsh * (di + 7)) % 90) - 45.0)
-			var ds = 7.0 + float((hsh + di * 13) % 16)
+			var dp = c + Vector2(float((hsh * (di + 3)) % 136) - 68.0,
+				float((hsh * (di + 7)) % 96) - 48.0)
+			var ds = 9.0 + float((hsh + di * 13) % 17)
 			var dpts = PackedVector2Array()
-			for dk in 4:
-				var da = rot + float(di) + TAU * float(dk) / 4.0
-				dpts.append(dp + Vector2.from_angle(da) * ds)
-			ink_poly(self, dpts, hull_col if di % 2 == 0 else rust_col, 1.6,
-				Color(0.35, 0.75, 0.7, 0.4))
-	# blinking nav light + searchlight sweep on some wrecks
+			for dk in 5:
+				var da = rot + float(di) * 1.3 + TAU * float(dk) / 5.0
+				dpts.append(dp + Vector2.from_angle(da) * ds * (0.75 + lvl_hash(hsh + di * 9 + dk) * 0.45))
+			solid_poly(dpts, hull_col if di % 2 == 0 else rust_col,
+				Color(0.55, 0.92, 0.88), hsh + di * 3)
+			draw_circle(dp, 2.2, Color(0.06, 0.08, 0.1))
+			draw_circle(dp + Vector2(-0.7, -0.7), 1.0, Color(0.85, 0.92, 0.94, 0.85))
 	if hsh % 2 == 0:
 		var on = int(time * 1.3 + float(hsh % 5)) % 2 == 0
 		if on:
 			glow_disc(self, c, 16.0, RED, 0.5)
-		draw_circle(c, 3.2, RED if on else Color(0.4, 0.1, 0.12))
+		draw_circle(c, 4.4, Color(0.12, 0.14, 0.17))
+		draw_circle(c, 3.2, RED if on else Color(0.45, 0.13, 0.16))
 	if hsh % 4 == 1:
 		var sweep_a = -side * PI * 0.5 + sin(time * 0.45 + float(hsh)) * 0.55
 		var cone = PackedVector2Array([c,
 			c + Vector2.from_angle(sweep_a - 0.16) * 330.0,
 			c + Vector2.from_angle(sweep_a + 0.16) * 330.0])
-		draw_colored_polygon(cone, Color(0.75, 0.95, 0.9, 0.055))
-		draw_line(c, c + Vector2.from_angle(sweep_a) * 330.0, Color(0.75, 0.95, 0.9, 0.14), 2.0, true)
+		draw_colored_polygon(cone, Color(0.75, 0.95, 0.9, 0.05))
+		draw_line(c, c + Vector2.from_angle(sweep_a) * 330.0, Color(0.75, 0.95, 0.9, 0.13), 2.0, true)
 
 
 func draw_asteroid(c: Vector2, r: float, seed_i: int) -> void:
@@ -8791,45 +8970,42 @@ func draw_asteroid(c: Vector2, r: float, seed_i: int) -> void:
 func draw_asteroid_procedural(c: Vector2, r: float, seed_i: int) -> void:
 	var rot = float(seed_i) * 1.7 + time * 0.1
 	var pts = PackedVector2Array()
-	for i in 9:
-		var a = TAU * float(i) / 9.0
-		var rr = r * (0.72 + float((seed_i * 17 + i * 11) % 15) / 52.0)
-		var local = Vector2(cos(a) * rr, sin(a) * rr * 0.86)
-		pts.append(c + local.rotated(rot))
-	grad_poly(self, pts, Color(0.54, 0.48, 0.41), Color(0.09, 0.07, 0.12), c.y - r, c.y + r, 3.0, Color(0.02, 0.01, 0.055))
-	# facet triangles
-	for f in 5:
+	for i in 11:
+		var a = TAU * float(i) / 11.0
+		var rr = r * (0.74 + float((seed_i * 17 + i * 11) % 15) / 50.0)
+		pts.append(c + Vector2(cos(a) * rr, sin(a) * rr * 0.86).rotated(rot))
+	solid_poly(pts, Color(0.52, 0.44, 0.36), Color(1.0, 0.72, 0.42), seed_i)
+	# solid facet planes: lit, mid and shadow rock faces
+	for f in 6:
 		var fx = float((seed_i * 31 + f * 47) % 60 - 30) / 60.0 * r
 		var fy = float((seed_i * 13 + f * 61) % 60 - 30) / 60.0 * r * 0.8
 		var ctr = c + Vector2(fx, fy).rotated(rot)
-		var tri = PackedVector2Array([ctr, ctr + Vector2(r * 0.42, r * 0.1).rotated(rot + f), ctr + Vector2(r * 0.08, r * 0.4).rotated(rot + f)])
-		draw_colored_polygon(tri, Color(1.0, 0.86, 0.71, 0.13) if f % 2 == 0 else Color(0, 0, 0, 0.34))
-	var craters = [[-6.0, -4.0, 5.5], [8.0, 6.0, 3.8], [3.0, -11.0, 2.8]]
+		var tri = PackedVector2Array([ctr, ctr + Vector2(r * 0.44, r * 0.1).rotated(rot + f),
+			ctr + Vector2(r * 0.08, r * 0.42).rotated(rot + f)])
+		var fcol = Color(0.68, 0.58, 0.46) if f % 3 == 0 else (Color(0.44, 0.37, 0.3) if f % 3 == 1 else Color(0.27, 0.22, 0.19))
+		draw_colored_polygon(tri, fcol)
+		draw_line(tri[0], tri[1], Color(0.1, 0.08, 0.07, 0.6), 1.4, true)
 	var sc = r / 24.0
-	for cr in craters:
+	for cr in [[-6.0, -4.0, 5.5], [8.0, 6.0, 3.8], [3.0, -11.0, 2.8], [-11.0, 7.0, 3.2]]:
 		var cc = c + (Vector2(cr[0], cr[1]) * sc).rotated(rot)
-		draw_circle(cc, cr[2] * sc, Color(0, 0, 0, 0.55))
-		draw_arc(cc, cr[2] * sc, PI * 0.9, PI * 1.7, 14, Color(1.0, 0.86, 0.71, 0.35), 1.2, true)
-	# mineral veins (both)
-	var vein1 = [Vector2(-14, 8), Vector2(-5, 2), Vector2(2, 7), Vector2(11, -2)]
-	var vein2 = [Vector2(-9, -12), Vector2(-2, -6), Vector2(6, -9)]
-	for vein in [[vein1, Color(0.0, 0.9, 1.0, 0.55)], [vein2, Color(MAGENTA, 0.45)]]:
+		draw_circle(cc, cr[2] * sc, Color(0.16, 0.13, 0.11))
+		draw_circle(cc + Vector2(-cr[2] * 0.25, -cr[2] * 0.3) * sc, cr[2] * 0.62 * sc,
+			Color(0.3, 0.25, 0.2))
+		draw_arc(cc, cr[2] * sc, PI * 0.85, PI * 1.75, 14, Color(0.92, 0.78, 0.6), 1.6, true)
+	sc_marks(c, rot, seed_i * 3 + 1, Vector2(r * 0.66, r * 0.52), Color(0.24, 0.19, 0.15),
+		Color(0.78, 0.68, 0.54), 10)
+	for vein in [[ [Vector2(-14, 8), Vector2(-5, 2), Vector2(2, 7), Vector2(11, -2)], Color(0.3, 0.95, 1.0)],
+			[ [Vector2(-9, -12), Vector2(-2, -6), Vector2(6, -9)], Color(1.0, 0.5, 0.85)]]:
 		var vp = PackedVector2Array()
 		for p in vein[0]:
 			vp.append(c + (p * sc).rotated(rot))
-		draw_polyline(vp, vein[1], 1.4, true)
-	# furnace rim light on lower vertices
+		draw_polyline(vp, Color(vein[1], 0.35), 3.6, true)
+		draw_polyline(vp, vein[1], 1.7, true)
 	var rim = PackedVector2Array()
-	for i in range(3, 8):
-		rim.append(pts[i % 9])
-	draw_polyline(rim, Color(1.0, 0.59, 0.31, 0.85), 1.8, true)
+	for i in range(3, 9):
+		rim.append(pts[i % 11])
+	draw_polyline(rim, Color(1.0, 0.62, 0.34), 2.2, true)
 
-
-# --- Level design detail pass (Dec 24): layered scenery, both zones ------
-# Zone 1 = warm amber/orange open asteroid belt, bright shard glow, rocky.
-# Zone 2 = cold teal/rust ship graveyard, dense wrecks, fog, darker.
-# Scenery lives in margins/background, dimmer than gameplay; seeded rows,
-# prop sets rotate by sector so a run does not look the same throughout.
 
 func lvl_hash(i: int) -> float:
 	return absf(detail_hash(i))
@@ -8837,70 +9013,88 @@ func lvl_hash(i: int) -> float:
 
 func draw_far_scenery() -> void:
 	if state in ["title", "options", "stages", "ships", "meta", "records", "intro"]:
-		return # menus keep their approved backdrop; this is level scenery
-	# Screen-space far layer, slow parallax against camera x.
+		return
 	var px = -cam.x * 0.10
 	if selected_stage == 1:
-		# Broken ring-station arc looming off the left edge, cold teal.
+		# Broken ring-station: solid shaded arc, module blocks, lit windows.
 		var rc = Vector2(-210.0 + px, 330.0)
 		for seg in 3:
 			var a0 = -1.15 + float(seg) * 0.78
-			draw_arc(rc, 310.0, a0, a0 + 0.58, 40, Color(0.16, 0.34, 0.36, 0.55), 26.0, true)
-			draw_arc(rc, 310.0, a0, a0 + 0.58, 40, Color(0.35, 0.85, 0.8, 0.28), 2.5, true)
-			draw_arc(rc, 292.0, a0, a0 + 0.58, 40, Color(0.1, 0.2, 0.24, 0.6), 3.0, true)
+			draw_arc(rc, 310.0, a0, a0 + 0.58, 40, Color(0.1, 0.17, 0.2), 34.0, true)
+			draw_arc(rc, 310.0, a0, a0 + 0.58, 40, Color(0.26, 0.4, 0.42), 24.0, true)
+			draw_arc(rc, 300.0, a0, a0 + 0.58, 40, Color(0.42, 0.58, 0.58), 6.0, true)
+			draw_arc(rc, 324.0, a0, a0 + 0.58, 40, Color(0.05, 0.09, 0.11), 3.0, true)
 		for li in 9:
 			var la = -1.05 + float(li) * 0.26
 			var lp = rc + Vector2.from_angle(la) * 310.0
+			solid_poly(sc_rect(lp, Vector2(15, 11), la + PI * 0.5), Color(0.3, 0.44, 0.46),
+				Color(0.55, 0.92, 0.88), li * 3)
 			var on = int(time * 1.1 + float(li)) % 3 != 0
-			draw_circle(lp, 2.6, Color(0.5, 0.98, 0.9, 0.85) if on else Color(0.2, 0.4, 0.42, 0.6))
-		# Distant capital wreck silhouette, upper right, rust rim.
+			draw_circle(lp, 2.8, Color(0.55, 0.98, 0.92) if on else Color(0.16, 0.28, 0.3))
+			draw_rect(Rect2(lp + Vector2(-7, 4), Vector2(14, 3)), Color(0.5, 0.32, 0.2))
+		# Distant capital wreck: solid hull, superstructure, engines, stripe.
 		var wc = Vector2(830.0 + px, 92.0)
-		var wreck = PackedVector2Array()
-		for lp2 in [Vector2(-120, -14), Vector2(40, -22), Vector2(128, -4), Vector2(96, 14), Vector2(-70, 18), Vector2(-128, 4)]:
-			wreck.append(wc + lp2.rotated(0.16))
-		ink_poly(self, wreck, Color(0.05, 0.1, 0.12, 0.88), 2.0, Color(0.55, 0.36, 0.22, 0.55))
-		for wi in 8:
-			if wi % 3 == 1:
-				continue
-			var wp = wc + Vector2(-92 + wi * 26, -4).rotated(0.16)
-			draw_rect(Rect2(wp - Vector2(2.5, 1.6), Vector2(5, 3.2)),
-				Color(1.0, 0.75, 0.4, 0.35 + 0.3 * sin(time * 1.4 + float(wi * 2))))
-		# Cold pale star, top left.
+		var wreck = sc_poly(wc, [Vector2(-124, -15), Vector2(38, -24), Vector2(130, -5),
+			Vector2(98, 15), Vector2(-68, 19), Vector2(-132, 5)], 0.16)
+		solid_poly(wreck, Color(0.3, 0.4, 0.42), Color(0.85, 0.58, 0.36), 23)
+		solid_poly(sc_rect(wc + Vector2(-16, -30).rotated(0.16), Vector2(34, 12), 0.16),
+			Color(0.38, 0.48, 0.5), Color(0.6, 0.92, 0.88), 29)
+		sc_panels(wc, 0.16, Vector2(96, 15), 23, Color(0.1, 0.16, 0.18), 7)
+		sc_windows(wc, 0.16, -6.0, -104.0, 92.0, 4, Color(1.0, 0.78, 0.45))
+		sc_marks(wc, 0.16, 41, Vector2(96, 13), Color(0.52, 0.32, 0.18), Color(0.58, 0.68, 0.66), 12)
+		draw_line(wc + Vector2(-116, 13).rotated(0.16), wc + Vector2(104, 6).rotated(0.16),
+			Color(0.82, 0.44, 0.2), 5.0, true)
 		glow_disc(self, Vector2(120.0 + px, 74.0), 54.0, Color(0.65, 0.9, 0.95), 0.35)
-		draw_circle(Vector2(120.0 + px, 74.0), 4.0, Color(0.9, 1.0, 1.0, 0.9))
-		# Ground fog bands drifting through the graveyard.
+		draw_circle(Vector2(120.0 + px, 74.0), 4.5, Color(0.92, 1.0, 1.0))
 		for fi in [4, 3, 2][quality]:
 			var fy = fmod(float(fi) * 173.0 + time * 14.0, H + 160.0) - 80.0
-			draw_rect(Rect2(-30, fy, W + 60, 46.0), Color(0.35, 0.65, 0.62, 0.045))
-			draw_rect(Rect2(-30, fy + 12.0, W + 60, 20.0), Color(0.5, 0.8, 0.76, 0.035))
+			draw_rect(Rect2(-30, fy, W + 60, 46.0), Color(0.35, 0.65, 0.62, 0.04))
+			draw_rect(Rect2(-30, fy + 12.0, W + 60, 20.0), Color(0.5, 0.8, 0.76, 0.03))
 	else:
-		# Banded amber planet limb, upper right, open warm space.
+		# Banded amber planet limb: solid disc, storm bands, terminator.
 		var pc = Vector2(892.0 + px, -58.0)
-		draw_circle(pc, 168.0, Color(0.42, 0.2, 0.12, 0.9))
-		draw_circle(pc + Vector2(-26, 18), 148.0, Color(0.62, 0.32, 0.16, 0.85))
-		for bi in 6:
-			var by = pc.y + 18.0 + float(bi) * 26.0
+		draw_circle(pc, 172.0, Color(0.24, 0.11, 0.07))
+		draw_circle(pc, 168.0, Color(0.55, 0.28, 0.15))
+		draw_circle(pc + Vector2(-30, 22), 146.0, Color(0.72, 0.4, 0.2))
+		draw_circle(pc + Vector2(-58, 44), 118.0, Color(0.84, 0.52, 0.27))
+		for bi in 7:
+			var by = pc.y + 6.0 + float(bi) * 27.0
 			var half = sqrt(maxf(0.0, 168.0 * 168.0 - (by - pc.y) * (by - pc.y)))
-			draw_line(Vector2(pc.x - half, by), Vector2(pc.x + half * 0.55, by),
-				Color(0.95, 0.62, 0.3, 0.16 + float(bi % 3) * 0.06), 7.0, true)
-		draw_arc(pc, 168.0, PI * 0.45, PI * 1.25, 44, Color(1.0, 0.72, 0.38, 0.75), 3.0, true)
-		draw_arc(pc, 186.0, PI * 0.55, PI * 1.15, 40, Color(1.0, 0.6, 0.3, 0.22), 2.0, true)
-		# Bright sun-shard glow, upper left: the prize on the horizon.
+			var bcol = Color(0.96, 0.66, 0.34) if bi % 2 == 0 else Color(0.62, 0.32, 0.16)
+			draw_line(Vector2(pc.x - half, by), Vector2(pc.x + half * 0.5, by),
+				Color(bcol, 0.85), 9.0, true)
+		var storm = ellipse_pts(pc + Vector2(-72, 96), 34, 13, -0.15, 28)
+		draw_colored_polygon(storm, Color(0.95, 0.58, 0.3))
+		draw_colored_polygon(sc_scaled(storm, 0.6, Vector2(-3, -2)), Color(1.0, 0.78, 0.48))
+		draw_circle(pc + Vector2(96, 66), 150.0, Color(0.1, 0.04, 0.05, 0.5))
+		draw_arc(pc, 168.0, PI * 0.45, PI * 1.25, 44, Color(1.0, 0.76, 0.42), 3.4, true)
+		draw_arc(pc, 188.0, PI * 0.55, PI * 1.15, 40, Color(1.0, 0.62, 0.32, 0.5), 2.4, true)
+		# Sun-shard: solid faceted crystal, not an outline diamond.
 		var sc2 = Vector2(118.0 + px, 96.0)
 		var pulse = 0.75 + 0.25 * sin(time * 1.8)
-		glow_disc(self, sc2, 74.0 * pulse, GOLD, 0.5)
-		glow_disc(self, sc2, 34.0 * pulse, Color(1.0, 0.9, 0.6), 0.65)
-		var shard = PackedVector2Array([sc2 + Vector2(0, -26), sc2 + Vector2(13, 0),
-			sc2 + Vector2(0, 30), sc2 + Vector2(-13, 0)])
-		ink_poly(self, shard, Color(1.0, 0.85, 0.45, 0.95), 2.0, Color(1.0, 0.95, 0.8, 0.9))
-		# Tiny mining fleet silhouettes crossing far left.
+		glow_disc(self, sc2, 74.0 * pulse, GOLD, 0.45)
+		glow_disc(self, sc2, 34.0 * pulse, Color(1.0, 0.9, 0.6), 0.6)
+		solid_poly(PackedVector2Array([sc2 + Vector2(0, -28), sc2 + Vector2(14, 0),
+			sc2 + Vector2(0, 32), sc2 + Vector2(-14, 0)]), Color(0.98, 0.76, 0.34),
+			Color(1.0, 0.96, 0.82), 3)
+		draw_colored_polygon(PackedVector2Array([sc2 + Vector2(0, -28), sc2 + Vector2(0, 32),
+			sc2 + Vector2(-14, 0)]), Color(1.0, 0.9, 0.55))
+		draw_line(sc2 + Vector2(0, -28), sc2 + Vector2(0, 32), Color(1, 1, 1, 0.9), 2.0, true)
+		# Mining fleet: solid little haulers with cabins, tanks, engines.
 		for si in 3:
 			var sx = fmod(float(si) * 310.0 + time * (7.0 + float(si) * 3.0), W + 240.0) - 120.0
 			var sy = 170.0 + float(si) * 64.0 + sin(time * 0.5 + float(si) * 2.0) * 5.0
-			var hull = PackedVector2Array([Vector2(sx - 30, sy), Vector2(sx + 18, sy - 6),
-				Vector2(sx + 34, sy), Vector2(sx + 14, sy + 6), Vector2(sx - 24, sy + 5)])
-			ink_poly(self, hull, Color(0.16, 0.09, 0.08, 0.8), 1.4, Color(0.95, 0.6, 0.32, 0.45))
-			draw_circle(Vector2(sx - 34, sy), 2.4, Color(1.0, 0.62, 0.3, 0.8))
+			var fc = Vector2(sx, sy)
+			solid_poly(sc_poly(fc, [Vector2(-34, -6), Vector2(16, -9), Vector2(38, 0),
+				Vector2(16, 8), Vector2(-28, 7)], 0.0), Color(0.42, 0.3, 0.22),
+				Color(1.0, 0.7, 0.4), si * 7 + 2)
+			solid_poly(sc_rect(fc + Vector2(-4, -13), Vector2(12, 6), 0.0),
+				Color(0.52, 0.38, 0.27), Color(1.0, 0.76, 0.46), si * 5 + 1)
+			sc_windows(fc + Vector2(-4, -13), 0.0, 0.0, -9.0, 9.0, si, Color(0.7, 0.95, 1.0))
+			draw_circle(fc + Vector2(-24, 0), 6.5, Color(0.6, 0.42, 0.28))
+			draw_circle(fc + Vector2(-26, -2), 4.0, Color(0.78, 0.58, 0.4))
+			glow_disc(self, fc + Vector2(-40, 0), 11.0, ORANGE, 0.6)
+			draw_circle(fc + Vector2(-38, 0), 2.8, Color(1.0, 0.85, 0.6))
 	draw_ambient_motes()
 
 
@@ -8955,168 +9149,231 @@ func draw_mid_scenery(y0: float, y1: float) -> void:
 
 
 func draw_mining_rig(c: Vector2, side: float, hsh: int) -> void:
-	var rock_c = c + Vector2(side * 34.0, 26.0)
-	draw_asteroid_procedural(rock_c, 30.0, hsh % 14)
-	var deck = PackedVector2Array([c + Vector2(-52, 8), c + Vector2(38, 8),
-		c + Vector2(30, 22), c + Vector2(-44, 22)])
-	ink_poly(self, deck, Color(0.24, 0.16, 0.12, 0.95), 2.0, Color(0.95, 0.62, 0.32, 0.55))
+	var rock_c = c + Vector2(side * 38.0, 30.0)
+	draw_asteroid_procedural(rock_c, 32.0, hsh % 14)
+	# solid plated deck with cabin, tanks, crane and legs
+	solid_poly(sc_poly(c, [Vector2(-56, 6), Vector2(42, 6), Vector2(34, 24), Vector2(-48, 24)], 0.0),
+		Color(0.46, 0.32, 0.21), Color(1.0, 0.72, 0.42), hsh)
+	sc_panels(c + Vector2(-6, 15), 0.0, Vector2(42, 7), hsh, Color(0.16, 0.1, 0.06), 5)
 	for li in 4:
-		var lx = c.x - 40.0 + float(li) * 24.0
-		draw_line(Vector2(lx, c.y + 22), Vector2(lx + 6, c.y + 40), Color(0.5, 0.34, 0.22, 0.8), 3.0, true)
-	# drill tower + spinning bit into the rock
-	draw_line(c + Vector2(-6, 8), c + Vector2(6, -52), Color(0.85, 0.55, 0.3, 0.9), 4.0, true)
-	draw_line(c + Vector2(22, 8), c + Vector2(6, -52), Color(0.85, 0.55, 0.3, 0.9), 4.0, true)
-	draw_line(c + Vector2(-2, -18), c + Vector2(16, -18), Color(0.7, 0.44, 0.26, 0.8), 2.4, true)
-	var bit = c + Vector2(14, 2) + Vector2(sin(time * 22.0 + float(hsh)) * 2.0, 0)
-	draw_line(c + Vector2(6, -44), bit, Color(0.9, 0.92, 0.95, 0.9), 3.0, true)
+		var lx = c.x - 42.0 + float(li) * 26.0
+		draw_line(Vector2(lx, c.y + 24), Vector2(lx + 7, c.y + 44), Color(0.3, 0.2, 0.13), 6.0, true)
+		draw_line(Vector2(lx, c.y + 24), Vector2(lx + 7, c.y + 44), Color(0.66, 0.46, 0.3), 3.0, true)
+		draw_colored_polygon(sc_rect(Vector2(lx + 8, c.y + 46), Vector2(8, 3), 0.0),
+			Color(0.36, 0.25, 0.17))
+	solid_poly(sc_rect(c + Vector2(-34, -8), Vector2(17, 14), 0.0), Color(0.55, 0.4, 0.27),
+		Color(1.0, 0.76, 0.46), hsh + 2)
+	sc_windows(c + Vector2(-34, -11), 0.0, 0.0, -13.0, 13.0, hsh, Color(0.7, 0.95, 1.0))
+	draw_line(c + Vector2(-51, 2), c + Vector2(-17, 2), Color(0.95, 0.76, 0.2), 3.4, true)
+	for ti in 2:
+		var tc = c + Vector2(24 + ti * 15, -4)
+		draw_circle(tc, 9.5, Color(0.24, 0.17, 0.12))
+		draw_circle(tc, 8.5, Color(0.62, 0.46, 0.3))
+		draw_circle(tc + Vector2(-2.5, -2.5), 5.0, Color(0.8, 0.62, 0.42))
+		draw_arc(tc, 8.5, PI * 0.7, PI * 1.6, 16, Color(1.0, 0.8, 0.52), 2.0, true)
+	draw_line(c + Vector2(-8, 6), c + Vector2(6, -54), Color(0.3, 0.2, 0.13), 7.0, true)
+	draw_line(c + Vector2(24, 6), c + Vector2(6, -54), Color(0.3, 0.2, 0.13), 7.0, true)
+	draw_line(c + Vector2(-8, 6), c + Vector2(6, -54), Color(0.88, 0.6, 0.34), 3.6, true)
+	draw_line(c + Vector2(24, 6), c + Vector2(6, -54), Color(0.88, 0.6, 0.34), 3.6, true)
+	for ci in 3:
+		var cy = -12.0 - float(ci) * 15.0
+		draw_line(c + Vector2(-2 + ci * 2, cy), c + Vector2(18 - ci * 3, cy), Color(0.72, 0.5, 0.32), 2.6, true)
+	var bit = c + Vector2(16, 4) + Vector2(sin(time * 22.0 + float(hsh)) * 2.0, 0)
+	draw_line(c + Vector2(6, -46), bit, Color(0.55, 0.58, 0.62), 5.0, true)
+	draw_line(c + Vector2(6, -46), bit, Color(0.95, 0.96, 0.98), 2.4, true)
+	solid_poly(sc_poly(bit, [Vector2(-6, -8), Vector2(7, -4), Vector2(2, 9), Vector2(-5, 5)], 0.4),
+		Color(0.62, 0.66, 0.7), Color(1, 1, 1), hsh + 4)
 	if int(time * 6.0 + float(hsh)) % 2 == 0:
-		draw_circle(bit + Vector2(side * 8.0, 8.0), 2.2, Color(1.0, 0.8, 0.45, 0.9))
+		draw_circle(bit + Vector2(side * 9.0, 9.0), 2.4, Color(1.0, 0.82, 0.45))
+		draw_circle(bit + Vector2(side * 15.0, 4.0), 1.7, Color(1.0, 0.68, 0.34))
 	var lamp_on = int(time * 1.6 + float(hsh % 4)) % 2 == 0
 	if lamp_on:
-		glow_disc(self, c + Vector2(6, -56), 15.0, ORANGE, 0.55)
-	draw_circle(c + Vector2(6, -56), 3.4, ORANGE if lamp_on else Color(0.45, 0.24, 0.14))
-	# work drone orbiting the rig
+		glow_disc(self, c + Vector2(6, -58), 15.0, ORANGE, 0.55)
+	draw_circle(c + Vector2(6, -58), 4.6, Color(0.16, 0.11, 0.08))
+	draw_circle(c + Vector2(6, -58), 3.4, ORANGE if lamp_on else Color(0.5, 0.27, 0.15))
 	var da = time * 0.9 + float(hsh)
-	var dp = c + Vector2(cos(da) * 58.0, sin(da) * 20.0 - 18.0)
-	draw_circle(dp, 5.0, Color(0.3, 0.2, 0.15, 0.95))
-	draw_arc(dp, 8.0, 0, TAU, 18, Color(1.0, 0.72, 0.4, 0.6), 1.6, true)
-	draw_circle(dp, 2.0, Color(1.0, 0.85, 0.55, 0.95))
+	var dp = c + Vector2(cos(da) * 62.0, sin(da) * 21.0 - 20.0)
+	solid_poly(sc_poly(dp, [Vector2(-9, 0), Vector2(-3, -6), Vector2(8, -4), Vector2(11, 2),
+		Vector2(2, 6), Vector2(-7, 5)], da * 0.3), Color(0.5, 0.37, 0.25), Color(1.0, 0.76, 0.46), hsh + 6)
+	draw_circle(dp, 2.6, Color(1.0, 0.88, 0.58))
+	draw_arc(dp, 12.0, da, da + PI * 1.3, 18, Color(1.0, 0.72, 0.4, 0.65), 1.8, true)
 
 
 func draw_warning_buoy(c: Vector2, side: float, hsh: int) -> void:
-	# tether cable trailing down-corridor
 	var cable = PackedVector2Array()
 	for ci in 8:
 		var ct = float(ci) / 7.0
-		cable.append(c + Vector2(sin(ct * 4.0 + time * 0.7 + float(hsh)) * 10.0, 16.0 + ct * 96.0))
-	draw_polyline(cable, Color(0.65, 0.5, 0.38, 0.5), 1.8, true)
+		cable.append(c + Vector2(sin(ct * 4.0 + time * 0.7 + float(hsh)) * 10.0, 18.0 + ct * 98.0))
+	draw_polyline(cable, Color(0.2, 0.14, 0.09), 3.8, true)
+	draw_polyline(cable, Color(0.68, 0.54, 0.4), 1.8, true)
 	var bob = sin(time * 1.3 + float(hsh)) * 4.0
 	var bc = c + Vector2(0, bob)
-	var body = PackedVector2Array([bc + Vector2(0, -24), bc + Vector2(17, 0),
-		bc + Vector2(0, 24), bc + Vector2(-17, 0)])
-	ink_poly(self, body, Color(0.55, 0.3, 0.12, 0.96), 2.2, Color(1.0, 0.72, 0.38, 0.8))
-	for si in 3:
-		var sy = -10.0 + float(si) * 10.0
-		draw_line(bc + Vector2(-11, sy + 5), bc + Vector2(11, sy - 5),
-			Color(0.95, 0.75, 0.2, 0.85), 3.2, true)
+	# solid faceted buoy hull: lit face, shadow face, plated equator band
+	solid_poly(PackedVector2Array([bc + Vector2(0, -27), bc + Vector2(19, 0),
+		bc + Vector2(0, 27), bc + Vector2(-19, 0)]), Color(0.72, 0.42, 0.18),
+		Color(1.0, 0.8, 0.46), hsh)
+	draw_colored_polygon(PackedVector2Array([bc + Vector2(0, -27), bc + Vector2(0, 27),
+		bc + Vector2(-19, 0)]), Color(0.88, 0.55, 0.26))
+	draw_colored_polygon(PackedVector2Array([bc + Vector2(0, -27), bc + Vector2(19, 0),
+		bc + Vector2(0, 27)]), Color(0.52, 0.3, 0.14))
+	draw_line(bc + Vector2(0, -27), bc + Vector2(0, 27), Color(0.2, 0.12, 0.07), 2.0, true)
+	solid_poly(sc_rect(bc, Vector2(19, 6), 0.0), Color(0.4, 0.26, 0.15), Color(1.0, 0.8, 0.46), hsh + 2)
+	for si in 4:
+		var sx = -14.0 + float(si) * 9.0
+		draw_line(bc + Vector2(sx, 5), bc + Vector2(sx + 6, -5), Color(0.97, 0.78, 0.2), 3.6, true)
+	for fi in [-1.0, 1.0]:
+		solid_poly(sc_poly(bc + Vector2(fi * 20, 8), [Vector2(0, -8), Vector2(fi * 13, 2),
+			Vector2(0, 10)], 0.0), Color(0.58, 0.36, 0.19), Color(1.0, 0.76, 0.44), hsh + int(fi))
+	sc_marks(bc, 0.0, hsh + 8, Vector2(11, 16), Color(0.36, 0.2, 0.1), Color(0.95, 0.7, 0.42), 7)
+	draw_line(bc + Vector2(0, -27), bc + Vector2(0, -36), Color(0.3, 0.2, 0.13), 4.0, true)
 	var blink = int(time * 1.8 + float(hsh % 3)) % 2 == 0
 	if blink:
-		glow_disc(self, bc + Vector2(0, -30), 18.0, RED, 0.6)
-		draw_arc(bc, 30.0 + fmod(time * 26.0 + float(hsh * 7), 26.0), 0, TAU, 28,
-			Color(1.0, 0.45, 0.3, 0.35), 1.8, true)
-	draw_circle(bc + Vector2(0, -30), 3.6, RED if blink else Color(0.42, 0.14, 0.16))
-	text("KEEP CLEAR", bc + Vector2(-45, 44), 10, Color(1.0, 0.78, 0.5, 0.75),
+		glow_disc(self, bc + Vector2(0, -40), 18.0, RED, 0.6)
+		draw_arc(bc, 34.0 + fmod(time * 26.0 + float(hsh * 7), 26.0), 0, TAU, 28,
+			Color(1.0, 0.45, 0.3, 0.32), 1.8, true)
+	draw_circle(bc + Vector2(0, -40), 5.0, Color(0.16, 0.1, 0.1))
+	draw_circle(bc + Vector2(0, -40), 3.8, RED if blink else Color(0.48, 0.16, 0.18))
+	draw_circle(bc + Vector2(-1.2, -41.4), 1.3, Color(1, 1, 1, 0.9))
+	text("KEEP CLEAR", bc + Vector2(-45, 48), 10, Color(1.0, 0.8, 0.52),
 		HORIZONTAL_ALIGNMENT_CENTER, 90.0)
 
 
 func draw_crystal_rock(c: Vector2, side: float, hsh: int) -> void:
-	draw_asteroid_procedural(c, 34.0, hsh % 14)
-	# crystal cluster bursting from the rock, warm-lit tips
+	draw_asteroid_procedural(c, 36.0, hsh % 14)
+	# solid faceted crystals: dark face, lit face, white edge, inner core
 	for ki in 5:
 		var ka = -PI * 0.5 + (float(ki) - 2.0) * 0.34 + side * 0.2
-		var base = c + Vector2.from_angle(ka) * 16.0
-		var tip = c + Vector2.from_angle(ka) * (44.0 + float((hsh + ki * 7) % 18))
-		var perp = Vector2.from_angle(ka + PI * 0.5) * 6.0
-		var kcol = Color(0.35, 0.95, 1.0, 0.9) if ki % 2 == 0 else Color(1.0, 0.55, 0.85, 0.9)
-		ink_poly(self, PackedVector2Array([base - perp, tip, base + perp]),
-			Color(kcol, 0.55), 1.6, Color(kcol, 0.9))
+		var base = c + Vector2.from_angle(ka) * 14.0
+		var tip = c + Vector2.from_angle(ka) * (48.0 + float((hsh + ki * 7) % 20))
+		var perp = Vector2.from_angle(ka + PI * 0.5) * 7.5
+		var kcol = Color(0.2, 0.78, 0.88) if ki % 2 == 0 else Color(0.9, 0.42, 0.72)
+		solid_poly(PackedVector2Array([base - perp, tip, base + perp]), kcol,
+			Color(1, 1, 1), hsh + ki)
+		draw_colored_polygon(PackedVector2Array([base, tip, base - perp]), kcol.lightened(0.38))
+		draw_colored_polygon(PackedVector2Array([base, tip, base + perp]), kcol.darkened(0.3))
+		draw_line(base, tip, Color(1, 1, 1, 0.92), 2.0, true)
+		draw_line(base - perp * 0.55, tip.lerp(base, 0.3), Color(1, 1, 1, 0.45), 1.2, true)
 		if ki % 2 == 0:
-			glow_disc(self, tip, 11.0, kcol, 0.4 + 0.2 * sin(time * 2.4 + float(ki + hsh)))
+			glow_disc(self, tip, 12.0, kcol, 0.4 + 0.2 * sin(time * 2.4 + float(ki + hsh)))
 
 
 func draw_deck_wreck(c: Vector2, side: float, hsh: int) -> void:
 	var rot = side * 0.22
-	var hull = PackedVector2Array()
-	for lp in [Vector2(-78, -20), Vector2(52, -26), Vector2(84, -6), Vector2(60, 16),
-			Vector2(-40, 22), Vector2(-84, 6)]:
-		hull.append(c + lp.rotated(rot))
-	ink_poly(self, hull, Color(0.13, 0.2, 0.22, 0.96), 2.2, Color(0.4, 0.8, 0.76, 0.5))
-	# exposed deck lines + torn jagged break
-	for di in 3:
-		var dy = -12.0 + float(di) * 11.0
-		draw_line(c + Vector2(-66, dy).rotated(rot), c + Vector2(58, dy - 4).rotated(rot),
-			Color(0.35, 0.55, 0.55, 0.5), 1.6, true)
-	var tear = PackedVector2Array()
-	for ti in 6:
-		tear.append(c + Vector2(58.0 + float(ti % 2) * 14.0, -22.0 + float(ti) * 8.0).rotated(rot))
-	draw_polyline(tear, Color(0.75, 0.85, 0.85, 0.75), 2.2, true)
-	# lit + dark windows, faction stripe, frost patches
-	for wi in 7:
-		var wp = c + Vector2(-58 + wi * 17, -16).rotated(rot)
-		var lit = (wi + hsh) % 3 != 0
-		draw_rect(Rect2(wp - Vector2(3, 2), Vector2(6, 4)),
-			Color(1.0, 0.78, 0.45, 0.5 + 0.3 * sin(time * 1.8 + float(wi))) if lit else Color(0.06, 0.1, 0.12, 0.9))
-	draw_line(c + Vector2(-70, 10).rotated(rot), c + Vector2(52, 4).rotated(rot),
-		Color(0.2, 0.85, 0.8, 0.65), 4.0, true)
-	for fi in 3:
-		var fp = c + Vector2(-44 + fi * 38, 14 - fi * 6).rotated(rot)
-		draw_circle(fp, 11.0 - float(fi) * 2.0, Color(0.85, 0.95, 0.97, 0.20))
-	# sparks spilling from the tear
+	var hull = sc_poly(c, [Vector2(-82, -21), Vector2(50, -28), Vector2(88, -7),
+		Vector2(62, 17), Vector2(-42, 24), Vector2(-88, 7)], rot)
+	solid_poly(hull, Color(0.34, 0.46, 0.48), Color(0.6, 0.94, 0.9), hsh)
+	solid_poly(sc_rect(c + Vector2(-24, -34).rotated(rot), Vector2(30, 11), rot),
+		Color(0.42, 0.54, 0.55), Color(0.65, 0.95, 0.92), hsh + 2)
+	sc_windows(c + Vector2(-24, -34).rotated(rot), rot, 0.0, -24.0, 24.0, hsh, Color(0.7, 0.96, 0.94))
+	solid_poly(sc_rect(c + Vector2(30, -30).rotated(rot), Vector2(16, 9), rot),
+		Color(0.58, 0.38, 0.23), Color(0.95, 0.68, 0.4), hsh + 4)
+	sc_panels(c, rot, Vector2(66, 17), hsh, Color(0.1, 0.17, 0.19), 6)
+	sc_windows(c, rot, -13.0, -68.0, 52.0, hsh, Color(1.0, 0.78, 0.45))
+	sc_windows(c, rot, 7.0, -60.0, 44.0, hsh + 3, Color(0.65, 0.95, 0.92))
+	sc_marks(c, rot, hsh + 21, Vector2(64, 15), Color(0.52, 0.32, 0.18), Color(0.6, 0.72, 0.7), 12)
+	draw_line(c + Vector2(-76, 16).rotated(rot), c + Vector2(56, 9).rotated(rot),
+		Color(0.2, 0.82, 0.78), 5.0, true)
+	# torn bow: solid exposed deck layers glowing from inside
+	for ti in 4:
+		var ty = -20.0 + float(ti) * 11.0
+		var deck_pts = sc_poly(c, [Vector2(56, ty), Vector2(86 - ti * 5, ty + 4),
+			Vector2(80 - ti * 4, ty + 9), Vector2(54, ty + 8)], rot)
+		solid_poly(deck_pts, Color(0.48, 0.34, 0.2) if ti % 2 == 0 else Color(0.36, 0.46, 0.47),
+			Color(0.95, 0.78, 0.5), hsh + ti)
+	draw_line(c + Vector2(60, -18).rotated(rot), c + Vector2(78, 14).rotated(rot),
+		Color(1.0, 0.72, 0.36), 3.0, true)
+	sc_frost(c, rot, hsh + 9, Vector2(58, 14), 4)
 	if quality < 2:
 		for si in 4:
 			var st = fmod(time * 0.9 + lvl_hash(hsh + si * 31), 1.0)
-			var sp = c + Vector2(66, -8).rotated(rot) + Vector2(side * st * 30.0, st * st * 64.0)
+			var sp = c + Vector2(72, -8).rotated(rot) + Vector2(side * st * 30.0, st * st * 64.0)
 			draw_circle(sp, 1.8 * (1.0 - st) + 0.6, Color(1.0, 0.82, 0.45, 0.9 * (1.0 - st)))
-	text("HELION CLAIM", c + Vector2(-50, 40), 10, Color(0.62, 0.92, 0.9, 0.7),
+	text("HELION CLAIM", c + Vector2(-50, 44), 10, Color(0.66, 0.94, 0.92),
 		HORIZONTAL_ALIGNMENT_CENTER, 100.0)
 
 
 func draw_container_stack(c: Vector2, side: float, hsh: int) -> void:
+	var palette = [Color(0.62, 0.38, 0.2), Color(0.26, 0.5, 0.52), Color(0.68, 0.5, 0.22),
+		Color(0.34, 0.44, 0.58)]
 	for pi in 4:
-		var px = float(pi % 2) * 52.0 - 26.0
-		var py = float(pi / 2) * 34.0 - 17.0
+		var px = float(pi % 2) * 56.0 - 28.0
+		var py = float(pi / 2) * 37.0 - 18.0
 		var prot = side * (0.08 + float(pi) * 0.05)
 		var pp = c + Vector2(px, py)
-		var box = PackedVector2Array()
-		for lp in [Vector2(-25, -15), Vector2(25, -15), Vector2(25, 15), Vector2(-25, 15)]:
-			box.append(pp + lp.rotated(prot))
-		var bcol = Color(0.38, 0.24, 0.15, 0.96) if pi % 2 == 0 else Color(0.15, 0.26, 0.28, 0.96)
-		ink_poly(self, box, bcol, 2.0, Color(0.45, 0.82, 0.78, 0.5))
-		for ri in 4:
-			var rx = -16.0 + float(ri) * 11.0
-			draw_line(pp + Vector2(rx, -13).rotated(prot), pp + Vector2(rx, 13).rotated(prot),
-				Color(0, 0, 0, 0.35), 2.0, true)
-		draw_line(pp + Vector2(-25, -15).rotated(prot), pp + Vector2(25, -15).rotated(prot),
-			Color(0.88, 0.96, 0.97, 0.5), 2.6, true) # frost on top edge
-	text("07", c + Vector2(-20, 4), 13, Color(0.95, 0.9, 0.8, 0.75),
+		var bcol = palette[(pi + hsh) % 4]
+		solid_poly(sc_rect(pp, Vector2(27, 17), prot), bcol, Color(0.72, 0.95, 0.93), hsh + pi * 3)
+		for ri in 6:
+			var rx = -20.0 + float(ri) * 8.0
+			draw_line(pp + Vector2(rx, -15).rotated(prot), pp + Vector2(rx, 15).rotated(prot),
+				Color(0, 0, 0, 0.42), 2.8, true)
+			draw_line(pp + Vector2(rx + 2.6, -15).rotated(prot), pp + Vector2(rx + 2.6, 15).rotated(prot),
+				Color(1, 1, 1, 0.26), 1.4, true)
+		# door end: frame, hinges, locking bars
+		draw_colored_polygon(sc_rect(pp + Vector2(18, 0).rotated(prot), Vector2(7, 14), prot),
+			bcol.darkened(0.32))
+		for lb in [-4.0, 3.0]:
+			draw_line(pp + Vector2(18 + lb, -13).rotated(prot), pp + Vector2(18 + lb, 13).rotated(prot),
+				Color(0.78, 0.82, 0.84), 2.2, true)
+		for corner in [Vector2(-25, -15), Vector2(25, -15), Vector2(25, 15), Vector2(-25, 15)]:
+			draw_colored_polygon(sc_rect(pp + corner.rotated(prot), Vector2(3.4, 3.4), prot),
+				Color(0.14, 0.16, 0.19))
+		sc_marks(pp, prot, hsh + pi * 11, Vector2(20, 12), Color(0.36, 0.22, 0.13),
+			Color(0.82, 0.86, 0.84), 6)
+		# solid frost cap on top edge
+		var frost_top = sc_poly(pp, [Vector2(-27, -17), Vector2(27, -17), Vector2(22, -12),
+			Vector2(8, -15), Vector2(-6, -11), Vector2(-19, -14)], prot)
+		draw_colored_polygon(frost_top, Color(0.88, 0.95, 0.97))
+	text("07", c + Vector2(-56, 4), 14, Color(0.97, 0.93, 0.84),
 		HORIZONTAL_ALIGNMENT_CENTER, 40.0)
-	# swaying tether between stack and off-margin dark
 	var cable = PackedVector2Array()
 	for ci in 8:
 		var ct = float(ci) / 7.0
-		cable.append(c + Vector2(side * ct * 110.0, -30.0 - ct * 40.0 +
+		cable.append(c + Vector2(side * ct * 112.0, -34.0 - ct * 42.0 +
 			sin(ct * 5.0 + time * 0.8 + float(hsh)) * 8.0))
-	draw_polyline(cable, Color(0.55, 0.68, 0.68, 0.45), 1.8, true)
+	draw_polyline(cable, Color(0.14, 0.18, 0.2), 3.8, true)
+	draw_polyline(cable, Color(0.6, 0.72, 0.72), 1.8, true)
 
 
 func draw_frozen_shuttle(c: Vector2, side: float, hsh: int) -> void:
 	var rot = side * (0.7 + lvl_hash(hsh) * 0.5)
 	for boom in [-1.0, 1.0]:
-		var bp = c + Vector2(0, boom * 17).rotated(rot)
-		var pts = PackedVector2Array()
-		for lp in [Vector2(-46, -7), Vector2(26, -9), Vector2(50, 0), Vector2(26, 9), Vector2(-46, 7)]:
-			pts.append(bp + lp.rotated(rot))
-		ink_poly(self, pts, Color(0.2, 0.3, 0.33, 0.96), 2.0, Color(0.55, 0.9, 0.88, 0.55))
-	var cab = PackedVector2Array()
-	for lp2 in [Vector2(-16, -20), Vector2(14, -20), Vector2(20, 20), Vector2(-10, 20)]:
-		cab.append(c + lp2.rotated(rot))
-	ink_poly(self, cab, Color(0.26, 0.38, 0.4, 0.96), 2.0, Color(0.55, 0.9, 0.88, 0.55))
-	# frost shell + ice spikes + one dying light
-	draw_circle(c, 30.0, Color(0.85, 0.95, 0.98, 0.13))
-	draw_arc(c, 34.0, rot, rot + PI * 1.2, 28, Color(0.9, 0.98, 1.0, 0.5), 2.4, true)
+		var bp = c + Vector2(0, boom * 18).rotated(rot)
+		var pts = sc_poly(bp, [Vector2(-48, -8), Vector2(24, -10), Vector2(52, 0),
+			Vector2(24, 10), Vector2(-48, 8)], rot)
+		solid_poly(pts, Color(0.4, 0.54, 0.57), Color(0.68, 0.96, 0.94), hsh + int(boom))
+		sc_panels(bp, rot, Vector2(34, 6), hsh, Color(0.13, 0.2, 0.22), 4)
+		sc_windows(bp, rot, -2.0, -34.0, 30.0, hsh + int(boom), Color(0.7, 0.96, 0.94))
+		var ep = bp + Vector2(-54, 0).rotated(rot)
+		solid_poly(sc_poly(ep, [Vector2(6, -6), Vector2(-10, -8), Vector2(-13, 0),
+			Vector2(-10, 8), Vector2(6, 6)], rot), Color(0.28, 0.38, 0.41), Color(0.6, 0.92, 0.9), hsh + 3)
+		draw_circle(ep + Vector2(-11, 0).rotated(rot), 3.8, Color(0.05, 0.07, 0.09))
+	var cab = sc_poly(c, [Vector2(-18, -22), Vector2(12, -22), Vector2(22, 0),
+		Vector2(14, 22), Vector2(-12, 22), Vector2(-22, 0)], rot)
+	solid_poly(cab, Color(0.47, 0.6, 0.62), Color(0.72, 0.97, 0.95), hsh + 5)
+	# cockpit glass, solid with highlight streak
+	var glass = sc_poly(c, [Vector2(2, -13), Vector2(16, -5), Vector2(16, 7), Vector2(2, 13)], rot)
+	draw_colored_polygon(glass, Color(0.12, 0.32, 0.42))
+	draw_colored_polygon(sc_scaled(glass, 0.62, Vector2(-2, -3)), Color(0.45, 0.78, 0.88))
+	draw_line(c + Vector2(4, -10).rotated(rot), c + Vector2(13, 4).rotated(rot),
+		Color(1, 1, 1, 0.85), 2.0, true)
+	sc_marks(c, rot, hsh + 13, Vector2(16, 16), Color(0.5, 0.33, 0.2), Color(0.7, 0.8, 0.8), 7)
+	sc_frost(c, rot, hsh + 17, Vector2(26, 20), 5)
+	# solid faceted ice spikes
 	for ii in 4:
-		var ia = rot + float(ii) * 1.5
-		var ib = c + Vector2.from_angle(ia) * 24.0
-		var it = c + Vector2.from_angle(ia) * 40.0
-		var ip = Vector2.from_angle(ia + PI * 0.5) * 4.0
-		ink_poly(self, PackedVector2Array([ib - ip, it, ib + ip]),
-			Color(0.75, 0.93, 0.98, 0.6), 1.2, Color(0.9, 0.98, 1.0, 0.8))
-	var dying = 0.25 + 0.55 * pow(0.5 + 0.5 * sin(time * 0.9 + float(hsh)), 3.0)
-	draw_circle(c + Vector2(30, 0).rotated(rot), 2.8, Color(1.0, 0.8, 0.45, dying))
+		var ia = rot + float(ii) * 1.5 + 0.4
+		var ib = c + Vector2.from_angle(ia) * 22.0
+		var it = c + Vector2.from_angle(ia) * 44.0
+		var ip = Vector2.from_angle(ia + PI * 0.5) * 5.0
+		solid_poly(PackedVector2Array([ib - ip, it, ib + ip]), Color(0.62, 0.85, 0.92),
+			Color(1, 1, 1), hsh + ii)
+		draw_colored_polygon(PackedVector2Array([ib, it, ib - ip]), Color(0.86, 0.96, 0.99))
+	var dying = 0.3 + 0.65 * pow(0.5 + 0.5 * sin(time * 0.9 + float(hsh)), 3.0)
+	draw_circle(c + Vector2(34, 0).rotated(rot), 4.2, Color(0.14, 0.16, 0.18))
+	draw_circle(c + Vector2(34, 0).rotated(rot), 2.9, Color(1.0, 0.8, 0.45, dying))
 
 
 func draw_near_debris(y0: float, y1: float) -> void:
-	# Small tumbling shards just outside the rails: near parallax layer.
+	# Solid tumbling shards just outside the rails: near parallax layer.
 	var row = int(floorf(y0 / 92.0)) - 1
 	while row < int(floorf(y1 / 92.0)) + 2:
 		for side in [-1.0, 1.0]:
@@ -9124,102 +9381,118 @@ func draw_near_debris(y0: float, y1: float) -> void:
 			if hsh % 3 == 0:
 				continue
 			var y = float(row) * 92.0 + lvl_hash(hsh) * 56.0
-			var x = WORLD_CX + side * (corridor_half(y) + 18.0 + lvl_hash(hsh + 4) * 30.0)
-			var r = 4.0 + lvl_hash(hsh + 8) * 8.0
+			var x = WORLD_CX + side * (corridor_half(y) + 20.0 + lvl_hash(hsh + 4) * 30.0)
+			var r = 5.0 + lvl_hash(hsh + 8) * 9.0
 			var rot = float(hsh) + time * (0.15 + lvl_hash(hsh + 2) * 0.3)
 			var pts = PackedVector2Array()
-			for k in 5:
-				var a = rot + TAU * float(k) / 5.0
-				pts.append(Vector2(x, y) + Vector2.from_angle(a) * r * (0.7 + lvl_hash(hsh + k) * 0.5))
-			var fill = Color(0.3, 0.42, 0.44, 0.85) if selected_stage == 1 else Color(0.42, 0.3, 0.22, 0.85)
-			var rim = Color(0.45, 0.9, 0.86, 0.5) if selected_stage == 1 else Color(1.0, 0.68, 0.38, 0.55)
-			ink_poly(self, pts, fill, 1.4, rim)
+			for k in 6:
+				var a = rot + TAU * float(k) / 6.0
+				pts.append(Vector2(x, y) + Vector2.from_angle(a) * r * (0.72 + lvl_hash(hsh + k) * 0.5))
+			var fill = Color(0.42, 0.56, 0.58) if selected_stage == 1 else Color(0.56, 0.42, 0.3)
+			var rim = Color(0.6, 0.96, 0.92) if selected_stage == 1 else Color(1.0, 0.74, 0.44)
+			solid_poly(pts, fill, rim, hsh)
+			draw_circle(Vector2(x, y), 1.8, Color(0.07, 0.09, 0.11))
 		row += 1
-	# faint dust-lane wisps hugging the margins
+	# dust-lane speckles hugging the margins (grain, not ghost blobs)
 	if quality < 2:
-		var lane = int(floorf(y0 / 210.0)) - 1
-		while lane < int(floorf(y1 / 210.0)) + 2:
+		var lane = int(floorf(y0 / 70.0)) - 1
+		while lane < int(floorf(y1 / 70.0)) + 2:
 			for side2 in [-1.0, 1.0]:
-				var ly = float(lane) * 210.0 + 90.0
-				var lx = WORLD_CX + side2 * (corridor_half(ly) + 30.0)
-				var lcol = Color(0.4, 0.75, 0.72, 0.07) if selected_stage == 1 else Color(0.95, 0.62, 0.34, 0.07)
-				draw_circle(Vector2(lx, ly), 64.0, lcol)
-				draw_circle(Vector2(lx, ly + 70.0), 44.0, lcol)
+				var hsh2 = absi(lane * 29 + (7 if side2 > 0.0 else 3))
+				for sp in 5:
+					var sy = float(lane) * 70.0 + lvl_hash(hsh2 + sp * 13) * 66.0
+					var sx = WORLD_CX + side2 * (corridor_half(sy) + 14.0 + lvl_hash(hsh2 + sp * 17) * 52.0)
+					var scol = Color(0.55, 0.85, 0.82, 0.5) if selected_stage == 1 else Color(0.95, 0.7, 0.44, 0.5)
+					draw_circle(Vector2(sx, sy), 1.1 + lvl_hash(hsh2 + sp) * 1.8, scol)
 			lane += 1
 
 
 func draw_rail_detail(y0: float, y1: float) -> void:
-	# Pylon posts, hazard tabs, edge lights, sector signage on the rails.
+	# Solid pylon plates, hazard tabs, edge lights, sector signage.
 	var accent = Color(0.25, 0.95, 0.84) if selected_stage == 1 else Color(1.0, 0.62, 0.28)
+	var plate_col = Color(0.22, 0.34, 0.36) if selected_stage == 1 else Color(0.44, 0.3, 0.2)
 	var post = floorf(y0 / 108.0) * 108.0
 	while post < y1:
 		for side in [-1.0, 1.0]:
-			var px = WORLD_CX + side * (corridor_half(post + 54.0) + 9.0)
-			var pr = Rect2(px - 7.0, post + 40.0, 14.0, 28.0)
-			draw_rect(pr, Color(0.07, 0.09, 0.13, 0.92))
-			draw_rect(pr, Color(accent, 0.55), false, 1.6)
-			draw_line(pr.position + Vector2(2, 9), pr.position + Vector2(12, 9),
-				Color(accent, 0.35), 1.4, true)
-			draw_line(pr.position + Vector2(2, 18), pr.position + Vector2(12, 18),
-				Color(accent, 0.35), 1.4, true)
+			var px = WORLD_CX + side * (corridor_half(post + 54.0) + 11.0)
+			var pc = Vector2(px, post + 54.0)
+			solid_poly(sc_rect(pc, Vector2(9, 17), 0.0), plate_col, accent, int(post / 108.0))
+			draw_line(pc + Vector2(-6, -6), pc + Vector2(6, -6), Color(0, 0, 0, 0.45), 2.0, true)
+			draw_line(pc + Vector2(-6, 3), pc + Vector2(6, 3), Color(0, 0, 0, 0.45), 2.0, true)
+			for bolt in [Vector2(-5, -13), Vector2(5, -13), Vector2(-5, 13), Vector2(5, 13)]:
+				draw_circle(pc + bolt, 1.9, Color(0.06, 0.07, 0.1))
+				draw_circle(pc + bolt + Vector2(-0.6, -0.6), 0.9, Color(0.88, 0.92, 0.96, 0.85))
 			var idx = int(post / 108.0)
 			if idx % 3 == 0:
 				for hi in 3:
-					var hy = post + 42.0 + float(hi) * 8.0
-					draw_line(Vector2(px - 6, hy + 5), Vector2(px + 6, hy),
-						Color(0.95, 0.75, 0.2, 0.8), 2.6, true)
+					var hy = -9.0 + float(hi) * 9.0
+					draw_line(pc + Vector2(-7, hy + 5), pc + Vector2(7, hy - 2),
+						Color(0.96, 0.77, 0.2), 3.2, true)
 			var lit = int(time * 2.0 + float(idx) + (0.0 if side > 0.0 else 1.0)) % 2 == 0
-			draw_circle(Vector2(px, post + 36.0), 2.8,
-				Color(accent, 0.95) if lit else Color(accent, 0.3))
+			draw_circle(Vector2(px, post + 32.0), 4.0, Color(0.08, 0.1, 0.13))
+			draw_circle(Vector2(px, post + 32.0), 2.9, Color(accent, 0.98) if lit else Color(accent, 0.35))
 		post += 108.0
-	# sector signage plates, alternating sides, set rotates by sector
 	var sec = int(floorf(y0 / 540.0)) - 1
 	while sec < int(floorf(y1 / 540.0)) + 2:
 		var sy = float(sec) * 540.0 + 270.0
 		if sy > -80.0 and sy < WORLD_H + 80.0:
 			var side3 = 1.0 if sec % 2 == 0 else -1.0
-			var sx = WORLD_CX + side3 * (corridor_half(sy) + 34.0)
-			var plate = Rect2(sx - 34.0, sy - 17.0, 68.0, 34.0)
-			draw_rect(plate, Color(0.05, 0.07, 0.11, 0.9))
-			draw_rect(plate, Color(accent, 0.7), false, 1.8)
+			var sx = WORLD_CX + side3 * (corridor_half(sy) + 40.0)
+			solid_poly(sc_rect(Vector2(sx, sy), Vector2(38, 20), 0.0),
+				Color(0.16, 0.26, 0.28) if selected_stage == 1 else Color(0.36, 0.24, 0.16),
+				accent, sec * 3)
+			draw_rect(Rect2(sx - 34, sy - 16, 68, 32), Color(accent, 0.85), false, 1.8)
+			for bolt2 in [Vector2(-33, -15), Vector2(33, -15), Vector2(-33, 15), Vector2(33, 15)]:
+				draw_circle(Vector2(sx, sy) + bolt2, 2.0, Color(0.07, 0.09, 0.11))
 			var zone_name = "FLEET" if selected_stage == 1 else "BELT"
 			text(zone_name + " " + str(absi(sec) % 9 + 1).pad_zeros(2),
-				Vector2(sx - 34.0, sy + 1.0), 12, Color(accent, 0.95),
+				Vector2(sx - 34.0, sy + 1.0), 12, Color(accent, 0.98),
 				HORIZONTAL_ALIGNMENT_CENTER, 68.0)
 			text("PLANETFALL", Vector2(sx - 34.0, sy + 13.0), 8,
-				Color(0.85, 0.9, 0.95, 0.65), HORIZONTAL_ALIGNMENT_CENTER, 68.0)
+				Color(0.88, 0.92, 0.96, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 68.0)
 		sec += 1
-	# faint center guide chevrons: depth cue, never competes with gameplay
+	# solid guide chevron plates set into the corridor floor
 	var ch = floorf(y0 / 216.0) * 216.0
 	while ch < y1:
-		var ccol = Color(0.4, 0.9, 0.85, 0.07) if selected_stage == 1 else Color(1.0, 0.7, 0.4, 0.07)
-		draw_polyline(PackedVector2Array([Vector2(WORLD_CX - 26, ch), Vector2(WORLD_CX, ch - 16),
-			Vector2(WORLD_CX + 26, ch)]), ccol, 3.0, true)
+		var ccol = Color(0.16, 0.34, 0.34) if selected_stage == 1 else Color(0.4, 0.26, 0.16)
+		var chev = PackedVector2Array([Vector2(WORLD_CX - 30, ch), Vector2(WORLD_CX, ch - 18),
+			Vector2(WORLD_CX + 30, ch), Vector2(WORLD_CX + 18, ch), Vector2(WORLD_CX, ch - 7),
+			Vector2(WORLD_CX - 18, ch)])
+		draw_colored_polygon(chev, Color(ccol, 0.85))
+		draw_polyline(PackedVector2Array([Vector2(WORLD_CX - 30, ch), Vector2(WORLD_CX, ch - 18),
+			Vector2(WORLD_CX + 30, ch)]), Color(accent, 0.55), 2.2, true)
 		ch += 216.0
 
 
 func draw_scenery_overlay(c: Vector2, side: float, hsh: int, r: float) -> void:
-	# Extra detail over the existing margin rows.
 	if selected_stage == 1:
-		# frost bloom + faction graffiti stripe + conduit sparks
-		draw_circle(c + Vector2(side * r * 0.4, -r * 0.3), r * 0.55, Color(0.85, 0.95, 0.97, 0.12))
-		draw_line(c + Vector2(-r, r * 0.5), c + Vector2(r, r * 0.2),
-			Color(0.95, 0.55, 0.25, 0.55), 3.4, true)
+		sc_frost(c, side * 0.4, hsh + 3, Vector2(r * 0.7, r * 0.5), 3)
+		# faction graffiti stripe with paint drips, solid paint
+		draw_line(c + Vector2(-r, r * 0.5), c + Vector2(r, r * 0.2), Color(0.92, 0.5, 0.2), 5.0, true)
+		draw_line(c + Vector2(-r, r * 0.5), c + Vector2(r, r * 0.2), Color(1.0, 0.72, 0.36), 2.0, true)
+		for di in 4:
+			var dx = -r * 0.7 + float(di) * r * 0.45
+			var dy = r * 0.44 - float(di) * r * 0.07
+			draw_line(c + Vector2(dx, dy), c + Vector2(dx, dy + 9.0 + float(di % 2) * 6.0),
+				Color(0.92, 0.5, 0.2, 0.85), 2.6, true)
 		if hsh % 5 == 0 and quality < 2:
 			for si in 3:
 				var st = fmod(time * 1.3 + lvl_hash(hsh + si * 17), 1.0)
 				var sp = c + Vector2(side * r * 0.6, -r * 0.4) + Vector2(side * st * 16.0, st * st * 42.0)
 				draw_circle(sp, 1.6 * (1.0 - st) + 0.5, Color(0.65, 0.98, 0.95, 0.9 * (1.0 - st)))
 	else:
-		# crystal glints + warm rim kiss on margin asteroids
+		# small solid crystal shards embedded in the margin rock
 		for gi in 3:
 			var ga = float(hsh + gi * 2) * 1.31
-			var gp = c + Vector2.from_angle(ga) * r * 0.72
-			var gcol = Color(0.4, 0.95, 1.0, 0.85) if gi % 2 == 0 else Color(1.0, 0.6, 0.85, 0.85)
-			draw_circle(gp, 2.0, gcol)
+			var gp = c + Vector2.from_angle(ga) * r * 0.68
+			var gcol = Color(0.24, 0.82, 0.9) if gi % 2 == 0 else Color(0.92, 0.46, 0.76)
+			var tip = gp + Vector2.from_angle(ga) * 13.0
+			var perp = Vector2.from_angle(ga + PI * 0.5) * 4.2
+			solid_poly(PackedVector2Array([gp - perp, tip, gp + perp]), gcol, Color(1, 1, 1), hsh + gi)
+			draw_line(gp, tip, Color(1, 1, 1, 0.9), 1.4, true)
 			if gi == 0:
-				glow_disc(self, gp, 10.0, gcol, 0.35 + 0.2 * sin(time * 2.2 + float(hsh)))
-		draw_arc(c, r * 1.06, PI * 0.15, PI * 0.85, 22, Color(1.0, 0.66, 0.34, 0.4), 2.0, true)
+				glow_disc(self, tip, 10.0, gcol, 0.35 + 0.2 * sin(time * 2.2 + float(hsh)))
+		draw_arc(c, r * 1.04, PI * 0.15, PI * 0.85, 22, Color(1.0, 0.66, 0.34, 0.65), 2.4, true)
 
 
 func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8, ship_id: String = "") -> void:
