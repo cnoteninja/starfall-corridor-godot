@@ -352,6 +352,9 @@ var options_sel = 0
 var prev_title_sel = 0
 var prev_options_sel = 0
 var prev_stage_sel = 0
+var map_cursor_pos = Vector2(-999, -999) # gliding selection reticle (star map polish)
+var map_sel_t = 1.0 # seconds since zone selection changed (ease driver)
+var map_panel_t = 1.0 # dossier slide/crossfade driver
 var prev_ship_sel = 0
 var sfx_vol_db = 0.0
 var quality_auto = true
@@ -1015,6 +1018,9 @@ func open_ship_select(from_state: String = "title") -> void:
 func open_stage_select() -> void:
 	state = "stages"
 	stage_sel = selected_stage
+	map_cursor_pos = stage_node_pos(stage_sel)
+	map_sel_t = 1.0
+	map_panel_t = 1.0
 
 
 func stage_card_rect(i: int) -> Rect2:
@@ -1911,7 +1917,15 @@ func _process(delta: float) -> void:
 	prev_options_sel = options_sel
 	if state == "stages" and stage_sel != prev_stage_sel:
 		play_sfx(snd_ui_hover, -6.0, 0.92 + float(stage_sel) * 0.035)
+		map_sel_t = 0.0
+		map_panel_t = 0.0
 	prev_stage_sel = stage_sel
+	if state == "stages":
+		map_sel_t = minf(1.0, map_sel_t + delta * 3.2)
+		map_panel_t = minf(1.0, map_panel_t + delta * 4.0)
+		if map_cursor_pos.x < -100.0:
+			map_cursor_pos = stage_node_pos(stage_sel)
+		map_cursor_pos = map_cursor_pos.lerp(stage_node_pos(stage_sel), clampf(delta * 9.0, 0.0, 1.0))
 	if state == "ships" and ship_sel != prev_ship_sel:
 		play_sfx(snd_ui_hover, -6.0, 0.95 + float(ship_sel) * 0.04)
 	prev_ship_sel = ship_sel
@@ -8127,8 +8141,11 @@ func draw_stages() -> void:
 		[Vector2(500, 300), 142.0, 92.0, Color(0.42, 0.68, 1.0), "IRON CONCORD BLOCKADE"],
 		[Vector2(570, 160), 112.0, 72.0, Color(0.72, 0.5, 1.0), "LISTENER DARK"],
 	]
-	for rg in regions:
-		ink_poly(self, ellipse_pts(rg[0], rg[1], rg[2], -0.18, 36), Color(rg[3], 0.055), 1.2, Color(rg[3], 0.22))
+	for rgi in regions.size():
+		var rg = regions[rgi]
+		var drift = Vector2(sin(time * 0.11 + float(rgi) * 1.7), cos(time * 0.09 + float(rgi) * 2.3)) * 7.0
+		ink_poly(self, ellipse_pts(rg[0] + drift, rg[1], rg[2], -0.18, 36), Color(rg[3], 0.055), 1.2, Color(rg[3], 0.22))
+		ink_poly(self, ellipse_pts(rg[0] + drift * 1.6, rg[1] * 0.62, rg[2] * 0.62, -0.18, 28), Color(rg[3], 0.05), 0.0, Color(rg[3], 0.0))
 		# hatched border band: faction territory, chart-style
 		for hi in 22:
 			var ha = TAU * float(hi) / 22.0
@@ -8142,15 +8159,24 @@ func draw_stages() -> void:
 	for gy in range(148, 540, 52):
 		draw_line(Vector2(36, gy), Vector2(648, gy), Color(CYAN, 0.055), 1.0)
 	for i in 90:
-		var sp = Vector2(42.0 + fmod(float(i) * 73.0, 600.0), 118.0 + fmod(float(i) * 47.0, 414.0))
+		var sp = Vector2(42.0 + fmod(float(i) * 73.0 + time * 1.6, 600.0), 118.0 + fmod(float(i) * 47.0, 414.0))
 		var tw = 0.25 + 0.75 * absf(sin(time * (1.1 + float(i % 5) * 0.23) + float(i) * 1.7))
 		draw_circle(sp, 1.1 + float(i % 3) * 0.45, Color(0.85, 0.93, 1.0, 0.5 * tw))
+	for i in 46:
+		var sp2 = Vector2(42.0 + fmod(float(i) * 131.0 - time * 3.4, 600.0), 118.0 + fmod(float(i) * 89.0, 414.0))
+		var tw2 = 0.3 + 0.7 * absf(sin(time * 1.9 + float(i) * 2.9))
+		draw_circle(sp2, 1.7, Color(1.0, 0.94, 0.82, 0.55 * tw2))
+		if i % 9 == 0:
+			draw_line(sp2 + Vector2(-5, 0), sp2 + Vector2(5, 0), Color(1, 1, 1, 0.35 * tw2), 1.0, true)
+			draw_line(sp2 + Vector2(0, -5), sp2 + Vector2(0, 5), Color(1, 1, 1, 0.35 * tw2), 1.0, true)
 	# Vespera home marker + dashed departure route.
 	var vespera = Vector2(92, 478)
 	glow_disc(self, vespera, 30.0, Color(0.45, 0.75, 1.0), 0.55)
 	draw_circle(vespera, 13.0, Color(0.22, 0.48, 0.9))
 	draw_arc(vespera, 18.0, time * 0.5, time * 0.5 + TAU * 0.72, 28, Color(GOLD, 0.75), 2.0, true)
 	detail_vespera(vespera)
+	draw_arc(vespera, 24.0 + fmod(time * 9.0, 14.0), 0, TAU, 40, Color(GOLD, 0.35 * (1.0 - fmod(time * 9.0, 14.0) / 14.0)), 1.6, true)
+	ink_poly(self, rounded_pts(Rect2(vespera + Vector2(-58, 20), Vector2(116, 34)), 6.0), Color(0.02, 0.03, 0.1, 0.72), 1.0, Color(GOLD, 0.4))
 	text("VESPERA", vespera + Vector2(-55, 34), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 110.0)
 	text("home is freezing", vespera + Vector2(-65, 49), 9, Color(0.72, 0.82, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 130.0)
 	for seg in 7:
@@ -8165,43 +8191,74 @@ func draw_stages() -> void:
 			var t0 = float(seg2) / 12.0
 			var pulse = 0.5 + 0.5 * sin(time * 3.0 - t0 * 9.0 - float(i))
 			var col = Color(CYAN, 0.24 + 0.34 * pulse) if i == 0 else Color(0.62, 0.68, 0.85, 0.2 + 0.18 * pulse)
+			draw_line(a2.lerp(b2, t0), a2.lerp(b2, t0 + 0.045), Color(col, col.a * 0.35), 5.0 if i == 0 else 3.4, true)
 			draw_line(a2.lerp(b2, t0), a2.lerp(b2, t0 + 0.045), col, 2.2 if i == 0 else 1.6, true)
+			# traveling energy pulse along the route
+		var pt = fmod(time * 0.22 + float(i) * 0.37, 1.0)
+		var pp = a2.lerp(b2, pt)
+		glow_disc(self, pp, 9.0, GOLD if i == 0 else CYAN, 0.75 if i == 0 else 0.4)
 		# direction chevron at route midpoint
 		var mid_r = a2.lerp(b2, 0.5)
 		var rdir = (b2 - a2).normalized()
 		var rperp = Vector2(-rdir.y, rdir.x)
 		draw_polyline(PackedVector2Array([mid_r - rdir * 6.0 + rperp * 6.0, mid_r + rdir * 7.0,
 			mid_r - rdir * 6.0 - rperp * 6.0]), Color(GOLD, 0.85) if i == 0 else Color(CYAN, 0.5), 2.2, true)
-	# Zone nodes.
+	# Zone nodes. Selected node eases up in scale/glow (map_sel_t).
+	var sel_ease = 1.0 - pow(1.0 - map_sel_t, 3.0)
 	for i in STAGES.size():
 		var st: Dictionary = STAGES[i]
 		var c = stage_node_pos(i)
 		var unlocked: bool = st.unlocked
 		var selected = i == stage_sel
 		var node_col = GOLD if unlocked else Color(0.58, 0.64, 0.78)
+		var nscale = 1.0 + (0.22 * sel_ease if selected else 0.0)
 		detail_zone_vignette(i, c, unlocked)
 		if selected:
-			glow_disc(self, c, 48.0, GOLD if unlocked else CYAN, 0.72)
-			draw_arc(c, 34.0 + sin(time * 5.0) * 2.0, time * 1.8, time * 1.8 + TAU * 0.82, 40, Color(GOLD, 0.95), 2.6, true)
-			draw_corner_brackets(Rect2(c - Vector2(40, 40), Vector2(80, 80)), Color(GOLD, 0.9), 15.0, 2.4)
+			glow_disc(self, c, 48.0 * nscale, GOLD if unlocked else CYAN, 0.72)
+			draw_arc(c, 34.0 * nscale + sin(time * 5.0) * 2.0, time * 1.8, time * 1.8 + TAU * 0.82, 40, Color(GOLD, 0.95), 2.6, true)
 		elif unlocked:
 			glow_disc(self, c, 38.0 + sin(time * 3.2) * 4.0, GOLD, 0.62)
-		draw_circle(c, 21.0 if unlocked else 17.0, Color(0.05, 0.05, 0.12, 0.96))
-		draw_arc(c, 21.0 if unlocked else 17.0, 0, TAU, 36, node_col, 2.4, true)
-		# Fragment diamond core.
-		var fr = 10.0 if unlocked else 7.5
+		# slowly rotating tick ring on every node
+		for tk in 12:
+			var ta = time * (0.35 if unlocked else 0.15) + TAU * float(tk) / 12.0
+			var tr = (27.0 if unlocked else 23.0) * nscale
+			draw_line(c + Vector2.from_angle(ta) * tr, c + Vector2.from_angle(ta) * (tr + 4.0), Color(node_col, 0.75 if selected else 0.4), 1.6, true)
+		var nr = (21.0 if unlocked else 17.0) * nscale
+		draw_circle(c, nr, Color(0.05, 0.05, 0.12, 0.96))
+		draw_arc(c, nr, 0, TAU, 36, node_col, 2.4, true)
+		# Fragment diamond core + sparkle.
+		var fr = (10.0 if unlocked else 7.5) * nscale
 		ink_poly(self, PackedVector2Array([c + Vector2(0, -fr * 1.5), c + Vector2(fr, 0), c + Vector2(0, fr * 1.5), c + Vector2(-fr, 0)]), Color(1.0, 0.72, 0.3, 1.0) if unlocked else Color(0.42, 0.46, 0.58, 0.9), 1.4, INK)
 		draw_circle(c, 3.0, Color(1, 1, 1, 0.95 if unlocked else 0.45))
-		text(str(i + 1), c + Vector2(-14, -27), 12, GOLD if unlocked else Color(0.62, 0.68, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 28.0)
+		var spark = 0.5 + 0.5 * sin(time * 3.4 + float(i) * 2.1)
+		if unlocked or selected:
+			var sl = (7.0 + 6.0 * spark) * nscale
+			draw_line(c + Vector2(-sl, 0), c + Vector2(sl, 0), Color(1, 1, 1, 0.5 * spark), 1.4, true)
+			draw_line(c + Vector2(0, -sl), c + Vector2(0, sl), Color(1, 1, 1, 0.5 * spark), 1.4, true)
+		# number badge
+		var badge = c + Vector2(-nr * 0.78, -nr * 0.78)
+		draw_circle(badge, 9.0, Color(0.03, 0.04, 0.12, 0.95))
+		draw_arc(badge, 9.0, 0, TAU, 24, node_col, 1.6, true)
+		text(str(i + 1), badge + Vector2(-9, 4), 11, GOLD if unlocked else Color(0.7, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 18.0)
+		# label plate for legibility over chart art
 		var label_y = c.y + 38.0
-		if i in [6, 7]:
-			label_y = c.y - 34.0
-		text(str(st.name), Vector2(c.x - 76, label_y), 11, Color.WHITE if unlocked or selected else Color(0.62, 0.67, 0.78), HORIZONTAL_ALIGNMENT_CENTER, 152.0)
+		var plate_h = 30.0 if not unlocked else 17.0
+		var plate_y = label_y - 13.0
+		var plate_x = clampf(c.x - 78.0, 34.0, 494.0)
+		ink_poly(self, rounded_pts(Rect2(plate_x, plate_y, 156, plate_h), 6.0), Color(0.02, 0.03, 0.1, 0.78 if selected else 0.62), 1.0, Color(GOLD, 0.75) if selected else Color(node_col, 0.35))
+		text(str(st.name), Vector2(plate_x + 2, label_y), 11, Color.WHITE if unlocked or selected else Color(0.72, 0.77, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 152.0)
 		if not unlocked:
-			text("LOCKED", Vector2(c.x - 45, label_y + 15), 9, Color(0.78, 0.55, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 90.0)
+			text("◆ LOCKED", Vector2(plate_x + 33, label_y + 15), 9, Color(0.88, 0.6, 0.52), HORIZONTAL_ALIGNMENT_CENTER, 90.0)
+	# Gliding selection reticle travels between nodes.
+	if map_cursor_pos.x > -100.0:
+		var cp = map_cursor_pos
+		draw_corner_brackets(Rect2(cp - Vector2(40, 40), Vector2(80, 80)), Color(GOLD, 0.9), 15.0, 2.4)
+		draw_arc(cp, 44.0, -time * 1.2, -time * 1.2 + TAU * 0.3, 24, Color(CYAN, 0.8), 2.0, true)
+		draw_arc(cp, 44.0, -time * 1.2 + PI, -time * 1.2 + PI + TAU * 0.3, 24, Color(CYAN, 0.8), 2.0, true)
 	# Selected-zone detail panel.
 	var sel: Dictionary = STAGES[stage_sel]
-	var panel = Rect2(672, 108, 260, 438)
+	var panel_ease = 1.0 - pow(1.0 - map_panel_t, 3.0)
+	var panel = Rect2(672 + (1.0 - panel_ease) * 18.0, 108, 260, 438)
 	ink_poly(self, rounded_pts(panel, 14.0), Color(0.02, 0.03, 0.1, 0.95), 1.8, Color(GOLD, 0.6))
 	detail_panel_chrome(panel, GOLD, "CONTRACT DOSSIER")
 	detail_scanlines(panel, 0.028)
@@ -8221,7 +8278,8 @@ func draw_stages() -> void:
 	for pip in 5:
 		var pc = panel.position + Vector2(92 + pip * 24, 188)
 		ink_poly(self, PackedVector2Array([pc + Vector2(0, -8), pc + Vector2(7, 0), pc + Vector2(0, 8), pc + Vector2(-7, 0)]), Color(1.0, 0.45, 0.3) if pip < int(sel.threat) else Color(1, 1, 1, 0.14), 1.0, INK)
-	draw_wrapped_text(str(sel.faction), panel.position + Vector2(18, 222), 12, CYAN, 224.0)
+	text("EST. SALVAGE  ◆%d–%d" % [300 + int(sel.threat) * 150, 700 + int(sel.threat) * 350], panel.position + Vector2(18, 212), 11, Color(0.95, 0.85, 0.55), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
+	draw_wrapped_text(str(sel.faction), panel.position + Vector2(18, 234), 12, CYAN, 224.0)
 	draw_wrapped_text(str(sel.note), panel.position + Vector2(18, 262), 13, Color.WHITE, 224.0)
 	draw_wrapped_text(str(sel.lore), panel.position + Vector2(18, 306), 12, Color(0.78, 0.85, 0.96), 224.0)
 	draw_wrapped_text("\"" + str(sel.taunt) + "\"", panel.position + Vector2(18, 368), 12, Color(1.0, 0.82, 0.55), 224.0)
@@ -8230,6 +8288,15 @@ func draw_stages() -> void:
 		action = "A — CHOOSE SHIP"
 	draw_card_frame(Rect2(panel.position + Vector2(18, 398), Vector2(224, 30)), bool(sel.unlocked), GREEN if sel.unlocked else Color(0.65, 0.45, 0.45), Color(0.04, 0.12, 0.08, 0.95) if sel.unlocked else Color(0.08, 0.04, 0.06, 0.95))
 	text(action, panel.position + Vector2(18, 418), 12, GREEN if sel.unlocked else Color(0.85, 0.62, 0.58), HORIZONTAL_ALIGNMENT_CENTER, 224.0)
+	# dossier stamp, rotated, bottom-right of panel
+	var stamp_col = GREEN if sel.unlocked else Color(0.92, 0.42, 0.38)
+	var stamp_txt = "CONTRACT AVAILABLE" if sel.unlocked else "LOCKED — DEMO"
+	draw_set_transform(panel.position + Vector2(178, 372), -0.21, Vector2.ONE)
+	draw_rect(Rect2(-72, -14, 144, 28), Color(stamp_col, 0.14), true)
+	draw_rect(Rect2(-72, -14, 144, 28), Color(stamp_col, 0.85), false, 2.2)
+	draw_rect(Rect2(-68, -10, 136, 20), Color(stamp_col, 0.5), false, 1.0)
+	text(stamp_txt, Vector2(-72, 5), 12, Color(stamp_col, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 144.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Daily contract preserved.
 	var dc2 = daily_contract()
 	var cr = contract_rect()
