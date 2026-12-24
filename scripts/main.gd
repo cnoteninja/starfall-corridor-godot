@@ -5958,8 +5958,6 @@ func _make_audio() -> void:
 	# that continues across every menu screen. Sparse loop is the fallback.
 	var intro_score = _load_wav("res://assets/music_intro_score.ogg", false)
 	var title_theme = _load_wav("res://assets/music_title_theme.ogg", true)
-	if title_theme is AudioStreamOggVorbis:
-		title_theme.loop_end = 22.857143 # exact 8 bars at 84 BPM
 	music_streams.append(intro_score if intro_score != null else music_streams[0])
 	music_streams.append(title_theme if title_theme != null else music_streams[0])
 	if music_on:
