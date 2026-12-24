@@ -706,3 +706,34 @@ under the p99.9 sample slope in every loop (no loop click); peaks ≤ 0.69.
 Verification is built into the renderer: it decodes every OGG with ffmpeg
 and asserts exact loop frame count, peak ≤ 0.95, and seam ratio < 1.
 Re-render: `python3 tools/render_zone2_audio.py` (~25 s, deterministic seed).
+
+### Zone 2 music v2 — post-Soviet broken/corruption (Dec 24, 2026)
+
+Christopher playtested Zone 2: enemies liked, but v1 music "sounds like
+the main theme" (it kept Zone 1's four-on-floor/16th-bass/arp engine).
+Direction: "post soviet sounding music similar to our theme but the
+sound of broken and corruption." Recomposed in
+`tools/render_zone2_music_v2.py`, same filenames/variants 7-10, same
+124 BPM 8-bar 682,839-frame phase-lock, RMS matched (.085/.155/.175/.190).
+
+Design: half-time heavy march (deep kick 1 & 3.5, field drum, timpani —
+no trance kick/hats/arp), Slavic folk melody in D harmonic minor
+(augmented 2nd Bb-C#) over Dm-Dm-Gm-A / Dm-Eb-Gm-A, fragment motif
+D-F-A-D corrupted in broken honky-tonk piano (wrong ghost note bar 5,
+missing note bar 7, timing drag), domra tremolo plucks, warped detuned
+choir (-26 cents + semitone-wrong layer 2nd pass), rusted brass sagging
+flat, reed-organ drone, tape hiss/vinyl crackle/wow-flutter on melodic
+stems, shortwave static ghosts, hull groans, air-raid siren (boss).
+Sparse = broken piano + choir + radio; groove = march + piano/domra;
+surge = doubled march step + domra lead + collapsing brass stabs;
+boss = corrupted anthem, crane clanks kept, siren swells.
+
+Verified decoded: sparse rms .0851 peak .341 seam ratio .38; groove
+.1553/.558/.12; surge .1753/.592/.08; boss .1904/.619/.17. Exact loop
+length all four.
+
+Also Dec 24: player-movement interference removed from Zone 2 —
+magnet hauler steals shards only (no player drag), scrap latch chews
+only (no slow), Baron harpoon is a damaging cable (dash breaks, no
+pull), scrap vortex pulls shards/debris only. Flight control is never
+taken away.

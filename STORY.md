@@ -512,24 +512,28 @@ completely different stack of abilities."
 - **Vibe:** graveyard of dead ships — broken twin-boom hulls, cargo pods,
   tether cables, blinking nav lights, searchlight sweeps in the margins;
   colder teal/rust palette, teal rails, hull-groan ambience.
-- **Roster (no Zone 1 types):** scrap latch drones (clamp on, slow you,
-  chew), boarding pods (telegraphed dash), welder bots (cutting-beam
+- **Roster (no Zone 1 types):** scrap latch drones (clamp on and
+  chew; never slow you — flight control is never taken away, Dec 24), boarding pods (telegraphed dash), welder bots (cutting-beam
   telegraph), sniper skiffs (long aim line, fast bolt), tug drones
   (debris shield plate), mine-layers (drop armed scrap mines), magnet
-  haulers (drag you and steal shards), fuel pods (cook off, chain them).
+  haulers (steal shards with a theft field; never drag you), fuel pods (cook off, chain them).
 - **Salvage Baron — completely different stack from Boulder King:** no
   frontal armor, no summoning shell, no charge, no radial/spiral rock
   patterns. Anchored to a wreck spine. Magnet crane grabs debris into a
-  shield pool and throws splitting wreckage; harpoon tether drags you
-  (dash breaks it); reactor pods are the weak points. Phase breaks are
+  shield pool and throws splitting wreckage; harpoon tether chews hull
+  (dash breaks it; no player pull); reactor pods are the weak points. Phase breaks are
   never announced: crane arm shears off (throws scatter, regrab slows),
   reactor overcharge adds welder sweep + fuel-vent fire zones, final
-  phase adds scrap vortex. Pod deployment is crew, not a shell gate.
+  phase adds scrap vortex (shards/debris only, never the player). Pod deployment is crew, not a shell gate.
   Lines: "Every wreck here has a price. So do you." / "That fragment is
   claimed. Walk away, or be salvaged."
-- **Music:** own rendered set (sparse/groove/surge/boss), industrial
-  clanks, detuned strings, sonar pings, descending derelict motif,
-  124 BPM Dm family, dynamic intensity per zone.
+- **Music (recomposed Dec 24 at Christopher's direction):** post-Soviet
+  broken/corruption — decayed state grandeur. Half-time march, Slavic
+  folk melody in D harmonic minor, broken piano with the fragment motif
+  corrupted (wrong/missing notes), warped detuned choir, rusted brass
+  sagging flat, domra tremolo, reed organ, tape hiss/crackle/wow,
+  shortwave ghosts, air-raid siren on the boss. NOT Zone 1's trance
+  engine. Renderer: tools/render_zone2_music_v2.py.
 - **Story beats:** June Park zone card (Helion claim vs Wakeborn families
   in the hulls), Keelstar recovery, heat-ration milestone on the win
   screen, first faction bid tease — Helion offers to buy Keelstar and

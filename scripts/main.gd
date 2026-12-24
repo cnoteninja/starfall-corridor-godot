@@ -418,8 +418,7 @@ var muffle_filter = null
 var muffle_cutoff = 18000.0
 var sector_t = 0.0
 var hazard_zones: Array = [] # Baron fuel-vent fire zones {pos,r,life,max}
-var latch_count = 0 # scrap drones currently latched (player slow)
-var player_pull = Vector2.ZERO # magnet/tether/vortex pull velocity
+var latch_count = 0 # scrap drones latched (chew damage only; NEVER slows player — Dec 24)
 var hull_groan_t = 9.0 # Zone 2 ambient derelict groans
 var shake_offset = Vector2.ZERO
 var additive = null
@@ -1239,7 +1238,7 @@ func start_run() -> void:
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0; hitstop_cd = 0.0
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
 	sing_mines.clear(); meteors.clear(); pending_blasts.clear(); crater_glows.clear()
-	hazard_zones.clear(); latch_count = 0; player_pull = Vector2.ZERO; hull_groan_t = 7.0
+	hazard_zones.clear(); latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
 	special_charges = 3; special_flash_t = 0.0
@@ -2157,12 +2156,8 @@ func update_player(delta: float) -> void:
 		afterimages.append({"pos": player.pos, "angle": player.angle, "life": 0.3})
 		ghosts.append({"pos": player.pos, "angle": player.angle, "life": 0.28, "max": 0.28})
 	else:
-		var spd = player.speed * (0.60 if latch_count > 0 else 1.0) # scrap latch drag
-		player.vel = player.vel.lerp(dir * spd, minf(1.0, delta * 10.0))
+		player.vel = player.vel.lerp(dir * player.speed, minf(1.0, delta * 10.0)) # flight control never taken away
 	player.pos += player.vel * delta
-	if player_pull.length() > 1.0 and player.dash_time <= 0.0:
-		player.pos += player_pull * delta
-	player_pull = player_pull.lerp(Vector2.ZERO, minf(1.0, delta * 5.0))
 	var half = corridor_half(player.pos.y) - 24.0
 	player.pos.x = clampf(player.pos.x, W / 2 - half, W / 2 + half)
 	player.pos.y = clampf(player.pos.y, 60.0, WORLD_H - 60.0)
@@ -3414,13 +3409,13 @@ func update_enemies(delta: float) -> void:
 			"magnet":
 				e.vel = dir * e.speed
 				var mdist = to_player.length()
-				if e.entered and mdist < 340.0 and mdist > 60.0:
-					player_pull += -dir * 150.0 * delta * 8.0 # drags you off your line
+				if e.entered and mdist < 340.0:
+					# shard-theft field only — NEVER drags the player (Dec 24)
 					if snd_z2.has("magnet") and randf() < delta * 0.7:
 						play_sfx_at(snd_z2["magnet"], -11.0, randf_range(0.9, 1.05), e.pos)
 				for pk in pickups:
-					if pk.pos.distance_squared_to(e.pos) < 57600.0:
-						pk.pos += (e.pos - pk.pos).normalized() * 130.0 * delta # steals shards
+					if pk.pos.distance_squared_to(e.pos) < 90000.0:
+						pk.pos += (e.pos - pk.pos).normalized() * 175.0 * delta # steals shards (kill it to break the field)
 				e["pulse_t"] = float(e.get("pulse_t", 2.5)) - delta
 				if float(e["pulse_t"]) <= 0.0:
 					e["pulse_t"] = 3.2
@@ -3472,7 +3467,7 @@ func update_enemies(delta: float) -> void:
 				e["latch_t"] = 0.0
 				if snd_z2.has("latch"):
 					play_sfx_at(snd_z2["latch"], -6.0, randf_range(0.95, 1.1), e.pos)
-				add_floater(player.pos + Vector2(0, -46), "LATCHED — SLOWED", Color(0.35, 0.95, 0.85), 15, 0.9)
+				add_floater(player.pos + Vector2(0, -46), "LATCHED!", Color(0.35, 0.95, 0.85), 15, 0.9)
 				continue
 			if e.type in ["mine", "fuelpod"]:
 				burst(e.pos, e.color, 26, 300.0)
@@ -3872,7 +3867,7 @@ func update_baron(delta: float) -> void:
 					"dmg": 12.0, "wreck": true, "split_t": 1.15})
 			if snd_z2.has("baron_throw"):
 				play_sfx_at(snd_z2["baron_throw"], -4.0, 1.0, boss.pos, 2)
-	# --- harpoon tether: telegraph, then drag (dash breaks it)
+	# --- harpoon tether: telegraph, then damaging cable (dash breaks it; no player pull — Dec 24)
 	boss.harpoon_t = float(boss.harpoon_t) - delta
 	if boss.harpoon_state == "" and float(boss.harpoon_t) <= 0.0:
 		boss.harpoon_state = "aim"
@@ -3890,7 +3885,7 @@ func update_baron(delta: float) -> void:
 			if along > 0.0 and along < 600.0 and side_d < 36.0 and player.dash_time <= 0.0:
 				boss.tether_t = 0.75
 				damage_player(6.0, boss)
-				add_floater(player.pos + Vector2(0, -48), "HARPOONED — DASH!", Color(1.0, 0.65, 0.4), 16, 1.0)
+				add_floater(player.pos + Vector2(0, -48), "HARPOONED — DASH TO BREAK!", Color(1.0, 0.65, 0.4), 16, 1.0)
 			if snd_z2.has("baron_throw"):
 				play_sfx_at(snd_z2["baron_throw"], -5.0, 1.35, boss.pos)
 	if float(boss.tether_t) > 0.0:
@@ -3898,7 +3893,7 @@ func update_baron(delta: float) -> void:
 		if player.dash_time > 0.0:
 			boss.tether_t = 0.0 # dash snaps the cable
 		else:
-			player_pull += (boss.pos - player.pos).normalized() * 1500.0 * delta
+			damage_player(4.0, boss) # cable chews hull; flight untouched
 	# --- welder sweep (reactor overcharge, phase 3+)
 	if phase >= 3:
 		boss.beam_t = float(boss.beam_t) - delta
@@ -3933,7 +3928,7 @@ func update_baron(delta: float) -> void:
 				hazard_zones.append({"pos": vp, "r": 86.0, "life": 5.0, "max": 5.0})
 			if snd_z2.has("fuel"):
 				play_sfx_at(snd_z2["fuel"], -6.0, 0.85, boss.pos)
-	# --- scrap vortex (phase 4): drags you and your shards in
+	# --- scrap vortex (phase 4): drags shards/debris in, never the player
 	if phase >= 4:
 		boss.vortex_t = float(boss.vortex_t) - delta
 		if float(boss.vortex_t) <= 0.0 and float(boss.vortex_on) <= 0.0:
@@ -3943,7 +3938,6 @@ func update_baron(delta: float) -> void:
 				play_sfx_at(snd_z2["magnet"], -3.0, 0.65, boss.pos, 2)
 	if float(boss.vortex_on) > 0.0:
 		boss.vortex_on = float(boss.vortex_on) - delta
-		player_pull += (boss.pos - player.pos).normalized() * 1150.0 * delta
 		for pk in pickups:
 			pk.pos += (boss.pos - pk.pos).normalized() * 210.0 * delta
 		if randf() < 0.7:
