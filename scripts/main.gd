@@ -8714,8 +8714,6 @@ func draw_sky_procedural() -> void:
 	draw_gas_giant()
 	draw_moon()
 	draw_station_ring()
-	draw_capital_wreck()
-	draw_fleet()
 
 
 func draw_background_fx() -> void:
@@ -8829,48 +8827,6 @@ func draw_station_ring() -> void:
 		glow_disc(self, beacon, 12.0, RED, 0.6)
 	draw_circle(beacon, 3.4, Color(1.0, 0.22, 0.38))
 	draw_circle(beacon + Vector2(-1, -1), 1.4, Color(1, 1, 1, 0.9))
-
-
-func draw_capital_wreck() -> void:
-	var c = Vector2(818, 430)
-	var rot = 0.22
-	var hull = sc_poly(c, [Vector2(-96, -14), Vector2(38, -22), Vector2(98, -7),
-		Vector2(92, 9), Vector2(28, 19), Vector2(-88, 13), Vector2(-104, 0)], rot)
-	solid_poly(hull, Color(0.3, 0.38, 0.46), Color(0.65, 0.85, 0.95), 7)
-	solid_poly(sc_rect(c + Vector2(-8, -27).rotated(rot), Vector2(27, 11), rot),
-		Color(0.38, 0.46, 0.54), Color(0.7, 0.9, 1.0), 11)
-	solid_poly(sc_rect(c + Vector2(54, -24).rotated(rot), Vector2(7, 15), rot),
-		Color(0.34, 0.4, 0.48), Color(0.65, 0.85, 0.95), 13)
-	sc_panels(c, rot, Vector2(78, 15), 7, Color(0.08, 0.11, 0.16), 6)
-	sc_windows(c, rot, -6.0, -80.0, 70.0, 3, Color(1.0, 0.78, 0.45))
-	sc_marks(c, rot, 19, Vector2(76, 12), Color(0.45, 0.27, 0.16), Color(0.6, 0.68, 0.76), 12)
-	draw_line(c + Vector2(-92, 12).rotated(rot), c + Vector2(84, 4).rotated(rot),
-		Color(0.85, 0.42, 0.2), 4.5, true)
-	for e in [-9.0, 7.0]:
-		var ep = c + Vector2(-104, e).rotated(rot)
-		solid_poly(sc_poly(ep, [Vector2(4, -6), Vector2(-13, -9), Vector2(-16, 0),
-			Vector2(-13, 9), Vector2(4, 6)], rot), Color(0.22, 0.27, 0.34), Color(0.6, 0.8, 0.9), 17)
-		draw_circle(ep + Vector2(-13, 0).rotated(rot), 4.5, Color(0.05, 0.06, 0.1))
-
-
-func draw_fleet() -> void:
-	var ships = [[300.0, 86.0, 0.5, 0.1], [660.0, 64.0, 0.38, -0.06], [520.0, 120.0, 0.28, 0.16]]
-	var si = 0
-	for sh in ships:
-		var c = Vector2(sh[0], sh[1])
-		var sc = sh[2]
-		var rot = sh[3]
-		var hull = PackedVector2Array()
-		for p in [Vector2(-72, -9), Vector2(48, -13), Vector2(86, 0), Vector2(48, 13), Vector2(-72, 9)]:
-			hull.append(c + (p * sc).rotated(rot))
-		solid_poly(hull, Color(0.26, 0.32, 0.44), Color(0.6, 0.8, 0.95), si * 7 + 3)
-		solid_poly(sc_rect(c + (Vector2(0, -19) * sc).rotated(rot), Vector2(19, 8) * sc, rot),
-			Color(0.34, 0.42, 0.54), Color(0.65, 0.85, 1.0), si * 5 + 1)
-		sc_windows(c, rot, -2.0 * sc, -56.0 * sc, 56.0 * sc, si, Color(1.0, 0.78, 0.45))
-		var ep = c + (Vector2(-78, 0) * sc).rotated(rot)
-		glow_disc(self, ep, 13.0 * sc + 5.0, Color(0.55, 0.8, 1.0), 0.55)
-		draw_circle(ep, 3.0 * sc + 1.0, Color(0.85, 0.95, 1.0))
-		si += 1
 
 
 func draw_corridor() -> void:
@@ -9295,18 +9251,6 @@ func draw_far_scenery() -> void:
 			var on = int(time * 1.1 + float(li)) % 3 != 0
 			draw_circle(lp, 2.8, Color(0.55, 0.98, 0.92) if on else Color(0.16, 0.28, 0.3))
 			draw_rect(Rect2(lp + Vector2(-7, 4), Vector2(14, 3)), Color(0.5, 0.32, 0.2))
-		# Distant capital wreck: solid hull, superstructure, engines, stripe.
-		var wc = Vector2(830.0 + px, 92.0)
-		var wreck = sc_poly(wc, [Vector2(-124, -15), Vector2(38, -24), Vector2(130, -5),
-			Vector2(98, 15), Vector2(-68, 19), Vector2(-132, 5)], 0.16)
-		solid_poly(wreck, Color(0.3, 0.4, 0.42), Color(0.85, 0.58, 0.36), 23)
-		solid_poly(sc_rect(wc + Vector2(-16, -30).rotated(0.16), Vector2(34, 12), 0.16),
-			Color(0.38, 0.48, 0.5), Color(0.6, 0.92, 0.88), 29)
-		sc_panels(wc, 0.16, Vector2(96, 15), 23, Color(0.1, 0.16, 0.18), 7)
-		sc_windows(wc, 0.16, -6.0, -104.0, 92.0, 4, Color(1.0, 0.78, 0.45))
-		sc_marks(wc, 0.16, 41, Vector2(96, 13), Color(0.52, 0.32, 0.18), Color(0.58, 0.68, 0.66), 12)
-		draw_line(wc + Vector2(-116, 13).rotated(0.16), wc + Vector2(104, 6).rotated(0.16),
-			Color(0.82, 0.44, 0.2), 5.0, true)
 		glow_disc(self, Vector2(120.0 + px, 74.0), 54.0, Color(0.65, 0.9, 0.95), 0.35)
 		draw_circle(Vector2(120.0 + px, 74.0), 4.5, Color(0.92, 1.0, 1.0))
 		for fi in [4, 3, 2][quality]:
@@ -9352,21 +9296,6 @@ func draw_far_scenery() -> void:
 		draw_colored_polygon(PackedVector2Array([sc2 + Vector2(0, -28), sc2 + Vector2(0, 32),
 			sc2 + Vector2(-14, 0)]), Color(1.0, 0.9, 0.55))
 		draw_line(sc2 + Vector2(0, -28), sc2 + Vector2(0, 32), Color(1, 1, 1, 0.9), 2.0, true)
-		# Mining fleet: solid little haulers with cabins, tanks, engines.
-		for si in 3:
-			var sx = fmod(float(si) * 310.0 + time * (7.0 + float(si) * 3.0), W + 240.0) - 120.0
-			var sy = 170.0 + float(si) * 64.0 + sin(time * 0.5 + float(si) * 2.0) * 5.0
-			var fc = Vector2(sx, sy)
-			solid_poly(sc_poly(fc, [Vector2(-34, -6), Vector2(16, -9), Vector2(38, 0),
-				Vector2(16, 8), Vector2(-28, 7)], 0.0), Color(0.3, 0.33, 0.4),
-				Color(0.75, 0.85, 1.0), si * 7 + 2)
-			solid_poly(sc_rect(fc + Vector2(-4, -13), Vector2(12, 6), 0.0),
-				Color(0.38, 0.41, 0.48), Color(0.8, 0.88, 1.0), si * 5 + 1)
-			sc_windows(fc + Vector2(-4, -13), 0.0, 0.0, -9.0, 9.0, si, Color(1.0, 0.8, 0.5))
-			draw_circle(fc + Vector2(-24, 0), 6.5, Color(0.42, 0.45, 0.52))
-			draw_circle(fc + Vector2(-26, -2), 4.0, Color(0.58, 0.62, 0.7))
-			glow_disc(self, fc + Vector2(-40, 0), 11.0, ORANGE, 0.6)
-			draw_circle(fc + Vector2(-38, 0), 2.8, Color(1.0, 0.85, 0.6))
 	draw_ambient_motes()
 
 
@@ -9733,17 +9662,6 @@ func draw_rail_detail(y0: float, y1: float) -> void:
 			text("PLANETFALL", Vector2(sx - 34.0, sy + 13.0), 8,
 				Color(0.88, 0.92, 0.96, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 68.0)
 		sec += 1
-	# solid guide chevron plates set into the corridor floor
-	var ch = floorf(y0 / 216.0) * 216.0
-	while ch < y1:
-		var ccol = Color(0.16, 0.34, 0.34) if selected_stage == 1 else Color(0.22, 0.27, 0.36)
-		var chev = PackedVector2Array([Vector2(WORLD_CX - 30, ch), Vector2(WORLD_CX, ch - 18),
-			Vector2(WORLD_CX + 30, ch), Vector2(WORLD_CX + 18, ch), Vector2(WORLD_CX, ch - 7),
-			Vector2(WORLD_CX - 18, ch)])
-		draw_colored_polygon(chev, Color(ccol, 0.85))
-		draw_polyline(PackedVector2Array([Vector2(WORLD_CX - 30, ch), Vector2(WORLD_CX, ch - 18),
-			Vector2(WORLD_CX + 30, ch)]), Color(accent, 0.55), 2.2, true)
-		ch += 216.0
 
 
 func draw_scenery_overlay(c: Vector2, side: float, hsh: int, r: float) -> void:
