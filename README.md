@@ -31,6 +31,12 @@ procedural synthesis remains as fallback if a file is missing.
   and **bloom**. Scenery margin props are pre-rendered once to supersampled
   GPU textures at load (procedural fallback); glow/smoke/sparks/flames/
   explosion fireballs are generated FX textures drawn as single quads.
+- **High target (Dec 24, 2026):** locked 60 fps on Christopher's HP OMEN
+  NVIDIA card with headroom, sustainable thermals — MSAA 4x (not 8x),
+  1100-particle cap, 20 pooled lights, bloom High-only, 2x supersampled
+  prop textures. Adaptive quality (Auto) steps down MSAA/bloom/particles/
+  lights if frame time climbs, so weaker PCs/testers degrade gracefully.
+  Press **F3** in game for FPS / frame ms / quality tier readout.
 - **Painted sprites** in `assets/` (hero, 5 enemy types, mini-boss, Boulder
   King, drone, 3 asteroids, corridor gate, wreck, nebula matte) — generated
   sprite sheets sliced + chroma-keyed; procedural `_draw` art remains as

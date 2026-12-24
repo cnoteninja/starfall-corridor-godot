@@ -680,8 +680,8 @@ func _setup_graphics() -> void:
 	var env = Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.glow_enabled = true
-	env.glow_intensity = 0.45
-	env.glow_strength = 1.0
+	env.glow_intensity = 0.55
+	env.glow_strength = 1.1
 	env.glow_bloom = 0.03
 	env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
@@ -693,7 +693,7 @@ func _setup_graphics() -> void:
 	var light_tex = null
 	if ResourceLoader.exists("res://assets/light.png"):
 		light_tex = load("res://assets/light.png")
-	for i in 18:
+	for i in 24:
 		var li = PointLight2D.new()
 		li.texture = light_tex
 		li.blend_mode = Light2D.BLEND_MODE_ADD
@@ -819,7 +819,7 @@ func _make_fx_textures() -> void:
 # Until capture finishes (or if it fails) procedural drawing is used.
 const PROP_W = 384.0
 const PROP_H = 320.0
-const PROP_SS = 1.5 # supersample factor for crisp prop textures
+const PROP_SS = 2.0 # supersample factor for crisp prop textures
 
 
 func _prop_key(parts: Array) -> String:
@@ -863,7 +863,7 @@ func _build_prop_textures() -> void:
 		jobs.append([key3, _overlay_callable(v3)])
 	var saved_quality = quality
 	quality = 0 # capture at full detail; tiers scale FX, not baked art
-	var batch = 8
+	var batch = 6
 	var idx = 0
 	while idx < jobs.size():
 		var viewports = []
@@ -1707,13 +1707,13 @@ func enemies_near(pos: Vector2, radius: float) -> Array:
 func particle_cap() -> int:
 	# Dec 24 perf pass: caps cut hard (was 950/700/450) — particle
 	# dictionaries + per-particle draw calls were a top frame cost.
-	return [900, 520, 240][quality] # GPU textured quads: High ceiling raised
+	return [1100, 560, 240][quality] # GPU textured quads: High ceiling raised
 
 
 func fx_scale() -> float:
 	# Burst density scales down as the screen fills / quality drops, so
 	# kill-chain particle storms can't spiral into frame spikes.
-	var base = [1.15, 0.7, 0.35][quality]
+	var base = [1.3, 0.75, 0.35][quality]
 	if particles.size() > 420:
 		base *= 0.4
 	elif particles.size() > 260:
@@ -1730,7 +1730,7 @@ func fx_scale() -> float:
 
 
 func apply_quality() -> void:
-	max_lights = [16, 8, 4][quality]
+	max_lights = [20, 10, 4][quality]
 	# MSAA by tier (Mobile renderer: cheap at High, off at Low).
 	var vp = get_viewport()
 	if vp != null:
@@ -1738,8 +1738,8 @@ func apply_quality() -> void:
 	if env_ref != null:
 		# HDR glow is a full-screen pass; only High keeps it.
 		env_ref.glow_enabled = quality == 0
-		env_ref.glow_intensity = 0.45
-		env_ref.glow_strength = 1.0
+		env_ref.glow_intensity = 0.55
+		env_ref.glow_strength = 1.1
 	# Trim live FX to the new tier immediately (slice once, not
 	# pop_front shifts) so a quality drop actually relieves the frame.
 	var pcap = particle_cap()
@@ -8924,6 +8924,12 @@ func draw_background() -> void:
 		# only comes from fixtures, the Emberheart fragment, Vespera canopy.
 		var neb_tint = Color(0.45, 0.8, 0.78) if selected_stage == 1 else Color(0.55, 0.72, 0.98)
 		draw_texture_rect(tex, Rect2(off + shake_offset, Vector2(dw, dh)), false, neb_tint)
+		if quality < 2:
+			# second, nearer nebula layer (GPU quad) for background depth
+			var off2 = Vector2(-fmod(cam.x * 0.16 + 800.0, 160.0) - 80.0,
+				-fmod(cam.y * 0.12 + 800.0, 160.0) - 80.0)
+			var tint2 = Color(neb_tint.r, neb_tint.g, neb_tint.b, 0.32)
+			draw_texture_rect(tex, Rect2(off2 + shake_offset, Vector2(dw * 1.35, dh * 1.35)), false, tint2)
 		draw_rect(Rect2(-24, -24, W + 48, H + 48),
 			Color(0.0, 0.09, 0.1, 0.44) if selected_stage == 1 else Color(0.01, 0.03, 0.09, 0.46))
 	else:
@@ -8972,12 +8978,12 @@ func draw_background_fx() -> void:
 	draw_rect(Rect2(0, 0, W, H),
 		Color(0.04, 0.34, 0.32, 0.21) if selected_stage == 1 else Color(0.04, 0.1, 0.26, 0.2))
 	# far parallax star layer (deterministic, slow)
-	for i in [60, 36, 18][quality]:
+	for i in [90, 40, 18][quality]:
 		var fx = fmod(float(i * 197) + time * 9.0, W)
 		var fy = fmod(float(i * 149) + time * 22.0, H)
 		draw_circle(Vector2(fx, fy), 0.8, Color(0.75, 0.85, 1.0, 0.35))
 	# anime speed lines
-	for i in [26, 16, 0][quality]:
+	for i in [36, 18, 0][quality]:
 		var sx = fmod(float(i * 173) + fmod(time * 550.0, 173.0), W)
 		var sy = fmod(float(i * 97) + time * 900.0, H + 120.0) - 60.0
 		draw_line(Vector2(sx, sy), Vector2(sx, sy + 34.0 + float(i % 4) * 14.0), Color(1, 1, 1, 0.16), 2.0)
@@ -8991,7 +8997,7 @@ func draw_background_fx() -> void:
 		if dep > 0.75:
 			draw_rect(Rect2(stx - 2, sty + st.s * 2.0, st.s + 4.0, 1.0), Color(col, col.a * 0.5))
 	# foreground embers / dust
-	for i in [24, 14, 6][quality]:
+	for i in [36, 16, 6][quality]:
 		var ex = fmod(float(i * 271) + time * 30.0 * float(1 + i % 3), W)
 		var ey = fmod(float(i * 173) + time * 110.0 * (1.0 + float(i % 4) * 0.4), H + 30.0) - 15.0
 		draw_circle(Vector2(ex, ey), 1.0 + float(i % 3) * 0.7,
@@ -9599,7 +9605,7 @@ func draw_far_scenery() -> void:
 
 func draw_ambient_motes() -> void:
 	# Zone 1 cold dust in starlight; Zone 2 ice motes sinking.
-	var n = [40, 26, 12][quality]
+	var n = [64, 32, 12][quality]
 	for i in n:
 		var h1 = lvl_hash(i * 7 + 3)
 		var h2 = lvl_hash(i * 13 + 5)
