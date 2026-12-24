@@ -298,6 +298,33 @@ var pre_upgrade_state = "playing"
 var time = 0.0
 var best_score = 0
 var best_kills = 0
+# --- meta pack (Dec 23 evening): records, daily contract, summary
+const DAILY_CONTRACTS := [
+	{"id": "double_elites", "name": "ELITE BOUNTY", "desc": "Elites appear far more often, from the opening minute.", "bonus": 300},
+	{"id": "glass_hull", "name": "GLASS HULL", "desc": "Half hull, +35% cannon damage. Kill first.", "bonus": 300},
+	{"id": "rich_salvage", "name": "RICH VEIN", "desc": "Double contract pay, but rogues are 25% tougher.", "bonus": 250},
+	{"id": "swarm", "name": "SWARM SEASON", "desc": "Bigger packs and surges, almost no elites.", "bonus": 300},
+	{"id": "reactor_rush", "name": "REACTOR RUSH", "desc": "Extra Fusion Reactor carriers join the run.", "bonus": 250},
+	{"id": "no_specials", "name": "NO SPECIAL", "desc": "Special weapon offline. Cannons and build only.", "bonus": 350},
+	{"id": "crit_storm", "name": "CRIT STORM", "desc": "+25% crit chance, rogues move 12% faster.", "bonus": 300},
+	{"id": "fast_dash", "name": "SLIPSTREAM", "desc": "Dash recharges 55% faster, surges come sooner.", "bonus": 250},
+	{"id": "early_enrage", "name": "ANGRY KING", "desc": "The Boulder King enrages after 35s instead of 90s.", "bonus": 350},
+	{"id": "max_magnet", "name": "TRACTOR FIELD", "desc": "Huge shard magnet, rogues are 15% tougher.", "bonus": 250},
+]
+var records = {} # ship_id or "overall" -> record dict (additive save)
+var contract_done = {} # "YYYY-MM-DD" -> true, bonus pays once per day
+var contract_on = false # opt-in toggle on stage select
+var contract_active = false # locked in for the current run
+var contract_id = ""
+var contract_date = ""
+var contract_bonus_paid = 0
+var run_specials_used = 0
+var boss_spawn_run_time = -1.0
+var boss_kill_time = 0.0 # seconds from boss spawn to kill, 0 = no kill
+var summary_sel = 0
+var rush_done = [false, false]
+var ship_bar_t = 0.0
+var new_records: Array = []
 var pickup_combo = 0
 var pickup_combo_t = 0.0
 var last_ping_sfx = -1.0 # shard tick throttle: max ~8/sec, no bell spam
@@ -767,7 +794,27 @@ func apply_ship() -> void:
 
 
 func ship_card_rect(i: int) -> Rect2:
-	return Rect2(28 + (i % 4) * 228, 114 + (i / 4) * 242, 212, 230)
+	return Rect2(28 + (i % 4) * 228, 106 + (i / 4) * 198, 212, 190)
+
+
+func ship_stat_bars(id: String) -> Array:
+	# [label, 0..1 normalized across roster] Hull/Speed/Damage/Fire/Crit
+	var table = {
+		"standard07": [100.0, 1.0, 1.0, 1.0, 0.05],
+		"lancer": [75.0, 1.18, 1.0, 1.0, 0.15],
+		"bastion": [150.0, 0.78, 1.0, 1.0, 0.05],
+		"wraith": [70.0, 1.12, 1.0, 1.0, 0.05],
+		"carrier": [90.0, 0.95, 0.75, 1.0, 0.05],
+		"pyre": [80.0, 1.0, 1.1, 0.9, 0.05],
+		"scavenger_ship": [90.0, 1.0, 0.9, 1.0, 0.05],
+		"glasswing": [45.0, 1.08, 1.55, 1.0, 0.20],
+	}
+	var v: Array = table.get(id, table["standard07"])
+	return [["HULL", clampf(float(v[0]) / 150.0, 0.05, 1.0)],
+		["SPEED", clampf((float(v[1]) - 0.7) / 0.55, 0.05, 1.0)],
+		["DAMAGE", clampf(float(v[2]) / 1.6, 0.05, 1.0)],
+		["FIRE", clampf(float(v[3]) / 1.1, 0.05, 1.0)],
+		["CRIT", clampf(float(v[4]) / 0.22, 0.05, 1.0)]]
 
 
 func activate_ship(i: int) -> bool:
@@ -805,6 +852,7 @@ func confirm_ship(i: int) -> void:
 func open_ship_select(from_state: String = "title") -> void:
 	ships_return = from_state
 	state = "ships"
+	ship_bar_t = 0.0
 	ship_sel = maxi(0, SHIPS.find(ship_def()))
 
 
@@ -829,6 +877,136 @@ func confirm_stage(i: int) -> void:
 	open_ship_select("stages")
 
 
+
+func today_key() -> String:
+	var d = Time.get_date_dict_from_system()
+	return "%04d-%02d-%02d" % [int(d.year), int(d.month), int(d.day)]
+
+
+func daily_contract() -> Dictionary:
+	var d = Time.get_date_dict_from_system()
+	var seed = int(d.year) * 372 + int(d.month) * 31 + int(d.day)
+	return DAILY_CONTRACTS[seed % DAILY_CONTRACTS.size()]
+
+
+func contract_rect() -> Rect2:
+	return Rect2(180, 560, 600, 62)
+
+
+func summary_button_rect(i: int) -> Rect2:
+	return Rect2(150 + i * 230, 556, 210, 44)
+
+
+func fmt_time(t: float) -> String:
+	if t <= 0.0:
+		return "--:--"
+	return "%d:%02d" % [int(t) / 60, int(t) % 60]
+
+
+func default_record() -> Dictionary:
+	return {"runs": 0, "wins": 0, "kills": 0, "best_kills": 0,
+		"best_clear": 0.0, "longest": 0.0, "fastest_boss": 0.0, "best_streak": 0}
+
+
+func record_for(key: String) -> Dictionary:
+	var r = records.get(key, {})
+	if typeof(r) != TYPE_DICTIONARY:
+		r = {}
+	var out = default_record()
+	for k in out:
+		if r.has(k):
+			out[k] = r[k]
+	return out
+
+
+func finalize_run_records(won: bool) -> void:
+	# Called once per run from save_best (run_banked guard there).
+	new_records = []
+	var ship_id = str(player.get("ship_id", selected_ship))
+	for key in ["overall", ship_id]:
+		var r = record_for(key)
+		r.runs = int(r.runs) + 1
+		r.kills = int(r.kills) + run_kills
+		if won:
+			r.wins = int(r.wins) + 1
+			if float(r.best_clear) <= 0.0 or run_time < float(r.best_clear):
+				r.best_clear = run_time
+				if key == "overall":
+					new_records.append("FASTEST CLEAR " + fmt_time(run_time))
+			if boss_kill_time > 0.0 and (float(r.fastest_boss) <= 0.0 or boss_kill_time < float(r.fastest_boss)):
+				r.fastest_boss = boss_kill_time
+				if key == "overall":
+					new_records.append("FASTEST BOSS KILL " + fmt_time(boss_kill_time))
+		if run_kills > int(r.best_kills):
+			r.best_kills = run_kills
+			if key == "overall" and run_kills > 0:
+				new_records.append("MOST KILLS %d" % run_kills)
+		if run_time > float(r.longest):
+			r.longest = run_time
+			if key == "overall" and not won:
+				new_records.append("LONGEST SURVIVAL " + fmt_time(run_time))
+		if best_chain > int(r.best_streak):
+			r.best_streak = best_chain
+			if key == "overall" and best_chain >= 10:
+				new_records.append("BEST STREAK x%d" % best_chain)
+		records[key] = r
+	if score > best_score:
+		new_records.append("BEST SCORE %d" % score)
+
+
+func apply_daily_contract() -> void:
+	if not contract_active:
+		return
+	match contract_id:
+		"glass_hull":
+			player.max_hp = maxf(20.0, player.max_hp * 0.5)
+			player.hp = player.max_hp
+			player.ship_base_hp = player.max_hp
+			player.damage *= 1.35
+		"rich_salvage":
+			player.ship_salvage_mult = float(player.ship_salvage_mult) * 2.0
+		"no_specials":
+			special_charges = 0
+		"crit_storm":
+			player.crit += 0.25
+		"fast_dash":
+			player.dash_cd_max *= 0.45
+			surge_timer = 60.0
+		"max_magnet":
+			player.magnet += 520.0
+
+
+func build_entries() -> Array:
+	# [{name, lvl, icons, cat}] for summary / pause recap
+	var out: Array = []
+	for cat in ["WEAPON", "PASSIVE"]:
+		for u in UPGRADES:
+			if u.cat == cat and upgrades.get(u.id, 0) > 0:
+				out.append({"name": u.name, "lvl": int(upgrades[u.id]), "icons": [u.id], "cat": cat})
+		for f in fusions:
+			if f.cat == cat:
+				out.append({"name": fused_name(f), "lvl": int(f.level), "icons": f.comps, "cat": cat})
+		for ev in EVOLUTIONS:
+			if ev[5] == cat and upgrades.get(ev[0], 0) > 0:
+				out.append({"name": "★ " + ev[1], "lvl": int(upgrades[ev[0]]), "icons": [ev[2], ev[3]], "cat": cat})
+		for tr in TRIPLE_ASCENSIONS:
+			if tr[6] == cat and upgrades.get(tr[0], 0) > 0:
+				out.append({"name": "★★★ " + tr[1], "lvl": int(upgrades[tr[0]]), "icons": [tr[2], tr[3]], "cat": cat})
+	return out
+
+
+func summary_activate(i: int) -> void:
+	summary_sel = clampi(i, 0, 2)
+	play_sfx(snd_ui_confirm, -4.0)
+	match summary_sel:
+		0:
+			start_run()
+		1:
+			open_ship_select("stages")
+		2:
+			state = "title"
+
+
 func start_run() -> void:
 	reset_player()
 	bullets.clear(); ebullets.clear(); enemies.clear(); particles.clear()
@@ -850,7 +1028,12 @@ func start_run() -> void:
 	elif sel_protocol == "protocol_deep" and meta_unlocks.has("protocol_deep"):
 		weapon_slots = 2; passive_slots = 4
 	run_banked = false; last_salvage = 0; dash_prev = true # launch key held != dash
-	mini_done = [false, false]; carrier_done = [false, false]; list_mode = ""; surge_timer = 95.0
+	run_specials_used = 0; boss_spawn_run_time = -1.0; boss_kill_time = 0.0
+	summary_sel = 0; new_records = []; contract_bonus_paid = 0
+	contract_active = contract_on
+	contract_date = today_key()
+	contract_id = str(daily_contract().id) if contract_active else ""
+	mini_done = [false, false]; carrier_done = [false, false]; rush_done = [false, false]; list_mode = ""; surge_timer = 95.0
 	run_time = 0.0; score = 0; shards = 0; multiplier = 1.0; mult_timer = 0.0
 	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.7 # brief breath before first trickle
 	overclock_step = 0; overclock_target = ""
@@ -859,6 +1042,7 @@ func start_run() -> void:
 	apply_ship()
 	if meta_unlocks.has("magnet_qol"):
 		player.magnet += 90.0
+	apply_daily_contract()
 	var start_map = {"start_rail": "railgun", "start_seeker": "seeker", "start_tesla": "tesla",
 		"start_chain": "chain", "start_flak": "flak", "start_saw": "saw",
 		"start_mines": "singmines", "start_meteor": "meteor"}
@@ -997,6 +1181,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			meta_sel = 0
 		elif state == "title" and k == KEY_S:
 			open_ship_select()
+		elif state == "title" and k == KEY_R:
+			state = "records"
+		elif state == "records":
+			if k == KEY_ESCAPE or k == KEY_R or k == KEY_ENTER or k == KEY_SPACE:
+				state = "title"
 		elif state == "stages":
 			if k == KEY_ESCAPE:
 				state = "title"
@@ -1008,6 +1197,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				stage_sel = maxi(0, stage_sel - 4)
 			elif k == KEY_DOWN or k == KEY_S:
 				stage_sel = mini(STAGES.size() - 1, stage_sel + 4)
+			elif k == KEY_C:
+				contract_on = not contract_on
+				play_sfx(snd_ui_confirm, -4.0)
+				persist_save()
 			elif k == KEY_ENTER or k == KEY_SPACE:
 				confirm_stage(stage_sel)
 			elif k >= KEY_1 and k <= KEY_8:
@@ -1043,8 +1236,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif state == "title" and (k == KEY_ENTER or k == KEY_SPACE):
 			play_sfx(snd_ui_confirm, -4.0)
 			open_stage_select() # title -> stage select -> ship select
-		elif (state == "dead" or state == "win") and k == KEY_R:
-			start_run()
+		elif state == "dead" or state == "win":
+			if k == KEY_R:
+				start_run()
+			elif k == KEY_LEFT or k == KEY_A:
+				summary_sel = maxi(0, summary_sel - 1)
+			elif k == KEY_RIGHT or k == KEY_D:
+				summary_sel = mini(2, summary_sel + 1)
+			elif k == KEY_ENTER or k == KEY_SPACE:
+				summary_activate(summary_sel)
+			elif k == KEY_ESCAPE:
+				state = "title"
 		elif state == "upgrade" and overclock_step > 0:
 			if k == KEY_ESCAPE or k == KEY_BACKSPACE:
 				overclock_back()
@@ -1120,6 +1322,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mp: Vector2 = get_global_mouse_position()
 		if state == "intro":
 			state = "title" # click skips the story crawl
+		elif state == "records":
+			state = "title"
+		elif state == "stages" and contract_rect().has_point(mp):
+			contract_on = not contract_on
+			play_sfx(snd_ui_confirm, -4.0)
+			persist_save()
 		elif state == "stages":
 			var clicked_stage = false
 			for i in STAGES.size():
@@ -1144,6 +1352,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					break
 			if not clicked_ship:
 				state = ships_return
+		elif state == "title" and Rect2(310, 600, 340, 32).has_point(mp):
+			state = "records"
 		elif state == "title" and Rect2(510, 556, 340, 40).has_point(mp):
 			state = "meta"
 			meta_sel = 0
@@ -1170,7 +1380,14 @@ func _unhandled_input(event: InputEvent) -> void:
 						choose_upgrade(i)
 						break
 		elif state in ["dead", "win"]:
-			start_run()
+			var clicked_summary = false
+			for i in 3:
+				if summary_button_rect(i).has_point(mp):
+					summary_activate(i)
+					clicked_summary = true
+					break
+			if not clicked_summary:
+				summary_activate(0)
 
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
@@ -1276,15 +1493,24 @@ func pad_poll() -> void:
 			if a or b or start or x_btn or y or dl or dr or du or dd:
 				state = "title"
 		"title":
-			if x_btn:
+			if pad_pressed(JOY_BUTTON_BACK):
+				state = "records"
+			elif x_btn:
 				state = "meta"
 				meta_sel = 0
 			elif y:
 				open_ship_select()
 			elif a or start:
 				open_stage_select() # title -> stage select -> ship select
+		"records":
+			if b or a or start:
+				state = "title"
 		"stages":
-			if b or start:
+			if x_btn:
+				contract_on = not contract_on
+				play_sfx(snd_ui_confirm, -4.0)
+				persist_save()
+			elif b or start:
 				state = "title"
 			elif dl:
 				stage_sel = maxi(0, stage_sel - 1)
@@ -1323,8 +1549,14 @@ func pad_poll() -> void:
 			elif a:
 				meta_activate(meta_sel)
 		"dead", "win":
-			if a or start:
-				start_run()
+			if dl:
+				summary_sel = maxi(0, summary_sel - 1)
+			elif dr:
+				summary_sel = mini(2, summary_sel + 1)
+			elif b:
+				state = "title"
+			elif a or start:
+				summary_activate(summary_sel)
 		"upgrade":
 			if overclock_step > 0:
 				var n_opts = overclock_options().size()
@@ -1387,6 +1619,7 @@ func _process(delta: float) -> void:
 	time += delta
 	pad_poll()
 	special_flash_t = maxf(0.0, special_flash_t - delta)
+	ship_bar_t = minf(1.0, ship_bar_t + delta * 2.2)
 	if banner_t > 0.0 and not paused and state in ["playing", "boss"]: # not under pause/upgrade
 		banner_t -= delta
 	if sector_t > 0.0 and not paused and state == "playing": # zone card must not fade under pause/upgrade
@@ -1478,6 +1711,12 @@ func _process(delta: float) -> void:
 						carrier_done[1] = true
 						spawn_reactor_carrier(150.0, 35.0)
 					# Mini-boss squadrons at ~1:20 and ~2:40 (kill fallback if fast)
+					if contract_active and contract_id == "reactor_rush" and not rush_done[0] and run_time >= 115.0:
+						rush_done[0] = true
+						spawn_reactor_carrier(110.0, 25.0)
+					if contract_active and contract_id == "reactor_rush" and not rush_done[1] and run_time >= 230.0:
+						rush_done[1] = true
+						spawn_reactor_carrier(170.0, 35.0)
 					if not mini_done[0] and (run_time >= 80.0 or kills >= 200):
 						mini_done[0] = true
 						spawn_miniboss_squadron()
@@ -2510,7 +2749,7 @@ func spawn_point() -> Vector2:
 func zone_ramp(t: float, difficulty := ZONE_DIFFICULTY) -> Dictionary:
 	var f = smoothstep(35.0, 170.0, t) # 0 during trickle, 1 at full intensity
 	var peak_cap = int(roundf(140.0 * difficulty)) # 95 at level 1
-	return {
+	var ramp = {
 		"f": f,
 		"cap": int(lerpf(30.0, float(peak_cap), f)),
 		"interval": lerpf(0.95, 0.16 / difficulty, pow(f, 1.15)), # floor 0.24s at L1
@@ -2523,6 +2762,23 @@ func zone_ramp(t: float, difficulty := ZONE_DIFFICULTY) -> Dictionary:
 		"hp_scale": lerpf(0.8, 2.2, clampf(t / BOSS_TIME, 0.0, 1.0)),
 		"speed_scale": lerpf(0.85, 1.0, smoothstep(0.0, 100.0, t)),
 	}
+	if contract_active:
+		match contract_id:
+			"double_elites":
+				ramp.elite_chance = maxf(float(ramp.elite_chance) * 3.0, 0.05 if t >= 45.0 else 0.02)
+			"rich_salvage":
+				ramp.hp_scale = float(ramp.hp_scale) * 1.25
+			"swarm":
+				ramp.cap = int(ramp.cap) + 25
+				ramp.pack_chance = minf(0.65, float(ramp.pack_chance) + 0.25)
+				ramp.pack_size = int(ramp.pack_size) + 3
+				ramp.surge_size = int(ramp.surge_size) + 8
+				ramp.elite_chance = float(ramp.elite_chance) * 0.15
+			"crit_storm":
+				ramp.speed_scale = float(ramp.speed_scale) * 1.12
+			"max_magnet":
+				ramp.hp_scale = float(ramp.hp_scale) * 1.15
+	return ramp
 
 
 func update_spawning(delta: float) -> void:
@@ -2760,6 +3016,7 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		return
 	warning_t = 2.6
 	state = "warning"
+	boss_spawn_run_time = run_time
 	play_sfx(snd_warn, -2.5, 1.0, 3)
 	if snd_sting_boss_intro != null:
 		play_sfx(snd_sting_boss_intro, -1.5, 1.0, 4)
@@ -2872,7 +3129,7 @@ func update_boss(delta: float) -> void:
 				str(int(float(boss.dmg_acc) * 10.0)), Color(1.0, 0.9, 0.65), 16, 0.55)
 		boss.dmg_acc = 0.0
 	# soft enrage: fight dragging past 90s speeds patterns up
-	if not boss.enraged and boss.fight_t > 90.0:
+	if not boss.enraged and boss.fight_t > (35.0 if contract_active and contract_id == "early_enrage" else 90.0):
 		boss.enraged = true
 		if snd_boss_roar != null:
 			play_sfx(snd_boss_roar, -2.0, 0.75)
@@ -3013,6 +3270,7 @@ func use_special() -> void:
 		add_floater(player.pos + Vector2(0, -52), "SPECIAL EMPTY", Color(1, 0.5, 0.5), 16, 0.9)
 		return
 	special_charges -= 1
+	run_specials_used += 1
 	var ship = ship_def(str(player.get("ship_id", selected_ship)))
 	banner_text = str(ship.get("special", "SPECIAL"))
 	banner_t = 1.4
@@ -3258,6 +3516,8 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		duck_music(6.0, 1.1)
 		rumble(0.8, 1.0, 0.7)
 		score += 10000
+		if boss_spawn_run_time >= 0.0:
+			boss_kill_time = maxf(0.0, run_time - boss_spawn_run_time)
 		boss = {}
 		ebullets.clear()
 		for e in enemies:
@@ -5051,13 +5311,19 @@ func update_fx(delta: float) -> void:
 
 # ---------------------------------------------------------------- save
 func save_best() -> void:
-	best_score = maxi(best_score, score)
-	best_kills = maxi(best_kills, run_kills)
 	if not run_banked and state in ["dead", "win"]:
 		# Salvage banks win or lose: kills + shards + boss bonus.
 		run_banked = true
+		finalize_run_records(state == "win") # before best_* update: NEW RECORD flags
 		last_salvage = int(roundf((float(run_kills) + float(shards) / 2.0 + (250.0 if state == "win" else 0.0)) * float(player.get("ship_salvage_mult", 1.0))))
+		contract_bonus_paid = 0
+		if contract_active and state == "win" and not bool(contract_done.get(contract_date, false)):
+			contract_done[contract_date] = true
+			contract_bonus_paid = int(daily_contract().bonus)
+			last_salvage += contract_bonus_paid
 		salvage += last_salvage
+	best_score = maxi(best_score, score)
+	best_kills = maxi(best_kills, run_kills)
 	persist_save()
 
 
@@ -5076,6 +5342,9 @@ func persist_save() -> void:
 	cfg.set_value("story", "side_choice", side_choice)
 	cfg.set_value("ships", "selected", selected_ship)
 	cfg.set_value("ships", "unlocks", ship_unlocks)
+	cfg.set_value("meta", "records", records)
+	cfg.set_value("meta", "contract_done", contract_done)
+	cfg.set_value("meta", "contract_on", contract_on)
 	cfg.save("user://starfall_save.cfg")
 
 
@@ -5132,6 +5401,19 @@ func _load_best() -> void:
 		if not ship_unlocked(selected_ship):
 			selected_ship = "standard07"
 		ship_sel = maxi(0, SHIPS.find(ship_def()))
+		var raw_records = cfg.get_value("meta", "records", {})
+		records = {}
+		if typeof(raw_records) == TYPE_DICTIONARY:
+			for key in raw_records:
+				if typeof(raw_records[key]) == TYPE_DICTIONARY:
+					records[str(key)] = raw_records[key]
+		var raw_contract = cfg.get_value("meta", "contract_done", {})
+		contract_done = {}
+		if typeof(raw_contract) == TYPE_DICTIONARY:
+			for key in raw_contract:
+				if bool(raw_contract[key]):
+					contract_done[str(key)] = true
+		contract_on = bool(cfg.get_value("meta", "contract_on", false))
 
 # ---------------------------------------------------------------- audio
 # Procedural synthesis, no audio files. 44100 Hz, phase-integrated sweeps,
@@ -6609,7 +6891,7 @@ func _draw() -> void:
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
 		draw_boss()
 		draw_boss_defenses()
-	if state not in ["dead", "title", "intro", "stages", "ships", "meta"]:
+	if state not in ["dead", "title", "intro", "stages", "ships", "meta", "records"]:
 		var blink: bool = player.invuln > 0.0 and int(time * 14.0) % 2 == 0
 		if not blink:
 			draw_hero(player.pos, player.angle, Color.WHITE, 0.8)
@@ -6648,6 +6930,7 @@ func _draw() -> void:
 		"stages": draw_stages()
 		"ships": draw_ships()
 		"meta": draw_meta()
+		"records": draw_records()
 		"upgrade": draw_upgrade()
 		"warning":
 			draw_hud()
@@ -7139,14 +7422,26 @@ func draw_stages() -> void:
 			Color(0.82, 0.9, 0.98) if unlocked else Color(0.45, 0.5, 0.6), r.size.x - 24, true)
 		text("SELECT STAGE" if unlocked else "LOCKED — DEMO", r.position + Vector2(8, r.size.y - 12), 12,
 			GREEN if unlocked else Color(0.6, 0.45, 0.45), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+	var dc2 = daily_contract()
+	var cr = contract_rect()
+	draw_card_frame(cr, contract_on, GOLD if contract_on else Color(1, 1, 1, 0.3),
+		Color(0.16, 0.12, 0.02, 0.95) if contract_on else Color(0.03, 0.05, 0.12, 0.94))
+	var done_txt = " · BONUS CLAIMED TODAY" if bool(contract_done.get(today_key(), false)) else ""
+	text("DAILY CONTRACT %s: %s (+◆%d on win)%s" % ["ON" if contract_on else "OFF", dc2.name, int(dc2.bonus), done_txt],
+		cr.position + Vector2(12, 24), 15, GOLD if contract_on else Color(0.75, 0.8, 0.9),
+		HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 24)
+	text("%s  [%s to toggle]" % [dc2.desc, "X" if pad_active else "C / click"],
+		cr.position + Vector2(12, 46), 12, Color(0.82, 0.88, 0.97),
+		HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 24)
+
 
 
 func draw_ships() -> void:
 	draw_menu_backdrop(0.66)
-	text_ink("SHIP SELECT", Vector2(0, 50), 38, GOLD, 7)
-	text("Contract pay \u25c6 %d \u00b7 selected: %s" % [salvage, str(ship_def().name)], Vector2(0, 78), 16, Color(0.87, 0.96, 1.0))
-	text("D-pad choose \u00b7 A: launch / unlock \u00b7 B/Y: back" if pad_active else "Arrows/WAD choose \u00b7 Enter/click: launch / unlock \u00b7 ESC/S: back",
-		Vector2(0, 100), 13, Color(0.55, 0.62, 0.75))
+	text_ink("SHIP SELECT", Vector2(0, 44), 36, GOLD, 7)
+	text("Contract pay ◆ %d · selected: %s" % [salvage, str(ship_def().name)], Vector2(0, 70), 15, Color(0.87, 0.96, 1.0))
+	text("D-pad choose · A: launch / unlock · B/Y: back" if pad_active else "Arrows/WAD choose · Enter/click: launch / unlock · ESC/S: back",
+		Vector2(0, 92), 12, Color(0.55, 0.62, 0.75))
 	for i in SHIPS.size():
 		var ship: Dictionary = SHIPS[i]
 		var r = ship_card_rect(i)
@@ -7157,34 +7452,55 @@ func draw_ships() -> void:
 		var border = GOLD if active else (GREEN if owned else (CYAN if afford and not demo_locked else Color(1, 1, 1, 0.22)))
 		draw_card_frame(r, i == ship_sel, border,
 			Color(0.16, 0.12, 0.02, 0.94) if active else Color(0.04, 0.06, 0.14, 0.93))
-		# Locked hulls are shadow silhouettes until unlocked.
 		var ship_tint = Color.WHITE if owned else Color(0.015, 0.015, 0.04, 0.97)
 		if not owned:
-			# cyan rim-light pass behind the shadow silhouette
-			draw_hero(r.position + Vector2(r.size.x / 2 + 2.5, 41.5), -PI / 2, Color(0.25, 0.75, 1.0, 0.4), 0.66, ship.id)
-		draw_hero(r.position + Vector2(r.size.x / 2, 44), -PI / 2, ship_tint, 0.66, ship.id)
-		text("???" if demo_locked else ship.name, r.position + Vector2(8, 90), 16,
+			draw_hero(r.position + Vector2(r.size.x / 2 + 2.5, 35.5), -PI / 2, Color(0.25, 0.75, 1.0, 0.4), 0.6, ship.id)
+		draw_hero(r.position + Vector2(r.size.x / 2, 38), -PI / 2, ship_tint, 0.6, ship.id)
+		text("???" if demo_locked else ship.name, r.position + Vector2(8, 80), 15,
 			Color.WHITE if owned else Color(0.6, 0.64, 0.74), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		text(ship.faction, r.position + Vector2(8, 108), 10, CYAN if not demo_locked else Color(0.4, 0.55, 0.65),
+		text(ship.faction, r.position + Vector2(8, 97), 10, CYAN if not demo_locked else Color(0.4, 0.55, 0.65),
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		var story = str(ship.get("story", ""))
 		if demo_locked:
-			story = "A pilot was hired for this hull. Their story is locked - for now."
-		var sy = r.position.y + 122
-		sy += draw_wrapped_text(story, Vector2(r.position.x + 10, sy), 9,
-			Color(0.78, 0.84, 0.94) if not demo_locked else Color(0.45, 0.5, 0.6), r.size.x - 20, true)
-		if not demo_locked:
-			var py = sy + 4 + draw_wrapped_text(ship.loadout + " - " + ship.perk, Vector2(r.position.x + 10, sy + 4), 9,
-				Color(0.62, 0.95, 0.8), r.size.x - 20, true)
-			draw_wrapped_text("SPECIAL x3: " + str(ship.get("special", "")) + " - " + str(ship.get("special_desc", "")),
-				Vector2(r.position.x + 10, py + 2), 9, GOLD, r.size.x - 20, true)
-			text(ship.weak, r.position + Vector2(8, r.size.y - 30), 10, Color(1.0, 0.72, 0.55),
+			text("LOCKED — FOR NOW", r.position + Vector2(8, 132), 12, Color(0.6, 0.5, 0.5),
 				HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		var foot = "SELECTED - LAUNCH" if active else ("OWNED - LAUNCH" if owned else ("LOCKED - FOR NOW" if demo_locked else "UNLOCK \u25c6 " + str(int(ship.cost))))
+		else:
+			draw_wrapped_text(ship.loadout + " - " + ship.perk, Vector2(r.position.x + 10, r.position.y + 114), 9,
+				Color(0.62, 0.95, 0.8), r.size.x - 20, true)
+			text("SPECIAL x3: " + str(ship.get("special", "")), r.position + Vector2(8, r.size.y - 30), 10, GOLD,
+				HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		var foot = "SELECTED - LAUNCH" if active else ("OWNED - LAUNCH" if owned else ("LOCKED - FOR NOW" if demo_locked else "UNLOCK ◆ " + str(int(ship.cost))))
 		text(foot, r.position + Vector2(8, r.size.y - 12), 12,
 			GOLD if active else (GREEN if owned else (Color(0.6, 0.5, 0.5) if demo_locked else (GOLD if afford else Color(1, 0.5, 0.5)))),
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-
+	# selected-ship detail panel: animated stat bars + story + special
+	var sel: Dictionary = SHIPS[ship_sel]
+	var sel_owned = ship_unlocked(sel.id)
+	var sel_locked = not sel_owned and not bool(sel.get("demo", true))
+	var panel = Rect2(28, 502, W - 56, 122)
+	ink_poly(self, rounded_pts(panel, 12.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(GOLD, 0.55))
+	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.6), 16.0, 2.0)
+	text("???" if sel_locked else str(sel.name), panel.position + Vector2(18, 26), 17, Color.WHITE,
+		HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+	var bars = ship_stat_bars(str(sel.id))
+	var grow = ship_bar_t * ship_bar_t * (3.0 - 2.0 * ship_bar_t)
+	for bi in bars.size():
+		var by = panel.position.y + 42 + bi * 15
+		text(str(bars[bi][0]), panel.position + Vector2(18, by + 4), 10, Color(0.65, 0.78, 0.92),
+			HORIZONTAL_ALIGNMENT_LEFT, 58.0)
+		var bx = panel.position.x + 82
+		draw_rect(Rect2(bx, by - 6, 210, 9), Color(1, 1, 1, 0.1))
+		if not sel_locked:
+			var frac = float(bars[bi][1]) * grow
+			var bcol = CYAN if bi % 2 == 0 else GOLD
+			draw_rect(Rect2(bx, by - 6, 210.0 * frac, 9), Color(bcol, 0.9))
+			draw_rect(Rect2(bx, by - 6, 210.0 * frac, 3), Color(1, 1, 1, 0.35))
+	var story2 = "A pilot was hired for this hull. Their story is locked - for now." if sel_locked else str(sel.get("story", ""))
+	draw_wrapped_text(story2, panel.position + Vector2(322, 24), 12, Color(0.82, 0.88, 0.97), panel.size.x - 342)
+	if not sel_locked:
+		draw_wrapped_text("SPECIAL x3 %s — %s" % [str(sel.get("special", "")), str(sel.get("special_desc", ""))],
+			panel.position + Vector2(322, 82), 12, GOLD, panel.size.x - 342)
+		text(str(sel.weak), panel.position + Vector2(322, 116), 11, Color(1.0, 0.72, 0.55),
+			HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 342)
 
 func draw_hero_procedural(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8) -> void:
 	# white twin-boom ship, red tips, "07" — HTML geometry via hp_* transform
@@ -8437,6 +8753,11 @@ func draw_title() -> void:
 	else:
 		text("WASD move - mouse aim - hold click fire - SHIFT/SPACE dash - Q special x3", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
 		text("F autofire - M music - ,/. volume - V sfx - X shake - G fullscreen - P pause", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
+	var dc = daily_contract()
+	var dc_done = bool(contract_done.get(today_key(), false))
+	text("DAILY CONTRACT: %s — %s  (+◆%d on win%s)" % [dc.name, dc.desc, int(dc.bonus),
+		", DONE TODAY" if dc_done else ", toggle on stage select"],
+		Vector2(60, 392), 14, Color(1.0, 0.82, 0.4), HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
 	if best_score > 0:
 		text("BEST  score %d   kills %d" % [best_score, best_kills], Vector2(0, 446), 17, GOLD)
 	text_ink("PRESS A — STAGE SELECT" if pad_id >= 0 else "CLICK OR PRESS ENTER — STAGE SELECT", Vector2(0, 532), 24, GOLD, 6)
@@ -8446,6 +8767,9 @@ func draw_title() -> void:
 	draw_card_frame(Rect2(510, 556, 340, 40), false, GOLD, Color(0.04, 0.1, 0.22, 0.9))
 	text(("CONTRACT PAY ◆ %d — X: UNLOCKS" if pad_id >= 0 else "CONTRACT PAY ◆ %d — U / CLICK: UNLOCKS") % salvage,
 		Vector2(510, 582), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
+	draw_card_frame(Rect2(310, 600, 340, 32), false, Color(0.7, 0.85, 1.0), Color(0.04, 0.1, 0.22, 0.9))
+	text("RECORDS — BACK" if pad_id >= 0 else "RECORDS — R / CLICK",
+		Vector2(310, 622), 14, Color(0.7, 0.85, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 340.0)
 
 
 func draw_warning() -> void:
@@ -9002,40 +9326,203 @@ func draw_meta() -> void:
 	text("Earn contract pay every run, win or lose: kills + shards + 250 for the fragment.", Vector2(0, H - 26), 13, Color(0.55, 0.62, 0.75))
 
 
+
 func draw_pause() -> void:
-	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.055, 0.72))
-	text_ink("PAUSED", Vector2(0, 220), 46, GOLD, 8)
-	text("Start / A resume    Back restart" if pad_active else "P / ESC resume    R restart", Vector2(0, 272), 19, Color(0.87, 0.96, 1.0))
+	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.055, 0.78))
+	draw_menu_backdrop(0.25)
+	text_ink("PAUSED", Vector2(0, 62), 40, GOLD, 8)
+	text("Start / A resume    Back restart" if pad_active else "P / ESC resume    R restart", Vector2(0, 90), 16, Color(0.87, 0.96, 1.0))
 	text("Music (M): %s    SFX (V): %s    Autofire (F): %s    Shake (X): %s" % [
 		"ON" if music_on else "OFF", "ON" if sfx_on else "OFF",
-		"ON" if autofire else "OFF", "ON" if shake_on else "OFF"], Vector2(0, 312), 16, Color(0.75, 0.78, 0.9))
-	text("Score %d · Kills %d · Time %d:%02d" % [score, run_kills, int(run_time) / 60, int(run_time) % 60],
-		Vector2(0, 352), 16, GOLD)
-	text("F3: FPS counter · Quality auto-adjusts if FPS drops (Q%d now)" % quality,
-		Vector2(0, 384), 14, Color(0.65, 0.72, 0.85))
+		"ON" if autofire else "OFF", "ON" if shake_on else "OFF"], Vector2(0, 114), 14, Color(0.75, 0.78, 0.9))
+	# build view panel
+	var panel = Rect2(60, 130, W - 120, 300)
+	ink_poly(self, rounded_pts(panel, 12.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(CYAN, 0.5))
+	draw_corner_brackets(panel.grow(3.0), Color(GOLD, 0.7), 18.0, 2.2)
+	text("YOUR BUILD — " + str(ship_def(str(player.get("ship_id", selected_ship))).name),
+		panel.position + Vector2(20, 30), 16, ICE, HORIZONTAL_ALIGNMENT_LEFT, 420.0)
+	text("Hull %d/%d  DMG %.1f  Fire %.1f/s  Crit %d%%  Speed %d  Special x%d" % [
+		int(player.hp), int(player.max_hp), player.damage * float(player.get("ship_cannon_mult", 1.0)),
+		player.fire_rate, int(player.crit * 100.0), int(player.speed), special_charges],
+		panel.position + Vector2(20, 54), 13, Color(0.75, 0.85, 0.97), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
+	var entries = build_entries()
+	if entries.is_empty():
+		text("No powers drafted yet.", panel.position + Vector2(20, 92), 14, Color(0.6, 0.68, 0.82),
+			HORIZONTAL_ALIGNMENT_LEFT, 400.0)
+	for i in entries.size():
+		var e: Dictionary = entries[i]
+		var col = i % 3
+		var row = i / 3
+		var x = panel.position.x + 20 + col * 272
+		var y = panel.position.y + 72 + row * 44
+		var border = CYAN if e.cat == "WEAPON" else GREEN
+		ink_poly(self, rounded_pts(Rect2(x, y, 258, 38), 8.0), Color(1, 1, 1, 0.06), 1.6, border)
+		draw_upgrade_icon(e.icons[0], Vector2(x + 20, y + 19), 0.42)
+		var tx = x + 38.0
+		if e.icons.size() > 1:
+			draw_upgrade_icon(e.icons[1], Vector2(x + 48, y + 19), 0.42)
+			tx = x + 66.0
+		var label: String = e.name
+		if label.length() > 26:
+			label = label.substr(0, 26)
+		text(label, Vector2(tx, y + 17), 11, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, x + 254 - tx)
+		text("LV%d" % int(e.lvl), Vector2(tx, y + 32), 10, GOLD if int(e.lvl) >= 3 else Color(0.7, 0.8, 0.92),
+			HORIZONTAL_ALIGNMENT_LEFT, 60.0)
+	# Ascension recipes you're partway to
+	var recipes: Array = []
+	for ev in EVOLUTIONS:
+		if upgrades.get(ev[0], 0) > 0:
+			continue
+		var la = int(upgrades.get(ev[2], 0))
+		var lb = int(upgrades.get(ev[3], 0))
+		if (la > 0) != (lb > 0):
+			recipes.append("★ %s: have %s LV%d, need %s LV3" % [ev[1],
+				power_name(ev[2] if la > 0 else ev[3]), maxi(la, lb),
+				power_name(ev[3] if la > 0 else ev[2])])
+		elif la > 0 and lb > 0 and (la < 3 or lb < 3):
+			recipes.append("★ %s: %s LV%d + %s LV%d (both LV3 + Reactor)" % [ev[1], power_name(ev[2]), la, power_name(ev[3]), lb])
+	for tr in TRIPLE_ASCENSIONS:
+		if upgrades.get(tr[0], 0) > 0:
+			continue
+		var have = 0
+		var need: Array = []
+		for ci in [2, 3, 4]:
+			if int(upgrades.get(tr[ci], 0)) > 0:
+				have += 1
+			else:
+				need.append(power_name(tr[ci]))
+		if have >= 1 and have < 3:
+			recipes.append("★★★ %s: need %s" % [tr[1], ", ".join(PackedStringArray(need))])
+	var ry = panel.position.y + 72 + int(ceil(float(maxi(1, entries.size())) / 3.0)) * 44 + 14
+	text("ASCENSION PATHS", panel.position + Vector2(20, ry), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+	if recipes.is_empty():
+		text("Draft a power to reveal its Ascension partners.", panel.position + Vector2(20, ry + 22), 12,
+			Color(0.6, 0.68, 0.82), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
+	for i in mini(4, recipes.size()):
+		text(recipes[i], panel.position + Vector2(20, ry + 22 + i * 18), 12, Color(0.85, 0.9, 0.98),
+			HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
+	text("Score %d · Kills %d · Time %s · F3 FPS · Quality Q%d" % [score, run_kills, fmt_time(run_time), quality],
+		Vector2(0, 470), 15, GOLD)
+	if contract_active:
+		text("DAILY CONTRACT ACTIVE: %s" % str(daily_contract().name), Vector2(0, 496), 14, Color(1.0, 0.82, 0.4))
 
 
 func draw_end(won: bool) -> void:
-	draw_hud()
-	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.047, 0.68))
-	text_ink("FRAGMENT RECOVERED" if won else "SHIP DESTROYED", Vector2(0, 196), 50, GREEN if won else RED, 9)
+	draw_menu_backdrop(0.62)
+	text_ink("FRAGMENT RECOVERED" if won else "SHIP DESTROYED", Vector2(0, 64), 44, GREEN if won else RED, 9)
 	if won:
-		text("EMBERHEART secured. One fragment down. Seven still burn in the dark.", Vector2(0, 232), 18, Color(0.88, 0.9, 0.96))
-		text("PLANETFALL COMMAND: \"Vespera felt that. Bring her home, runner.\"", Vector2(0, 258), 16, CYAN)
-		text("Rival signals converging: Iron Concord · Dawnbound · Helion · Wakeborn", Vector2(0, 282), 15, Color(1.0, 0.62, 0.45))
+		text("EMBERHEART secured. PLANETFALL COMMAND: \"Vespera felt that. Bring her home, runner.\"",
+			Vector2(60, 92), 14, CYAN, HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
 	else:
-		text("Contract insurance recovered your core. Vespera is still freezing.", Vector2(0, 236), 18, Color(0.88, 0.9, 0.96))
-		text("Rival runners keep moving while they rebuild your ship. Fly again.", Vector2(0, 262), 16, Color(1.0, 0.72, 0.55))
-	text("Score %d · Kills %d · Time %d:%02d · Shards ◆ %d" % [score, run_kills, int(run_time) / 60, int(run_time) % 60, shards],
-		Vector2(0, 318), 21, Color.WHITE)
-	text("Best score %d    Best kills %d" % [best_score, best_kills], Vector2(0, 348), 17, GOLD)
-	text("Best chain x%d    Ascensions %d    Fusions %d    Overclocks %d" % [best_chain, evo_count, fusion_count, oc_count], Vector2(0, 374), 15, Color(0.85, 0.87, 0.95))
-	text("Contract pay ◆ %d    Total ◆ %d" % [last_salvage, salvage], Vector2(0, 402), 17, GOLD)
+		text("Contract insurance recovered your core. Vespera is still freezing. Fly again.",
+			Vector2(60, 92), 14, Color(0.88, 0.9, 0.96), HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
+	# summary panel
+	var panel = Rect2(70, 108, W - 140, 330)
+	ink_poly(self, rounded_pts(panel, 14.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(GOLD, 0.55))
+	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.65), 20.0, 2.2)
+	var ship_name = str(ship_def(str(player.get("ship_id", selected_ship))).name)
+	text("RUN SUMMARY — %s · ASTEROID BELT" % ship_name, panel.position + Vector2(22, 32), 16, ICE,
+		HORIZONTAL_ALIGNMENT_LEFT, 520.0)
+	var stats = [
+		["KILLS", str(run_kills)], ["TIME", fmt_time(run_time)],
+		["SCORE", str(score)], ["BEST STREAK", "x%d" % best_chain],
+		["SHARDS", "◆ %d" % shards], ["SPECIALS USED", str(run_specials_used)],
+		["ASCENSIONS", str(evo_count)], ["FUSIONS / OVERCLOCKS", "%d / %d" % [fusion_count, oc_count]],
+	]
+	for i in stats.size():
+		var x = panel.position.x + 22 + (i % 4) * 196
+		var y = panel.position.y + 66 + (i / 4) * 52
+		text(str(stats[i][0]), Vector2(x, y), 11, Color(0.6, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 186.0)
+		text(str(stats[i][1]), Vector2(x, y + 26), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 186.0)
+	var pay = "CONTRACT PAY ◆ %d    BANKED TOTAL ◆ %d" % [last_salvage, salvage]
+	if contract_bonus_paid > 0:
+		pay += "    (includes daily contract bonus ◆ %d)" % contract_bonus_paid
+	elif contract_active:
+		pay += "    (daily contract: %s)" % ("bonus already claimed today" if won else "win to claim the bonus")
+	text(pay, panel.position + Vector2(22, 196), 15, GOLD, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 44)
+	if not new_records.is_empty():
+		text("★ NEW RECORD: " + "   ·   ".join(PackedStringArray(new_records)),
+			panel.position + Vector2(22, 220), 14, GREEN, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 44)
+	else:
+		text("Best score %d · Best kills %d" % [best_score, best_kills],
+			panel.position + Vector2(22, 220), 13, Color(0.7, 0.8, 0.92), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 44)
+	# build recap icons
+	text("FINAL BUILD", panel.position + Vector2(22, 248), 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 200.0)
+	var entries = build_entries()
+	if entries.is_empty():
+		text("Stock cannons only.", panel.position + Vector2(22, 274), 13, Color(0.65, 0.72, 0.85),
+			HORIZONTAL_ALIGNMENT_LEFT, 400.0)
+	for i in entries.size():
+		var e: Dictionary = entries[i]
+		var x = panel.position.x + 22 + (i % 4) * 196
+		var y = panel.position.y + 258 + (i / 4) * 36
+		var border = CYAN if e.cat == "WEAPON" else GREEN
+		ink_poly(self, rounded_pts(Rect2(x, y, 186, 32), 7.0), Color(1, 1, 1, 0.06), 1.4, border)
+		draw_upgrade_icon(e.icons[0], Vector2(x + 17, y + 16), 0.38)
+		var tx = x + 32.0
+		if e.icons.size() > 1:
+			draw_upgrade_icon(e.icons[1], Vector2(x + 43, y + 16), 0.38)
+			tx = x + 58.0
+		var label: String = e.name
+		if label.length() > 20:
+			label = label.substr(0, 20)
+		text("%s LV%d" % [label, int(e.lvl)], Vector2(tx, y + 20), 10, Color.WHITE,
+			HORIZONTAL_ALIGNMENT_LEFT, x + 182 - tx)
 	var cheapest = -1
 	for node in META_NODES:
 		if not meta_unlocks.has(node.id) and salvage >= int(node.cost):
 			cheapest = int(node.cost)
 			break
 	if cheapest >= 0:
-		text("New unlock available — press U on the title screen.", Vector2(0, 420), 15, GREEN)
-	text_ink("PRESS A TO FLY AGAIN" if pad_active else "PRESS R OR CLICK TO FLY AGAIN", Vector2(0, 452), 22, GOLD, 6)
+		text("New unlock available — U on the title screen.", Vector2(0, 468), 14, GREEN)
+	text("Arrows/D-pad choose · Enter/A confirm · R run again · ESC/B title" if pad_active else "Arrows choose · Enter/click confirm · R run again · ESC title",
+		Vector2(0, 496), 13, Color(0.55, 0.62, 0.75))
+	var labels = ["RUN AGAIN", "CHANGE SHIP", "TITLE"]
+	for i in 3:
+		var r = summary_button_rect(i)
+		draw_card_frame(r, i == summary_sel, GOLD if i == 0 else CYAN, Color(0.04, 0.08, 0.18, 0.94))
+		text(labels[i], r.position + Vector2(0, 29), 16, GOLD if i == summary_sel else Color.WHITE,
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+func draw_records() -> void:
+	draw_menu_backdrop(0.66)
+	text_ink("RECORDS", Vector2(0, 56), 40, GOLD, 8)
+	text("Every contract leaves a mark. ESC / B / click: back", Vector2(0, 84), 14, Color(0.65, 0.72, 0.85))
+	var overall = record_for("overall")
+	var panel = Rect2(70, 100, W - 140, 92)
+	ink_poly(self, rounded_pts(panel, 12.0), Color(0.16, 0.12, 0.02, 0.94), 1.8, Color(GOLD, 0.6))
+	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.6), 16.0, 2.0)
+	text("OVERALL", panel.position + Vector2(20, 30), 17, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 200.0)
+	text("Runs %d · Wins %d · Total kills %d · Best kills %d" % [int(overall.runs), int(overall.wins), int(overall.kills), int(overall.best_kills)],
+		panel.position + Vector2(20, 56), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
+	text("Fastest clear %s · Fastest boss kill %s · Longest survival %s · Best streak x%d" % [
+		fmt_time(float(overall.best_clear)), fmt_time(float(overall.fastest_boss)),
+		fmt_time(float(overall.longest)), int(overall.best_streak)],
+		panel.position + Vector2(20, 80), 15, Color(0.85, 0.9, 0.98), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
+	for i in SHIPS.size():
+		var ship: Dictionary = SHIPS[i]
+		var r = Rect2(70 + (i % 2) * 420, 208 + (i / 2) * 96, 400, 86)
+		var owned = ship_unlocked(ship.id)
+		var demo_locked = not owned and not bool(ship.get("demo", true))
+		ink_poly(self, rounded_pts(r, 10.0), Color(0.03, 0.05, 0.12, 0.93), 1.6,
+			Color(GOLD, 0.7) if selected_ship == ship.id else Color(1, 1, 1, 0.22))
+		var tint = Color.WHITE if owned else Color(0.015, 0.015, 0.04, 0.97)
+		if not owned:
+			draw_hero(r.position + Vector2(46, 45), -PI / 2, Color(0.25, 0.75, 1.0, 0.4), 0.52, ship.id)
+		draw_hero(r.position + Vector2(44, 43), -PI / 2, tint, 0.52, ship.id)
+		text("???" if demo_locked else str(ship.name), r.position + Vector2(88, 28), 15,
+			Color.WHITE if owned else Color(0.6, 0.64, 0.74), HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+		if demo_locked:
+			text("Locked hull. No records yet.", r.position + Vector2(88, 52), 12, Color(0.55, 0.6, 0.72),
+				HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+		else:
+			var rec = record_for(str(ship.id))
+			if int(rec.runs) == 0:
+				text("No runs yet. The contract board is blank.", r.position + Vector2(88, 52), 12,
+					Color(0.65, 0.72, 0.85), HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+			else:
+				text("Runs %d · Wins %d · Best kills %d · Streak x%d" % [int(rec.runs), int(rec.wins), int(rec.best_kills), int(rec.best_streak)],
+					r.position + Vector2(88, 50), 12, Color(0.88, 0.92, 0.98), HORIZONTAL_ALIGNMENT_LEFT, 304.0)
+				text("Clear %s · Boss %s · Survival %s" % [fmt_time(float(rec.best_clear)), fmt_time(float(rec.fastest_boss)), fmt_time(float(rec.longest))],
+					r.position + Vector2(88, 70), 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 304.0)
