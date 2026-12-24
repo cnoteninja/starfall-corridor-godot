@@ -312,7 +312,7 @@ const INTRO_BEATS := [
 	{"kicker": "EIGHT FRAGMENTS", "dur": 4.0, "lines": ["Eight burning fragments scattered down the corridor.", "Together, they might be a sun again."]},
 	{"kicker": "THE RACE", "dur": 4.2, "lines": ["But we're not the only ones racing.", "An empire. A star-cult. A corporation. A nomad fleet."]},
 	{"kicker": "THE PRICE", "dur": 3.8, "lines": ["Each has a plan for a new sun. Each will pay.", "Every one will ask you to choose."]},
-	{"kicker": "HOME", "dur": 3.8, "lines": ["Home can't outbid them. Home just wants morning.", "Home is just home."]},
+	{"kicker": "HOME", "dur": 3.8, "lines": ["Home can't pay what they can.", "Home is where the dark is."]},
 	{"kicker": "SUNRISE", "dur": 4.2, "lines": ["Get paid. Choose a side.", "Bring back a sunrise."]},
 ]
 var intro_beat = 0

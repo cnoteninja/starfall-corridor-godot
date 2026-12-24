@@ -488,8 +488,8 @@ Zone 1 demo slice:
   Eight burning fragments scattered down the corridor. Together, they
   might be a sun again. But we're not the only ones racing. An empire. A
   star-cult. A corporation. A nomad fleet. Each has a plan for a new sun.
-  Each will pay. Every one will ask you to choose. Home can't outbid them.
-  Home just wants morning. Home is just home. Get paid. Choose a side.
+  Each will pay. Every one will ask you to choose. Home can't pay what they can.
+  Home is where the dark is. Get paid. Choose a side.
   Bring back a sunrise."
 - Zone 1 contract card: Asteroid Belt, Boulder King, Emberheart;
 - boss warning line from the Boulder King;
