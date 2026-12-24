@@ -1247,3 +1247,8 @@ detail, texture marks, windows/lights, dark ink edge, rim light on the
 lit edge only. Scenery stays dimmer than gameplay by value contrast,
 not by transparency. Translucency is for light/atmosphere effects only
 (glow, fog, searchlight cones), never for solid objects.
+Same rule game-wide (Dec 24, 2026): explosions, weapon effects,
+projectiles, specials, enemies, bosses, ship, pickups, UI icons and
+menus get finished layered/shaded/textured art. Translucency only for
+light, atmosphere, telegraphs and intentional UI (aim lines, locked
+silhouettes, map territory shading).

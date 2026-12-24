@@ -6570,12 +6570,29 @@ func impact_detail(pos: Vector2, dir: Vector2, col: Color, power: float) -> void
 
 
 func explosion_detail(pos: Vector2, radius: float, col: Color, power: float) -> void:
-	# Layered explosion dressing on top of existing bursts: white core,
-	# colored fireball, double shockwave, smoke, debris, ember fallout.
+	# Layered explosion: white core flash, colored fireball, offset
+	# secondary fireballs, double shockwave, fire tongues, smoke,
+	# debris plates, ember fallout.
 	flashes.append({"pos": pos, "r": radius * 0.34, "life": 0.1, "max": 0.1, "color": Color.WHITE})
 	flashes.append({"pos": pos, "r": radius * 0.62, "life": 0.16, "max": 0.16, "color": col})
+	for fi in int(2.0 + power * 2.0):
+		var foff = Vector2(randf_range(-radius, radius) * 0.34, randf_range(-radius, radius) * 0.28)
+		flashes.append({"pos": pos + foff, "r": radius * randf_range(0.24, 0.42),
+			"life": randf_range(0.14, 0.24), "max": 0.24,
+			"color": col.lerp(Color(1.0, 0.62, 0.2), randf() * 0.6)})
 	rings.append({"pos": pos, "r": radius * 0.16, "grow": radius / 0.16, "life": 0.34, "max": 0.34, "color": col})
 	rings.append({"pos": pos, "r": radius * 0.08, "grow": radius / 0.3, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.9, 0.65)})
+	var fire_n = int((5.0 + power * 7.0) * fx_scale())
+	for i in fire_n:
+		if particles.size() >= particle_cap():
+			break
+		var fa = randf() * TAU
+		var fp = mk_particle(pos + Vector2.from_angle(fa) * radius * randf() * 0.3,
+			Vector2.from_angle(fa) * randf_range(40.0, 170.0) + Vector2(0, -50),
+			Color(1.0, randf_range(0.42, 0.72), 0.16), randf_range(0.28, 0.6))
+		fp.r = randf_range(3.0, 6.5) * (0.7 + power * 0.3)
+		fp.kind = "fire"
+		add_particle(fp)
 	spawn_smoke(pos, int(3.0 + power * 4.0), radius * 0.4)
 	spawn_debris(pos, col, int(3.0 + power * 5.0), 260.0 + power * 80.0)
 	spawn_embers(pos, int(6.0 + power * 9.0), Color(1.0, 0.62, 0.22))
@@ -6613,6 +6630,9 @@ func update_fx(delta: float) -> void:
 		if p.get("kind", "spark") == "smoke":
 			p.r += delta * 9.0
 			p.vel.y -= delta * 22.0
+		elif p.get("kind", "spark") == "fire":
+			p.vel.y -= delta * 130.0 # flame tongues lick upward and shrink
+			p.r = maxf(0.6, p.r - delta * 5.0)
 		elif p.get("kind", "spark") == "ember":
 			p.vel.y += delta * 150.0 # ember fallout sinks and drifts
 			p.vel.x += sin(time * 7.0 + p.pos.y * 0.05) * delta * 26.0
@@ -8337,6 +8357,12 @@ func _draw() -> void:
 		if on_screen(g.pos, 100.0):
 			var ga = clampf(g.life / g.max, 0.0, 1.0)
 			if g.type in Z2_TYPES and not g.reactor:
+				var gpts = PackedVector2Array()
+				for gk in 9:
+					var ga2 = TAU * float(gk) / 9.0 + g.angle
+					gpts.append(g.pos + Vector2.from_angle(ga2) * g.r * (1.15 - ga * 0.3) * (0.78 + 0.34 * float(gk % 2)))
+				draw_colored_polygon(gpts, Color(0.85, 1.0, 0.96, ga * 0.85))
+				draw_colored_polygon(sc_scaled(gpts, 0.6, Vector2.ZERO), Color(1, 1, 1, ga * 0.9))
 				draw_arc(g.pos, g.r * (1.0 + (1.0 - ga) * 0.5), 0, TAU, 24,
 					Color(0.6, 1.0, 0.92, ga * 0.7), 2.4, true)
 			else:
@@ -8357,24 +8383,36 @@ func _draw() -> void:
 			draw_shield_hex()
 	for b in ebullets:
 		draw_ebullet(b)
-	# smoke + debris in normal blend (additive layer handles sparks/glow)
+	# smoke puffs (clustered shaded lobes) + debris plates (bent, faceted)
 	for p in particles:
 		if p.get("kind", "spark") == "smoke":
-			draw_circle(p.pos, p.r, Color(p.color, clampf(p.life / p.max, 0.0, 1.0) * 0.55))
+			var sa = clampf(p.life / p.max, 0.0, 1.0)
+			var scol = Color(p.color.r, p.color.g, p.color.b)
+			draw_circle(p.pos + Vector2(p.r * 0.45, p.r * 0.3), p.r * 0.78, Color(scol.darkened(0.35), sa * 0.5))
+			draw_circle(p.pos, p.r, Color(scol, sa * 0.55))
+			draw_circle(p.pos + Vector2(-p.r * 0.35, -p.r * 0.4), p.r * 0.62, Color(scol.lightened(0.3), sa * 0.5))
+			draw_arc(p.pos, p.r * 0.92, PI * 0.8, PI * 1.7, 18, Color(1, 1, 1, sa * 0.28), 1.8, true)
 	for d in debris:
-		var pts = PackedVector2Array()
-		for k in 3:
-			var a = d.rot + TAU * float(k) / 3.0
-			pts.append(d.pos + Vector2.from_angle(a) * d.size)
-		ink_poly(self, pts, Color(d.color, clampf(d.life / d.max, 0.0, 1.0)), 1.6)
+		var da2 = clampf(d.life / d.max, 0.0, 1.0)
+		var dpts = PackedVector2Array()
+		for k in 5:
+			var a = d.rot + TAU * float(k) / 5.0
+			dpts.append(d.pos + Vector2.from_angle(a) * d.size * (0.72 + 0.4 * float(k % 2)))
+		var dcol = Color(d.color.r, d.color.g, d.color.b, da2)
+		ink_poly(self, dpts, dcol, 1.6)
+		draw_colored_polygon(sc_scaled(dpts, 0.58, Vector2(-1, -1.5)), Color(dcol.lightened(0.35), da2 * 0.9))
+		draw_line(dpts[0], dpts[2], Color(0, 0, 0, da2 * 0.45), 1.4, true)
+		draw_circle(d.pos, 1.7, Color(0.08, 0.09, 0.11, da2))
 	for cs in casings:
 		var ca = clampf(cs.life / cs.max, 0.0, 1.0)
 		var cdir = Vector2.from_angle(cs.rot)
 		var cperp = cdir.orthogonal()
 		var cpts = PackedVector2Array([cs.pos + cdir * 5.0 + cperp * 1.8, cs.pos + cdir * 5.0 - cperp * 1.8,
 			cs.pos - cdir * 5.0 - cperp * 1.8, cs.pos - cdir * 5.0 + cperp * 1.8])
-		draw_colored_polygon(cpts, Color(0.95, 0.72, 0.28, ca))
-		draw_line(cs.pos - cdir * 5.0, cs.pos + cdir * 5.0, Color(1.0, 0.92, 0.6, ca), 1.2, true)
+		draw_colored_polygon(cpts, Color(0.82, 0.58, 0.2, ca))
+		draw_colored_polygon(PackedVector2Array([cs.pos + cdir * 5.0 + cperp * 1.8, cs.pos + cdir * 5.0,
+			cs.pos - cdir * 5.0, cs.pos - cdir * 5.0 + cperp * 1.8]), Color(1.0, 0.82, 0.42, ca))
+		draw_line(cs.pos + cdir * 3.4 + cperp * 1.8, cs.pos + cdir * 3.4 - cperp * 1.8, Color(0.45, 0.3, 0.1, ca), 1.6, true)
 	if additive == null or not additive.has_signal("draw"):
 		draw_fx_layer(self)
 	for f in floaters:
@@ -9693,7 +9731,7 @@ func detail_debris() -> void:
 			var a = rot + TAU * float(k) / 6.0
 			var rr = sc * (0.62 + detail_hash(i * 31 + k) * 0.55)
 			pts.append(Vector2(px, py) + Vector2.from_angle(a) * rr)
-		ink_poly(self, pts, Color(0.1, 0.13, 0.22, 0.85), 1.3, Color(0.02, 0.03, 0.07, 0.9))
+		solid_poly(pts, Color(0.3, 0.38, 0.5), Color(0.75, 0.92, 1.0), i * 3)
 		draw_line(pts[4], pts[5], Color(ICE, 0.75), 1.6, true)
 		draw_line(pts[5], pts[0], Color(ICE, 0.5), 1.3, true)
 
@@ -9994,9 +10032,12 @@ func draw_menu_backdrop(veil: float = 0.62) -> void:
 		var py = H - fmod(float(i) * 149.0 + time * (9.0 + float(i % 5) * 4.0), H + 40.0)
 		var tw = 0.35 + 0.65 * absf(sin(time * 1.7 + float(i) * 2.3))
 		var sc = 2.0 + float(i % 3)
-		ink_poly(self, PackedVector2Array([Vector2(px, py - sc * 2.2), Vector2(px + sc, py),
-			Vector2(px, py + sc * 2.2), Vector2(px - sc, py)]),
-			Color(1.0, 0.72, 0.32, 0.5 * tw), 0.0)
+		var shard_pts = PackedVector2Array([Vector2(px, py - sc * 2.2), Vector2(px + sc, py),
+			Vector2(px, py + sc * 2.2), Vector2(px - sc, py)])
+		draw_colored_polygon(shard_pts, Color(0.85, 0.52, 0.2, 0.85 * tw))
+		draw_colored_polygon(PackedVector2Array([shard_pts[0], shard_pts[2], shard_pts[3]]),
+			Color(1.0, 0.78, 0.42, 0.9 * tw))
+		draw_line(shard_pts[0], shard_pts[2], Color(1, 1, 1, 0.65 * tw), 1.2, true)
 	# letterbox hairlines + frame brackets
 	draw_line(Vector2(0, 26), Vector2(W, 26), Color(GOLD, 0.35), 1.6)
 	draw_line(Vector2(0, H - 26), Vector2(W, H - 26), Color(GOLD, 0.35), 1.6)
@@ -10104,7 +10145,18 @@ func draw_stages() -> void:
 	# Vespera home marker + dashed departure route.
 	var vespera = Vector2(92, 478)
 	glow_disc(self, vespera, 30.0, Color(0.45, 0.75, 1.0), 0.55)
-	draw_circle(vespera, 13.0, Color(0.22, 0.48, 0.9))
+	draw_circle(vespera, 13.0, Color(0.1, 0.26, 0.55))
+	draw_circle(vespera + Vector2(-3, -3), 10.5, Color(0.24, 0.52, 0.92))
+	draw_circle(vespera + Vector2(-5, -5), 6.5, Color(0.45, 0.72, 1.0))
+	for land in [Vector2(-6, 2), Vector2(3, -6), Vector2(5, 5), Vector2(-2, 8)]:
+		draw_circle(vespera + land, 3.2, Color(0.3, 0.62, 0.45))
+		draw_circle(vespera + land + Vector2(-1, -1), 1.8, Color(0.5, 0.8, 0.58))
+	draw_arc(vespera, 12.2, PI * 1.15, PI * 1.75, 20, Color(0.92, 0.97, 1.0), 3.2, true)
+	for city in 7:
+		var ca = float(city) * 2.4
+		draw_circle(vespera + Vector2(cos(ca) * 7.5, sin(ca) * 7.5), 1.1, Color(1.0, 0.85, 0.5, 0.95))
+	draw_circle(vespera + Vector2(8, 4), 10.0, Color(0.02, 0.04, 0.12, 0.42))
+	outline_pts(self, ellipse_pts(vespera, 13, 13, 0, 32), Color(0.65, 0.88, 1.0, 0.9), 1.6)
 	draw_arc(vespera, 18.0, time * 0.5, time * 0.5 + TAU * 0.72, 28, Color(GOLD, 0.75), 2.0, true)
 	detail_vespera(vespera)
 	draw_arc(vespera, 24.0 + fmod(time * 9.0, 14.0), 0, TAU, 40, Color(GOLD, 0.35 * (1.0 - fmod(time * 9.0, 14.0) / 14.0)), 1.6, true)
@@ -10162,6 +10214,9 @@ func draw_stages() -> void:
 		# Fragment diamond core + sparkle.
 		var fr = (10.0 if unlocked else 7.5) * nscale
 		ink_poly(self, PackedVector2Array([c + Vector2(0, -fr * 1.5), c + Vector2(fr, 0), c + Vector2(0, fr * 1.5), c + Vector2(-fr, 0)]), Color(1.0, 0.72, 0.3, 1.0) if unlocked else Color(0.42, 0.46, 0.58, 0.9), 1.4, INK)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -fr * 1.5), c + Vector2(0, fr * 1.5), c + Vector2(-fr, 0)]),
+			Color(1.0, 0.88, 0.55, 1.0) if unlocked else Color(0.58, 0.62, 0.72, 0.9))
+		draw_line(c + Vector2(0, -fr * 1.5), c + Vector2(0, fr * 1.5), Color(1, 1, 1, 0.85 if unlocked else 0.4), 1.4, true)
 		draw_circle(c, 3.0, Color(1, 1, 1, 0.95 if unlocked else 0.45))
 		var spark = 0.5 + 0.5 * sin(time * 3.4 + float(i) * 2.1)
 		if unlocked or selected:
@@ -10665,6 +10720,19 @@ func draw_carrier(e: Dictionary) -> void:
 		pos - fwd * 48.0 - side_v * 14.0, pos - fwd * 30.0 - side_v * 26.0,
 		pos + fwd * 34.0 - side_v * 24.0]),
 		hull.lerp(Color.WHITE, flash * 0.7), 2.6)
+	# hull detail: panel seams, framed windows, bridge, rust streaks
+	for pi2 in 5:
+		var pp2 = pos + fwd * (38.0 - float(pi2) * 19.0)
+		draw_line(pp2 - side_v * 23.0, pp2 + side_v * 23.0, Color(0, 0, 0, 0.4), 2.2, true)
+		draw_line(pp2 - side_v * 23.0 + fwd * 2.0, pp2 + side_v * 23.0 + fwd * 2.0, Color(1, 1, 1, 0.18), 1.2, true)
+	for wi in 6:
+		var wp = pos + fwd * (34.0 - float(wi) * 15.0) + side_v * 17.0
+		draw_colored_polygon(sc_rect(wp, Vector2(4.5, 3.2), ang), Color(0.05, 0.07, 0.1))
+		draw_colored_polygon(sc_rect(wp, Vector2(3.2, 2.1), ang),
+			Color(1.0, 0.8, 0.48, 0.65 + 0.3 * sin(time * 2.0 + float(wi))) if wi % 3 != 0 else Color(0.14, 0.2, 0.24))
+	solid_poly(sc_poly(pos + fwd * 40.0, [Vector2(-12, -13), Vector2(10, -13), Vector2(16, 0),
+		Vector2(10, 13), Vector2(-12, 13)], ang), hull.lightened(0.18).lerp(Color.WHITE, flash * 0.6), trim, 21)
+	sc_marks(pos, ang, 37, Vector2(38, 17), Color(0.5, 0.3, 0.16), Color(0.72, 0.62, 0.44), 10)
 	# deck plating + gold spine
 	draw_line(pos + fwd * 46.0, pos - fwd * 42.0, Color(1.0, 0.82, 0.4, 0.85), 5.0, true)
 	for pi in 4:
@@ -10687,7 +10755,7 @@ func draw_carrier(e: Dictionary) -> void:
 			for ri in 7:
 				var ra = TAU * float(ri) / 7.0 + e.seed * 6.0
 				rock.append(rp + Vector2.from_angle(ra) * (11.0 + 4.0 * sin(ra * 3.0)))
-			ink_poly(self, rock, Color(0.45, 0.38, 0.34).lerp(Color.WHITE, flash * 0.5), 2.0)
+			solid_poly(rock, Color(0.52, 0.44, 0.37).lerp(Color.WHITE, flash * 0.5), Color(1.0, 0.74, 0.44), int(e.seed * 91.0) + int(sd2))
 	# glowing core + rotating containment rings (the prize)
 	var core_pulse = 0.5 + 0.5 * sin(time * 4.2 + e.seed * 8.0)
 	glow_disc(self, pos, 40.0 + core_pulse * 10.0, Color(0.78, 0.57, 1.0), 0.55)
@@ -10961,7 +11029,14 @@ func draw_enemy_z2(e: Dictionary) -> void:
 			for ci in 6:
 				var ca = e.t * 3.0 + TAU * float(ci) / 6.0
 				var tip = pos + Vector2.from_angle(ca) * (r + 7.0 * claw)
-				draw_line(pos, tip, Color(0.75, 0.8, 0.82), 2.6, true)
+				var elbow2 = pos.lerp(tip, 0.55) + Vector2.from_angle(ca + 0.7) * 5.0
+				draw_line(pos, elbow2, Color(0.32, 0.4, 0.42), 5.0, true)
+				draw_line(elbow2, tip, Color(0.62, 0.7, 0.72), 3.6, true)
+				draw_circle(elbow2, 3.4, Color(0.2, 0.28, 0.3))
+				draw_circle(elbow2, 1.8, Color(0.8, 0.86, 0.88))
+				draw_colored_polygon(PackedVector2Array([tip,
+					tip + Vector2.from_angle(ca + 2.5) * 7.0,
+					tip + Vector2.from_angle(ca - 2.5) * 7.0]), Color(0.78, 0.84, 0.86))
 				draw_circle(tip, 2.4, Color(0.35, 0.95, 0.85))
 			grad_poly(self, ellipse_pts(pos, r, r * 0.85, ang, 24), hi, lo, pos.y - r, pos.y + r, 2.4)
 			draw_circle(pos, r * 0.42, Color(0.35, 0.95, 0.85))
@@ -11028,7 +11103,7 @@ func draw_enemy_z2(e: Dictionary) -> void:
 				var plate = PackedVector2Array()
 				for lp in [Vector2(30, -24), Vector2(40, -14), Vector2(40, 14), Vector2(30, 24), Vector2(26, 0)]:
 					plate.append(hp_pt(lp, pos, ang, 1.0, 1.0))
-				ink_poly(self, plate, Color(rust, 0.55 + 0.45 * sh_frac), 2.4, Color(0.35, 0.95, 0.85, 0.8))
+				solid_poly(plate, rust.darkened(0.25 * (1.0 - sh_frac)), Color(0.4, 0.96, 0.88), 43)
 				if sh_frac < 0.55:
 					draw_line(hp_pt(Vector2(32, -18), pos, ang, 1.0, 1.0),
 						hp_pt(Vector2(38, 6), pos, ang, 1.0, 1.0), Color(0, 0, 0, 0.6), 1.6, true)
@@ -11359,12 +11434,23 @@ func draw_baron_defenses() -> void:
 			draw_circle(hz.pos, 10.0 + 26.0 * (1.0 - fade),
 				Color(0.2, 0.14, 0.1, 0.35 + 0.4 * (1.0 - fade)))
 			continue
-		draw_circle(hz.pos, float(hz.r), Color(1.0, 0.42, 0.12, 0.16 * fade + 0.05))
-		draw_arc(hz.pos, float(hz.r), 0, TAU, 44, Color(1.0, 0.55, 0.2, 0.75 * fade), 3.0, true)
-		for fi in 5:
-			var fa = time * 2.4 + TAU * float(fi) / 5.0
-			var fp2 = hz.pos + Vector2.from_angle(fa) * float(hz.r) * 0.55
-			draw_circle(fp2, 7.0 + sin(time * 11.0 + fi * 2.0) * 2.5, Color(1.0, 0.6, 0.2, 0.5 * fade))
+		# burning fuel pool: dark solid slick, flame tongues, ember rim
+		var pool = PackedVector2Array()
+		for pk in 14:
+			var pa3 = TAU * float(pk) / 14.0
+			pool.append(hz.pos + Vector2.from_angle(pa3) * float(hz.r) * (0.86 + 0.14 * sin(pa3 * 3.0 + hz.pos.x * 0.02)))
+		draw_colored_polygon(pool, Color(0.16, 0.07, 0.04, 0.92 * fade))
+		draw_colored_polygon(sc_scaled(pool, 0.72, Vector2.ZERO), Color(0.42, 0.16, 0.05, 0.92 * fade))
+		draw_colored_polygon(sc_scaled(pool, 0.44, Vector2.ZERO), Color(0.85, 0.38, 0.1, 0.9 * fade))
+		draw_arc(hz.pos, float(hz.r), 0, TAU, 44, Color(1.0, 0.62, 0.22, 0.9 * fade), 3.4, true)
+		for fi in 7:
+			var fa = time * 2.4 + TAU * float(fi) / 7.0
+			var fp2 = hz.pos + Vector2.from_angle(fa) * float(hz.r) * 0.52
+			var fh2 = 15.0 + sin(time * 11.0 + fi * 2.0) * 6.0
+			draw_colored_polygon(PackedVector2Array([fp2 + Vector2(-6, 5), fp2 + Vector2(sin(time * 13.0 + fi) * 3.0, -fh2),
+				fp2 + Vector2(6, 5)]), Color(1.0, 0.58, 0.16, 0.9 * fade))
+			draw_colored_polygon(PackedVector2Array([fp2 + Vector2(-3.4, 4), fp2 + Vector2(0, -fh2 * 0.6),
+				fp2 + Vector2(3.4, 4)]), Color(1.0, 0.88, 0.52, 0.95 * fade))
 	if float(boss.get("vuln_t", 0.0)) > 0.0 and float(boss.get("shield_hp", 0.0)) <= 0.0:
 		for seg in 10:
 			var va0 = -time * 2.0 + TAU * float(seg) / 10.0
@@ -11381,8 +11467,8 @@ func draw_baron_defenses() -> void:
 			var spts = PackedVector2Array()
 			for dk in 4:
 				spts.append(sp + Vector2.from_angle(sa + TAU * float(dk) / 4.0) * (10.0 + 5.0 * sh_frac))
-			ink_poly(self, spts, Color(0.5, 0.38, 0.28, 0.65 + 0.35 * sh_frac), 2.0,
-				Color(0.35, 0.95, 0.85, 0.75))
+			solid_poly(spts, Color(0.56, 0.42, 0.3), Color(0.4, 0.96, 0.88), si * 3)
+			draw_circle(sp, 2.2, Color(0.1, 0.12, 0.14))
 	if boss.get("crane_state", "") == "grab":
 		draw_arc(c, boss.r + 52.0, -time * 2.0, -time * 2.0 + TAU * 0.7, 40,
 			Color(0.35, 0.95, 0.85, 0.85), 3.0, true)
@@ -11416,16 +11502,21 @@ func draw_baron() -> void:
 	var hi = Color(0.4, 0.58, 0.58)
 	var lo = Color(0.09, 0.16, 0.18)
 	var rust = Color(0.58, 0.36, 0.22)
-	# wreck spine gantry he is anchored to
+	# wreck spine gantry he is anchored to: solid plated beams + bolts
 	for gx in [-150.0, 150.0]:
-		draw_line(c + Vector2(gx, -190), c + Vector2(gx, 120), Color(0.3, 0.42, 0.44, 0.8), 9.0, true)
+		solid_poly(sc_rect(c + Vector2(gx, -35), Vector2(11, 158), 0.0),
+			Color(0.3, 0.44, 0.46), Color(0.55, 0.92, 0.88), int(gx))
 		for gy in 6:
-			draw_line(c + Vector2(gx - 16, -170 + gy * 52), c + Vector2(gx + 16, -140 + gy * 52),
-				Color(0.3, 0.42, 0.44, 0.55), 3.4, true)
-	draw_line(c + Vector2(-150, -120), c + Vector2(150, -120), Color(0.3, 0.42, 0.44, 0.8), 8.0, true)
+			draw_line(c + Vector2(gx - 17, -170 + gy * 52), c + Vector2(gx + 17, -140 + gy * 52),
+				Color(0.36, 0.52, 0.54), 5.0, true)
+			draw_circle(c + Vector2(gx, -160 + gy * 52), 3.0, Color(0.08, 0.12, 0.14))
+			draw_circle(c + Vector2(gx - 1, -161 + gy * 52), 1.4, Color(0.88, 0.94, 0.96, 0.85))
+	solid_poly(sc_rect(c + Vector2(0, -120), Vector2(162, 10), 0.0),
+		Color(0.34, 0.48, 0.5), Color(0.55, 0.92, 0.88), 31)
+	sc_panels(c + Vector2(0, -120), 0.0, Vector2(150, 7), 31, Color(0.08, 0.14, 0.16), 8)
 	for side in [-1.0, 1.0]:
-		draw_line(c + Vector2(side * 150, -120), c + Vector2(side * 60, -40),
-			Color(0.7, 0.72, 0.7, 0.7), 3.0, true) # anchor cables
+		draw_line(c + Vector2(side * 150, -120), c + Vector2(side * 60, -40), Color(0.16, 0.2, 0.22), 5.0, true)
+		draw_line(c + Vector2(side * 150, -120), c + Vector2(side * 60, -40), Color(0.78, 0.82, 0.82), 2.2, true)
 	# reactor pods (weak points) — bright teal cores in rust housings
 	for side in [-1.0, 1.0]:
 		var pod = c + Vector2(side * 98, 18)
@@ -11563,16 +11654,32 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_line(a.pos + tw, b.pos + tw * 0.6, Color(col, f * 0.22), 1.6, true)
 			ci.draw_line(a.pos - tw, b.pos - tw * 0.6, Color(col, f * 0.22), 1.6, true)
 			ci.draw_circle(b.pos, 1.6 + f * 2.2, Color(1.0, 0.82, 0.45, f * 0.7))
-	# dash ghosts
+	# dash ghosts: detailed ship silhouette (fuselage, booms, canopy,
+	# engine flames) fading out — finished art, not an outline dart
 	for g in ghosts:
-		var a = clampf(g.life / g.max, 0.0, 1.0) * 0.55
-		var dart = hp_pts([Vector2(34, 0), Vector2(4, -7), Vector2(-24, -20), Vector2(-16, 0), Vector2(-24, 20), Vector2(4, 7)],
-			g.pos, g.angle, 0.8, 0.8)
-		ci.draw_colored_polygon(dart, Color(0.49, 0.98, 1.0, 0.35 * a))
-		outline_pts(ci, dart, Color(0.49, 0.98, 1.0, a), 2.0)
+		var a = clampf(g.life / g.max, 0.0, 1.0) * 0.6
 		var gdir = Vector2.from_angle(g.angle)
+		var gperp = gdir.orthogonal()
+		for side in [-1.0, 1.0]:
+			var boom = PackedVector2Array()
+			for lp in [Vector2(30, side * 11), Vector2(12, side * 15), Vector2(-22, side * 15),
+					Vector2(-30, side * 11), Vector2(-22, side * 7), Vector2(14, side * 7)]:
+				boom.append(g.pos + (gdir * lp.x + gperp * lp.y) * 0.8)
+			ci.draw_colored_polygon(boom, Color(0.35, 0.85, 1.0, a * 0.55))
+			ci.draw_colored_polygon(PackedVector2Array([
+				g.pos + (gdir * -30.0 + gperp * side * 13.5) * 0.8,
+				g.pos + (gdir * -52.0 + gperp * side * 11.0) * 0.8,
+				g.pos + (gdir * -30.0 + gperp * side * 8.5) * 0.8]),
+				Color(0.55, 0.9, 1.0, a * 0.7))
+		var fus = PackedVector2Array()
+		for lp2 in [Vector2(38, 0), Vector2(14, -7), Vector2(-18, -6), Vector2(-26, 0),
+				Vector2(-18, 6), Vector2(14, 7)]:
+			fus.append(g.pos + (gdir * lp2.x + gperp * lp2.y) * 0.8)
+		ci.draw_colored_polygon(fus, Color(0.65, 0.95, 1.0, a * 0.8))
+		ci.draw_colored_polygon(sc_scaled(fus, 0.55, gdir * 4.0), Color(1, 1, 1, a * 0.85))
+		outline_pts(ci, fus, Color(0.49, 0.98, 1.0, a), 2.0)
 		for gl in [-14.0, 0.0, 14.0]:
-			var gp0 = g.pos + gdir.orthogonal() * gl - gdir * 18.0
+			var gp0 = g.pos + gperp * gl - gdir * 18.0
 			ci.draw_line(gp0, gp0 - gdir * (34.0 + a * 46.0), Color(0.49, 0.98, 1.0, a * 0.55), 1.8, true)
 	# pickup glow
 	for p in pickups:
@@ -11816,9 +11923,18 @@ func draw_fx_layer(ci) -> void:
 			var spin = time * (34.0 if dash_slash else 22.0) + float(i) * 1.7
 			glow_disc(ci, bp, br * 2.3, Color(0.25, 0.9, 1.0), 0.75 if dash_slash else 0.55)
 			glow_disc(ci, bp, br * 1.45, Color(1.0, 0.35, 0.9), 0.40)
-			ci.draw_colored_polygon(star_pts(bp, br * 1.12, br * 0.68, 9, spin), Color(0.35, 0.95, 1.0, 0.55))
-			ci.draw_colored_polygon(star_pts(bp, br, br * 0.60, 9, spin), Color(0.82, 1.0, 1.0, 0.98))
-			ci.draw_colored_polygon(star_pts(bp, br * 0.70, br * 0.42, 9, -spin * 0.7), Color(0.25, 0.95, 0.85, 0.95))
+			for tooth in 12:
+				var ta2 = spin + TAU * float(tooth) / 12.0
+				ci.draw_colored_polygon(PackedVector2Array([
+					bp + Vector2.from_angle(ta2) * br * 1.14,
+					bp + Vector2.from_angle(ta2 + 0.3) * br * 0.86,
+					bp + Vector2.from_angle(ta2 - 0.18) * br * 0.86]),
+					Color(0.55, 0.98, 1.0, 0.95))
+			ci.draw_circle(bp, br * 0.92, Color(0.3, 0.72, 0.82, 0.98))
+			ci.draw_circle(bp + Vector2(-br * 0.2, -br * 0.24), br * 0.72, Color(0.72, 0.97, 1.0, 0.98))
+			ci.draw_circle(bp, br * 0.52, Color(0.22, 0.62, 0.72, 0.98))
+			for bolt in 6:
+				ci.draw_circle(bp + Vector2.from_angle(-spin * 0.7 + TAU * float(bolt) / 6.0) * br * 0.38, br * 0.09, Color(0.08, 0.2, 0.26, 0.95))
 			# energy filaments crackling off the rim (seeded by time slice)
 			for k in 3:
 				var fa = spin * 0.9 + float(k) * 2.1 + sin(time * 31.0 + float(k * 7 + i * 3)) * 0.5
@@ -11847,9 +11963,12 @@ func draw_fx_layer(ci) -> void:
 		for pk in 6:
 			var pa2 = time * 0.8 + TAU * float(pk) / 6.0
 			var pp3 = m.pos + Vector2.from_angle(pa2) * 15.0
-			ci.draw_colored_polygon(PackedVector2Array([pp3 + Vector2.from_angle(pa2) * 8.0,
-				pp3 + Vector2.from_angle(pa2 + 0.5) * 5.0, pp3 + Vector2.from_angle(pa2 - 0.5) * 5.0]),
-				Color(0.35, 0.2, 0.55, 0.95))
+			ci.draw_colored_polygon(PackedVector2Array([pp3 + Vector2.from_angle(pa2) * 9.0,
+				pp3 + Vector2.from_angle(pa2 + 0.55) * 6.0, pp3 + Vector2.from_angle(pa2) * 2.0,
+				pp3 + Vector2.from_angle(pa2 - 0.55) * 6.0]),
+				Color(0.42, 0.26, 0.68, 0.98))
+			ci.draw_line(pp3, pp3 + Vector2.from_angle(pa2) * 8.0, Color(0.85, 0.72, 1.0, 0.9), 1.8, true)
+			ci.draw_circle(pp3, 2.0, Color(0.12, 0.06, 0.22, 0.98))
 		ci.draw_circle(m.pos, 13.0, Color(0.05, 0.01, 0.1))
 		if fusing:
 			ci.draw_arc(m.pos, 24.0, -PI / 2, -PI / 2 + TAU * clampf(float(m.fuse_t) / 0.55, 0.0, 1.0), 32, Color(1.0, 0.5, 0.3, 0.95), 3.4, true)
@@ -11864,10 +11983,20 @@ func draw_fx_layer(ci) -> void:
 	for mt in meteors:
 		if on_screen(mt.pos, 340.0):
 			draw_meteor_telegraph(ci, mt)
-	# Cluster bomblets pending
+	# Cluster bomblets pending: solid bomblet body, fins, fuse ring
 	for pb in pending_blasts:
-		ci.draw_arc(pb.pos, float(pb.radius) * clampf(float(pb.t) / 0.45, 0.2, 1.0), 0, TAU, 32, Color(1.0, 0.82, 0.4, 0.8), 2.2, true)
-		ci.draw_circle(pb.pos, 5.0, GOLD)
+		var pfrac = clampf(float(pb.t) / 0.45, 0.0, 1.0)
+		ci.draw_arc(pb.pos, float(pb.radius) * clampf(pfrac, 0.2, 1.0), 0, TAU, 36, Color(1.0, 0.82, 0.4, 0.85), 2.4, true)
+		ci.draw_arc(pb.pos, float(pb.radius) * clampf(pfrac, 0.2, 1.0) * 0.72, time * 4.0, time * 4.0 + PI * 1.4, 28, Color(1.0, 0.6, 0.25, 0.7), 2.0, true)
+		glow_disc(ci, pb.pos, 22.0, ORANGE, 0.65)
+		ci.draw_colored_polygon(ellipse_pts(pb.pos, 10.0, 7.5, time * 3.0, 20), Color(0.85, 0.5, 0.18))
+		ci.draw_colored_polygon(ellipse_pts(pb.pos + Vector2(-2, -2), 6.0, 4.0, time * 3.0, 16), Color(1.0, 0.78, 0.38))
+		for fk in 4:
+			var fa = time * 3.0 + TAU * float(fk) / 4.0
+			ci.draw_colored_polygon(PackedVector2Array([pb.pos + Vector2.from_angle(fa) * 8.0,
+				pb.pos + Vector2.from_angle(fa + 0.4) * 15.0,
+				pb.pos + Vector2.from_angle(fa - 0.15) * 12.0]), Color(0.55, 0.32, 0.14))
+		ci.draw_circle(pb.pos, 3.6, Color.WHITE)
 	if alive and player.get("drones", 0) > 0 and quality < 2:
 		for di in player.drones:
 			var dp2 = drone_pos(di)
@@ -12072,32 +12201,68 @@ func draw_fx_layer(ci) -> void:
 				var sub_end = midp + Vector2(randf_range(-34, 34), randf_range(-34, 34))
 				ci.draw_polyline(PackedVector2Array([midp, midp.lerp(sub_end, 0.5) + Vector2(randf_range(-7, 7), randf_range(-7, 7)), sub_end]), Color(a.color, 0.55 * alpha), 1.4, true)
 		glow_disc(ci, a.to, 52.0 if a.width > 4.5 else 34.0, a.color, 0.6 * alpha)
-	# rings: 3-stroke shockwaves
+	# rings: shockwaves with irregular leading edge, dust segments, ticks
 	for r in rings:
 		var alpha = clampf(r.life / r.max, 0.0, 1.0)
-		ci.draw_arc(r.pos, r.r, 0, TAU, 56, Color(r.color, alpha * 0.35), 7.0, true)
-		ci.draw_arc(r.pos, r.r, 0, TAU, 56, Color(r.color, alpha), 3.4, true)
-		ci.draw_arc(r.pos, maxf(1.0, r.r - 4.0), 0, TAU, 56, Color(1, 1, 1, alpha * 0.9), 1.4, true)
+		ci.draw_arc(r.pos, r.r, 0, TAU, 56, Color(r.color, alpha * 0.3), 9.0, true)
+		ci.draw_arc(r.pos, r.r, 0, TAU, 56, Color(r.color, alpha), 3.6, true)
+		ci.draw_arc(r.pos, maxf(1.0, r.r - 4.5), 0, TAU, 56, Color(1, 1, 1, alpha * 0.9), 1.5, true)
+		if quality < 2:
+			for seg in 10:
+				var sa = TAU * float(seg) / 10.0 + r.pos.x * 0.01
+				var sr = r.r * (0.9 + 0.16 * sin(sa * 3.0 + r.pos.y * 0.02))
+				ci.draw_arc(r.pos, sr, sa, sa + 0.34, 10, Color(r.color, alpha * 0.55), 5.5, true)
 		if r.r > 90.0 and quality < 2:
 			for tk in 12:
 				var ta3 = TAU * float(tk) / 12.0 + time * 0.7
 				ci.draw_line(r.pos + Vector2.from_angle(ta3) * (r.r - 9.0), r.pos + Vector2.from_angle(ta3) * (r.r + 5.0), Color(r.color, alpha * 0.8), 2.2, true)
-	# flashes (muzzle / kill / nova fireballs)
+	# flashes: layered irregular fireballs — outer flame tongues, shaded
+	# blob body, white-hot core (explosions are finished art, not discs)
 	for f in flashes:
 		var alpha = clampf(f.life / f.max, 0.0, 1.0)
-		glow_disc(ci, f.pos, f.r, f.color, 0.85 * alpha)
-		ci.draw_circle(f.pos, f.r * 0.45, Color(1, 1, 1, 0.5 * alpha))
+		var grow = 1.0 + (1.0 - alpha) * 0.55
+		var fr = f.r * grow
+		var seed_a = f.pos.x * 0.013 + f.pos.y * 0.017
+		glow_disc(ci, f.pos, fr * 1.5, f.color, 0.5 * alpha)
 		if quality < 2:
-			for sk in 4:
-				var sa5 = time * 3.0 + TAU * float(sk) / 4.0 + f.pos.x * 0.01
-				ci.draw_line(f.pos + Vector2.from_angle(sa5) * f.r * 0.3, f.pos + Vector2.from_angle(sa5) * f.r * 1.25, Color(f.color, alpha * 0.65), 2.4, true)
-	# drone beams
+			for tk in 7:
+				var ta = seed_a + TAU * float(tk) / 7.0 + time * 2.2
+				var tlen = fr * (1.05 + 0.4 * sin(seed_a * 7.0 + float(tk) * 2.4))
+				var tperp = Vector2.from_angle(ta + PI * 0.5) * fr * 0.22
+				ci.draw_colored_polygon(PackedVector2Array([
+					f.pos + Vector2.from_angle(ta) * fr * 0.45 + tperp,
+					f.pos + Vector2.from_angle(ta) * tlen,
+					f.pos + Vector2.from_angle(ta) * fr * 0.45 - tperp]),
+					Color(f.color, alpha * 0.75))
+		for layer in 3:
+			var lf = [1.0, 0.72, 0.46][layer]
+			var blob = PackedVector2Array()
+			for bi in 11:
+				var ba = TAU * float(bi) / 11.0 + seed_a + float(layer) * 0.35
+				var brad = fr * lf * (0.82 + 0.26 * sin(ba * 3.0 + seed_a * 9.0 + float(layer) * 2.0))
+				blob.append(f.pos + Vector2.from_angle(ba) * brad)
+			var lcol = Color(f.color, alpha * 0.92) if layer == 0 else (Color(f.color.lightened(0.45), alpha * 0.95) if layer == 1 else Color(1, 1, 1, alpha * 0.95))
+			ci.draw_colored_polygon(blob, lcol)
+		ci.draw_circle(f.pos, fr * 0.24, Color(1, 1, 1, alpha))
+	# drone beams: layered core, crackle segments, endpoint starbursts
 	for bm in beams:
 		var alpha = clampf(bm.life / bm.max, 0.0, 1.0)
-		ci.draw_line(bm.from, bm.to, Color(ORANGE, alpha * 0.7) if oc("drone") else Color(bm.color, alpha), 14.0 if oc("drone") else 8.0, true)
-		ci.draw_line(bm.from, bm.to, Color(1, 1, 1, alpha), 3.0, true)
-		glow_disc(ci, bm.to, 16.0, bm.color, 0.7 * alpha)
-		glow_disc(ci, bm.from, 11.0, bm.color, 0.6 * alpha)
+		var bcol = ORANGE if oc("drone") else bm.color
+		ci.draw_line(bm.from, bm.to, Color(bcol, alpha * 0.28), 18.0 if oc("drone") else 12.0, true)
+		ci.draw_line(bm.from, bm.to, Color(bcol, alpha * 0.85), 8.0 if oc("drone") else 5.5, true)
+		ci.draw_line(bm.from, bm.to, Color(1, 1, 1, alpha), 2.6, true)
+		if quality < 2:
+			var bperp = (bm.to - bm.from).normalized().orthogonal()
+			var bpts = PackedVector2Array()
+			for bi in 7:
+				var bt = float(bi) / 6.0
+				bpts.append(bm.from.lerp(bm.to, bt) + bperp * sin(bt * 12.0 + time * 30.0) * 4.5 * sin(bt * PI))
+			ci.draw_polyline(bpts, Color(bcol.lightened(0.5), alpha * 0.8), 1.8, true)
+		glow_disc(ci, bm.to, 20.0, bcol, 0.75 * alpha)
+		glow_disc(ci, bm.from, 13.0, bcol, 0.65 * alpha)
+		for sk in 4:
+			var sa = time * 5.0 + TAU * float(sk) / 4.0
+			ci.draw_line(bm.to, bm.to + Vector2.from_angle(sa) * 13.0, Color(1, 1, 1, alpha * 0.8), 1.8, true)
 	# crit starbursts
 	for sb in starbursts:
 		var alpha = clampf(sb.life / sb.max, 0.0, 1.0)
@@ -12106,50 +12271,110 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_line(sb.pos + Vector2.from_angle(a) * sb.r * 0.35,
 				sb.pos + Vector2.from_angle(a) * sb.r, Color(sb.color, alpha), 2.6, true)
 		glow_disc(ci, sb.pos, sb.r * (1.25 if oc("crit") or oc("targeting") else 0.7), sb.color, 0.5 * alpha)
-	# hot particles (sparks/fire) additive; smoke handled in main pass
+	# hot particles: sparks are elongated shards, embers teardrops,
+	# fire tongues lick upward (smoke handled in main pass)
 	for p in particles:
 		if p.get("kind", "spark") == "smoke":
 			continue
 		var alpha = clampf(p.life / p.max, 0.0, 1.0)
-		if p.get("kind", "spark") == "ember":
+		var pkind = p.get("kind", "spark")
+		if pkind == "ember":
 			alpha *= 0.55 + 0.45 * sin(time * 13.0 + p.pos.x * 0.11 + p.pos.y * 0.07)
+			var edir = p.vel.normalized() if p.vel.length_squared() > 1.0 else Vector2.DOWN
+			var eperp = edir.orthogonal() * p.r * 0.75
+			ci.draw_colored_polygon(PackedVector2Array([p.pos + edir * p.r * 2.0,
+				p.pos + eperp - edir * p.r, p.pos - edir * p.r * 1.6, p.pos - eperp - edir * p.r]),
+				Color(p.color, alpha))
+			ci.draw_circle(p.pos, p.r * 0.5, Color(1, 1, 1, alpha * 0.85))
+			continue
+		if pkind == "fire":
+			var sway = sin(time * 16.0 + p.pos.x * 0.09) * p.r * 0.35
+			var fh = p.r * (2.6 + alpha * 1.6)
+			ci.draw_colored_polygon(PackedVector2Array([
+				p.pos + Vector2(-p.r, p.r * 0.6), p.pos + Vector2(sway, -fh),
+				p.pos + Vector2(p.r, p.r * 0.6), p.pos + Vector2(0, p.r)]),
+				Color(p.color, alpha * 0.85))
+			ci.draw_colored_polygon(PackedVector2Array([
+				p.pos + Vector2(-p.r * 0.55, p.r * 0.5), p.pos + Vector2(sway * 0.6, -fh * 0.62),
+				p.pos + Vector2(p.r * 0.55, p.r * 0.5)]),
+				Color(1.0, 0.9, 0.6, alpha * 0.9))
+			continue
 		if quality < 2 and p.vel.length_squared() > 9000.0:
 			ci.draw_line(p.pos - p.vel * 0.035, p.pos, Color(p.color, alpha * 0.75), maxf(1.2, p.r * 0.8), true)
-		ci.draw_circle(p.pos, p.r * 2.0, Color(p.color, alpha * 0.25))
-		ci.draw_circle(p.pos, p.r, Color(p.color, alpha))
-		ci.draw_circle(p.pos, p.r * 0.45, Color(1, 1, 1, alpha * 0.85))
+		var sdir = p.vel.normalized() if p.vel.length_squared() > 1.0 else Vector2.RIGHT
+		var sperp = sdir.orthogonal() * p.r * 0.62
+		ci.draw_circle(p.pos, p.r * 2.1, Color(p.color, alpha * 0.22))
+		ci.draw_colored_polygon(PackedVector2Array([p.pos + sdir * p.r * 2.2,
+			p.pos + sperp, p.pos - sdir * p.r * 1.5, p.pos - sperp]),
+			Color(p.color, alpha))
+		ci.draw_circle(p.pos, p.r * 0.45, Color(1, 1, 1, alpha * 0.9))
 
 
 func draw_ebullet(b: Dictionary) -> void:
 	if b.get("wreck", false):
+		# solid faceted wreck chunk: shaded plates, rust, glowing core
 		var rot = time * 2.6 + b.pos.x * 0.01
 		var wpts = PackedVector2Array()
-		for wk in 6:
-			var wa = rot + TAU * float(wk) / 6.0
-			wpts.append(b.pos + Vector2.from_angle(wa) * b.r * (0.8 + 0.35 * float(wk % 2)))
-		ink_poly(self, wpts, Color(0.55, 0.4, 0.3), 2.4, Color(0.35, 0.95, 0.85, 0.8))
-		draw_circle(b.pos, 4.0, Color(1.0, 0.6, 0.3))
+		for wk in 7:
+			var wa = rot + TAU * float(wk) / 7.0
+			wpts.append(b.pos + Vector2.from_angle(wa) * b.r * (0.82 + 0.34 * float(wk % 2)))
+		solid_poly(wpts, Color(0.58, 0.42, 0.3), Color(0.4, 0.96, 0.88), int(b.pos.x) % 13)
+		draw_line(wpts[1], wpts[4], Color(0.2, 0.13, 0.09, 0.7), 1.8, true)
+		draw_circle(b.pos, 5.2, Color(0.3, 0.16, 0.08))
+		draw_circle(b.pos, 3.8, Color(1.0, 0.62, 0.28))
+		draw_circle(b.pos + Vector2(-1.2, -1.2), 1.6, Color(1.0, 0.94, 0.8))
 		return
-	var pulse = 1.0 + sin(time * 20.0 + b.pos.x) * 0.18
-	draw_circle(b.pos, b.r * pulse, PINK)
-	outline_pts(self, ellipse_pts(b.pos, b.r * pulse, b.r * pulse, 0, 20), Color(INK, 0.7), 1.4)
-	draw_circle(b.pos, b.r * 0.55, Color(1.0, 0.84, 0.96))
-	draw_circle(b.pos + Vector2(-b.r * 0.2, -b.r * 0.2), b.r * 0.28, Color.WHITE)
+	# spiked plasma orb: shaded core, rotating arc shell, hot center
+	var pulse = 1.0 + sin(time * 20.0 + b.pos.x) * 0.14
+	var br = b.r * pulse
+	for sk in 6:
+		var sa = time * 6.0 + b.pos.x * 0.02 + TAU * float(sk) / 6.0
+		draw_colored_polygon(PackedVector2Array([
+			b.pos + Vector2.from_angle(sa) * br * 1.55,
+			b.pos + Vector2.from_angle(sa + 0.42) * br * 0.8,
+			b.pos + Vector2.from_angle(sa - 0.42) * br * 0.8]),
+			Color(1.0, 0.3, 0.58, 0.9))
+	draw_circle(b.pos, br, Color(0.72, 0.1, 0.34))
+	draw_circle(b.pos + Vector2(-br * 0.22, -br * 0.26), br * 0.78, PINK)
+	draw_circle(b.pos + Vector2(-br * 0.3, -br * 0.34), br * 0.48, Color(1.0, 0.72, 0.88))
+	outline_pts(self, ellipse_pts(b.pos, br, br, 0, 22), Color(INK, 0.75), 1.5)
+	draw_arc(b.pos, br * 1.28, -time * 8.0 + b.pos.x * 0.02, -time * 8.0 + b.pos.x * 0.02 + PI * 1.25,
+		22, Color(1.0, 0.6, 0.82, 0.85), 2.0, true)
+	draw_circle(b.pos, br * 0.34, Color.WHITE)
 
 
 func draw_shield_hex() -> void:
+	# Aegis hex shield: faceted energy plates, inner hex, node bolts,
+	# crackle arcs — a built shield, not an outline hexagon.
 	var oc_shield = oc("shield")
+	var scol = Color(1.0, 0.66, 0.28) if oc_shield else Color(0.35, 0.9, 1.0)
+	var base_r = 40.0 if oc_shield else 30.0
+	var rot = time * (3.2 if oc_shield else 1.5)
 	var pts = PackedVector2Array()
 	for i in 6:
-		var rr = (40.0 + randf_range(-6.0, 8.0)) if oc_shield else 30.0
-		pts.append(player.pos + Vector2.from_angle(time * (3.2 if oc_shield else 1.5) + TAU * float(i) / 6.0) * rr)
-	draw_colored_polygon(pts, Color(ORANGE, 0.05) if oc_shield else Color(CYAN, 0.04))
-	outline_pts(self, pts, Color(1.0, 0.75, 0.35, 0.95) if oc_shield else Color(0.49, 0.98, 1.0, 0.9), 3.6 if oc_shield else 2.4)
-	draw_arc(player.pos, 24.0, time * 1.5 - 2.4, time * 1.5 - 1.2, 20, Color(1, 1, 1, 0.55), 1.4, true)
+		var rr = base_r + (randf_range(-5.0, 7.0) if oc_shield else sin(time * 4.0 + float(i)) * 1.6)
+		pts.append(player.pos + Vector2.from_angle(rot + TAU * float(i) / 6.0) * rr)
+	draw_colored_polygon(pts, Color(scol, 0.16))
 	for i in 6:
-		var ha = time * (3.2 if oc_shield else 1.5) + TAU * float(i) / 6.0
-		var hp3 = player.pos + Vector2.from_angle(ha) * ((40.0) if oc_shield else 30.0)
-		draw_circle(hp3, 2.6, Color(1.0, 0.85, 0.5, 0.95) if oc_shield else Color(0.85, 1.0, 1.0, 0.95))
+		var facet = PackedVector2Array([player.pos, pts[i], pts[(i + 1) % 6]])
+		draw_colored_polygon(facet, Color(scol, 0.2 if i % 2 == 0 else 0.07))
+		draw_line(player.pos, pts[i], Color(scol, 0.5), 1.6, true)
+	outline_pts(self, pts, Color(scol.lightened(0.35), 0.98), 3.4 if oc_shield else 2.6)
+	var inner = sc_scaled(pts, 0.66, Vector2.ZERO)
+	draw_colored_polygon(inner, Color(scol, 0.13))
+	outline_pts(self, inner, Color(1, 1, 1, 0.55), 1.6)
+	draw_arc(player.pos, base_r * 0.8, rot - 2.4, rot - 1.1, 20, Color(1, 1, 1, 0.7), 2.0, true)
+	for i in 6:
+		draw_circle(pts[i], 3.4, Color(0.08, 0.12, 0.16))
+		draw_circle(pts[i], 2.5, Color(scol.lightened(0.45), 0.98))
+		draw_circle(pts[i] + Vector2(-0.8, -0.8), 1.0, Color.WHITE)
+	if quality < 2:
+		for k in 3:
+			var ka = randf() * TAU
+			var kp0 = player.pos + Vector2.from_angle(ka) * base_r * 0.55
+			var kp1 = player.pos + Vector2.from_angle(ka + randf_range(0.5, 1.1)) * base_r * 0.92
+			var kmid = kp0.lerp(kp1, 0.5) + Vector2(randf_range(-7, 7), randf_range(-7, 7))
+			draw_polyline(PackedVector2Array([kp0, kmid, kp1]), Color(1, 1, 1, 0.75), 1.6, true)
 
 
 func draw_drone(pos: Vector2) -> void:
@@ -12196,37 +12421,71 @@ func draw_drone_procedural(pos: Vector2) -> void:
 
 func draw_pickup(p: Dictionary) -> void:
 	if float(p.get("repair", 0.0)) > 0.0:
-		var pulse = 1.0 + sin(time * 6.0) * 0.12
-		draw_circle(p.pos, 13.0 * pulse, Color(0.02, 0.16, 0.07, 0.92))
-		draw_arc(p.pos, 13.0 * pulse, 0, TAU, 32, GREEN, 2.6, true)
-		draw_rect(Rect2(p.pos + Vector2(-3, -9) * pulse, Vector2(6, 18) * pulse), GREEN)
-		draw_rect(Rect2(p.pos + Vector2(-9, -3) * pulse, Vector2(18, 6) * pulse), GREEN)
-		text_ink("+" + str(int(p.repair)), p.pos + Vector2(-30, 30), 11, GREEN, 4, HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+		# solid medkit case: shaded body, lid seam, handle, latches, cross
+		var pulse = 1.0 + sin(time * 6.0) * 0.08
+		var bob = Vector2(0, sin(time * 3.4 + p.pos.x * 0.05) * 3.0)
+		var c = p.pos + bob
+		draw_circle(c + Vector2(3, 5), 15.0 * pulse, Color(0, 0, 0, 0.35))
+		solid_poly(sc_rect(c, Vector2(16, 13) * pulse, 0.0), Color(0.16, 0.42, 0.26),
+			Color(0.55, 1.0, 0.72), 7)
+		draw_rect(Rect2(c + Vector2(-16, -3) * pulse, Vector2(32, 3) * pulse), Color(0.05, 0.14, 0.09))
+		draw_arc(c + Vector2(0, -13) * pulse, 8.0 * pulse, PI, TAU, 18, Color(0.75, 0.9, 0.8), 3.2, true)
+		for lx in [-11.0, 11.0]:
+			draw_colored_polygon(sc_rect(c + Vector2(lx, -3) * pulse, Vector2(3, 4.5) * pulse, 0.0),
+				Color(0.82, 0.86, 0.88))
+		draw_rect(Rect2(c + Vector2(-3.2, -10) * pulse, Vector2(6.4, 20) * pulse), Color(0.92, 1.0, 0.94))
+		draw_rect(Rect2(c + Vector2(-10, -3.2) * pulse, Vector2(20, 6.4) * pulse), Color(0.92, 1.0, 0.94))
+		draw_rect(Rect2(c + Vector2(-3.2, -10) * pulse, Vector2(6.4, 20) * pulse), GREEN, false, 1.6)
+		draw_rect(Rect2(c + Vector2(-10, -3.2) * pulse, Vector2(20, 6.4) * pulse), GREEN, false, 1.6)
+		text_ink("+" + str(int(p.repair)), c + Vector2(-30, 34), 11, GREEN, 4, HORIZONTAL_ALIGNMENT_CENTER, 60.0)
 	elif p.reactor:
-		var pulse = 1.0 + sin(time * 7.0) * 0.14
-		draw_circle(p.pos, 15.0 * pulse, Color(0.16, 0.06, 0.26))
-		draw_arc(p.pos, 15.0 * pulse, 0, TAU, 36, PURPLE, 3.0, true)
-		draw_arc(p.pos, 19.0 * pulse, time * 3.0, time * 3.0 + PI * 1.6, 28, Color(PURPLE, 0.7), 2.4, true)
-		text_ink("FUSION", p.pos + Vector2(-45, 5), 11, Color(0.91, 0.84, 1.0), 4, HORIZONTAL_ALIGNMENT_CENTER, 90.0)
-		text_ink("REACTOR", p.pos + Vector2(-45, 34), 10, PURPLE, 4, HORIZONTAL_ALIGNMENT_CENTER, 90.0)
-		for i in 3:
-			var a = time * 2.4 + TAU * float(i) / 3.0
-			draw_circle(p.pos + Vector2.from_angle(a) * 19.0 * pulse, 2.4, Color(0.91, 0.84, 1.0))
+		# fusion core canister: armored housing, glass chamber, live core,
+		# containment rings, warning stripes — the prize, built
+		var pulse = 1.0 + sin(time * 7.0) * 0.1
+		var bob2 = Vector2(0, sin(time * 3.0 + p.pos.x * 0.04) * 3.5)
+		var c2 = p.pos + bob2
+		draw_circle(c2 + Vector2(3, 6), 17.0 * pulse, Color(0, 0, 0, 0.38))
+		solid_poly(sc_poly(c2, [Vector2(-13, -18), Vector2(13, -18), Vector2(16, -8),
+			Vector2(16, 14), Vector2(9, 20), Vector2(-9, 20), Vector2(-16, 14), Vector2(-16, -8)], 0.0),
+			Color(0.34, 0.26, 0.48), Color(0.85, 0.7, 1.0), 11)
+		for hy in [-16.0, 15.0]:
+			for hi in 4:
+				var hx = -13.0 + float(hi) * 8.0
+				draw_line(c2 + Vector2(hx, hy + 4) * pulse, c2 + Vector2(hx + 5, hy) * pulse,
+					Color(0.95, 0.76, 0.2), 3.0, true)
+		draw_colored_polygon(ellipse_pts(c2, 10.5 * pulse, 13.5 * pulse, 0, 26), Color(0.1, 0.05, 0.2))
+		glow_disc(self, c2, 26.0 * pulse, PURPLE, 0.75)
+		draw_circle(c2, 8.5 * pulse, Color(0.62, 0.42, 1.0))
+		draw_circle(c2 + Vector2(-2, -3) * pulse, 5.5 * pulse, Color(0.85, 0.72, 1.0))
+		draw_circle(c2, 3.4 * pulse, Color.WHITE)
+		outline_pts(self, ellipse_pts(c2, 10.5 * pulse, 13.5 * pulse, 0, 26), Color(0.85, 0.72, 1.0), 2.2)
+		draw_line(c2 + Vector2(-6, -11) * pulse, c2 + Vector2(-3, 9) * pulse, Color(1, 1, 1, 0.55), 2.4, true)
+		for ring_i in 2:
+			var rr = (20.0 + float(ring_i) * 5.0) * pulse
+			var ra0 = time * (2.6 if ring_i == 0 else -1.9)
+			draw_arc(c2, rr, ra0, ra0 + PI * 1.35, 30, Color(PURPLE, 0.9), 2.6, true)
+			draw_circle(c2 + Vector2.from_angle(ra0) * rr, 3.0, Color(0.91, 0.84, 1.0))
+		text_ink("FUSION REACTOR", c2 + Vector2(-60, 42), 11, Color(0.91, 0.84, 1.0), 4,
+			HORIZONTAL_ALIGNMENT_CENTER, 120.0)
 	else:
+		# salvage shard: faceted crystal-metal chunk with inner facets
 		var rot = sin(time * 5.0 + p.pos.x) * 0.5
+		var bob3 = Vector2(0, sin(time * 4.2 + p.pos.x * 0.06) * 2.5)
+		var c3 = p.pos + bob3
 		var pts = PackedVector2Array()
-		for local in [Vector2(0, -9), Vector2(6, 0), Vector2(0, 9), Vector2(-6, 0)]:
-			pts.append(p.pos + local.rotated(rot))
-		grad_poly(self, pts, Color(1.0, 0.9, 0.55), Color(0.85, 0.58, 0.1), p.pos.y - 9, p.pos.y + 9, 2.0)
-		var facet = PackedVector2Array()
-		for local in [Vector2(0, -9), Vector2(3, 0), Vector2(0, 2), Vector2(-3, 0)]:
-			facet.append(p.pos + local.rotated(rot))
-		draw_colored_polygon(facet, Color(1, 1, 1, 0.85))
+		for local in [Vector2(0, -11), Vector2(7, -3), Vector2(5, 8), Vector2(0, 12), Vector2(-6, 6), Vector2(-7, -4)]:
+			pts.append(c3 + local.rotated(rot))
+		solid_poly(pts, Color(0.92, 0.68, 0.22), Color(1.0, 0.94, 0.7), int(p.pos.x) % 17)
+		draw_colored_polygon(PackedVector2Array([c3 + Vector2(0, -11).rotated(rot),
+			c3 + Vector2(0, 12).rotated(rot), c3 + Vector2(-7, -4).rotated(rot)]),
+			Color(1.0, 0.86, 0.45))
+		draw_line(c3 + Vector2(0, -11).rotated(rot), c3 + Vector2(0, 12).rotated(rot),
+			Color(1, 1, 1, 0.9), 1.8, true)
 		var glint = 0.5 + 0.5 * sin(time * 6.0 + p.pos.x * 0.1)
-		var gl = 5.0 + glint * 8.0
-		draw_line(p.pos + Vector2(-gl, 0), p.pos + Vector2(gl, 0), Color(1, 1, 1, 0.25 + glint * 0.65), 1.4, true)
-		draw_line(p.pos + Vector2(0, -gl), p.pos + Vector2(0, gl), Color(1, 1, 1, 0.25 + glint * 0.65), 1.4, true)
-		draw_arc(p.pos, 13.0, time * 2.8 + p.pos.x * 0.01, time * 2.8 + p.pos.x * 0.01 + PI * 1.25, 20, Color(GOLD, 0.55), 1.8, true)
+		var gl = 6.0 + glint * 9.0
+		draw_line(c3 + Vector2(-gl, 0), c3 + Vector2(gl, 0), Color(1, 1, 1, 0.25 + glint * 0.65), 1.4, true)
+		draw_line(c3 + Vector2(0, -gl), c3 + Vector2(0, gl), Color(1, 1, 1, 0.25 + glint * 0.65), 1.4, true)
+		draw_arc(c3, 15.0, time * 2.8 + p.pos.x * 0.01, time * 2.8 + p.pos.x * 0.01 + PI * 1.25, 20, Color(GOLD, 0.6), 1.8, true)
 
 
 func draw_low_hull_vignette() -> void:
@@ -12859,10 +13118,26 @@ func draw_warning() -> void:
 
 
 func icon_poly(center: Vector2, sc: float, pts: Array, fill: Color, w: float = 2.4) -> void:
+	# shaded icon shape: gradient fill, inner facet, highlight edge —
+	# every upgrade icon reads as finished art, not a flat silhouette
 	var out = PackedVector2Array()
 	for p in pts:
 		out.append(center + p * sc)
-	ink_poly(self, out, fill, w * sc if sc < 1.0 else w)
+	var solid = Color(fill.r, fill.g, fill.b, maxf(fill.a, 0.92))
+	var ymin = out[0].y
+	var ymax = out[0].y
+	for p in out:
+		ymin = minf(ymin, p.y)
+		ymax = maxf(ymax, p.y)
+	grad_poly(self, out, solid.lightened(0.34), solid.darkened(0.4), ymin, ymax,
+		w * sc if sc < 1.0 else w, INK)
+	if out.size() >= 3:
+		draw_colored_polygon(sc_scaled(out, 0.62, Vector2(-1.5, -2.5) * sc),
+			Color(solid.lightened(0.3), 0.75))
+		var ctr = sc_centroid(out)
+		for i in out.size():
+			if i % 2 == 0:
+				draw_line(ctr, out[i], Color(0, 0, 0, 0.2), 1.2, true)
 
 
 func icon_line(center: Vector2, sc: float, a: Vector2, b: Vector2, col: Color, w: float = 3.0) -> void:
@@ -12940,7 +13215,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				icon_line(center, sc, Vector2(22, 14), Vector2(22, 26), Color(0.9, 0.93, 0.96), 13.0)
 		"shield", "aegisfield", "bastion", "mirrorbastion", "eternalbastion":
 			icon_poly(center, sc, [Vector2(0, -32), Vector2(24, -20), Vector2(24, 6), Vector2(0, 32), Vector2(-24, 6), Vector2(-24, -20)],
-				Color(CYAN, 0.35), 3.0)
+				Color(0.18, 0.52, 0.64), 3.0)
 			icon_poly(center, sc, [Vector2(0, -14), Vector2(10, 0), Vector2(0, 14), Vector2(-10, 0)], Color.WHITE, 1.8)
 		"dash":
 			for i in 3:
@@ -12985,7 +13260,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			outline_pts(self, ellipse_pts(center, 9 * sc, 9 * sc, 0, 20), PURPLE, 2.0)
 		"tesla", "stormfield":
 			draw_arc(center, 32.0 * sc, 0, TAU, 44, Color(CYAN, 0.75), 3.0 * sc, true)
-			icon_poly(center, sc, [Vector2(0, -27), Vector2(23, -14), Vector2(23, 14), Vector2(0, 27), Vector2(-23, 14), Vector2(-23, -14)], Color(CYAN, 0.18), 2.0)
+			icon_poly(center, sc, [Vector2(0, -27), Vector2(23, -14), Vector2(23, 14), Vector2(0, 27), Vector2(-23, 14), Vector2(-23, -14)], Color(0.14, 0.4, 0.52), 2.0)
 			icon_poly(center, sc, [Vector2(6, -22), Vector2(-10, 3), Vector2(-1, 3), Vector2(-7, 22), Vector2(12, -4), Vector2(2, -4)], ICE)
 			draw_circle(center, 4.0 * sc, Color.WHITE)
 		"torpedo":
@@ -13010,8 +13285,10 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				acc.append(acc[0])
 				draw_polyline(acc, Color(0.78, 0.57, 1.0) if ring_i == 0 else GOLD, 3.0 * sc, true)
 		"fuse", "ascend_triple", "ascend_weapon", "ascend_accessory":
-			draw_circle(center + Vector2(-16, 0) * sc, 17.0 * sc, Color(CYAN, 0.55))
-			draw_circle(center + Vector2(16, 0) * sc, 17.0 * sc, Color(MAGENTA, 0.55))
+			draw_circle(center + Vector2(-16, 0) * sc, 17.0 * sc, Color(0.16, 0.62, 0.78))
+			draw_circle(center + Vector2(-21, -5) * sc, 10.0 * sc, Color(0.45, 0.9, 1.0))
+			draw_circle(center + Vector2(16, 0) * sc, 17.0 * sc, Color(0.78, 0.22, 0.58))
+			draw_circle(center + Vector2(11, -5) * sc, 10.0 * sc, Color(1.0, 0.55, 0.85))
 			outline_pts(self, ellipse_pts(center + Vector2(-16, 0) * sc, 17 * sc, 17 * sc, 0, 28), CYAN, 2.6)
 			outline_pts(self, ellipse_pts(center + Vector2(16, 0) * sc, 17 * sc, 17 * sc, 0, 28), MAGENTA, 2.6)
 			ink_poly(self, star_pts(center, 13 * sc, 6 * sc, 4, time * 0.8), GOLD if id.begins_with("ascend") else Color.WHITE, 1.8)
@@ -13074,7 +13351,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			acc2.append(acc2[0])
 			draw_polyline(acc2, Color(0.91, 0.84, 1.0), 2.6 * sc, true)
 			if id == "fortress":
-				icon_poly(center, sc, [Vector2(0, -34), Vector2(26, -22), Vector2(20, 24), Vector2(0, 34), Vector2(-20, 24), Vector2(-26, -22)], Color(0.45, 0.52, 0.65, 0.45), 2.4)
+				icon_poly(center, sc, [Vector2(0, -34), Vector2(26, -22), Vector2(20, 24), Vector2(0, 34), Vector2(-20, 24), Vector2(-26, -22)], Color(0.42, 0.5, 0.63), 2.4)
 		"meteor", "judgement", "skyfall":
 			icon_line(center, sc, Vector2(28, -34), Vector2(-6, 8), Color(1.0, 0.82, 0.4), 6.0)
 			icon_line(center, sc, Vector2(18, -34), Vector2(-12, 2), ORANGE, 4.0)
