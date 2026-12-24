@@ -9711,8 +9711,8 @@ func draw_rail_detail(y0: float, y1: float) -> void:
 			var lit = int(time * 2.0 + float(idx) + (0.0 if side > 0.0 else 1.0)) % 2 == 0
 			draw_circle(Vector2(px, post + 32.0), 4.0, Color(0.08, 0.1, 0.13))
 			if lit and selected_stage == 0 and quality < 2:
-			glow_disc(self, Vector2(px, post + 32.0), 17.0, accent, 0.3)
-		draw_circle(Vector2(px, post + 32.0), 2.9, Color(accent, 0.98) if lit else Color(accent, 0.35))
+				glow_disc(self, Vector2(px, post + 32.0), 17.0, accent, 0.3)
+			draw_circle(Vector2(px, post + 32.0), 2.9, Color(accent, 0.98) if lit else Color(accent, 0.35))
 		post += 108.0
 	var sec = int(floorf(y0 / 540.0)) - 1
 	while sec < int(floorf(y1 / 540.0)) + 2:
