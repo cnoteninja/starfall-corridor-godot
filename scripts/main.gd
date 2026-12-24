@@ -9426,8 +9426,8 @@ func draw_derelict_margin_ci(ci, c: Vector2, side: float, hsh: int) -> void:
 			Color(0.42, 0.52, 0.53), Color(0.6, 0.94, 0.9), hsh + 9)
 		sc_windows_ci(ci, c + Vector2(-14, -8).rotated(rot), rot, 0.0, -9.0, 9.0, hsh, Color(0.65, 0.95, 0.92))
 		var cable = PackedVector2Array()
-		for ci in 9:
-			var ct = float(ci) / 8.0
+		for cseg in 9:
+			var ct = float(cseg) / 8.0
 			cable.append(c + Vector2(-84 - ct * 92.0, sin(ct * 5.0 + time * 0.6 + float(hsh)) * 14.0).rotated(rot))
 		ci.draw_polyline(cable, Color(0.16, 0.2, 0.22), 3.6, true)
 		ci.draw_polyline(cable, Color(0.62, 0.72, 0.72), 1.7, true)
@@ -9711,9 +9711,9 @@ func draw_mining_rig_ci(ci, c: Vector2, side: float, hsh: int) -> void:
 	ci.draw_line(c + Vector2(24, 6), c + Vector2(6, -54), Color(0.16, 0.18, 0.24), 7.0, true)
 	ci.draw_line(c + Vector2(-8, 6), c + Vector2(6, -54), Color(0.62, 0.66, 0.74), 3.6, true)
 	ci.draw_line(c + Vector2(24, 6), c + Vector2(6, -54), Color(0.62, 0.66, 0.74), 3.6, true)
-	for ci in 3:
-		var cy = -12.0 - float(ci) * 15.0
-		ci.draw_line(c + Vector2(-2 + ci * 2, cy), c + Vector2(18 - ci * 3, cy), Color(0.54, 0.58, 0.66), 2.6, true)
+	for cseg in 3:
+		var cy = -12.0 - float(cseg) * 15.0
+		ci.draw_line(c + Vector2(-2 + cseg * 2, cy), c + Vector2(18 - cseg * 3, cy), Color(0.54, 0.58, 0.66), 2.6, true)
 	var bit = c + Vector2(16, 4) + Vector2(sin(time * 22.0 + float(hsh)) * 2.0, 0)
 	ci.draw_line(c + Vector2(6, -46), bit, Color(0.55, 0.58, 0.62), 5.0, true)
 	ci.draw_line(c + Vector2(6, -46), bit, Color(0.95, 0.96, 0.98), 2.4, true)
@@ -9739,8 +9739,8 @@ func draw_mining_rig_ci(ci, c: Vector2, side: float, hsh: int) -> void:
 
 func draw_warning_buoy_ci(ci, c: Vector2, side: float, hsh: int) -> void:
 	var cable = PackedVector2Array()
-	for ci in 8:
-		var ct = float(ci) / 7.0
+	for cseg in 8:
+		var ct = float(cseg) / 7.0
 		cable.append(c + Vector2(sin(ct * 4.0 + time * 0.7 + float(hsh)) * 10.0, 18.0 + ct * 98.0))
 	ci.draw_polyline(cable, Color(0.12, 0.14, 0.18), 3.8, true)
 	ci.draw_polyline(cable, Color(0.52, 0.56, 0.64), 1.8, true)
@@ -9864,8 +9864,8 @@ func draw_container_stack_ci(ci, c: Vector2, side: float, hsh: int) -> void:
 	text_ci(ci, "07", c + Vector2(-56, 4), 14, Color(0.97, 0.93, 0.84),
 		HORIZONTAL_ALIGNMENT_CENTER, 40.0)
 	var cable = PackedVector2Array()
-	for ci in 8:
-		var ct = float(ci) / 7.0
+	for cseg in 8:
+		var ct = float(cseg) / 7.0
 		cable.append(c + Vector2(side * ct * 112.0, -34.0 - ct * 42.0 +
 			sin(ct * 5.0 + time * 0.8 + float(hsh)) * 8.0))
 	ci.draw_polyline(cable, Color(0.14, 0.18, 0.2), 3.8, true)
