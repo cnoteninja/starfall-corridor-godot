@@ -91,7 +91,7 @@ procedural synthesis remains as fallback if a file is missing.
   3 accessory slots**. Roster (Dec 23, 2026 rework): **9 weapons** (Ion
   Cannon, **Orbital Blaster** — formerly Railgun, Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
-  Meteor Caller**) + **11 accessories** (Overclocked Cannons, Split Shot,
+  Hullborer Hive**) + **11 accessories** (Overclocked Cannons, Split Shot,
   Ricochet Rounds, Orbit Drone, Reactor Core, Armor Plating, Crit Core,
   Aegis Shield, **Scavenger Core, Detonator Rounds, Spite Armor**).
   Reactor Core is the damage accessory, Overclocked Cannons the fire-rate
@@ -109,8 +109,8 @@ procedural synthesis remains as fallback if a file is missing.
   6 per run. REACTOR RUSH adds two more early (~0:58, ~2:42). Reactor menu (triples first):
   **★★★ Triple Ascend** (5 weapon forms: ZEUS PROTOCOL Ion+Chain+Tesla,
   SOLAR ECLIPSE Orbital Blaster+Seekers+Flak, EVENT HORIZON
-  Ion+Orbital Blaster+Tesla, SKYFALL PROTOCOL Ion+Flak+Meteor, ABSOLUTE
-  ZERO Tesla+Chain+Meteor; **5 accessory forms**: GLASS STAR
+  Ion+Orbital Blaster+Tesla, HULLBREAKER PROTOCOL Ion+Flak+Hullborer, ABSOLUTE
+  ZERO Tesla+Chain+Hullborer; **5 accessory forms**: GLASS STAR
   Reactor+Crit+Rapid, ETERNAL BASTION Armor+Aegis+Spite, CARRION GOD
   Scavenger+Detonator+Armor, SWARM SOVEREIGN Drone+Split+Ricochet,
   BLOOD ENGINE Scavenger+Rapid+Detonator — consumes all 3),
@@ -138,7 +138,7 @@ procedural synthesis remains as fallback if a file is missing.
   repair), **Bastion** ◆800 (Dawnbound, hull 150, Aegis + Spite start, slow),
   **Wraith** ◆900 (Wakeborn, cloak dash/backstab crit, hull 70), **Carrier**
   ◆1000 (Helion, Orbit Drone start/+45% drone damage, weak cannons), **Pyre**
-  ◆1100 (Dawnbound splinter, Flak start, Flak/Meteor +35%, heat/overheat),
+  ◆1100 (Dawnbound splinter, Flak start, Flak/Hullborer +35%, heat/overheat),
   **Glasswing** ◆1200 (independent, +55% damage/+15% crit, hull 45).
   Selected ship + unlocks persist in the save; HUD/loadout show the hull.
 - **Meta-progression (light):** contract pay (salvage) earned every run win or lose
@@ -150,7 +150,7 @@ procedural synthesis remains as fallback if a file is missing.
   piercing **Orbital Blaster** orb, purple **Chain Lightning**, the
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
-  **Singularity Mines**, and telegraphed **Meteor Caller** impacts —
+  **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —
   9 weapons, 11 accessories, 21 ascensions (10 weapon + 11 accessory,
   separate tracks), 10 triples (5 weapon + 5 accessory). Overdrive
   (rapid+reactor): heat, every 10th volley an overcharged slug, release

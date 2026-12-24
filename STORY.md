@@ -295,7 +295,7 @@ idea of how a shard-runner should survive the corridor:
 | **Bastion** | Dawnbound Covenant | Slow armored shrine-ship with Aegis and thorns. |
 | **Wraith** | Wakeborn Fleet | Cloak-dash ark runner; backstab crits. |
 | **Carrier** | Helion Combine | Drone wingmate platform; weak cannons. |
-| **Pyre** | Dawnbound splinter | Flak/meteor furnace ship; heat and overheat. |
+| **Pyre** | Dawnbound splinter | Flak/hullborer furnace ship; heat and overheat. |
 | **Scavenger** | Merc Guild | Magnet, kill repair, and better contract pay. |
 | **Glasswing** | Independent / Listener-touched | Huge damage and crit in a hull that can barely take a hit. |
 

@@ -14,7 +14,7 @@ extends Node2D
 ## + 5 accessory Triples. Cross-mixed recipes removed (code parked inert).
 ## Fuse stays cross-category (fusion, not Ascension).
 ## Rapid/Split/Ricochet/Drone reclassified to accessories; Flak Cannon,
-## Plasma Saw, Singularity Mines, Meteor Caller weapons added; Scavenger
+## Plasma Saw, Singularity Mines, Hullborer Hive weapons added; Scavenger
 ## Core / Detonator Rounds / Spite Armor accessories added. Cuts same day:
 ## Armor+Repair merged, Shard Vacuum -> base magnet QoL, Ion Thrusters /
 ## Dash Capacitor / Targeting Computer removed from draft (code parked).
@@ -57,7 +57,7 @@ const UPGRADES := [
 	{"id": "flak", "cat": "WEAPON", "name": "Flak Cannon", "desc": "Lobs explosive shells at rogue clusters. Bursts into a shrapnel cone."},
 	{"id": "saw", "cat": "WEAPON", "name": "Plasma Saw", "desc": "Plasma blades orbit your ship, shredding and burning anything they touch. Blades cut enemy bullets out of the air. Dash to spin them faster and hit harder."},
 	{"id": "singmines", "cat": "WEAPON", "name": "Singularity Mines", "desc": "Drops mines behind you. They pull rogues in, then explode."},
-	{"id": "meteor", "cat": "WEAPON", "name": "Meteor Caller", "desc": "Calls meteors onto the densest rogue clusters. Watch the circles."},
+	{"id": "hullborer", "cat": "WEAPON", "name": "Hullborer Hive", "desc": "Launches little drone bugs that latch onto hulls and chew over time. Bugs chew overshields first, stack on one ship, and spread to a new ship when their host dies."},
 	{"id": "rapid", "cat": "PASSIVE", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. Fire rate, pure and simple."},
 	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan."},
 	{"id": "ricochet", "cat": "PASSIVE", "name": "Ricochet Rounds", "desc": "Shots bounce off corridor walls, +45% damage per bounce."},
@@ -86,9 +86,9 @@ const EVOLUTIONS := [
 	["stormfield", "Storm Field", "ion", "tesla", "LV4 beam inside a giant Tesla bubble. Nothing enters, nothing leaves.", "WEAPON"],
 	["homingsun", "Homing Sun", "railgun", "seeker", "Gold always-crit orb, bigger; +2 seekers that hit harder. A sun with escorts.", "WEAPON"],
 	["clustersun", "Cluster Sun", "railgun", "flak", "Orb crits at 5x; flak bursts into bomblets that detonate again.", "WEAPON"],
-	["skyfallswarm", "Skyfall Swarm", "seeker", "meteor", "+3 seekers, +1 meteor per call. The sky is full of falling things.", "WEAPON"],
+	["skyfallswarm", "Locust Escort", "seeker", "hullborer", "+3 seekers and +2 drone bugs per volley. Missiles escort the swarm.", "WEAPON"],
 	["razorstorm", "Razor Storm", "tesla", "saw", "Extra faster saw blade inside a harder-shocking Tesla bubble.", "WEAPON"],
-	["judgementstorm", "Judgement Storm", "chain", "meteor", "Meteors always crit and hunt elites; chain arcs jump +2.", "WEAPON"],
+	["judgementstorm", "Static Brood", "chain", "hullborer", "Drone bugs hunt elites and boss parts and chew 80% harder there; chain arcs jump +2.", "WEAPON"],
 	["minefield", "Minefield Barrage", "flak", "singmines", "Bomblet flak over armored creeping mines with huge pull. No safe ground.", "WEAPON"],
 	["grinderfield", "Grinder Field", "saw", "singmines", "Faster saw halo over armored creeping mines. Pulled in, ground up.", "WEAPON"],
 	["lanceofdawn", "Lance of Dawn", "ion", "railgun", "LV4 beam AND unstable orb, crits at 5x. Dawn breaks the line.", "WEAPON"],
@@ -114,8 +114,8 @@ const TRIPLE_ASCENSIONS := [
 	["zeus", "ZEUS PROTOCOL", "ion", "chain", "tesla", "Storm god: LV4 ion beam, giant Tesla bubble, lightning strikes hammer the whole screen.", "WEAPON"],
 	["solar", "SOLAR ECLIPSE", "railgun", "seeker", "flak", "A miniature sun: colossal always-crit Orbital Blaster orb that detonates on contact, missile swarm and bomblet flak behind it.", "WEAPON"],
 	["horizon", "EVENT HORIZON", "ion", "railgun", "tesla", "A walking singularity: unstable Orbital Blaster orb, LV4 beam, and gravity pulses that drag rogues in and crush them.", "WEAPON"],
-	["skyfall", "SKYFALL PROTOCOL", "ion", "flak", "meteor", "The sky falls: LV4 ion beam, rapid bomblet flak, and periodic meteor barrages across the screen.", "WEAPON"],
-	["abszero", "ABSOLUTE ZERO", "tesla", "chain", "meteor", "Frozen storm: LV4 Tesla bubble, meteors freeze and shatter rogues, frost novas slow everything nearby.", "WEAPON"],
+	["skyfall", "HULLBREAKER PROTOCOL", "ion", "flak", "hullborer", "LV4 ion beam, rapid bomblet flak, and periodic drone-bug barrages that infest the whole screen.", "WEAPON"],
+	["abszero", "ABSOLUTE ZERO", "tesla", "chain", "hullborer", "Frozen storm: LV4 Tesla bubble, frost-bitten drone bugs slow their hosts, frost novas slow everything nearby.", "WEAPON"],
 	# --- ACCESSORY triples (Christopher, Dec 23: three accessories, crazy ones)
 	["glassstar", "GLASS STAR", "reactor", "crit", "rapid", "Damage, crit and fire rate through the roof, hull capped at 70. A star that shatters or shines.", "PASSIVE"],
 	["eternalbastion", "ETERNAL BASTION", "armor", "shield", "spite", "Recharging Aegis, max thorns, huge hull. Near-unkillable.", "PASSIVE"],
@@ -134,7 +134,7 @@ const OVERCLOCK_DESC := {
 	"flak": "LV4: triple shells, huge blast radius, shrapnel storm.",
 	"saw": "LV4: dual huge blades on a wide, fast orbit. A blender halo that eats bullets.",
 	"singmines": "LV4: rapid drops, enormous pull radius, crushing blasts.",
-	"meteor": "LV4: five meteors per call, huge impacts, screen-shaking.",
+	"hullborer": "LV4: six bugs per volley, faster chewing, longer latch, hosts can hold 8 bugs.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
 	"ricochet": "LV4: +2 bounces, each bounce hits 70% harder.",
@@ -186,9 +186,9 @@ const ASC_PLAIN_DESC := {
 	"stormfield": "Ion Cannon + Tesla Shield: max beam inside a huge electric bubble that shocks enemies.",
 	"homingsun": "Orbital Blaster + Seeker Missiles: huge always-crit orb, plus 2 stronger homing missiles.",
 	"clustersun": "Orbital Blaster + Flak Cannon: orb crits for 5x, flak bursts into exploding bomblets.",
-	"skyfallswarm": "Seeker Missiles + Meteor Caller: +3 homing missiles and +1 meteor every call.",
+	"skyfallswarm": "Seeker Missiles + Hullborer Hive: +3 homing missiles and +2 drone bugs every volley.",
 	"razorstorm": "Tesla Shield + Plasma Saw: extra faster saw blade inside a stronger electric bubble.",
-	"judgementstorm": "Chain Lightning + Meteor Caller: meteors always crit and target elites, lightning jumps further.",
+	"judgementstorm": "Chain Lightning + Hullborer Hive: bugs hunt elites and boss parts and chew harder there; lightning jumps further.",
 	"minefield": "Flak Cannon + Singularity Mines: bomblet flak plus armored mines that pull enemies in.",
 	"grinderfield": "Plasma Saw + Singularity Mines: faster saw halo plus mines that pull enemies into it.",
 	"lanceofdawn": "Ion Cannon + Orbital Blaster: max beam and max orb, crits deal 5x damage.",
@@ -206,8 +206,8 @@ const ASC_PLAIN_DESC := {
 	"zeus": "Ion + Chain + Tesla: max beam, huge electric bubble, lightning strikes hit enemies across the screen.",
 	"solar": "Orbital Blaster + Seekers + Flak: giant always-crit orb that explodes, missile swarm, bomblet flak.",
 	"horizon": "Ion + Orbital Blaster + Tesla: max beam and orb, gravity pulses pull enemies in and crush them.",
-	"skyfall": "Ion + Flak + Meteor: max beam, rapid bomblet flak, meteor barrages fall around you.",
-	"abszero": "Tesla + Chain + Meteor: max electric bubble, meteors freeze enemies, frost novas slow nearby enemies.",
+	"skyfall": "Ion + Flak + Hullborer Hive: max beam, rapid bomblet flak, and bug barrages infest nearby ships.",
+	"abszero": "Tesla + Chain + Hullborer Hive: max electric bubble, bugs slow the ships they chew, frost novas slow nearby enemies.",
 	"glassstar": "Reactor + Crit + Rapid: huge damage, crit and fire rate, but max hull capped at 70.",
 	"eternalbastion": "Armor + Aegis + Spite: recharging shields, max reflected damage, much more hull.",
 	"carriongod": "Scavenger + Detonator + Armor: kills heal you, explode, and build an overheal shield.",
@@ -271,8 +271,7 @@ var overclock_target = ""
 var list_mode = "" # "overclock" / "fuse" / "ascend" list screens
 var fusions: Array = [] # generic hybrids: {comps: [ids], level: 1-3, cat}
 var sing_mines: Array = [] # Singularity Mines: {pos, arm_t, fuse_t, life, scan_t}
-var meteors: Array = [] # telegraphed impacts: {pos, t, max, radius, dmg, force_crit, freeze, seed}
-var crater_glows: Array = [] # fading meteor impact craters: {pos, radius, life, max, freeze, seed}
+var hull_bugs: Array = [] # Hullborer drone bugs: {pos, vel, state, target, boss, part_id, latch_t, tick_t, seed}
 var pending_blasts: Array = [] # Cluster Cathedral bomblets: {pos, t, radius, dmg}
 var ascended_components: Array = [] # powers consumed by Ascensions (no re-draft stacking)
 var fusion_count = 0
@@ -303,7 +302,7 @@ const META_NODES := [
 	{"id": "start_saw", "name": "Start: Plasma Saw", "cost": 600, "desc": "Option to launch with Plasma Saw LV1.", "kind": "weapon"},
 	{"id": "start_mines", "name": "Start: Singularity Mines", "cost": 640, "desc": "Option to launch with Singularity Mines LV1.", "kind": "weapon"},
 	{"id": "start_drone", "name": "Start: Orbit Drone", "cost": 720, "desc": "Option to launch with Orbit Drone LV1.", "kind": "accessory"},
-	{"id": "start_meteor", "name": "Start: Meteor Caller", "cost": 720, "desc": "Option to launch with Meteor Caller LV1.", "kind": "weapon"},
+	{"id": "start_hullborer", "name": "Start: Hullborer Hive", "cost": 720, "desc": "Option to launch with Hullborer Hive LV1.", "kind": "weapon"},
 	{"id": "reroll3", "name": "+1 Reroll II", "cost": 800, "desc": "One more draft reroll per run.", "kind": "agency"},
 	{"id": "protocol_wide", "name": "Protocol: Wide", "cost": 1000, "desc": "Option: 4 weapon slots, 2 accessory slots.", "kind": "protocol"},
 	{"id": "protocol_deep", "name": "Protocol: Deep", "cost": 1000, "desc": "Option: 2 weapon slots, 4 accessory slots.", "kind": "protocol"},
@@ -347,7 +346,7 @@ const SHIPS := [
 		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": false, "story": "Niko Brandt bought this carrier outright. Helion's plan: own the sunrise, meter the daylight, and lease morning back to freezing worlds.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Dawnbound splinter", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
-		"loadout": "Flak Cannon LV1", "perk": "Flak/Meteor +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": false, "story": "A Dawnbound splinter sect stole this ship and set it burning. They hired a pilot who wants the sun angry.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
+		"loadout": "Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": false, "story": "A Dawnbound splinter sect stole this ship and set it burning. They hired a pilot who wants the sun angry.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "JACKAL", "faction": "Merc Guild", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
 		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Merc Guild hired you on percentage. Salvage rights, hazard pay, and no questions about the cargo.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
@@ -602,7 +601,7 @@ var snd_saw = null
 var saw_prev_pos: Array = [] # last tick blade positions for swept-arc hits + trails
 var saw_trail: Array = [] # capped afterimage ghosts {pos, r, life, rot}
 var snd_mine_drop = null
-var snd_meteor = null
+var snd_hullborer = null
 var snd_spite = null
 var snd_z2 = {} # Zone 2 enemy/boss SFX by key
 var prev_card_sel = 0
@@ -1074,12 +1073,12 @@ func reset_player() -> void:
 		"dash_cd": 0.0, "dash_cd_max": 1.6, "dash_time": 0.0, "invuln": 0.0, "angle": -PI / 2,
 		"tempest": 0, "overdrive": 0, "heat": 0.0, "heat_shots": 0, "was_firing": false, "triple_t": 0.0,
 		"flak": 0, "flak_timer": 0.0, "saw": 0, "saw_angle": 0.0, "saw_tick": 0.0, "saw_sfx_t": 0.0,
-		"singmines": 0, "mines_timer": 0.0, "meteor": 0, "meteor_timer": 0.0,
+		"singmines": 0, "mines_timer": 0.0, "hullborer": 0, "hullborer_timer": 0.0, "hullborer_sfx_t": 0.0,
 		"scavenger": 0, "scav_budget": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
 		"spite": 0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
 		"shield_recharge_t": 0.0, "blood_heat": 0.0, "hull_cap": 0.0, # 0 = no cap; Glass Cannon/GLASS STAR set it
 		"ship_id": selected_ship, "ship_salvage_mult": 1.0, "ship_drone_mult": 1.0,
-		"ship_flak_mult": 1.0, "ship_meteor_mult": 1.0, "cloak_t": 0.0, "backstab_t": 0.0,
+		"ship_flak_mult": 1.0, "ship_hullborer_mult": 1.0, "cloak_t": 0.0, "backstab_t": 0.0,
 		"ship_base_hp": 100.0, "ship_cannon_mult": 1.0,
 		"pyre_heat": 0.0, "pyre_overheat_t": 0.0, "asc_nova": 0, "asc_nova_t": 0.0,
 	}
@@ -1123,7 +1122,7 @@ func apply_ship() -> void:
 			apply_start_power("drone")
 		"pyre":
 			player.max_hp = 80.0; player.hp = 80.0
-			player.ship_flak_mult = 1.35; player.ship_meteor_mult = 1.35
+			player.ship_flak_mult = 1.35; player.ship_hullborer_mult = 1.35
 			apply_start_power("flak")
 		"scavenger_ship":
 			player.max_hp = 90.0; player.hp = 90.0; player.damage *= 0.9
@@ -1591,7 +1590,7 @@ func start_run(continued: bool = false) -> void:
 	flashes.clear(); beams.clear(); starbursts.clear(); ghosts.clear()
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0; hitstop_cd = 0.0
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
-	sing_mines.clear(); meteors.clear(); pending_blasts.clear(); crater_glows.clear()
+	sing_mines.clear(); hull_bugs.clear(); pending_blasts.clear()
 	hazard_zones.clear(); latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
@@ -1640,7 +1639,7 @@ func start_run(continued: bool = false) -> void:
 	apply_daily_contract()
 	var start_map = {"start_rail": "railgun", "start_seeker": "seeker", "start_tesla": "tesla",
 		"start_chain": "chain", "start_flak": "flak", "start_saw": "saw",
-		"start_mines": "singmines", "start_meteor": "meteor"}
+		"start_mines": "singmines", "start_hullborer": "hullborer"}
 	if start_map.has(sel_start_weapon) and meta_unlocks.has(sel_start_weapon):
 		apply_start_power(start_map[sel_start_weapon])
 	# acc_magnet/acc_dash ids kept for save compat (repurposed Dec 23);
@@ -2788,15 +2787,8 @@ func update_triples(delta: float) -> void:
 		player.skyfall_t -= delta
 		if player.skyfall_t <= 0.0:
 			player.skyfall_t = 2.4
-			# barrage: 6 telegraphed meteors scattered around the ship
-			var mp = meteor_params()
-			for i in 6:
-				var a = randf() * TAU
-				var at = player.pos + Vector2.from_angle(a) * randf_range(120.0, 430.0)
-				at.x = clampf(at.x, 60.0, W - 60.0)
-				at.y = clampf(at.y, 60.0, WORLD_H - 60.0)
-				spawn_meteor(at, mp.radius * 0.9, player.damage * mp.dmg_mult * 0.8, 0.7 + float(i) * 0.12, false, false)
-			add_floater(player.pos + Vector2(0, -52), "SKYFALL", GOLD, 18, 1.0)
+			spawn_hull_bugs(6, true) # HULLBREAKER barrage: bugs infest the screen
+			add_floater(player.pos + Vector2(0, -52), "HULLBREAKER", GOLD, 18, 1.0)
 	if upgrades.get("abszero", 0) > 0:
 		player.abszero_t -= delta
 		if player.abszero_t <= 0.0:
@@ -2973,7 +2965,7 @@ func update_weapons(delta: float) -> void:
 						})
 
 # ---------------------------------------------------------------- new roster weapons (Dec 23, 2026)
-# Flak Cannon / Plasma Saw / Singularity Mines / Meteor Caller +
+# Flak Cannon / Plasma Saw / Singularity Mines / Hullborer Hive +
 # Scavenger budget / Detonator window. Params key off effective_level()
 # so plain levels, fusion hybrids (hybrid level), Ascension-consumed
 # components (LV3) and Overclock LV4 all drive the same tables.
@@ -3119,20 +3111,245 @@ func explode_mine(m: Dictionary, mp: Dictionary) -> void:
 	aoe_damage(m.pos, float(mp.radius), player.damage * float(mp.dmg_mult))
 
 
-func meteor_params() -> Dictionary:
-	var lvl = clampi(effective_level("meteor"), 1, 4)
-	var sky = upgrades.get("skyfall", 0) > 0
-	return {"lvl": lvl, "interval": [3.4, 3.0, 2.6, 2.0][lvl - 1] * (0.6 if sky else 1.0),
-		"count": [1, 2, 3, 5][lvl - 1] + (1 if upgrades.get("judgementstorm", 0) > 0 or upgrades.get("skyfallswarm", 0) > 0 else 0) + (2 if sky else 0),
-		"radius": [85.0, 100.0, 118.0, 155.0][lvl - 1] * (1.35 if sky else 1.0),
-		"dmg_mult": [5.0, 6.5, 8.0, 12.0][lvl - 1]}
+
+# --- Hullborer Hive (Christopher, Dec 24: little drone bugs that attack
+# the hull causing DoT; Ball x Pit Brood Mother/Leech inspired).
+# Balance vs base cannon 8x player.damage/s: per-bug chew DPS
+# 0.55/0.70/0.85/1.20x, volleys 2/3/4/6 every 2.6/2.3/2.0/1.6s,
+# latch 4.0/4.5/5.0/6.0s, host stack cap 4/5/6/8. Ramp weapon:
+# weak instant burst, strong sustained + spread; boss bugs latch
+# parts (weak-point synergy) and chew overshield before hull.
+func hullborer_params() -> Dictionary:
+	var lvl = clampi(effective_level("hullborer"), 1, 4)
+	var escort = upgrades.get("skyfallswarm", 0) > 0
+	return {"lvl": lvl, "interval": [2.6, 2.3, 2.0, 1.6][lvl - 1],
+		"count": [2, 3, 4, 6][lvl - 1] + (2 if escort else 0),
+		"dps_mult": [0.55, 0.70, 0.85, 1.20][lvl - 1],
+		"latch": [4.0, 4.5, 5.0, 6.0][lvl - 1],
+		"stack": [4, 5, 6, 8][lvl - 1],
+		"cap": [40, 52, 64, 84][lvl - 1]}
 
 
-func spawn_meteor(at: Vector2, radius: float, dmg: float, telegraph: float, force_crit: bool, freeze: bool) -> void:
-	if meteors.size() >= 24:
-		return # perf cap on pending telegraphs
-	meteors.append({"pos": at, "t": telegraph, "max": telegraph, "radius": radius,
-		"dmg": dmg, "force_crit": force_crit, "freeze": freeze, "seed": randf() * TAU})
+func bugs_on_enemy(e: Dictionary) -> int:
+	var n = 0
+	for b in hull_bugs:
+		if b.get("target", null) == e and str(b.state) in ["fly", "latch"]:
+			n += 1
+	return n
+
+
+func bugs_on_boss_part(part_id: String) -> int:
+	var n = 0
+	for b in hull_bugs:
+		if bool(b.get("boss", false)) and str(b.get("part_id", "")) == part_id:
+			n += 1
+	return n
+
+
+func pick_bug_enemy(from_pos: Vector2, max_range: float):
+	var bp = hullborer_params()
+	var judge = upgrades.get("judgementstorm", 0) > 0
+	var best = null
+	var best_score = 1e18
+	for e in enemies:
+		if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+			continue
+		if bugs_on_enemy(e) >= int(bp.stack):
+			continue
+		var d: float = e.pos.distance_to(from_pos)
+		if d > max_range:
+			continue
+		var score = d
+		if bugs_on_enemy(e) == 0:
+			score -= 150.0 # spread the infestation first
+		if judge and (e.get("elite", false) or e.get("mini", false) or e.get("reactor", false)):
+			score -= 520.0 # Static Brood hunts the big hulls
+		elif e.get("elite", false) or e.get("mini", false):
+			score -= 90.0
+		if score < best_score:
+			best_score = score
+			best = e
+	return best
+
+
+func pick_bug_boss_part() -> String:
+	if boss.is_empty() or state != "boss":
+		return ""
+	var wid = str(boss.get("weak_id", ""))
+	if wid != "" and wid != "core":
+		var wp = boss_part(wid)
+		if not wp.is_empty() and not bool(wp.broken):
+			return wid # weak-point synergy: swarm the exposed part
+	var alive: Array = []
+	for part in boss.get("parts", []):
+		if not bool(part.broken):
+			alive.append(str(part.id))
+	if alive.is_empty():
+		return "core"
+	alive.sort_custom(func(a, b): return bugs_on_boss_part(a) < bugs_on_boss_part(b))
+	return str(alive[0])
+
+
+func spawn_hull_bugs(n: int, barrage: bool = false) -> void:
+	var bp = hullborer_params()
+	var made = 0
+	for i in n:
+		if hull_bugs.size() >= int(bp.cap):
+			break
+		var to_boss = state == "boss" and not boss.is_empty() and (barrage or i % 2 == 0 or pick_bug_enemy(player.pos, 760.0) == null)
+		var target = null
+		var part_id = ""
+		if to_boss:
+			part_id = pick_bug_boss_part()
+			if part_id == "":
+				to_boss = false
+		if not to_boss:
+			target = pick_bug_enemy(player.pos, 900.0 if barrage else 760.0)
+			if target == null and state == "boss" and not boss.is_empty():
+				to_boss = true
+				part_id = pick_bug_boss_part()
+		if not to_boss and target == null:
+			continue
+		var a = player.angle + randf_range(-0.85, 0.85)
+		var from = player.pos + Vector2.from_angle(a) * 24.0
+		hull_bugs.append({"pos": from, "vel": Vector2.from_angle(a) * randf_range(300.0, 430.0),
+			"state": "fly", "target": target, "boss": to_boss, "part_id": part_id,
+			"latch_t": float(bp.latch), "life": float(bp.latch) + 3.5, "tick_t": randf_range(0.05, 0.25),
+			"angle": randf() * TAU, "crawl": randf_range(-0.55, 0.55), "seed": randf() * TAU,
+			"freeze": upgrades.get("abszero", 0) > 0, "judge": upgrades.get("judgementstorm", 0) > 0})
+		made += 1
+	if made > 0:
+		burst(player.pos + Vector2.from_angle(player.angle) * 28.0, Color(0.55, 1.0, 0.45), 6 + made * 2, 190.0)
+		if player.hullborer_sfx_t <= 0.0:
+			player.hullborer_sfx_t = 0.35
+			play_sfx_at(snd_hullborer, -8.0, randf_range(1.05, 1.3), player.pos)
+
+
+func bug_host_pos(b: Dictionary) -> Vector2:
+	if bool(b.get("boss", false)):
+		if boss.is_empty():
+			return b.pos
+		var part_id = str(b.get("part_id", "core"))
+		if part_id == "core" or part_id == "":
+			return boss.pos
+		var part = boss_part(part_id)
+		return boss_part_pos(part) if not part.is_empty() else boss.pos
+	var e = b.get("target", null)
+	return e.pos if e != null else b.pos
+
+
+func release_bugs_from(e: Dictionary) -> void:
+	# Host died: bugs survive, spread to a nearby hull. LV3+ may split.
+	var bp = hullborer_params()
+	var splits: Array = []
+	for b in hull_bugs:
+		if b.get("target", null) != e:
+			continue
+		b.target = null
+		b.state = "fly"
+		b.life = maxf(float(b.life), 2.2)
+		b.vel = Vector2.from_angle(randf() * TAU) * 260.0
+		if int(bp.lvl) >= 3 and randf() < 0.35 and hull_bugs.size() + splits.size() < int(bp.cap):
+			var nb = b.duplicate()
+			nb.pos = b.pos + Vector2(randf_range(-14, 14), randf_range(-14, 14))
+			nb.seed = randf() * TAU
+			splits.append(nb)
+	for nb in splits:
+		hull_bugs.append(nb)
+
+
+func update_hull_bugs(delta: float) -> void:
+	player.hullborer_sfx_t = maxf(0.0, float(player.get("hullborer_sfx_t", 0.0)) - delta)
+	if effective_level("hullborer") > 0:
+		player.hullborer_timer -= delta
+		if player.hullborer_timer <= 0.0:
+			var bp0 = hullborer_params()
+			player.hullborer_timer = float(bp0.interval)
+			spawn_hull_bugs(int(bp0.count))
+	var bp = hullborer_params()
+	for i in range(hull_bugs.size() - 1, -1, -1):
+		var b = hull_bugs[i]
+		b.life = float(b.life) - delta
+		if float(b.life) <= 0.0:
+			burst(b.pos, Color(0.55, 1.0, 0.45), 3, 130.0)
+			hull_bugs.remove_at(i)
+			continue
+		var host_gone = false
+		if bool(b.get("boss", false)):
+			host_gone = boss.is_empty() or state != "boss"
+			if not host_gone and str(b.get("part_id", "")) not in ["", "core"]:
+				var part = boss_part(str(b.part_id))
+				if part.is_empty() or bool(part.broken):
+					b.part_id = pick_bug_boss_part() # crawl to the next part
+					if str(b.part_id) == "":
+						host_gone = true
+		else:
+			var e0 = b.get("target", null)
+			host_gone = e0 == null or e0.get("dead", false)
+		if host_gone:
+			b.boss = false
+			b.part_id = ""
+			b.target = pick_bug_enemy(b.pos, 420.0)
+			b.state = "fly"
+			if b.target == null:
+				b.life = minf(float(b.life), 0.8) # no host: fizzle out
+		if str(b.state) == "fly":
+			var dest = bug_host_pos(b)
+			var to_dest: Vector2 = dest - b.pos
+			var want = to_dest.normalized() * 560.0 if to_dest.length() > 1.0 else Vector2.ZERO
+			b.vel = b.vel.lerp(want, minf(1.0, delta * 7.0))
+			b.pos = b.pos + b.vel * delta
+			var host_r = 34.0
+			if bool(b.get("boss", false)):
+				host_r = 30.0 if str(b.get("part_id", "core")) != "core" else float(boss.get("r", 70.0)) * 0.72
+			elif b.get("target", null) != null:
+				host_r = float(b.target.r)
+			if to_dest.length() < host_r + 8.0:
+				b.state = "latch"
+				b.angle = (b.pos - dest).angle()
+				burst(b.pos, Color(1.0, 0.82, 0.4), 4, 180.0)
+				if player.hullborer_sfx_t <= 0.0:
+					player.hullborer_sfx_t = 0.3
+					play_sfx_at(snd_hullborer, -9.0, randf_range(0.8, 1.0), b.pos)
+			continue
+		# Latched: crawl around the hull, chew on a tick.
+		b.latch_t = float(b.latch_t) - delta
+		b.angle = float(b.angle) + float(b.crawl) * delta
+		var center = bug_host_pos(b)
+		var rr = 30.0
+		if bool(b.get("boss", false)):
+			rr = 26.0 if str(b.get("part_id", "core")) != "core" else float(boss.get("r", 70.0)) * 0.66
+		elif b.get("target", null) != null:
+			rr = float(b.target.r) * 0.82
+		var wob = sin(time * 13.0 + float(b.seed)) * 3.0
+		b.pos = center + Vector2.from_angle(float(b.angle)) * (rr + wob)
+		b.tick_t = float(b.tick_t) - delta
+		if float(b.tick_t) <= 0.0:
+			b.tick_t = 0.25
+			var dps = player.damage * float(bp.dps_mult) * float(player.get("ship_hullborer_mult", 1.0)) * (1.0 + 0.5 * float(player.get("pyre_heat", 0.0)))
+			var amt = dps * 0.25
+			if randf() < 0.55:
+				burst(b.pos, Color(1.0, 0.82, 0.4), 2, 170.0) # chew sparks
+			if player.hullborer_sfx_t <= 0.0 and randf() < 0.4:
+				player.hullborer_sfx_t = 0.45
+				play_sfx_at(snd_hullborer, -11.0, randf_range(0.65, 0.9), b.pos)
+			if bool(b.get("boss", false)):
+				if bool(b.get("judge", false)):
+					amt *= 1.8
+				# tick=true: boss tick resistance applies; part/weak
+				# resolution happens inside damage_boss via hit_pos.
+				damage_boss(amt / 0.55, b.pos, true, false, 1.0, center)
+			elif b.get("target", null) != null:
+				var e = b.target
+				if bool(b.get("judge", false)) and (e.get("elite", false) or e.get("mini", false) or e.get("reactor", false)):
+					amt *= 1.8
+				if bool(b.get("freeze", false)):
+					e["tesla_slow_t"] = 0.7
+					e["tesla_slow_factor"] = 0.45
+				damage_enemy(e, amt, true, false, 0, b.pos) # overshield chewed first
+		if float(b.latch_t) <= 0.0:
+			burst(b.pos, Color(0.55, 1.0, 0.45), 4, 150.0)
+			hull_bugs.remove_at(i)
 
 
 func update_new_weapons(delta: float) -> void:
@@ -3289,117 +3506,9 @@ func update_new_weapons(delta: float) -> void:
 				explode_mine(m, mp)
 	elif not sing_mines.is_empty():
 		sing_mines.clear() # sacrificed/fused away: mines fizzle
-	# --- Meteor Caller
-	if effective_level("meteor") > 0:
-		player.meteor_timer -= delta
-		if player.meteor_timer <= 0.0:
-			var mp2 = meteor_params()
-			player.meteor_timer = float(mp2.interval)
-			var judge = upgrades.get("judgementstorm", 0) > 0
-			var freeze = upgrades.get("abszero", 0) > 0
-			var placed: Array = []
-			for i in int(mp2.count):
-				var at: Vector2
-				var found = null
-				if i == 0 and state == "boss" and not boss.is_empty():
-					found = boss.pos
-				else:
-					found = cluster_target_pos(720.0, 135.0, judge)
-				if found != null:
-					at = found
-				else:
-					at = player.pos + Vector2.from_angle(player.angle + randf_range(-0.6, 0.6)) * randf_range(240.0, 420.0)
-				var tries = 0
-				while tries < 4 and placed.size() > 0:
-					var too_close = false
-					for p in placed:
-						if p.distance_to(at) < 150.0:
-							too_close = true
-					if not too_close:
-						break
-					at = at + Vector2(randf_range(-190.0, 190.0), randf_range(-190.0, 190.0))
-					tries += 1
-				at.x = clampf(at.x, 50.0, W - 50.0)
-				at.y = clampf(at.y, 50.0, WORLD_H - 50.0)
-				placed.append(at)
-				spawn_meteor(at, float(mp2.radius), player.damage * float(mp2.dmg_mult) * float(player.get("ship_meteor_mult", 1.0)) * (1.0 + 0.5 * float(player.get("pyre_heat", 0.0))),
-					0.85 + float(i) * 0.16, judge, freeze)
-	# --- pending meteors + bomblets
-	for i in range(meteors.size() - 1, -1, -1):
-		var mt = meteors[i]
-		mt.t = float(mt.t) - delta
-		# atmospheric entry: fire + smoke shed along the incoming streak
-		if float(mt.t) > 0.0 and float(mt.t) < float(mt.max) * 0.72:
-			var mfrac = clampf(float(mt.t) / float(mt.max), 0.0, 1.0)
-			var head_pos: Vector2 = mt.pos + Vector2(170.0, -260.0) * mfrac
-			var shed_n = maxi(1, int(round(3.0 * fx_scale())))
-			for tp in shed_n:
-				if particles.size() >= particle_cap():
-					break
-				var fp = mk_particle(head_pos + Vector2(randf_range(-9, 9), randf_range(-9, 9)),
-					Vector2(randf_range(35, 95), randf_range(-130, -55)),
-					Color(0.68, 0.97, 1.0) if mt.freeze else (Color(1.0, 0.5, 0.12) if randf() < 0.6 else Color(1.0, 0.82, 0.34)),
-					randf_range(0.28, 0.52))
-				fp.r = randf_range(3.0, 6.4) * clampf(float(mt.radius) / 100.0, 0.8, 1.7)
-				add_particle(fp)
-			if quality == 0 and randf() < 0.5 and particles.size() < particle_cap():
-				var sm = mk_particle(head_pos, Vector2(randf_range(18, 55), randf_range(-72, -34)),
-					Color(0.45, 0.4, 0.38, 0.62), 0.9)
-				sm.r = randf_range(6.0, 11.0)
-				sm.kind = "smoke"
-				add_particle(sm)
-		if float(mt.t) <= 0.0:
-			meteors.remove_at(i)
-			play_sfx_at(snd_meteor, -5.0, randf_range(0.85, 1.0), mt.pos)
-			duck_music(1.5)
-			var mr = float(mt.radius)
-			var power = clampf(mr / 100.0, 0.8, 2.1)
-			burst(mt.pos, Color(1.0, 0.5, 0.12), int(46.0 * power), 460.0 * power)
-			burst(mt.pos, Color(0.85, 0.97, 1.0) if mt.freeze else Color(1.0, 0.82, 0.4),
-				int(24.0 * power), 330.0 * power)
-			burst(mt.pos, Color(1.0, 0.94, 0.72), int(12.0 * power), 230.0)
-			# debris fountain: mostly upward, gravity-feel via short hot life
-			var fountain = maxi(2, int(round(14.0 * power * fx_scale())))
-			for tp in fountain:
-				if particles.size() >= particle_cap():
-					break
-				var fa = -PI / 2 + randf_range(-0.85, 0.85)
-				var fsp = randf_range(190.0, 520.0) * power
-				var fp2 = mk_particle(mt.pos + Vector2(randf_range(-12, 12), randf_range(-6, 6)),
-					Vector2.from_angle(fa) * fsp,
-					Color(0.68, 0.97, 1.0) if mt.freeze else (Color(1.0, 0.62, 0.18) if randf() < 0.65 else Color(0.55, 0.46, 0.38)),
-					randf_range(0.45, 0.85))
-				fp2.r = randf_range(2.6, 6.0) * power
-				add_particle(fp2)
-			spawn_smoke(mt.pos, int(10.0 * power), 72.0 * power)
-			spawn_debris(mt.pos, Color(0.49, 0.42, 0.35), int(10.0 * power), 330.0 * power)
-			spawn_embers(mt.pos, int(12.0 * power), Color(0.68, 0.97, 1.0) if mt.freeze else Color(1.0, 0.62, 0.18))
-			flashes.append({"pos": mt.pos, "r": mr * 1.05, "life": 0.2, "max": 0.2,
-				"color": Color(0.68, 0.97, 1.0) if mt.freeze else Color(1.0, 0.7, 0.28)})
-			flashes.append({"pos": mt.pos, "r": mr * 0.5, "life": 0.13, "max": 0.13,
-				"color": Color(1.0, 0.95, 0.8)})
-			rings.append({"pos": mt.pos, "r": 16.0, "grow": mr / 0.16, "life": 0.44, "max": 0.44,
-				"color": Color(0.68, 0.97, 1.0) if mt.freeze else Color(1.0, 0.62, 0.25)})
-			rings.append({"pos": mt.pos, "r": 8.0, "grow": mr / 0.26, "life": 0.58, "max": 0.58,
-				"color": Color(1.0, 0.9, 0.6)})
-			crater_glows.append({"pos": mt.pos, "radius": mr * 0.72, "life": 2.6, "max": 2.6,
-				"freeze": bool(mt.freeze), "seed": float(mt.get("seed", 0.0))})
-			shake = maxf(shake, minf(12.0, 4.0 + mr / 26.0) if shake_on else 0.0)
-			aoe_damage(mt.pos, float(mt.radius), float(mt.dmg), bool(mt.force_crit), 0, bool(mt.freeze))
-			if mt.freeze:
-				# ABSOLUTE ZERO shatter arcs from the impact point
-				var arc_n = 0
-				for e in enemies_near(mt.pos, 250.0):
-					if arc_n >= 4:
-						break
-					if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
-						continue
-					if e.pos.distance_to(mt.pos) > float(mt.radius) and e.pos.distance_to(mt.pos) < 240.0:
-						add_arc(mt.pos, e.pos, Color(0.68, 0.97, 1.0), 4.0)
-						e["tesla_slow_t"] = 1.6
-						e["tesla_slow_factor"] = 0.35
-						damage_enemy(e, float(mt.dmg) * 0.4, true, true)
-						arc_n += 1
+	# --- Hullborer Hive drone bugs
+	update_hull_bugs(delta)
+	# --- pending bomblets
 	for i in range(pending_blasts.size() - 1, -1, -1):
 		var pb = pending_blasts[i]
 		pb.t = float(pb.t) - delta
@@ -5485,6 +5594,7 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		kill_enemy(e, deton_depth)
 
 func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
+	release_bugs_from(e) # hullborer bugs spread off the dying hull
 	e["dead"] = true
 	enemies.erase(e)
 	run_kills += 1
@@ -6707,7 +6817,7 @@ func remove_power(id: String) -> void:
 		"flak": player.flak = maxi(0, player.flak - 3)
 		"saw": player.saw = maxi(0, player.saw - 3)
 		"singmines": player.singmines = maxi(0, player.singmines - 3); sing_mines.clear()
-		"meteor": player.meteor = maxi(0, player.meteor - 3)
+		"hullborer": player.hullborer = maxi(0, player.hullborer - 3); hull_bugs.clear()
 		"scavenger": player.scavenger = maxi(0, player.scavenger - 3); player.scav_budget = 0.0
 		"detonator": player.detonator = maxi(0, player.detonator - 3)
 		"spite": player.spite = maxi(0, player.spite - 3)
@@ -6751,7 +6861,7 @@ func apply_overclock(id: String) -> void:
 		"flak": player.flak = 4; player.flak_timer = minf(player.flak_timer, 0.3)
 		"saw": player.saw = 4
 		"singmines": player.singmines = 4; player.mines_timer = minf(player.mines_timer, 0.4)
-		"meteor": player.meteor = 4; player.meteor_timer = minf(player.meteor_timer, 0.8)
+		"hullborer": player.hullborer = 4; player.hullborer_timer = minf(player.hullborer_timer, 0.4)
 		"scavenger": player.scavenger = 4
 		"detonator": player.detonator = 4
 		"spite": player.spite = 4
@@ -6833,10 +6943,10 @@ func apply_upgrade(id: String) -> void:
 			player.singmines += 1
 			if player.singmines == 1:
 				player.mines_timer = 0.8
-		"meteor":
-			player.meteor += 1
-			if player.meteor == 1:
-				player.meteor_timer = 1.2
+		"hullborer":
+			player.hullborer += 1
+			if player.hullborer == 1:
+				player.hullborer_timer = 0.5
 		"scavenger": player.scavenger += 1
 		"detonator": player.detonator += 1
 		"spite": player.spite += 1
@@ -6884,9 +6994,9 @@ func apply_upgrade(id: String) -> void:
 		"stormfield": player.ion = 4; player.damage *= 1.1 # bubble x1.7 via tesla_radius()
 		"homingsun": player.seekers += 2; player.crit_mult = maxf(player.crit_mult, 6.0); player.damage *= 1.2
 		"clustersun": player.crit_mult = maxf(player.crit_mult, 5.0); player.damage *= 1.2 # bomblets via explode_flak
-		"skyfallswarm": player.seekers += 3; player.damage *= 1.15 # +1 meteor via meteor_params()
+		"skyfallswarm": player.seekers += 3; player.damage *= 1.15 # +2 bugs via hullborer_params()
 		"razorstorm": player.damage *= 1.1 # extra blade + bubble via saw_params()/tesla_radius()
-		"judgementstorm": player.chain += 2; player.crit += 0.05 # meteors crit/hunt elites via flag
+		"judgementstorm": player.chain += 2; player.crit += 0.05 # bugs hunt elites/parts via judge flag
 		"minefield": player.damage *= 1.15 # bomblets + armored creeping mines via flags
 		"grinderfield": player.damage *= 1.15 # faster halo + armored creeping mines via flags
 		"lanceofdawn": player.ion = 4; player.railgun = 4; player.crit_mult = maxf(player.crit_mult, 5.0); player.damage *= 1.25
@@ -6976,8 +7086,6 @@ func cap_fx_arrays() -> void:
 		starbursts = starbursts.slice(starbursts.size() - [44, 30, 18][quality])
 	if pending_blasts.size() > 80:
 		pending_blasts = pending_blasts.slice(pending_blasts.size() - 80)
-	if crater_glows.size() > [16, 10, 6][quality]:
-		crater_glows = crater_glows.slice(crater_glows.size() - [16, 10, 6][quality])
 	if casings.size() > [56, 36, 18][quality]:
 		casings = casings.slice(casings.size() - [56, 36, 18][quality])
 	if debris.size() > [120, 80, 44][quality]:
@@ -7145,10 +7253,6 @@ func update_fx(delta: float) -> void:
 		elif p.get("kind", "spark") == "ember":
 			p.vel.y += delta * 150.0 # ember fallout sinks and drifts
 			p.vel.x += sin(time * 7.0 + p.pos.y * 0.05) * delta * 26.0
-	for i in range(crater_glows.size() - 1, -1, -1):
-		crater_glows[i].life -= delta
-		if crater_glows[i].life <= 0.0:
-			crater_glows.remove_at(i)
 	for i in range(rings.size() - 1, -1, -1):
 		var r = rings[i]
 		r.life -= delta
@@ -7276,11 +7380,17 @@ func _load_best() -> void:
 		sel_protocol = str(cfg.get_value("meta", "sel_protocol", ""))
 		# Legacy: start_drone was a WEAPON start pre-rework; it is an
 		# accessory start now, so migrate the saved selection slot.
+		# Legacy: Meteor Caller removed Dec 24, 2026 — its start unlock
+		# and selection migrate to Hullborer Hive (same slot/cost).
+		if bool(raw_unlocks.get("start_meteor", false)):
+			meta_unlocks["start_hullborer"] = true
+		if sel_start_weapon == "start_meteor":
+			sel_start_weapon = "start_hullborer"
 		if sel_start_weapon == "start_drone":
 			if sel_start_acc == "":
 				sel_start_acc = "start_drone"
 			sel_start_weapon = ""
-		if sel_start_weapon not in ["", "start_rail", "start_seeker", "start_tesla", "start_chain", "start_flak", "start_saw", "start_mines", "start_meteor"]:
+		if sel_start_weapon not in ["", "start_rail", "start_seeker", "start_tesla", "start_chain", "start_flak", "start_saw", "start_mines", "start_hullborer"]:
 			sel_start_weapon = ""
 		if sel_start_acc not in ["", "acc_magnet", "acc_dash", "acc_shield", "start_drone"]:
 			sel_start_acc = ""
@@ -7526,8 +7636,8 @@ func _make_audio() -> void:
 	if snd_saw == null: snd_saw = _bake_low_thock(320.0, 130.0, 0.16, 0.14)
 	snd_mine_drop = _load_wav("res://assets/sfx_mine_drop.ogg", false)
 	if snd_mine_drop == null: snd_mine_drop = _bake_low_thock(150.0, 55.0, 0.22, 0.06)
-	snd_meteor = _load_wav("res://assets/sfx_meteor.ogg", false)
-	if snd_meteor == null: snd_meteor = _wav_mono(_boom_samples(true), false, true)
+	snd_hullborer = _load_wav("res://assets/sfx_hullborer.ogg", false)
+	if snd_hullborer == null: snd_hullborer = _bake_chitter()
 	snd_spite = _load_wav("res://assets/sfx_spite.ogg", false)
 	if snd_spite == null: snd_spite = _bake_low_thock(260.0, 90.0, 0.2, 0.12)
 	# Audio pack: boss stingers + per-ship specials (tools/render_audio_pack.py).
@@ -8130,6 +8240,17 @@ func _bake_low_thock(f0: float, f1: float, dur: float, noise_vol: float) -> Audi
 	add_voice(mix, null, 0.0, dur, f0, f1, 0, 0.20, 900.0, 0)
 	add_voice(mix, null, 0.0, dur * 0.7, f0 * 0.5, f1 * 0.7, 3, 0.14, 700.0, 0)
 	add_noise_hp(mix, 0.0, dur * 0.5, noise_vol, 300.0, 0)
+	return _wav_mono(mix, false, true)
+
+
+func _bake_chitter() -> AudioStreamWAV:
+	# Hullborer chitter/chew: rapid dry clicks + tiny crunch, no bells.
+	var mix = _mix_buf(0.34)
+	for k in 7:
+		var t0 = float(k) * 0.042
+		add_voice(mix, null, t0, 0.035, 2400.0 - float(k) * 160.0, 900.0, 1, 0.05, 5000.0, 0)
+		add_noise_hp(mix, t0, 0.025, 0.045, 1600.0, 0)
+	add_voice(mix, null, 0.0, 0.22, 420.0, 180.0, 3, 0.06, 900.0, 0)
 	return _wav_mono(mix, false, true)
 
 
@@ -8745,136 +8866,6 @@ func draw_sun_orb(ci, center: Vector2, radius: float, angle: float, tier: int) -
 		ci.draw_arc(center, r * 1.14, a0, a0 + 0.9, 22, Color(2.4, 1.25, 0.4, 0.4), 2.4, true)
 
 
-# Meteor telegraph (additive layer): targeting reticle with rotating
-# brackets/ticks, shrinking inner ring, growing heat glow, and the rock
-# itself — fiery irregular stone in a plasma sheath with a long entry
-# trail. Shadow + crater draw in the normal-blend pass (additive black
-# is invisible), see draw_meteor_ground.
-func draw_meteor_telegraph(ci, mt: Dictionary) -> void:
-	var frac = clampf(float(mt.t) / float(mt.max), 0.0, 1.0)
-	var prog = 1.0 - frac
-	var radius = float(mt.radius)
-	var freeze = bool(mt.freeze)
-	var seed = float(mt.get("seed", 0.0))
-	var mcol = Color(0.68, 0.97, 1.0) if freeze else Color(1.0, 0.47, 0.2)
-	var hot = Color(0.85, 0.99, 1.0) if freeze else Color(1.0, 0.78, 0.32)
-	var pulse = 0.5 + 0.5 * sin(time * 10.0 + seed)
-	# blast-zone fill + heat glow that builds as impact nears
-	ci.draw_circle(mt.pos, radius, Color(mcol, 0.07 + prog * 0.13 + pulse * 0.03))
-	glow_disc(ci, mt.pos, radius * (0.35 + prog * 0.75), mcol, 0.25 + prog * 0.65)
-	# outer ring + rotating dashed reticle ring
-	ci.draw_arc(mt.pos, radius, 0, TAU, 56, Color(mcol.r * 1.7, mcol.g * 1.7, mcol.b * 1.7, 0.9), 3.0, true)
-	var dash_n = 12
-	for i in dash_n:
-		var a0 = time * 0.9 + TAU * float(i) / float(dash_n)
-		ci.draw_arc(mt.pos, radius * 1.07, a0, a0 + TAU / float(dash_n) * 0.55, 10,
-			Color(hot, 0.75), 2.6, true)
-	# tick marks around the rim
-	var ticks = [24, 18, 12][quality]
-	for i in ticks:
-		var ta = TAU * float(i) / float(ticks)
-		var tlen = 13.0 if i % 6 == 0 else 7.0
-		ci.draw_line(mt.pos + Vector2.from_angle(ta) * (radius - tlen),
-			mt.pos + Vector2.from_angle(ta) * radius, Color(hot, 0.8), 2.2, true)
-	# corner brackets rotating against the dashes
-	for k in 4:
-		var ba = -time * 0.55 + TAU * float(k) / 4.0 + PI / 4.0
-		ci.draw_arc(mt.pos, radius * 1.16, ba - 0.3, ba + 0.3, 14,
-			Color(1, 1, 1, 0.85), 3.4, true)
-	# shrinking inner ring = time to impact, crosshair with center gap
-	ci.draw_arc(mt.pos, radius * frac, 0, TAU, 48, Color(1, 1, 1, 0.9), 2.6, true)
-	for k in 4:
-		var ca = TAU * float(k) / 4.0
-		ci.draw_line(mt.pos + Vector2.from_angle(ca) * 12.0,
-			mt.pos + Vector2.from_angle(ca) * radius * 0.42, Color(hot, 0.85), 2.4, true)
-	ci.draw_circle(mt.pos, 3.5 + prog * 4.0, Color(2.2, 1.6, 0.7, 0.95))
-	# incoming rock: plasma sheath trail + fiery stone
-	var entry = Vector2(170.0, -260.0).normalized()
-	var head: Vector2 = mt.pos + Vector2(170.0, -260.0) * frac
-	var rock_r = clampf(radius * 0.17, 12.0, 27.0) * (1.18 - frac * 0.3)
-	var perp = entry.orthogonal()
-	# long tapered entry trail (3 layers)
-	var trail_layers = [[2.7, 10.0, 0.16], [1.8, 7.6, 0.28], [1.05, 5.4, 0.45]]
-	for layer in trail_layers:
-		var tw = rock_r * float(layer[0])
-		var tlen2 = rock_r * float(layer[1])
-		ci.draw_colored_polygon(PackedVector2Array([
-			head + perp * tw, head + entry * tlen2, head - perp * tw]),
-			Color(mcol.r * 1.9, mcol.g * 1.9, mcol.b * 1.9, float(layer[2])))
-	# plasma sheath around the rock
-	ci.draw_colored_polygon(ellipse_pts(head - entry * rock_r * 0.4, rock_r * 2.1, rock_r * 1.25,
-		entry.angle(), 24), Color(mcol.r * 1.8, mcol.g * 1.8, mcol.b * 1.8, 0.4))
-	glow_disc(ci, head, rock_r * 3.4, Color(2.0, 1.1, 0.35) if not freeze else Color(1.2, 2.0, 2.2), 0.95)
-	# irregular rock body, deterministic per-meteor silhouette, slow tumble
-	var rock_pts = PackedVector2Array()
-	var rock_n = 11
-	for i in rock_n:
-		var h = fposmod(sin(float(i) * 23.7 + seed * 10.0) * 17431.3, 1.0)
-		var ra = TAU * float(i) / float(rock_n) + time * 1.6 + seed
-		rock_pts.append(head + Vector2.from_angle(ra) * rock_r * (0.72 + h * 0.42))
-	ci.draw_colored_polygon(rock_pts, Color(0.5, 0.24, 0.13, 0.97) if not freeze else Color(0.35, 0.55, 0.68, 0.97))
-	outline_pts(ci, rock_pts, Color(2.4, 1.25, 0.4, 0.95) if not freeze else Color(1.4, 2.2, 2.4, 0.95), 2.8)
-	# glowing cracks across the rock face
-	for k in 4:
-		var h = fposmod(sin(float(k) * 41.3 + seed * 7.0) * 9137.9, 1.0)
-		var c0 = head + Vector2.from_angle(seed + float(k) * 1.9) * rock_r * 0.55
-		var c1 = head + Vector2.from_angle(seed + float(k) * 1.9 + 2.4 + h) * rock_r * 0.6
-		var cmid = c0.lerp(c1, 0.5) + Vector2(randf_range(-4, 4), randf_range(-4, 4))
-		ci.draw_polyline(PackedVector2Array([c0, cmid, c1]),
-			Color(2.8, 1.7, 0.6, 0.95) if not freeze else Color(1.8, 2.6, 2.8, 0.95), 2.2, true)
-	ci.draw_circle(head - entry * rock_r * 0.25, rock_r * 0.42, Color(3.2, 2.2, 1.1, 0.95))
-	ci.draw_circle(head - entry * rock_r * 0.25, rock_r * 0.22, Color(3.8, 3.4, 2.8, 1.0))
-	for fk in [5, 3, 2][quality]:
-		var fh = fposmod(sin(float(fk) * 17.3 + seed * 5.0 + floor(time * 9.0)) * 9137.9, 1.0)
-		var fpos = head + entry * rock_r * (1.6 + fh * 2.6) + perp * (fh - 0.5) * rock_r * 2.4
-		ci.draw_colored_polygon(star_pts(fpos, rock_r * 0.22, rock_r * 0.1, 5, time * 6.0 + float(fk)), Color(mcol, 0.85))
-	ci.draw_line(head + perp * rock_r * 1.3, head + entry * rock_r * 4.2, Color(hot, 0.4), 2.2, true)
-	ci.draw_line(head - perp * rock_r * 1.3, head + entry * rock_r * 4.2, Color(hot, 0.4), 2.2, true)
-
-
-# Normal-blend ground pass: meteor shadows (grow + darken as the rock
-# falls) and fading molten craters after impact.
-func draw_meteor_ground() -> void:
-	for mt in meteors:
-		var frac = clampf(float(mt.t) / float(mt.max), 0.0, 1.0)
-		var prog = 1.0 - frac
-		var radius = float(mt.radius)
-		var shadow_r = radius * (0.3 + prog * 0.62)
-		var shadow_pos: Vector2 = mt.pos + Vector2(26.0, 18.0) * frac
-		draw_colored_polygon(ellipse_pts(shadow_pos, shadow_r, shadow_r * 0.72, 0.0, 36),
-			Color(0, 0, 0, 0.1 + prog * 0.3))
-		draw_colored_polygon(ellipse_pts(shadow_pos, shadow_r * 0.55, shadow_r * 0.4, 0.0, 28),
-			Color(0, 0, 0, 0.12 + prog * 0.34))
-	for cr in crater_glows:
-		var a = clampf(float(cr.life) / float(cr.max), 0.0, 1.0)
-		var radius = float(cr.radius)
-		var freeze = bool(cr.freeze)
-		var seed = float(cr.get("seed", 0.0))
-		# scorched / frozen crater disc
-		draw_colored_polygon(ellipse_pts(cr.pos, radius, radius * 0.78, 0.0, 40),
-			Color(0.08, 0.05, 0.04, 0.55 * a) if not freeze else Color(0.5, 0.75, 0.85, 0.4 * a))
-		draw_colored_polygon(ellipse_pts(cr.pos, radius * 0.62, radius * 0.48, 0.0, 32),
-			Color(0.16, 0.07, 0.03, 0.6 * a) if not freeze else Color(0.68, 0.9, 0.97, 0.45 * a))
-		# molten / frost cracks radiating from center, cooling with age
-		var crack_n = [9, 7, 5][quality]
-		for k in crack_n:
-			var h = fposmod(sin(float(k) * 31.7 + seed * 9.0) * 27183.1, 1.0)
-			var ca = seed + TAU * float(k) / float(crack_n) + h * 0.5
-			var cpts = PackedVector2Array()
-			for step in 4:
-				var t = float(step) / 3.0
-				var cp = cr.pos + Vector2.from_angle(ca + sin(t * 5.0 + seed) * 0.22) * radius * (0.12 + t * 0.8)
-				cp.y = cr.pos.y + (cp.y - cr.pos.y) * 0.78
-				cpts.append(cp)
-			var heat = a * a
-			var ccol = Color(2.4, 1.05, 0.25, 0.9 * heat) if not freeze else Color(1.3, 2.0, 2.3, 0.8 * a)
-			draw_polyline(cpts, ccol, 2.6, true)
-		# glowing rim + hot center, fading
-		draw_arc(cr.pos, radius * 0.92, 0, TAU, 44,
-			Color(1.9, 0.85, 0.25, 0.55 * a) if not freeze else Color(1.1, 1.8, 2.1, 0.5 * a), 3.0, true)
-		draw_circle(cr.pos, radius * 0.2, Color(2.6, 1.5, 0.5, 0.75 * a) if not freeze else Color(1.6, 2.3, 2.6, 0.7 * a))
-
-
 # HTML ship-local coords (+x nose) -> world. sx = nose-axis scale, sy = span scale.
 func hp_pt(p: Vector2, pos: Vector2, ang: float, sx: float, sy: float) -> Vector2:
 	return pos + Vector2(p.y * sy, -p.x * sx).rotated(ang + PI / 2)
@@ -8964,7 +8955,6 @@ func _draw() -> void:
 	draw_background()
 	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
 	draw_corridor()
-	draw_meteor_ground()
 	for p in pickups:
 		if on_screen(p.pos, 70.0):
 			draw_pickup(p)
@@ -12816,11 +12806,8 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_line(m.pos + Vector2.from_angle(sa) * 13.0, m.pos + Vector2.from_angle(sa) * 21.0, PURPLE, 3.0, true)
 		if fusing and int(time * 16.0) % 2 == 0:
 			ci.draw_circle(m.pos, 6.0, Color.WHITE)
-	# Meteor telegraphs: targeting reticle + plasma-sheath rock (shadow
-	# and crater are in the normal-blend ground pass)
-	for mt in meteors:
-		if on_screen(mt.pos, 340.0):
-			draw_meteor_telegraph(ci, mt)
+	# Hullborer drone bugs (additive layer, GPU glow quads)
+	draw_hull_bugs(ci)
 	# Cluster bomblets pending: solid bomblet body, fins, fuse ring
 	for pb in pending_blasts:
 		var pfrac = clampf(float(pb.t) / 0.45, 0.0, 1.0)
@@ -13956,6 +13943,46 @@ func draw_warning() -> void:
 		text("BOULDER KING: \"MY ROCK. MY SUN. COME AND FREEZE.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
 
 
+
+func draw_bug_body(ci, pos: Vector2, ang: float, sc: float, freeze: bool, gold: bool) -> void:
+	# Finished little drone bug: legs, segmented shell, mandibles, eyes.
+	var body = Color(0.68, 0.97, 1.0) if freeze else (Color(1.0, 0.82, 0.4) if gold else Color(0.42, 0.9, 0.36))
+	var dark = Color(0.1, 0.32, 0.3) if freeze else Color(0.1, 0.34, 0.12)
+	var fwd = Vector2.from_angle(ang)
+	var side = fwd.orthogonal()
+	glow_disc(ci, pos, 20.0 * sc, body, 0.5)
+	for sd in [-1.0, 1.0]:
+		for lk in 3:
+			var root = pos + fwd * (float(lk) - 1.0) * 6.0 * sc + side * sd * 5.0 * sc
+			var knee = root + side * sd * 9.0 * sc + fwd * sin(time * 26.0 + float(lk) * 2.1 + sd) * 3.0 * sc
+			var foot = knee + side * sd * 6.0 * sc - fwd * 4.0 * sc
+			ci.draw_polyline(PackedVector2Array([root, knee, foot]), dark, 2.2 * sc, true)
+	ci.draw_colored_polygon(ellipse_pts(pos, 11.0 * sc, 7.0 * sc, ang, 20), body)
+	ci.draw_colored_polygon(ellipse_pts(pos - fwd * 2.0 * sc - side * 2.0 * sc, 7.0 * sc, 4.2 * sc, ang, 16), body.lightened(0.35))
+	for seg in [-4.0, 0.0, 4.0]:
+		var c0 = pos + fwd * seg * sc
+		ci.draw_line(c0 - side * 6.0 * sc, c0 + side * 6.0 * sc, dark, 1.8 * sc, true)
+	var head = pos + fwd * 10.0 * sc
+	ci.draw_circle(head, 5.0 * sc, dark.lightened(0.25))
+	for sd in [-1.0, 1.0]:
+		ci.draw_line(head + side * sd * 3.0 * sc, head + fwd * 8.0 * sc + side * sd * 6.0 * sc, GOLD, 2.0 * sc, true)
+		ci.draw_circle(head + fwd * 2.0 * sc + side * sd * 2.6 * sc, 1.7 * sc, Color(1.0, 0.85, 0.3))
+	# wing blur arcs
+	ci.draw_arc(pos - fwd * 3.0 * sc, 12.0 * sc, ang + 2.2, ang + 3.4, 12, Color(body, 0.5), 2.0 * sc, true)
+	ci.draw_arc(pos - fwd * 3.0 * sc, 12.0 * sc, ang - 3.4, ang - 2.2, 12, Color(body, 0.5), 2.0 * sc, true)
+
+
+func draw_hull_bugs(ci) -> void:
+	for b in hull_bugs:
+		if not on_screen(b.pos, 60.0):
+			continue
+		var ang = float(b.angle) + PI / 2.0
+		if str(b.state) == "fly" and b.vel.length() > 10.0:
+			ang = b.vel.angle()
+		var sc = 1.15 if bool(b.get("boss", false)) else 1.0
+		draw_bug_body(ci, b.pos, ang, sc, bool(b.get("freeze", false)), bool(b.get("judge", false)))
+
+
 func icon_poly(center: Vector2, sc: float, pts: Array, fill: Color, w: float = 2.4) -> void:
 	# shaded icon shape: gradient fill, inner facet, highlight edge —
 	# every upgrade icon reads as finished art, not a flat silhouette
@@ -14191,14 +14218,26 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			draw_polyline(acc2, Color(0.91, 0.84, 1.0), 2.6 * sc, true)
 			if id == "fortress":
 				icon_poly(center, sc, [Vector2(0, -34), Vector2(26, -22), Vector2(20, 24), Vector2(0, 34), Vector2(-20, 24), Vector2(-26, -22)], Color(0.42, 0.5, 0.63), 2.4)
-		"meteor", "judgement", "skyfall":
-			icon_line(center, sc, Vector2(28, -34), Vector2(-6, 8), Color(1.0, 0.82, 0.4), 6.0)
-			icon_line(center, sc, Vector2(18, -34), Vector2(-12, 2), ORANGE, 4.0)
-			draw_circle(center + Vector2(-10, 14) * sc, 13.0 * sc, ORANGE)
-			draw_circle(center + Vector2(-10, 14) * sc, 6.0 * sc, Color.WHITE)
-			draw_arc(center + Vector2(-10, 22) * sc, 24.0 * sc, 0.15 * PI, 0.85 * PI, 24, RED, 3.0 * sc, true)
-			if id == "judgement":
-				ink_poly(self, star_pts(center + Vector2(24, -24) * sc, 12 * sc, 5 * sc, 5, -PI / 2), GOLD, 1.8)
+		"hullborer", "judgement", "skyfall":
+			# finished bug icon: segmented shell, legs, mandibles, eye glow
+			for side in [-1.0, 1.0]:
+				for lk in 3:
+					var ly = -14.0 + float(lk) * 14.0
+					icon_line(center, sc, Vector2(side * 10.0, ly), Vector2(side * 30.0, ly - 8.0), Color(0.25, 0.55, 0.25), 4.0)
+					icon_line(center, sc, Vector2(side * 30.0, ly - 8.0), Vector2(side * 34.0, ly + 6.0), Color(0.25, 0.55, 0.25), 3.4)
+			ink_poly(self, ellipse_pts(center, 17 * sc, 27 * sc, 0, 28), Color(0.32, 0.72, 0.3), 2.6)
+			ink_poly(self, ellipse_pts(center + Vector2(-4, -6) * sc, 10 * sc, 18 * sc, 0, 24), Color(0.55, 0.95, 0.42), 0.0)
+			for sy in [-12.0, 0.0, 12.0]:
+				icon_line(center, sc, Vector2(-14, sy), Vector2(14, sy), Color(0.12, 0.34, 0.14), 3.0)
+			icon_line(center, sc, Vector2(0, -26), Vector2(0, 26), Color(0.12, 0.34, 0.14), 3.0)
+			draw_circle(center + Vector2(0, -30) * sc, 10.0 * sc, Color(0.2, 0.5, 0.22))
+			icon_line(center, sc, Vector2(-6, -38), Vector2(-14, -46), GOLD, 3.4)
+			icon_line(center, sc, Vector2(6, -38), Vector2(14, -46), GOLD, 3.4)
+			draw_circle(center + Vector2(-4, -32) * sc, 2.8 * sc, Color(1.0, 0.85, 0.3))
+			draw_circle(center + Vector2(4, -32) * sc, 2.8 * sc, Color(1.0, 0.85, 0.3))
+			if id == "skyfall":
+				draw_circle(center + Vector2(-28, -28) * sc, 6.0 * sc, Color(0.55, 0.95, 0.42))
+				draw_circle(center + Vector2(28, -28) * sc, 6.0 * sc, Color(0.55, 0.95, 0.42))
 		"scavenger", "blooddebt", "carrionplating", "carriongod":
 			icon_poly(center, sc, [Vector2(-8, -28), Vector2(8, -28), Vector2(8, -8), Vector2(28, -8), Vector2(28, 8),
 				Vector2(8, 8), Vector2(8, 28), Vector2(-8, 28), Vector2(-8, 8), Vector2(-28, 8), Vector2(-28, -8), Vector2(-8, -8)], GREEN if id == "scavenger" else Color(1.0, 0.36, 0.88))
@@ -14787,7 +14826,7 @@ func meta_node_icon(id: String) -> String:
 		"start_saw": return "saw"
 		"start_mines": return "singmines"
 		"start_drone": return "drone"
-		"start_meteor": return "meteor"
+		"start_hullborer": return "hullborer"
 		"protocol_wide": return "ascend_weapon"
 		"protocol_deep": return "ascend_accessory"
 		_: return "crit"
