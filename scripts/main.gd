@@ -290,14 +290,14 @@ var special_flash_col = Color.WHITE # where ship-select Back goes: title or stag
 # Stage select (Christopher, Dec 23): title -> stage select -> ship select.
 # Demo: Zone 1 playable, Zones 2-8 locked previews of the full campaign.
 const STAGES := [
-	{"name": "ASTEROID BELT", "boss": "Boulder King", "fragment": "EMBERHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true},
-	{"name": "DERELICT FLEET", "boss": "Salvage Baron", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false},
-	{"name": "NEBULA SHALLOWS", "boss": "Nebula Witch", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false},
-	{"name": "ICE RING", "boss": "Frost Admiral", "fragment": "PALE CROWN", "note": "What Vespera becomes, if you fail.", "unlocked": false},
-	{"name": "SOLAR FLARE RUN", "boss": "Forge Tyrant", "fragment": "FORGEHEART", "note": "The Iron Concord forge never cools.", "unlocked": false},
-	{"name": "BLACK MARKET PORT", "boss": "Dockmaster", "fragment": "GILDED SEED", "note": "Helion Combine prices everything. Even suns.", "unlocked": false},
-	{"name": "DEAD STAR", "boss": "Void Reaper", "fragment": "WIDOW'S EYE", "note": "The Wakeborn buried their home here.", "unlocked": false},
-	{"name": "GATEKEEPER DOOR", "boss": "The Listener", "fragment": "FIRST LIGHT", "note": "Something on the other side is listening.", "unlocked": false},
+	{"name": "ASTEROID BELT", "boss": "Boulder King", "fragment": "EMBERHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Independent claim · Planetfall contract", "lore": "June Park signs the order. Every rival faction is listening for the first recovery.", "taunt": "MY ROCK. MY SUN. COME AND FREEZE."},
+	{"name": "DERELICT FLEET", "boss": "Salvage Baron", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Helion salvage claim · Wakeborn wrecks", "lore": "Helion owns the paperwork. Wakeborn families live in the hulls.", "taunt": "Every wreck here has a price. So do you."},
+	{"name": "NEBULA SHALLOWS", "boss": "Nebula Witch", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false, "pos": Vector2(348, 388), "threat": 2, "faction": "Dawnbound sacred site", "lore": "A holy place, a prophet, or a fraud with excellent sensors.", "taunt": "The god is scattered. Come and kneel in the pieces."},
+	{"name": "ICE RING", "boss": "Frost Admiral", "fragment": "PALE CROWN", "note": "What Vespera becomes, if you fail.", "unlocked": false, "pos": Vector2(428, 282), "threat": 3, "faction": "Iron Concord naval blockade", "lore": "A fragment radiating cold fire, ringed by Concord guns.", "taunt": "Turn back, mercenary. Winter has a fleet now."},
+	{"name": "SOLAR FLARE RUN", "boss": "Forge Tyrant", "fragment": "FORGEHEART", "note": "The Iron Concord forge never cools.", "unlocked": false, "pos": Vector2(518, 338), "threat": 4, "faction": "Dravos foundry-ship", "lore": "The Concord is trying to industrialize a piece of the sun.", "taunt": "Bring me the heart. I will give it work."},
+	{"name": "BLACK MARKET PORT", "boss": "Dockmaster", "fragment": "GILDED SEED", "note": "Helion Combine prices everything. Even suns.", "unlocked": false, "pos": Vector2(586, 224), "threat": 4, "faction": "Helion auction · every faction present", "lore": "Auction, protest, smugglers, and spies share one docking ring.", "taunt": "No credit. No mercy. Bidding starts at a sunrise."},
+	{"name": "DEAD STAR", "boss": "Void Reaper", "fragment": "WIDOW'S EYE", "note": "The Wakeborn buried their home here.", "unlocked": false, "pos": Vector2(498, 148), "threat": 5, "faction": "No faction controls this zone", "lore": "Rival captains converge. Neutrality ends here.", "taunt": "Choose a side, shard-runner. The dark already has."},
+	{"name": "GATEKEEPER DOOR", "boss": "The Listener", "fragment": "FIRST LIGHT", "note": "Something on the other side is listening.", "unlocked": false, "pos": Vector2(628, 112), "threat": 5, "faction": "Every surviving faction arrives", "lore": "The final fragment, the final offer, the final choice.", "taunt": "I heard every sunrise you sold."},
 ]
 var salvage = 0 # contract pay / recovered material, banked win or lose
 var last_salvage = 0
@@ -347,6 +347,15 @@ var boss_kill_time = 0.0 # seconds from boss spawn to kill, 0 = no kill
 var summary_sel = 0
 var rush_done = [false, false]
 var ship_bar_t = 0.0
+var title_sel = 0
+var options_sel = 0
+var prev_title_sel = 0
+var prev_options_sel = 0
+var prev_stage_sel = 0
+var prev_ship_sel = 0
+var sfx_vol_db = 0.0
+var quality_auto = true
+var fullscreen_pref = false
 var new_records: Array = []
 var pickup_combo = 0
 var pickup_combo_t = 0.0
@@ -497,6 +506,8 @@ func _ready() -> void:
 		pad_id = pads[0]
 	font = ThemeDB.fallback_font
 	_load_best()
+	if fullscreen_pref:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	_make_stars()
 	_make_audio()
 	reset_player()
@@ -514,6 +525,7 @@ func _ready() -> void:
 	if additive.has_signal("draw"):
 		additive.draw.connect(_draw_additive)
 	_setup_graphics()
+	apply_quality() # saved manual quality tier, if any
 
 func _setup_graphics() -> void:
 	# Painted sprites; missing asset -> procedural fallback draws instead.
@@ -817,7 +829,128 @@ func apply_ship() -> void:
 
 
 func ship_card_rect(i: int) -> Rect2:
-	return Rect2(28 + (i % 4) * 228, 106 + (i / 4) * 198, 212, 190)
+	return Rect2(28 + i * 113, 512, 104, 94)
+
+
+func title_menu_rect(i: int) -> Rect2:
+	return Rect2(318, 292 + i * 43, 324, 37)
+
+
+func options_rect(i: int) -> Rect2:
+	return Rect2(258, 176 + i * 47, 444, 41)
+
+
+func stage_node_pos(i: int) -> Vector2:
+	return STAGES[clampi(i, 0, STAGES.size() - 1)].pos
+
+
+func spatial_move(current: int, positions: Array, dir: Vector2) -> int:
+	var best = current
+	var best_score = 1.0e9
+	for i in positions.size():
+		if i == current:
+			continue
+		var d: Vector2 = positions[i] - positions[current]
+		var along = d.dot(dir)
+		if along <= 8.0:
+			continue
+		var score = d.length() + absf(d.dot(Vector2(-dir.y, dir.x))) * 2.4 - along * 0.35
+		if score < best_score:
+			best_score = score
+			best = i
+	return best
+
+
+func stage_move(dir: Vector2) -> void:
+	var positions: Array = []
+	for st in STAGES:
+		positions.append(st.pos)
+	stage_sel = spatial_move(stage_sel, positions, dir)
+
+
+func ship_faction_color(id: String) -> Color:
+	match id:
+		"lancer": return Color(0.42, 0.68, 1.0)
+		"bastion", "pyre": return Color(1.0, 0.72, 0.3)
+		"wraith": return Color(0.68, 0.5, 1.0)
+		"carrier": return Color(0.3, 0.95, 0.82)
+		"scavenger_ship": return Color(0.58, 0.95, 0.42)
+		"glasswing": return Color(0.72, 0.96, 1.0)
+		_: return GOLD
+
+
+func set_music_on(on: bool) -> void:
+	music_on = on
+	if music_on:
+		set_music_variant(desired_music_variant(), float(music_bar % 8) * BAR_DUR)
+	else:
+		for mp in music_players:
+			mp.stop()
+		if ion_player != null:
+			ion_player.stop()
+	persist_save()
+
+
+func toggle_fullscreen() -> void:
+	var mode = DisplayServer.window_get_mode()
+	fullscreen_pref = mode != DisplayServer.WINDOW_MODE_FULLSCREEN
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen_pref else DisplayServer.WINDOW_MODE_WINDOWED)
+	persist_save()
+
+
+func title_activate(i: int) -> void:
+	title_sel = clampi(i, 0, 5)
+	play_sfx(snd_ui_confirm, -4.0)
+	match title_sel:
+		0: open_stage_select()
+		1: open_ship_select("title")
+		2:
+			state = "meta"
+			meta_sel = 0
+		3: state = "records"
+		4:
+			state = "options"
+			options_sel = 0
+		5: get_tree().quit()
+
+
+func options_adjust(dir: int) -> void:
+	match options_sel:
+		0: set_music_on(not music_on)
+		1:
+			music_vol_db = clampf(music_vol_db + float(dir) * 2.0, -24.0, 2.0)
+			persist_save()
+		2:
+			sfx_on = not sfx_on
+			persist_save()
+		3:
+			sfx_vol_db = clampf(sfx_vol_db + float(dir) * 2.0, -24.0, 6.0)
+			persist_save()
+		4:
+			shake_on = not shake_on
+			persist_save()
+		5:
+			rumble_on = not rumble_on
+			persist_save()
+		6: toggle_fullscreen()
+		7:
+			# AUTO -> HIGH -> MEDIUM -> LOW -> AUTO (dir -1 reverses)
+			var cur = 0 if quality_auto else quality + 1
+			cur = (cur + dir + 4) % 4
+			quality_auto = cur == 0
+			if not quality_auto:
+				quality = cur - 1
+				apply_quality()
+			persist_save()
+	play_sfx(snd_ui_hover, -5.0, 1.0 + float(options_sel) * 0.04)
+
+
+func options_activate() -> void:
+	if options_sel >= 8:
+		play_sfx(snd_ui_confirm, -4.0)
+		state = "title"
+	else:
+		options_adjust(1)
 
 
 func ship_stat_bars(id: String) -> Array:
@@ -865,10 +998,10 @@ func activate_ship(i: int) -> bool:
 
 
 func confirm_ship(i: int) -> void:
-	# Owned ship: select + launch. Locked ship: first press buys/selects,
-	# second press launches — so a purchase never throws you into a run.
+	# Contract flow: owned ship select + launch; locked ship first press
+	# buys/selects, second launches. Title SHIPS is browse/buy/select only.
 	var was_owned = i >= 0 and i < SHIPS.size() and ship_unlocked(SHIPS[i].id)
-	if activate_ship(i) and was_owned:
+	if activate_ship(i) and was_owned and ships_return == "stages":
 		start_run()
 
 
@@ -885,7 +1018,9 @@ func open_stage_select() -> void:
 
 
 func stage_card_rect(i: int) -> Rect2:
-	return Rect2(28 + (i % 4) * 228, 118 + (i / 4) * 214, 212, 198)
+	# Legacy hit-rect retained for callers; star-map nodes are the real UI.
+	var c = stage_node_pos(i)
+	return Rect2(c - Vector2(34, 34), Vector2(68, 68))
 
 
 func confirm_stage(i: int) -> void:
@@ -1168,7 +1303,7 @@ func update_perf(delta: float) -> void:
 	if delta > 0.0:
 		perf_ema_ms = lerpf(perf_ema_ms, minf(delta, 0.1) * 1000.0, 0.05)
 	perf_cooldown = maxf(0.0, perf_cooldown - delta)
-	if not (state in ["playing", "boss"]) or paused or perf_cooldown > 0.0:
+	if not quality_auto or not (state in ["playing", "boss"]) or paused or perf_cooldown > 0.0:
 		return
 	if perf_ema_ms > 20.0:
 		perf_low_t += delta
@@ -1202,10 +1337,29 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif state == "title" and k == KEY_U:
 			state = "meta"
 			meta_sel = 0
-		elif state == "title" and k == KEY_S:
-			open_ship_select()
 		elif state == "title" and k == KEY_R:
 			state = "records"
+		elif state == "title" and (k == KEY_UP or k == KEY_W):
+			title_sel = (title_sel + 5) % 6
+		elif state == "title" and (k == KEY_DOWN or k == KEY_S):
+			title_sel = (title_sel + 1) % 6
+		elif state == "title" and (k == KEY_ENTER or k == KEY_SPACE):
+			title_activate(title_sel)
+		elif state == "options":
+			if k == KEY_ESCAPE:
+				state = "title"
+			elif k == KEY_UP or k == KEY_W:
+				options_sel = (options_sel + 8) % 9
+			elif k == KEY_DOWN or k == KEY_S:
+				options_sel = (options_sel + 1) % 9
+			elif k == KEY_LEFT or k == KEY_A:
+				if options_sel < 8:
+					options_adjust(-1)
+			elif k == KEY_RIGHT or k == KEY_D:
+				if options_sel < 8:
+					options_adjust(1)
+			elif k == KEY_ENTER or k == KEY_SPACE:
+				options_activate()
 		elif state == "records":
 			if k == KEY_ESCAPE or k == KEY_R or k == KEY_ENTER or k == KEY_SPACE:
 				state = "title"
@@ -1213,13 +1367,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			if k == KEY_ESCAPE:
 				state = "title"
 			elif k == KEY_LEFT or k == KEY_A:
-				stage_sel = maxi(0, stage_sel - 1)
+				stage_move(Vector2.LEFT)
 			elif k == KEY_RIGHT or k == KEY_D:
-				stage_sel = mini(STAGES.size() - 1, stage_sel + 1)
+				stage_move(Vector2.RIGHT)
 			elif k == KEY_UP or k == KEY_W:
-				stage_sel = maxi(0, stage_sel - 4)
+				stage_move(Vector2.UP)
 			elif k == KEY_DOWN or k == KEY_S:
-				stage_sel = mini(STAGES.size() - 1, stage_sel + 4)
+				stage_move(Vector2.DOWN)
 			elif k == KEY_C:
 				contract_on = not contract_on
 				play_sfx(snd_ui_confirm, -4.0)
@@ -1229,16 +1383,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif k >= KEY_1 and k <= KEY_8:
 				confirm_stage(k - KEY_1)
 		elif state == "ships":
-			if k == KEY_ESCAPE or k == KEY_S:
+			if k == KEY_ESCAPE:
 				state = ships_return
-			elif k == KEY_LEFT or k == KEY_A:
+			elif k == KEY_LEFT or k == KEY_A or k == KEY_UP or k == KEY_W:
 				ship_sel = maxi(0, ship_sel - 1)
-			elif k == KEY_RIGHT or k == KEY_D:
+				ship_bar_t = 0.35
+			elif k == KEY_RIGHT or k == KEY_D or k == KEY_DOWN or k == KEY_S:
 				ship_sel = mini(SHIPS.size() - 1, ship_sel + 1)
-			elif k == KEY_UP or k == KEY_W:
-				ship_sel = maxi(0, ship_sel - 4)
-			elif k == KEY_DOWN:
-				ship_sel = mini(SHIPS.size() - 1, ship_sel + 4)
+				ship_bar_t = 0.35
 			elif k == KEY_ENTER or k == KEY_SPACE:
 				confirm_ship(ship_sel)
 			elif k >= KEY_1 and k <= KEY_8:
@@ -1256,9 +1408,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				meta_move(Vector2.DOWN)
 			elif k == KEY_ENTER or k == KEY_SPACE:
 				meta_activate(meta_sel)
-		elif state == "title" and (k == KEY_ENTER or k == KEY_SPACE):
-			play_sfx(snd_ui_confirm, -4.0)
-			open_stage_select() # title -> stage select -> ship select
 		elif state == "dead" or state == "win":
 			if k == KEY_R:
 				start_run()
@@ -1301,26 +1450,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif k == KEY_F:
 			autofire = not autofire
 		elif k == KEY_M:
-			music_on = not music_on
-			if music_on:
-				set_music_variant(desired_music_variant(), float(music_bar % 8) * BAR_DUR)
-			else:
-				for mp in music_players:
-					mp.stop()
-				if ion_player != null:
-					ion_player.stop()
+			set_music_on(not music_on)
 		elif k == KEY_V:
 			sfx_on = not sfx_on
+			persist_save()
 		elif k == KEY_COMMA:
 			music_vol_db = clampf(music_vol_db - 2.0, -24.0, 2.0)
+			persist_save()
 		elif k == KEY_PERIOD:
 			music_vol_db = clampf(music_vol_db + 2.0, -24.0, 2.0)
+			persist_save()
 		elif k == KEY_X:
 			shake_on = not shake_on
 			persist_save()
 		elif k == KEY_G:
-			var mode = DisplayServer.window_get_mode()
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			toggle_fullscreen()
 		elif paused and k == KEY_R:
 			start_run()
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
@@ -1328,10 +1472,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if state == "upgrade" and overclock_step > 0:
 			pad_active = false
 			overclock_back()
+	if event is InputEventMouseMotion and state == "title":
+		var tmp: Vector2 = get_global_mouse_position()
+		for i in 6:
+			if title_menu_rect(i).has_point(tmp):
+				title_sel = i
+				break
+	if event is InputEventMouseMotion and state == "options":
+		var omp2: Vector2 = get_global_mouse_position()
+		for i in 9:
+			if options_rect(i).has_point(omp2):
+				options_sel = i
+				break
 	if event is InputEventMouseMotion and state == "stages":
 		var smp: Vector2 = get_global_mouse_position()
 		for i in STAGES.size():
-			if stage_card_rect(i).has_point(smp):
+			if smp.distance_to(stage_node_pos(i)) <= 42.0:
 				stage_sel = i
 				break
 	if event is InputEventMouseMotion and state == "meta":
@@ -1344,6 +1500,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var hmp: Vector2 = get_global_mouse_position()
 		for i in SHIPS.size():
 			if ship_card_rect(i).has_point(hmp):
+				if ship_sel != i:
+					ship_bar_t = 0.35
 				ship_sel = i
 				break
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -1358,14 +1516,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			play_sfx(snd_ui_confirm, -4.0)
 			persist_save()
 		elif state == "stages":
-			var clicked_stage = false
 			for i in STAGES.size():
-				if stage_card_rect(i).has_point(mp):
+				if mp.distance_to(stage_node_pos(i)) <= 42.0:
 					confirm_stage(i)
-					clicked_stage = true
 					break
-			if not clicked_stage:
-				state = "title"
 		elif state == "meta":
 			for i in META_NODES.size():
 				if mp.distance_to(meta_node_pos(i)) <= meta_node_radius(i) + 10.0:
@@ -1373,23 +1527,21 @@ func _unhandled_input(event: InputEvent) -> void:
 					meta_activate(i)
 					break
 		elif state == "ships":
-			var clicked_ship = false
 			for i in SHIPS.size():
 				if ship_card_rect(i).has_point(mp):
 					confirm_ship(i)
-					clicked_ship = true
 					break
-			if not clicked_ship:
-				state = ships_return
-		elif state == "title" and Rect2(310, 600, 340, 32).has_point(mp):
-			state = "records"
-		elif state == "title" and Rect2(510, 556, 340, 40).has_point(mp):
-			state = "meta"
-			meta_sel = 0
-		elif state == "title" and Rect2(110, 556, 340, 40).has_point(mp):
-			open_ship_select()
+		elif state == "options":
+			for i in 9:
+				if options_rect(i).has_point(mp):
+					options_sel = i
+					options_activate()
+					break
 		elif state == "title":
-			open_stage_select() # title -> stage select -> ship select
+			for i in 6:
+				if title_menu_rect(i).has_point(mp):
+					title_activate(i)
+					break
 		elif state == "upgrade":
 			if overclock_step == 0 and not reactor_mode and reroll_rect().has_point(mp):
 				reroll_draft()
@@ -1528,9 +1680,40 @@ func pad_poll() -> void:
 				state = "meta"
 				meta_sel = 0
 			elif y:
-				open_ship_select()
+				open_ship_select("title")
+			elif du:
+				title_sel = (title_sel + 5) % 6
+			elif dd:
+				title_sel = (title_sel + 1) % 6
 			elif a or start:
-				open_stage_select() # title -> stage select -> ship select
+				title_activate(title_sel)
+			else:
+				var tsy = pad_axis(JOY_AXIS_LEFT_Y)
+				var tsign = 1 if tsy > 0.6 else (-1 if tsy < -0.6 else 0)
+				if tsign != 0 and pad_prev.get("title_stick", 0) == 0:
+					title_sel = (title_sel + tsign + 6) % 6
+					pad_active = true
+				pad_prev["title_stick"] = tsign
+		"options":
+			if b or start:
+				state = "title"
+			elif du:
+				options_sel = (options_sel + 8) % 9
+			elif dd:
+				options_sel = (options_sel + 1) % 9
+			elif dl and options_sel < 8:
+				options_adjust(-1)
+			elif dr and options_sel < 8:
+				options_adjust(1)
+			elif a:
+				options_activate()
+			else:
+				var osy = pad_axis(JOY_AXIS_LEFT_Y)
+				var osign = 1 if osy > 0.6 else (-1 if osy < -0.6 else 0)
+				if osign != 0 and pad_prev.get("options_stick", 0) == 0:
+					options_sel = (options_sel + osign + 9) % 9
+					pad_active = true
+				pad_prev["options_stick"] = osign
 		"records":
 			if b or a or start:
 				state = "title"
@@ -1542,28 +1725,42 @@ func pad_poll() -> void:
 			elif b or start:
 				state = "title"
 			elif dl:
-				stage_sel = maxi(0, stage_sel - 1)
+				stage_move(Vector2.LEFT)
 			elif dr:
-				stage_sel = mini(STAGES.size() - 1, stage_sel + 1)
+				stage_move(Vector2.RIGHT)
 			elif du:
-				stage_sel = maxi(0, stage_sel - 4)
+				stage_move(Vector2.UP)
 			elif dd:
-				stage_sel = mini(STAGES.size() - 1, stage_sel + 4)
+				stage_move(Vector2.DOWN)
 			elif a:
 				confirm_stage(stage_sel)
+			else:
+				var ssx = pad_axis(JOY_AXIS_LEFT_X)
+				var ssy = pad_axis(JOY_AXIS_LEFT_Y)
+				var ssign = Vector2(1 if ssx > 0.6 else (-1 if ssx < -0.6 else 0), 1 if ssy > 0.6 else (-1 if ssy < -0.6 else 0))
+				if ssign != Vector2.ZERO and pad_prev.get("stage_stick", Vector2.ZERO) == Vector2.ZERO:
+					stage_move(Vector2.RIGHT if absf(ssx) >= absf(ssy) and ssx > 0.0 else (Vector2.LEFT if absf(ssx) >= absf(ssy) else (Vector2.DOWN if ssy > 0.0 else Vector2.UP)))
+					pad_active = true
+				pad_prev["stage_stick"] = ssign
 		"ships":
 			if b or y or start:
 				state = ships_return
-			elif dl:
+			elif dl or du:
 				ship_sel = maxi(0, ship_sel - 1)
-			elif dr:
+				ship_bar_t = 0.35
+			elif dr or dd:
 				ship_sel = mini(SHIPS.size() - 1, ship_sel + 1)
-			elif du:
-				ship_sel = maxi(0, ship_sel - 4)
-			elif dd:
-				ship_sel = mini(SHIPS.size() - 1, ship_sel + 4)
+				ship_bar_t = 0.35
 			elif a:
 				confirm_ship(ship_sel)
+			else:
+				var hsx = pad_axis(JOY_AXIS_LEFT_X)
+				var hsign = 1 if hsx > 0.6 else (-1 if hsx < -0.6 else 0)
+				if hsign != 0 and pad_prev.get("ship_stick", 0) == 0:
+					ship_sel = clampi(ship_sel + hsign, 0, SHIPS.size() - 1)
+					ship_bar_t = 0.35
+					pad_active = true
+				pad_prev["ship_stick"] = hsign
 		"meta":
 			if b or start:
 				state = "title"
@@ -1706,6 +1903,18 @@ func _process(delta: float) -> void:
 	if state == "meta" and meta_sel != prev_meta_sel:
 		play_sfx(snd_ui_hover, -6.0)
 	prev_meta_sel = meta_sel
+	if state == "title" and title_sel != prev_title_sel:
+		play_sfx(snd_ui_hover, -6.0, 1.0 + float(title_sel) * 0.04)
+	prev_title_sel = title_sel
+	if state == "options" and options_sel != prev_options_sel:
+		play_sfx(snd_ui_hover, -6.0, 1.0 + float(options_sel) * 0.03)
+	prev_options_sel = options_sel
+	if state == "stages" and stage_sel != prev_stage_sel:
+		play_sfx(snd_ui_hover, -6.0, 0.92 + float(stage_sel) * 0.035)
+	prev_stage_sel = stage_sel
+	if state == "ships" and ship_sel != prev_ship_sel:
+		play_sfx(snd_ui_hover, -6.0, 0.95 + float(ship_sel) * 0.04)
+	prev_ship_sel = ship_sel
 	meta_buy_t = maxf(0.0, meta_buy_t - delta)
 	meta_buy_guard_t = maxf(0.0, meta_buy_guard_t - delta)
 	if meta_salvage_shown < 0.0 or state != "meta":
@@ -1798,7 +2007,7 @@ func _process(delta: float) -> void:
 		elif not want_ion and ion_player.playing:
 			ion_player.stop()
 		if ion_player.playing:
-			ion_player.volume_db = -24.0 + float(player.ion) * 2.5 + (3.0 if oc("ion") else 0.0)
+			ion_player.volume_db = -24.0 + sfx_vol_db + float(player.ion) * 2.5 + (3.0 if oc("ion") else 0.0)
 			ion_player.pitch_scale = (0.88 + float(player.ion) * 0.09) * (1.22 if oc("ion") else 1.0)
 	update_fx(delta)
 	if additive != null:
@@ -5387,6 +5596,14 @@ func persist_save() -> void:
 	cfg.set_value("meta", "sel_trail", sel_trail)
 	cfg.set_value("meta", "sel_protocol", sel_protocol)
 	cfg.set_value("settings", "shake_on", shake_on)
+	cfg.set_value("settings", "music_on", music_on)
+	cfg.set_value("settings", "sfx_on", sfx_on)
+	cfg.set_value("settings", "music_vol_db", music_vol_db)
+	cfg.set_value("settings", "sfx_vol_db", sfx_vol_db)
+	cfg.set_value("settings", "rumble_on", rumble_on)
+	cfg.set_value("settings", "fullscreen", fullscreen_pref)
+	cfg.set_value("settings", "quality_auto", quality_auto)
+	cfg.set_value("settings", "quality", quality)
 	cfg.set_value("story", "fragments_recovered", fragments_recovered)
 	cfg.set_value("story", "side_choice", side_choice)
 	cfg.set_value("ships", "selected", selected_ship)
@@ -5431,6 +5648,14 @@ func _load_best() -> void:
 		if sel_protocol not in ["", "protocol_wide", "protocol_deep"]:
 			sel_protocol = ""
 		shake_on = bool(cfg.get_value("settings", "shake_on", true))
+		music_on = bool(cfg.get_value("settings", "music_on", true))
+		sfx_on = bool(cfg.get_value("settings", "sfx_on", true))
+		music_vol_db = clampf(float(cfg.get_value("settings", "music_vol_db", -2.5)), -24.0, 2.0)
+		sfx_vol_db = clampf(float(cfg.get_value("settings", "sfx_vol_db", 0.0)), -24.0, 6.0)
+		rumble_on = bool(cfg.get_value("settings", "rumble_on", true))
+		fullscreen_pref = bool(cfg.get_value("settings", "fullscreen", false))
+		quality_auto = bool(cfg.get_value("settings", "quality_auto", true))
+		quality = clampi(int(cfg.get_value("settings", "quality", 0)), 0, 2)
 		var raw_fragments = cfg.get_value("story", "fragments_recovered", {})
 		fragments_recovered = {}
 		if typeof(raw_fragments) == TYPE_DICTIONARY:
@@ -5738,7 +5963,7 @@ func play_sfx(stream, vol_db: float, pitch = 1.0, priority: int = 1) -> void:
 	voice_seq += 1
 	ui_seq[picked[2]] = voice_seq
 	p.stream = stream
-	p.volume_db = vol_db
+	p.volume_db = vol_db + sfx_vol_db
 	p.pitch_scale = pitch
 	p.play()
 
@@ -5761,7 +5986,7 @@ func play_sfx_at(stream, vol_db: float, pitch: float, pos: Vector2, priority: in
 	voice_seq += 1
 	sfx_seq[picked2[2]] = voice_seq
 	p.stream = stream
-	p.volume_db = vol_db
+	p.volume_db = vol_db + sfx_vol_db
 	p.pitch_scale = pitch
 	p.global_position = pos
 	p.play()
@@ -5816,7 +6041,7 @@ func desired_music_variant() -> int:
 	# bands keep it from flapping when density hovers at a threshold.
 	if state in ["warning", "boss"]:
 		return 4
-	if state in ["intro", "title", "stages", "ships", "meta", "dead", "win"]:
+	if state in ["intro", "title", "options", "stages", "ships", "meta", "records", "dead", "win"]:
 		return 0
 	if state == "upgrade":
 		return music_variant if music_variant in [0, 1, 2, 3, 4] else 1 # hold through drafts
@@ -5834,7 +6059,7 @@ func desired_music_variant() -> int:
 
 
 func set_music_variant(v: int, offset: float) -> void:
-	if music_players.is_empty() or music_streams.is_empty():
+	if not music_on or music_players.is_empty() or music_streams.is_empty():
 		return
 	var old = music_active
 	var nxt = old
@@ -6940,7 +7165,7 @@ func _draw() -> void:
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
 		draw_boss()
 		draw_boss_defenses()
-	if state not in ["dead", "title", "intro", "stages", "ships", "meta", "records"]:
+	if state not in ["dead", "title", "options", "intro", "stages", "ships", "meta", "records"]:
 		var blink: bool = player.invuln > 0.0 and int(time * 14.0) % 2 == 0
 		if not blink:
 			draw_hero(player.pos, player.angle, Color.WHITE, 0.8)
@@ -6976,6 +7201,7 @@ func _draw() -> void:
 	match state:
 		"intro": draw_intro()
 		"title": draw_title()
+		"options": draw_options()
 		"stages": draw_stages()
 		"ships": draw_ships()
 		"meta": draw_meta()
@@ -7326,7 +7552,7 @@ func draw_asteroid_procedural(c: Vector2, r: float, seed_i: int) -> void:
 func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8, ship_id: String = "") -> void:
 	var ship = ship_def(ship_id if ship_id != "" else str(player.get("ship_id", selected_ship)))
 	var base = shake_offset - cam
-	if state in ["title", "stages", "ships", "intro", "meta"]:
+	if state in ["title", "options", "stages", "ships", "intro", "meta", "records"]:
 		base = shake_offset
 	var ship_tint: Color = ship.tint
 	var vtint = Color(tint.r * ship_tint.r, tint.g * ship_tint.g, tint.b * ship_tint.b, tint.a)
@@ -7339,7 +7565,7 @@ func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8, sh
 				Color(0.55, 0.78, 1.0), vtint)
 		var hpos = pos
 		var htint = vtint
-		if state not in ["title", "stages", "ships"] and any_overclock():
+		if state not in ["title", "options", "stages", "ships", "meta", "records"] and any_overclock():
 			hpos += Vector2(randf_range(-1.6, 1.6), randf_range(-1.6, 1.6))
 			htint = vtint.lerp(Color(1.25, 0.85, 0.6, vtint.a), randf_range(0.1, 0.4))
 		draw_sprite_scaled("hero", hpos, angle, 80.0 * scale_f / 0.8, htint, base, float(ship.sx), float(ship.sy))
@@ -7446,110 +7672,199 @@ func draw_card_frame(r: Rect2, selected: bool, border: Color, fill: Color) -> vo
 		draw_corner_brackets(r.grow(3.0), Color(GOLD, 0.9), 18.0, 2.6)
 
 
+
 func draw_stages() -> void:
-	draw_menu_backdrop(0.66)
-	text_ink("STAGE SELECT", Vector2(0, 52), 38, GOLD, 7)
-	text("Eight fragments. Five factions. One sun.", Vector2(0, 80), 16, Color(0.87, 0.96, 1.0))
-	text("D-pad choose · A: select stage · B: back" if pad_active else "Arrows/WASD choose · Enter/click: select stage · ESC: back",
-		Vector2(0, 102), 13, Color(0.55, 0.62, 0.75))
+	draw_menu_backdrop(0.58)
+	text_ink("STAR MAP — CONTRACT ROUTE", Vector2(0, 50), 36, GOLD, 7)
+	text("Eight fragments. Five factions. One sun.", Vector2(0, 78), 15, Color(0.87, 0.96, 1.0))
+	text("D-pad/stick chart · A: choose zone · X: daily contract · B: back" if pad_active else "Arrows/WASD chart · Enter/click: choose zone · C: daily contract · ESC: back", Vector2(0, 98), 12, Color(0.55, 0.62, 0.75))
+	var map_r = Rect2(28, 108, 628, 438)
+	ink_poly(self, rounded_pts(map_r, 14.0), Color(0.01, 0.025, 0.09, 0.72), 1.8, Color(CYAN, 0.45))
+	draw_corner_brackets(map_r.grow(3.0), Color(GOLD, 0.65), 20.0, 2.2)
+	# Faction influence regions (subtle chart washes + labels).
+	var regions = [
+		[Vector2(150, 452), 118.0, 58.0, GOLD, "VESPERA · PLANETFALL"],
+		[Vector2(300, 330), 150.0, 88.0, Color(0.3, 0.95, 0.82), "HELION / WAKEBORN DRIFT"],
+		[Vector2(392, 405), 118.0, 66.0, Color(1.0, 0.72, 0.3), "DAWNBOUND SACRED REACH"],
+		[Vector2(500, 300), 142.0, 92.0, Color(0.42, 0.68, 1.0), "IRON CONCORD BLOCKADE"],
+		[Vector2(570, 160), 112.0, 72.0, Color(0.72, 0.5, 1.0), "LISTENER DARK"],
+	]
+	for rg in regions:
+		ink_poly(self, ellipse_pts(rg[0], rg[1], rg[2], -0.18, 36), Color(rg[3], 0.055), 1.2, Color(rg[3], 0.22))
+		text(str(rg[4]), rg[0] + Vector2(-120, rg[2] - 4), 9, Color(rg[3], 0.58), HORIZONTAL_ALIGNMENT_CENTER, 240.0)
+	# Chart grid + twinkling field stars.
+	for gx in range(88, 650, 56):
+		draw_line(Vector2(gx, 116), Vector2(gx, 538), Color(CYAN, 0.055), 1.0)
+	for gy in range(148, 540, 52):
+		draw_line(Vector2(36, gy), Vector2(648, gy), Color(CYAN, 0.055), 1.0)
+	for i in 90:
+		var sp = Vector2(42.0 + fmod(float(i) * 73.0, 600.0), 118.0 + fmod(float(i) * 47.0, 414.0))
+		var tw = 0.25 + 0.75 * absf(sin(time * (1.1 + float(i % 5) * 0.23) + float(i) * 1.7))
+		draw_circle(sp, 1.1 + float(i % 3) * 0.45, Color(0.85, 0.93, 1.0, 0.5 * tw))
+	# Vespera home marker + dashed departure route.
+	var vespera = Vector2(92, 478)
+	glow_disc(self, vespera, 30.0, Color(0.45, 0.75, 1.0), 0.55)
+	draw_circle(vespera, 13.0, Color(0.22, 0.48, 0.9))
+	draw_arc(vespera, 18.0, time * 0.5, time * 0.5 + TAU * 0.72, 28, Color(GOLD, 0.75), 2.0, true)
+	text("VESPERA", vespera + Vector2(-55, 34), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 110.0)
+	text("home is freezing", vespera + Vector2(-65, 49), 9, Color(0.72, 0.82, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 130.0)
+	for seg in 7:
+		var a = vespera.lerp(stage_node_pos(0), float(seg) / 7.0)
+		var b = vespera.lerp(stage_node_pos(0), float(seg) / 7.0 + 0.07)
+		draw_line(a, b, Color(GOLD, 0.65), 2.0, true)
+	# Progression route: solid into Zone 1, dashed/locked beyond.
+	for i in STAGES.size() - 1:
+		var a2 = stage_node_pos(i)
+		var b2 = stage_node_pos(i + 1)
+		for seg2 in 12:
+			var t0 = float(seg2) / 12.0
+			var pulse = 0.5 + 0.5 * sin(time * 3.0 - t0 * 9.0 - float(i))
+			var col = Color(CYAN, 0.24 + 0.34 * pulse) if i == 0 else Color(0.62, 0.68, 0.85, 0.2 + 0.18 * pulse)
+			draw_line(a2.lerp(b2, t0), a2.lerp(b2, t0 + 0.045), col, 2.2 if i == 0 else 1.6, true)
+	# Zone nodes.
 	for i in STAGES.size():
 		var st: Dictionary = STAGES[i]
-		var r = stage_card_rect(i)
+		var c = stage_node_pos(i)
 		var unlocked: bool = st.unlocked
-		var border = GOLD if i == selected_stage else (CYAN if unlocked else Color(1, 1, 1, 0.22))
-		draw_card_frame(r, i == stage_sel, border,
-			Color(0.16, 0.12, 0.02, 0.94) if unlocked else Color(0.03, 0.03, 0.08, 0.93))
-		text("ZONE %d" % (i + 1), r.position + Vector2(8, 34), 13, CYAN if unlocked else Color(0.45, 0.5, 0.62),
-			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		text(st.name, r.position + Vector2(8, 62), 17, Color.WHITE if unlocked else Color(0.55, 0.58, 0.68),
-			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		text("Fragment: " + st.fragment, r.position + Vector2(8, 88), 11, GOLD if unlocked else Color(0.5, 0.46, 0.34),
-			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		text("Boss: " + st.boss, r.position + Vector2(8, 108), 11, Color(1.0, 0.72, 0.55) if unlocked else Color(0.5, 0.42, 0.4),
-			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		draw_wrapped_text(st.note, r.position + Vector2(12, 130), 10,
-			Color(0.82, 0.9, 0.98) if unlocked else Color(0.45, 0.5, 0.6), r.size.x - 24, true)
-		text("SELECT STAGE" if unlocked else "LOCKED — DEMO", r.position + Vector2(8, r.size.y - 12), 12,
-			GREEN if unlocked else Color(0.6, 0.45, 0.45), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		var selected = i == stage_sel
+		var node_col = GOLD if unlocked else Color(0.58, 0.64, 0.78)
+		if selected:
+			glow_disc(self, c, 48.0, GOLD if unlocked else CYAN, 0.72)
+			draw_arc(c, 34.0 + sin(time * 5.0) * 2.0, time * 1.8, time * 1.8 + TAU * 0.82, 40, Color(GOLD, 0.95), 2.6, true)
+			draw_corner_brackets(Rect2(c - Vector2(40, 40), Vector2(80, 80)), Color(GOLD, 0.9), 15.0, 2.4)
+		elif unlocked:
+			glow_disc(self, c, 38.0 + sin(time * 3.2) * 4.0, GOLD, 0.62)
+		draw_circle(c, 21.0 if unlocked else 17.0, Color(0.05, 0.05, 0.12, 0.96))
+		draw_arc(c, 21.0 if unlocked else 17.0, 0, TAU, 36, node_col, 2.4, true)
+		# Fragment diamond core.
+		var fr = 10.0 if unlocked else 7.5
+		ink_poly(self, PackedVector2Array([c + Vector2(0, -fr * 1.5), c + Vector2(fr, 0), c + Vector2(0, fr * 1.5), c + Vector2(-fr, 0)]), Color(1.0, 0.72, 0.3, 1.0) if unlocked else Color(0.42, 0.46, 0.58, 0.9), 1.4, INK)
+		draw_circle(c, 3.0, Color(1, 1, 1, 0.95 if unlocked else 0.45))
+		text(str(i + 1), c + Vector2(-14, -27), 12, GOLD if unlocked else Color(0.62, 0.68, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 28.0)
+		var label_y = c.y + 38.0
+		if i in [6, 7]:
+			label_y = c.y - 34.0
+		text(str(st.name), Vector2(c.x - 76, label_y), 11, Color.WHITE if unlocked or selected else Color(0.62, 0.67, 0.78), HORIZONTAL_ALIGNMENT_CENTER, 152.0)
+		if not unlocked:
+			text("LOCKED", Vector2(c.x - 45, label_y + 15), 9, Color(0.78, 0.55, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 90.0)
+	# Selected-zone detail panel.
+	var sel: Dictionary = STAGES[stage_sel]
+	var panel = Rect2(672, 108, 260, 438)
+	ink_poly(self, rounded_pts(panel, 14.0), Color(0.02, 0.03, 0.1, 0.95), 1.8, Color(GOLD, 0.6))
+	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.65), 18.0, 2.2)
+	text("ZONE %d / 8" % (stage_sel + 1), panel.position + Vector2(18, 30), 12, CYAN, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
+	text_ink(str(sel.name), panel.position + Vector2(18, 62), 23, GOLD if sel.unlocked else Color(0.78, 0.82, 0.92), 5, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
+	text("FRAGMENT", panel.position + Vector2(18, 92), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
+	text(str(sel.fragment), panel.position + Vector2(18, 114), 19, Color(1.0, 0.78, 0.42), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
+	text("BOSS", panel.position + Vector2(18, 142), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
+	text(str(sel.boss), panel.position + Vector2(18, 164), 17, Color(1.0, 0.72, 0.55), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
+	text("THREAT", panel.position + Vector2(18, 192), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 90.0)
+	for pip in 5:
+		var pc = panel.position + Vector2(92 + pip * 24, 188)
+		ink_poly(self, PackedVector2Array([pc + Vector2(0, -8), pc + Vector2(7, 0), pc + Vector2(0, 8), pc + Vector2(-7, 0)]), Color(1.0, 0.45, 0.3) if pip < int(sel.threat) else Color(1, 1, 1, 0.14), 1.0, INK)
+	draw_wrapped_text(str(sel.faction), panel.position + Vector2(18, 222), 12, CYAN, 224.0)
+	draw_wrapped_text(str(sel.note), panel.position + Vector2(18, 262), 13, Color.WHITE, 224.0)
+	draw_wrapped_text(str(sel.lore), panel.position + Vector2(18, 306), 12, Color(0.78, 0.85, 0.96), 224.0)
+	draw_wrapped_text("\"" + str(sel.taunt) + "\"", panel.position + Vector2(18, 368), 12, Color(1.0, 0.82, 0.55), 224.0)
+	var action = "ENTER / A — CHOOSE SHIP" if sel.unlocked else "LOCKED — DEMO"
+	if pad_active and sel.unlocked:
+		action = "A — CHOOSE SHIP"
+	draw_card_frame(Rect2(panel.position + Vector2(18, 398), Vector2(224, 30)), bool(sel.unlocked), GREEN if sel.unlocked else Color(0.65, 0.45, 0.45), Color(0.04, 0.12, 0.08, 0.95) if sel.unlocked else Color(0.08, 0.04, 0.06, 0.95))
+	text(action, panel.position + Vector2(18, 418), 12, GREEN if sel.unlocked else Color(0.85, 0.62, 0.58), HORIZONTAL_ALIGNMENT_CENTER, 224.0)
+	# Daily contract preserved.
 	var dc2 = daily_contract()
 	var cr = contract_rect()
-	draw_card_frame(cr, contract_on, GOLD if contract_on else Color(1, 1, 1, 0.3),
-		Color(0.16, 0.12, 0.02, 0.95) if contract_on else Color(0.03, 0.05, 0.12, 0.94))
+	draw_card_frame(cr, contract_on, GOLD if contract_on else Color(1, 1, 1, 0.3), Color(0.16, 0.12, 0.02, 0.95) if contract_on else Color(0.03, 0.05, 0.12, 0.94))
 	var done_txt = " · BONUS CLAIMED TODAY" if bool(contract_done.get(today_key(), false)) else ""
-	text("DAILY CONTRACT %s: %s (+◆%d on win)%s" % ["ON" if contract_on else "OFF", dc2.name, int(dc2.bonus), done_txt],
-		cr.position + Vector2(12, 24), 15, GOLD if contract_on else Color(0.75, 0.8, 0.9),
-		HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 24)
-	text("%s  [%s to toggle]" % [dc2.desc, "X" if pad_active else "C / click"],
-		cr.position + Vector2(12, 46), 12, Color(0.82, 0.88, 0.97),
-		HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 24)
+	text("DAILY CONTRACT %s: %s (+◆%d on win)%s" % ["ON" if contract_on else "OFF", dc2.name, int(dc2.bonus), done_txt], cr.position + Vector2(12, 24), 15, GOLD if contract_on else Color(0.75, 0.8, 0.9), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 24)
+	text("%s  [%s to toggle]" % [dc2.desc, "X" if pad_active else "C / click"], cr.position + Vector2(12, 46), 12, Color(0.82, 0.88, 0.97), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 24)
 
 
 
 func draw_ships() -> void:
-	draw_menu_backdrop(0.66)
-	text_ink("SHIP SELECT", Vector2(0, 44), 36, GOLD, 7)
-	text("Contract pay ◆ %d · selected: %s" % [salvage, str(ship_def().name)], Vector2(0, 70), 15, Color(0.87, 0.96, 1.0))
-	text("D-pad choose · A: launch / unlock · B/Y: back" if pad_active else "Arrows/WAD choose · Enter/click: launch / unlock · ESC/S: back",
-		Vector2(0, 92), 12, Color(0.55, 0.62, 0.75))
+	draw_menu_backdrop(0.6)
+	var browse = ships_return != "stages"
+	text_ink("SHIP SELECT", Vector2(0, 42), 36, GOLD, 7)
+	text("Contract pay ◆ %d · flying: %s · %s" % [salvage, str(ship_def().name), "browse / buy / select" if browse else "Zone 1 contract — choose your hull"], Vector2(0, 66), 14, Color(0.87, 0.96, 1.0))
+	text("D-pad/stick choose · A: %s · B/Y: back" % ("select / unlock" if browse else "launch / unlock") if pad_active else "Arrows/WASD choose · Enter/click: %s · ESC: back" % ("select / unlock" if browse else "launch / unlock"), Vector2(0, 86), 12, Color(0.55, 0.62, 0.75))
+	var sel: Dictionary = SHIPS[ship_sel]
+	var sel_owned = ship_unlocked(sel.id)
+	var sel_locked = not sel_owned and not bool(sel.get("demo", true))
+	var fcol = ship_faction_color(str(sel.id))
+	# Hero showcase.
+	var show = Rect2(28, 100, 438, 398)
+	ink_poly(self, rounded_pts(show, 16.0), Color(0.015, 0.025, 0.09, 0.9), 1.8, Color(fcol, 0.65))
+	draw_corner_brackets(show.grow(3.0), Color(GOLD, 0.7), 22.0, 2.4)
+	ink_poly(self, PackedVector2Array([show.position + Vector2(18, 16), show.position + Vector2(300, 16), show.position + Vector2(272, 48), show.position + Vector2(18, 48)]), Color(fcol, 0.82), 1.4, INK)
+	text("???" if sel_locked else str(sel.faction), show.position + Vector2(30, 38), 13, Color(0.02, 0.03, 0.08), HORIZONTAL_ALIGNMENT_LEFT, 250.0)
+	var center = show.position + Vector2(show.size.x * 0.5, 218 + sin(time * 2.0) * 7.0)
+	glow_disc(self, center, 132.0, fcol, 0.5)
+	draw_arc(center, 118.0, time * 0.7, time * 0.7 + TAU * 0.78, 56, Color(fcol, 0.55), 2.4, true)
+	draw_arc(center, 96.0, -time * 1.1, -time * 1.1 + TAU * 0.62, 48, Color(GOLD, 0.42), 1.8, true)
+	for tick in 24:
+		var ta = TAU * float(tick) / 24.0 + time * 0.12
+		draw_line(center + Vector2.from_angle(ta) * 126.0, center + Vector2.from_angle(ta) * (136.0 if tick % 6 == 0 else 131.0), Color(CYAN, 0.4), 1.4, true)
+	if not sel_owned:
+		draw_hero(center + Vector2(4, -3), -PI / 2, Color(0.3, 0.8, 1.0, 0.42), 2.0, str(sel.id))
+	draw_hero(center, -PI / 2, Color.WHITE if sel_owned else Color(0.015, 0.015, 0.04, 0.98), 2.0, str(sel.id))
+	text("???" if sel_locked else str(sel.name), show.position + Vector2(18, 366), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, show.size.x - 36)
+	var state_txt = "SELECTED" if selected_ship == sel.id else ("OWNED" if sel_owned else ("LOCKED — FOR NOW" if sel_locked else "UNLOCK ◆ %d" % int(sel.cost)))
+	text(state_txt, show.position + Vector2(18, 390), 13, GOLD if selected_ship == sel.id else (GREEN if sel_owned else (Color(0.85, 0.62, 0.58) if sel_locked else CYAN)), HORIZONTAL_ALIGNMENT_CENTER, show.size.x - 36)
+	# Detail panel.
+	var panel = Rect2(482, 100, 450, 398)
+	ink_poly(self, rounded_pts(panel, 16.0), Color(0.02, 0.03, 0.1, 0.95), 1.8, Color(GOLD, 0.55))
+	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.6), 20.0, 2.2)
+	if sel_locked:
+		text_ink("???", panel.position + Vector2(24, 58), 34, Color(0.72, 0.78, 0.9), 6, HORIZONTAL_ALIGNMENT_LEFT, 402.0)
+		text(str(sel.faction) + " signal detected", panel.position + Vector2(24, 92), 15, fcol, HORIZONTAL_ALIGNMENT_LEFT, 402.0)
+		draw_wrapped_text("A pilot was hired for this hull. Name, story, perks, and special stay locked — for now.", panel.position + Vector2(24, 132), 15, Color(0.78, 0.85, 0.96), 402.0)
+		text("LOCKED — FOR NOW", panel.position + Vector2(24, 356), 18, Color(0.85, 0.62, 0.58), HORIZONTAL_ALIGNMENT_LEFT, 402.0)
+	else:
+		text_ink(str(sel.name), panel.position + Vector2(24, 46), 28, Color.WHITE, 6, HORIZONTAL_ALIGNMENT_LEFT, 402.0)
+		text(str(sel.faction) + "  ·  " + str(sel.loadout), panel.position + Vector2(24, 72), 13, fcol, HORIZONTAL_ALIGNMENT_LEFT, 402.0)
+		draw_wrapped_text(str(sel.story), panel.position + Vector2(24, 100), 13, Color(0.84, 0.9, 0.98), 402.0)
+		draw_wrapped_text("PERK  " + str(sel.perk), panel.position + Vector2(24, 154), 13, Color(0.62, 0.95, 0.8), 402.0)
+		text("WEAKNESS  " + str(sel.weak), panel.position + Vector2(24, 196), 12, Color(1.0, 0.72, 0.55), HORIZONTAL_ALIGNMENT_LEFT, 402.0)
+		draw_wrapped_text("SPECIAL x3  %s — %s" % [str(sel.special), str(sel.special_desc)], panel.position + Vector2(24, 224), 13, GOLD, 402.0)
+		var bars = ship_stat_bars(str(sel.id))
+		var grow = ship_bar_t * ship_bar_t * (3.0 - 2.0 * ship_bar_t)
+		for bi in bars.size():
+			var by = panel.position.y + 276 + bi * 19
+			text(str(bars[bi][0]), panel.position + Vector2(24, by + 4), 10, Color(0.65, 0.78, 0.92), HORIZONTAL_ALIGNMENT_LEFT, 62.0)
+			var bx = panel.position.x + 92
+			draw_rect(Rect2(bx, by - 6, 300, 10), Color(1, 1, 1, 0.1))
+			var frac = float(bars[bi][1]) * grow
+			var bcol = fcol if bi % 2 == 0 else GOLD
+			draw_rect(Rect2(bx, by - 6, 300.0 * frac, 10), Color(bcol, 0.92))
+			draw_rect(Rect2(bx, by - 6, 300.0 * frac, 3), Color(1, 1, 1, 0.38))
+	# Action button.
+	var action2 = "LOCKED — FOR NOW"
+	if not sel_locked:
+		if not sel_owned:
+			action2 = "UNLOCK ◆ %d%s" % [int(sel.cost), "" if salvage >= int(sel.cost) else " — NEED ◆%d MORE" % (int(sel.cost) - salvage)]
+		elif browse:
+			action2 = "SELECTED" if selected_ship == sel.id else "SELECT SHIP"
+		else:
+			action2 = "LAUNCH CONTRACT"
+	draw_card_frame(Rect2(panel.position + Vector2(24, 356), Vector2(402, 30)), not sel_locked, GREEN if sel_owned else (GOLD if not sel_locked else Color(0.65, 0.45, 0.45)), Color(0.04, 0.12, 0.08, 0.95) if sel_owned else Color(0.08, 0.06, 0.03, 0.95))
+	text(action2, panel.position + Vector2(24, 376), 14, GREEN if sel_owned else GOLD, HORIZONTAL_ALIGNMENT_CENTER, 402.0)
+	# Roster strip.
 	for i in SHIPS.size():
 		var ship: Dictionary = SHIPS[i]
 		var r = ship_card_rect(i)
 		var owned = ship_unlocked(ship.id)
 		var demo_locked = not owned and not bool(ship.get("demo", true))
 		var active = selected_ship == ship.id
-		var afford = salvage >= int(ship.cost)
-		var border = GOLD if active else (GREEN if owned else (CYAN if afford and not demo_locked else Color(1, 1, 1, 0.22)))
-		draw_card_frame(r, i == ship_sel, border,
-			Color(0.16, 0.12, 0.02, 0.94) if active else Color(0.04, 0.06, 0.14, 0.93))
-		var ship_tint = Color.WHITE if owned else Color(0.015, 0.015, 0.04, 0.97)
+		var col = ship_faction_color(str(ship.id))
+		draw_card_frame(r, i == ship_sel, GOLD if active else (GREEN if owned else col), Color(0.16, 0.12, 0.02, 0.95) if active else Color(0.03, 0.05, 0.12, 0.94))
+		draw_line(r.position + Vector2(8, 5), r.position + Vector2(r.size.x - 8, 5), Color(col, 0.9), 3.0, true)
 		if not owned:
-			draw_hero(r.position + Vector2(r.size.x / 2 + 2.5, 35.5), -PI / 2, Color(0.25, 0.75, 1.0, 0.4), 0.6, ship.id)
-		draw_hero(r.position + Vector2(r.size.x / 2, 38), -PI / 2, ship_tint, 0.6, ship.id)
-		text("???" if demo_locked else ship.name, r.position + Vector2(8, 80), 15,
-			Color.WHITE if owned else Color(0.6, 0.64, 0.74), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		text(ship.faction, r.position + Vector2(8, 97), 10, CYAN if not demo_locked else Color(0.4, 0.55, 0.65),
-			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		if demo_locked:
-			text("LOCKED — FOR NOW", r.position + Vector2(8, 132), 12, Color(0.6, 0.5, 0.5),
-				HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		else:
-			draw_wrapped_text(ship.loadout + " - " + ship.perk, Vector2(r.position.x + 10, r.position.y + 114), 9,
-				Color(0.62, 0.95, 0.8), r.size.x - 20, true)
-			text("SPECIAL x3: " + str(ship.get("special", "")), r.position + Vector2(8, r.size.y - 30), 10, GOLD,
-				HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-		var foot = "SELECTED - LAUNCH" if active else ("OWNED - LAUNCH" if owned else ("LOCKED - FOR NOW" if demo_locked else "UNLOCK ◆ " + str(int(ship.cost))))
-		text(foot, r.position + Vector2(8, r.size.y - 12), 12,
-			GOLD if active else (GREEN if owned else (Color(0.6, 0.5, 0.5) if demo_locked else (GOLD if afford else Color(1, 0.5, 0.5)))),
-			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-	# selected-ship detail panel: animated stat bars + story + special
-	var sel: Dictionary = SHIPS[ship_sel]
-	var sel_owned = ship_unlocked(sel.id)
-	var sel_locked = not sel_owned and not bool(sel.get("demo", true))
-	var panel = Rect2(28, 502, W - 56, 122)
-	ink_poly(self, rounded_pts(panel, 12.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(GOLD, 0.55))
-	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.6), 16.0, 2.0)
-	text("???" if sel_locked else str(sel.name), panel.position + Vector2(18, 26), 17, Color.WHITE,
-		HORIZONTAL_ALIGNMENT_LEFT, 300.0)
-	var bars = ship_stat_bars(str(sel.id))
-	var grow = ship_bar_t * ship_bar_t * (3.0 - 2.0 * ship_bar_t)
-	for bi in bars.size():
-		var by = panel.position.y + 42 + bi * 15
-		text(str(bars[bi][0]), panel.position + Vector2(18, by + 4), 10, Color(0.65, 0.78, 0.92),
-			HORIZONTAL_ALIGNMENT_LEFT, 58.0)
-		var bx = panel.position.x + 82
-		draw_rect(Rect2(bx, by - 6, 210, 9), Color(1, 1, 1, 0.1))
-		if not sel_locked:
-			var frac = float(bars[bi][1]) * grow
-			var bcol = CYAN if bi % 2 == 0 else GOLD
-			draw_rect(Rect2(bx, by - 6, 210.0 * frac, 9), Color(bcol, 0.9))
-			draw_rect(Rect2(bx, by - 6, 210.0 * frac, 3), Color(1, 1, 1, 0.35))
-	var story2 = "A pilot was hired for this hull. Their story is locked - for now." if sel_locked else str(sel.get("story", ""))
-	draw_wrapped_text(story2, panel.position + Vector2(322, 24), 12, Color(0.82, 0.88, 0.97), panel.size.x - 342)
-	if not sel_locked:
-		draw_wrapped_text("SPECIAL x3 %s — %s" % [str(sel.get("special", "")), str(sel.get("special_desc", ""))],
-			panel.position + Vector2(322, 82), 12, GOLD, panel.size.x - 342)
-		text(str(sel.weak), panel.position + Vector2(322, 116), 11, Color(1.0, 0.72, 0.55),
-			HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 342)
+			draw_hero(r.position + Vector2(r.size.x / 2 + 2, 31), -PI / 2, Color(0.3, 0.8, 1.0, 0.4), 0.52, str(ship.id))
+		draw_hero(r.position + Vector2(r.size.x / 2, 33), -PI / 2, Color.WHITE if owned else Color(0.015, 0.015, 0.04, 0.98), 0.52, str(ship.id))
+		text("???" if demo_locked else str(ship.name), r.position + Vector2(4, 68), 11, Color.WHITE if owned else Color(0.62, 0.67, 0.78), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8)
+		var foot = "SELECTED" if active else ("OWNED" if owned else ("LOCKED" if demo_locked else "◆ %d" % int(ship.cost)))
+		text(foot, r.position + Vector2(4, 86), 10, GOLD if active else (GREEN if owned else (Color(0.8, 0.6, 0.56) if demo_locked else CYAN)), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8)
+
 
 func draw_hero_procedural(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8) -> void:
 	# white twin-boom ship, red tips, "07" — HTML geometry via hp_* transform
@@ -8776,49 +9091,97 @@ func draw_intro() -> void:
 	text("PRESS ANY KEY TO SKIP", Vector2(0, H - 54), 14, Color(0.65, 0.72, 0.85, 0.75 + sin(time * 4.0) * 0.2))
 
 
+
 func draw_title() -> void:
 	draw_menu_backdrop(0.34)
-	# hero flyby at 1.55x, left to right with sine bob
-	var ft = fmod(time * 0.11, 1.35)
-	var fx = -140.0 + ft * (W + 280.0)
-	var fy = 402.0 + sin(time * 2.0) * 9.0
-	draw_hero(Vector2(fx, fy), 0.0, Color.WHITE, 1.55)
-	# gradient-ink title (glow + 3 offset passes)
+	# Parallax field stars over the nebula.
+	for i in 110:
+		var px = fmod(float(i) * 89.0 + time * (3.0 + float(i % 4) * 2.0), W)
+		var py = fmod(float(i) * 61.0, H)
+		var tw = 0.3 + 0.7 * absf(sin(time * 1.6 + float(i) * 2.1))
+		draw_circle(Vector2(px, py), 0.8 + float(i % 3) * 0.55, Color(0.86, 0.93, 1.0, 0.55 * tw))
+	# Selected-ship flyby behind the menu.
+	var ft = fmod(time * 0.09, 1.35)
+	var fx = -150.0 + ft * (W + 300.0)
+	var fy = 548.0 + sin(time * 2.0) * 8.0
+	for trail_i in 12:
+		var tx = fx - 62.0 - float(trail_i) * 13.0
+		draw_circle(Vector2(tx, fy + sin(time * 6.0 + float(trail_i)) * 2.0), 4.5 - float(trail_i) * 0.28, Color(0.45, 0.78, 1.0, 0.34 - float(trail_i) * 0.024))
+	draw_hero(Vector2(fx, fy), 0.0, Color.WHITE, 1.35)
+	# Logo treatment.
 	for g in 3:
-		text("STARFALL CORRIDOR", Vector2(0, 144), 62 + g * 4, Color(1.0, 0.55, 0.2, 0.10))
-	text_ink("STARFALL CORRIDOR", Vector2(0, 146), 62, Color(1.0, 0.47, 0.28), 9)
-	text("STARFALL CORRIDOR", Vector2(0, 144), 62, GOLD)
-	text("STARFALL CORRIDOR", Vector2(0, 142), 62, Color(1.0, 0.97, 0.9))
-	text("ス タ ー フ ォ ー ル 回 廊", Vector2(0, 182), 21, ICE)
-	text("DEMO · ASTEROID BELT · 残骸の回廊", Vector2(0, 212), 20, MAGENTA)
-	text("VESPERA IS FREEZING // FIVE FACTIONS RACE FOR THE FRAGMENTS", Vector2(0, 238), 13, Color(CYAN, 0.85))
-	text("Contract: recover EMBERHEART from the Boulder King. 550 kills or 4:00 summons him.", Vector2(0, 278), 18, Color.WHITE)
-	text("9 weapons + 11 accessories cap at LV3 (3 + 3 slots). Fusion Reactors drop all run:", Vector2(0, 306), 16, Color(0.85, 0.87, 0.95))
-	text("Reactor: WEAPON ASCEND (10 pairs) / ACCESSORY ASCEND (11 pairs) — separate tracks,", Vector2(0, 330), 16, Color(0.85, 0.87, 0.95))
-	text("★★★ TRIPLE: 5 weapon + 5 accessory forms. FUSE / OVERCLOCK / SURGE. Reactors ~0:55-3:20.", Vector2(0, 354), 16, ORANGE)
-	if pad_id >= 0:
-		text("Left stick move - right stick aim + fire - A / RT dash - LB/RB special x3", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
-		text("Y autofire - Start pause - Back restart (paused) - keyboard/mouse still live", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
-	else:
-		text("WASD move - mouse aim - hold click fire - SHIFT/SPACE dash - Q special x3", Vector2(0, 470), 16, Color(0.75, 0.78, 0.9))
-		text("F autofire - M music - ,/. volume - V sfx - X shake - G fullscreen - P pause", Vector2(0, 494), 16, Color(0.75, 0.78, 0.9))
+		text("STARFALL CORRIDOR", Vector2(0, 112), 64 + g * 5, Color(1.0, 0.55, 0.2, 0.10))
+	text_ink("STARFALL CORRIDOR", Vector2(0, 114), 64, Color(1.0, 0.47, 0.28), 9)
+	text("STARFALL CORRIDOR", Vector2(0, 112), 64, GOLD)
+	text("STARFALL CORRIDOR", Vector2(0, 110), 64, Color(1.0, 0.97, 0.9))
+	text("ス タ ー フ ォ ー ル 回 廊", Vector2(0, 146), 20, ICE)
+	text("VESPERA IS FREEZING // GET PAID. CHOOSE A SIDE. BRING BACK A SUNRISE.", Vector2(0, 172), 13, Color(CYAN, 0.9))
+	draw_line(Vector2(W / 2 - 220, 190), Vector2(W / 2 + 220, 190), Color(GOLD, 0.65), 2.0, true)
+	text("DEMO · ZONE 1 ASTEROID BELT", Vector2(34, 48), 12, MAGENTA, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+	text("CONTRACT PAY ◆ %d" % salvage, Vector2(W - 334, 48), 14, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300.0)
+	if best_score > 0:
+		text("BEST score %d · kills %d" % [best_score, best_kills], Vector2(W - 334, 70), 12, Color(0.78, 0.85, 0.96), HORIZONTAL_ALIGNMENT_RIGHT, 300.0)
+	text("FLYING: %s" % str(ship_def().name), Vector2(34, 70), 12, Color(0.78, 0.85, 0.96), HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+	# Main menu.
+	var items = [
+		["START CONTRACT", "star map → ship → Zone 1"],
+		["SHIPS", "browse, buy, select your hull"],
+		["UNLOCKS", "salvage constellation"],
+		["RECORDS", "contracts, kills, clear times"],
+		["OPTIONS", "audio, shake, display, quality"],
+		["QUIT", "return to the dark"],
+	]
+	for i in items.size():
+		var r = title_menu_rect(i)
+		var selected = i == title_sel
+		if selected:
+			r.position.x += 12.0 + sin(time * 5.0) * 2.0
+			glow_disc(self, r.position + Vector2(18, 18), 34.0, GOLD, 0.55)
+		draw_card_frame(r, selected, GOLD if selected else Color(CYAN, 0.55), Color(0.16, 0.12, 0.02, 0.94) if selected else Color(0.025, 0.04, 0.11, 0.9))
+		text("›" if selected else "·", r.position + Vector2(8, 26), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 28.0)
+		text(str(items[i][0]), r.position + Vector2(38, 25), 19 if selected else 17, Color.WHITE if selected else Color(0.78, 0.85, 0.96), HORIZONTAL_ALIGNMENT_LEFT, 170.0)
+		text(str(items[i][1]), r.position + Vector2(205, 24), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 112.0)
 	var dc = daily_contract()
 	var dc_done = bool(contract_done.get(today_key(), false))
-	text("DAILY CONTRACT: %s — %s  (+◆%d on win%s)" % [dc.name, dc.desc, int(dc.bonus),
-		", DONE TODAY" if dc_done else ", toggle on stage select"],
-		Vector2(60, 392), 14, Color(1.0, 0.82, 0.4), HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
-	if best_score > 0:
-		text("BEST  score %d   kills %d" % [best_score, best_kills], Vector2(0, 446), 17, GOLD)
-	text_ink("PRESS A — STAGE SELECT" if pad_id >= 0 else "CLICK OR PRESS ENTER — STAGE SELECT", Vector2(0, 532), 24, GOLD, 6)
-	draw_card_frame(Rect2(110, 556, 340, 40), false, CYAN, Color(0.04, 0.1, 0.22, 0.9))
-	text(("SHIP SELECT: %s — Y" if pad_id >= 0 else "SHIP SELECT: %s — S / CLICK") % str(ship_def().name),
-		Vector2(110, 582), 15, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
-	draw_card_frame(Rect2(510, 556, 340, 40), false, GOLD, Color(0.04, 0.1, 0.22, 0.9))
-	text(("CONTRACT PAY ◆ %d — X: UNLOCKS" if pad_id >= 0 else "CONTRACT PAY ◆ %d — U / CLICK: UNLOCKS") % salvage,
-		Vector2(510, 582), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 340.0)
-	draw_card_frame(Rect2(310, 600, 340, 32), false, Color(0.7, 0.85, 1.0), Color(0.04, 0.1, 0.22, 0.9))
-	text("RECORDS — BACK" if pad_id >= 0 else "RECORDS — R / CLICK",
-		Vector2(310, 622), 14, Color(0.7, 0.85, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 340.0)
+	text("DAILY CONTRACT: %s — %s (+◆%d on win%s)" % [dc.name, dc.desc, int(dc.bonus), ", DONE TODAY" if dc_done else ", toggle on star map"], Vector2(70, 574), 13, Color(1.0, 0.82, 0.4), HORIZONTAL_ALIGNMENT_CENTER, W - 140.0)
+	text("D-pad/stick choose · A select · Y ships · X unlocks · Back records" if pad_active else "Arrows/WASD choose · Enter/click select · U unlocks · R records · M music", Vector2(0, 604), 12, Color(0.62, 0.7, 0.84))
+	text("WASD move · mouse aim/fire · SHIFT/SPACE dash · Q special x3 · P pause", Vector2(0, 624), 11, Color(0.5, 0.58, 0.72))
+
+
+func draw_options() -> void:
+	draw_menu_backdrop(0.52)
+	text_ink("OPTIONS", Vector2(0, 72), 42, GOLD, 8)
+	text("Tune the ship. The corridor stays hostile.", Vector2(0, 102), 15, Color(0.87, 0.96, 1.0))
+	text("D-pad/stick choose · ◀ ▶ adjust · A cycle · B back" if pad_active else "Arrows/WASD choose · ◀ ▶ adjust · Enter cycle · ESC back", Vector2(0, 126), 12, Color(0.55, 0.62, 0.75))
+	var music_pct = int(roundf((music_vol_db + 24.0) / 26.0 * 100.0))
+	var sfx_pct = int(roundf((sfx_vol_db + 24.0) / 30.0 * 100.0))
+	var quality_txt = "AUTO (Q%d)" % quality if quality_auto else ["HIGH", "MEDIUM", "LOW"][quality]
+	var rows = [
+		["MUSIC", "ON" if music_on else "OFF", "M key"],
+		["MUSIC VOLUME", "%d%%" % music_pct, ", / . keys"],
+		["SOUND EFFECTS", "ON" if sfx_on else "OFF", "V key"],
+		["SFX VOLUME", "%d%%" % sfx_pct, "all weapons + UI"],
+		["SCREEN SHAKE", "ON" if shake_on else "OFF", "X key"],
+		["CONTROLLER RUMBLE", "ON" if rumble_on else "OFF", "pad feedback"],
+		["FULLSCREEN", "ON" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "OFF", "G key"],
+		["QUALITY", quality_txt, "particles / lights / glow"],
+		["BACK", "title screen", "ESC / B"],
+	]
+	for i in rows.size():
+		var r = options_rect(i)
+		var selected = i == options_sel
+		if selected:
+			r.position.x += 10.0 + sin(time * 5.0) * 2.0
+		draw_card_frame(r, selected, GOLD if selected else Color(CYAN, 0.5), Color(0.16, 0.12, 0.02, 0.94) if selected else Color(0.025, 0.04, 0.11, 0.92))
+		text("›" if selected else "·", r.position + Vector2(8, 28), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 28.0)
+		text(str(rows[i][0]), r.position + Vector2(42, 27), 16, Color.WHITE if selected else Color(0.8, 0.87, 0.97), HORIZONTAL_ALIGNMENT_LEFT, 190.0)
+		if i == 1 or i == 3:
+			var frac = float(music_pct if i == 1 else sfx_pct) / 100.0
+			draw_rect(Rect2(r.position + Vector2(238, 15), Vector2(104, 10)), Color(1, 1, 1, 0.12))
+			draw_rect(Rect2(r.position + Vector2(238, 15), Vector2(104.0 * frac, 10)), Color(GOLD if selected else CYAN, 0.92))
+		text(str(rows[i][1]), r.position + Vector2(348, 27), 15, GOLD if selected else CYAN, HORIZONTAL_ALIGNMENT_CENTER, 86.0)
+		text(str(rows[i][2]), r.position + Vector2(42, 39), 9, Color(0.55, 0.64, 0.78), HORIZONTAL_ALIGNMENT_LEFT, 190.0)
+	text("Settings save automatically.", Vector2(0, 622), 12, Color(0.62, 0.7, 0.84))
 
 
 func draw_warning() -> void:
