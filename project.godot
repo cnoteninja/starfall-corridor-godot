@@ -31,4 +31,4 @@ renderer/rendering_method.mobile="mobile"
 environment/defaults/default_clear_color=Color(0.05, 0.02, 0.09, 1)
 viewport/hdr_2d=true
 textures/canvas_textures/default_texture_filter=2
-anti_aliasing/quality/msaa_2d=2
+anti_aliasing/quality/msaa_2d=1

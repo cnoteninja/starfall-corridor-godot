@@ -1527,28 +1527,45 @@ func enemies_near(pos: Vector2, radius: float) -> Array:
 
 
 func particle_cap() -> int:
-	return [950, 700, 450][quality]
+	# Dec 24 perf pass: caps cut hard (was 950/700/450) — particle
+	# dictionaries + per-particle draw calls were a top frame cost.
+	return [650, 420, 240][quality]
 
 
 func fx_scale() -> float:
 	# Burst density scales down as the screen fills / quality drops, so
 	# kill-chain particle storms can't spiral into frame spikes.
-	var base = [1.0, 0.7, 0.45][quality]
-	if particles.size() > 650:
-		base *= 0.45
-	elif particles.size() > 400:
-		base *= 0.7
+	var base = [0.9, 0.6, 0.35][quality]
+	if particles.size() > 420:
+		base *= 0.4
+	elif particles.size() > 260:
+		base *= 0.65
 	if enemies.size() > 70:
 		base *= 0.75
+	# Continuous perf factor: bursts thin out immediately when frame
+	# time climbs, before the quality tier even steps down.
+	if perf_ema_ms > 26.0:
+		base *= 0.35
+	elif perf_ema_ms > 20.0:
+		base *= 0.6
 	return base
 
 
 func apply_quality() -> void:
-	max_lights = [18, 14, 10][quality]
+	max_lights = [12, 8, 4][quality]
 	if env_ref != null:
-		env_ref.glow_enabled = quality < 2
-		env_ref.glow_intensity = 0.32 if quality == 0 else 0.2
-		env_ref.glow_strength = 0.9 if quality == 0 else 0.7
+		# HDR glow is a full-screen pass; only High keeps it.
+		env_ref.glow_enabled = quality == 0
+		env_ref.glow_intensity = 0.32
+		env_ref.glow_strength = 0.9
+	# Trim live FX to the new tier immediately (slice once, not
+	# pop_front shifts) so a quality drop actually relieves the frame.
+	var pcap = particle_cap()
+	if particles.size() > pcap:
+		particles = particles.slice(particles.size() - pcap)
+	var dcap = [120, 80, 44][quality]
+	if debris.size() > dcap:
+		debris = debris.slice(debris.size() - dcap)
 
 
 func update_perf(delta: float) -> void:
@@ -1557,26 +1574,29 @@ func update_perf(delta: float) -> void:
 	# up. Cooldown prevents oscillation. F3 shows FPS + quality tier.
 	sfx_frame_count = 0
 	if delta > 0.0:
-		perf_ema_ms = lerpf(perf_ema_ms, minf(delta, 0.1) * 1000.0, 0.05)
+		perf_ema_ms = lerpf(perf_ema_ms, minf(delta, 0.1) * 1000.0, 0.09)
 	perf_cooldown = maxf(0.0, perf_cooldown - delta)
 	if not quality_auto or not (state in ["playing", "boss"]) or paused or perf_cooldown > 0.0:
 		return
-	if perf_ema_ms > 20.0:
+	if perf_ema_ms > 19.0:
 		perf_low_t += delta
 		perf_good_t = 0.0
-		if perf_low_t > 2.0 and quality < 2:
+		# Severe stutter steps down in ~0.35s; sustained slow in ~0.8s
+		# (was 2s — Christopher felt major stutter before it reacted).
+		var need = 0.35 if perf_ema_ms > 27.0 else 0.8
+		if perf_low_t > need and quality < 2:
 			quality += 1
 			apply_quality()
 			perf_low_t = 0.0
-			perf_cooldown = 6.0
-	elif perf_ema_ms < 17.5: # 60Hz frame is 16.7ms: old 15.5 could never step back up
+			perf_cooldown = 2.5
+	elif perf_ema_ms < 17.2:
 		perf_good_t += delta
 		perf_low_t = 0.0
-		if perf_good_t > 12.0 and quality > 0:
+		if perf_good_t > 20.0 and quality > 0:
 			quality -= 1
 			apply_quality()
 			perf_good_t = 0.0
-			perf_cooldown = 6.0
+			perf_cooldown = 10.0
 	else:
 		perf_low_t = 0.0
 		perf_good_t = 0.0
@@ -2310,7 +2330,7 @@ func _process(delta: float) -> void:
 		var back = player.pos - Vector2.from_angle(player.angle) * 26.0
 		trail.append({"pos": back, "life": 0.34, "max": 0.34, "hot": player.dash_time > 0.0})
 		if trail.size() > 42:
-			trail = trail.slice(trail.size() - 42)
+			trail.remove_at(0) # small array; slice() allocated every frame
 	# ion beam loop gain follows weapon/state
 	if ion_player != null:
 		var want_ion = sfx_on and player.get("ion", 0) > 0 and state in ["playing", "boss"] and not paused
@@ -6569,23 +6589,27 @@ func add_particle(p: Dictionary) -> void:
 
 
 func cap_fx_arrays() -> void:
-	# Pop-front caps so FX arrays can't grow unbounded in kill storms.
-	while bullets.size() > 420:
-		bullets.pop_front()
-	while ebullets.size() > 300:
-		ebullets.pop_front()
-	while rings.size() > 90:
-		rings.pop_front()
-	while flashes.size() > 90:
-		flashes.pop_front()
-	while starbursts.size() > 60:
-		starbursts.pop_front()
-	while pending_blasts.size() > 80:
-		pending_blasts.pop_front()
-	while crater_glows.size() > [24, 16, 10][quality]:
-		crater_glows.pop_front()
-	while casings.size() > [90, 60, 36][quality]:
-		casings.pop_front()
+	# Slice trims (one copy) instead of pop_front loops: pop_front on a
+	# big Array shifts every element, O(n) each — a stutter source in
+	# kill storms. Caps lowered in the Dec 24 perf pass.
+	if bullets.size() > 420:
+		bullets = bullets.slice(bullets.size() - 420)
+	if ebullets.size() > 300:
+		ebullets = ebullets.slice(ebullets.size() - 300)
+	if rings.size() > [64, 44, 28][quality]:
+		rings = rings.slice(rings.size() - [64, 44, 28][quality])
+	if flashes.size() > [64, 44, 28][quality]:
+		flashes = flashes.slice(flashes.size() - [64, 44, 28][quality])
+	if starbursts.size() > [44, 30, 18][quality]:
+		starbursts = starbursts.slice(starbursts.size() - [44, 30, 18][quality])
+	if pending_blasts.size() > 80:
+		pending_blasts = pending_blasts.slice(pending_blasts.size() - 80)
+	if crater_glows.size() > [16, 10, 6][quality]:
+		crater_glows = crater_glows.slice(crater_glows.size() - [16, 10, 6][quality])
+	if casings.size() > [56, 36, 18][quality]:
+		casings = casings.slice(casings.size() - [56, 36, 18][quality])
+	if debris.size() > [120, 80, 44][quality]:
+		debris = debris.slice(debris.size() - [120, 80, 44][quality])
 
 
 func mk_particle(pos: Vector2, vel: Vector2, color: Color, life: float) -> Dictionary:
@@ -6620,13 +6644,15 @@ func spawn_smoke(pos: Vector2, n: int, spread: float) -> void:
 
 
 func spawn_debris(pos: Vector2, color: Color, n: int, speed: float) -> void:
+	n = maxi(1, int(float(n) * fx_scale()))
 	for i in n:
 		var a = randf() * TAU
 		debris.append({"pos": pos, "vel": Vector2.from_angle(a) * speed * randf_range(0.3, 1.0),
 			"rot": randf() * TAU, "vr": randf_range(-7.0, 7.0), "life": 0.6 + randf() * 0.5,
 			"max": 1.1, "color": color, "size": randf_range(3.0, 8.0)})
-	if debris.size() > 160:
-		debris = debris.slice(debris.size() - 160)
+	var dcap2 = [120, 80, 44][quality]
+	if debris.size() > dcap2:
+		debris = debris.slice(debris.size() - dcap2)
 
 
 func add_floater(pos: Vector2, txt: String, color: Color, size: int, life: float) -> void:
@@ -6681,15 +6707,18 @@ func explosion_detail(pos: Vector2, radius: float, col: Color, power: float) -> 
 	# Layered explosion: white core flash, colored fireball, offset
 	# secondary fireballs, double shockwave, fire tongues, smoke,
 	# debris plates, ember fallout.
-	flashes.append({"pos": pos, "r": radius * 0.34, "life": 0.1, "max": 0.1, "color": Color.WHITE})
-	flashes.append({"pos": pos, "r": radius * 0.62, "life": 0.16, "max": 0.16, "color": col})
-	for fi in int(2.0 + power * 2.0):
+	if flashes.size() < [64, 44, 28][quality]:
+		flashes.append({"pos": pos, "r": radius * 0.34, "life": 0.1, "max": 0.1, "color": Color.WHITE})
+		flashes.append({"pos": pos, "r": radius * 0.62, "life": 0.16, "max": 0.16, "color": col})
+	for fi in int((2.0 + power * 2.0) * fx_scale()):
 		var foff = Vector2(randf_range(-radius, radius) * 0.34, randf_range(-radius, radius) * 0.28)
 		flashes.append({"pos": pos + foff, "r": radius * randf_range(0.24, 0.42),
 			"life": randf_range(0.14, 0.24), "max": 0.24,
 			"color": col.lerp(Color(1.0, 0.62, 0.2), randf() * 0.6)})
-	rings.append({"pos": pos, "r": radius * 0.16, "grow": radius / 0.16, "life": 0.34, "max": 0.34, "color": col})
-	rings.append({"pos": pos, "r": radius * 0.08, "grow": radius / 0.3, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.9, 0.65)})
+	if rings.size() < [64, 44, 28][quality]:
+		rings.append({"pos": pos, "r": radius * 0.16, "grow": radius / 0.16, "life": 0.34, "max": 0.34, "color": col})
+		if quality < 2:
+			rings.append({"pos": pos, "r": radius * 0.08, "grow": radius / 0.3, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.9, 0.65)})
 	var fire_n = int((5.0 + power * 7.0) * fx_scale())
 	for i in fire_n:
 		if particles.size() >= particle_cap():
@@ -6707,7 +6736,7 @@ func explosion_detail(pos: Vector2, radius: float, col: Color, power: float) -> 
 
 
 func spawn_casing(pos: Vector2, angle: float) -> void:
-	if casings.size() >= [90, 60, 36][quality]:
+	if casings.size() >= [56, 36, 18][quality]:
 		casings.pop_front()
 	var side = 1.0 if randf() < 0.5 else -1.0
 	var eject = Vector2.from_angle(angle + side * randf_range(1.15, 1.65))
@@ -6724,8 +6753,8 @@ func update_fx(delta: float) -> void:
 		if death_ghosts[i].life <= 0.0:
 			death_ghosts.remove_at(i)
 	var cap = particle_cap()
-	while particles.size() > cap:
-		particles.pop_front()
+	if particles.size() > cap:
+		particles = particles.slice(particles.size() - cap)
 	var damp = pow(0.96, delta * 60.0)
 	for i in range(particles.size() - 1, -1, -1):
 		var p = particles[i]
@@ -8150,15 +8179,23 @@ func rounded_pts(r: Rect2, rad: float) -> PackedVector2Array:
 
 
 func glow_disc(ci, c: Vector2, r: float, col: Color, alpha: float) -> void:
+	# Called 100+ times/frame in dense fights: layers drop with quality.
+	if quality == 2:
+		ci.draw_circle(c, r * 0.62, Color(col, alpha * 0.4))
+		ci.draw_circle(c, r * 0.2, Color(1, 1, 1, alpha * 0.85))
+		return
 	ci.draw_circle(c, r, Color(col, alpha * 0.14))
 	ci.draw_circle(c, r * 0.62, Color(col, alpha * 0.34))
-	ci.draw_circle(c, r * 0.34, Color(col, alpha * 0.72))
+	if quality == 0:
+		ci.draw_circle(c, r * 0.34, Color(col, alpha * 0.72))
 	ci.draw_circle(c, r * 0.15, Color(1, 1, 1, alpha * 0.9))
 
 
 func glow_polyline(ci, pts: PackedVector2Array, col: Color, w: float, alpha: float) -> void:
-	ci.draw_polyline(pts, Color(col, alpha * 0.18), w * 2.8, true)
-	ci.draw_polyline(pts, Color(col, alpha * 0.45), w * 1.7, true)
+	if quality < 2:
+		ci.draw_polyline(pts, Color(col, alpha * 0.18), w * 2.8, true)
+	if quality == 0:
+		ci.draw_polyline(pts, Color(col, alpha * 0.45), w * 1.7, true)
 	ci.draw_polyline(pts, Color(col, alpha), w, true)
 	ci.draw_polyline(pts, Color(1, 1, 1, alpha * 0.95), w * 0.42, true)
 
@@ -8543,7 +8580,8 @@ func _draw() -> void:
 	draw_corridor()
 	draw_meteor_ground()
 	for p in pickups:
-		draw_pickup(p)
+		if on_screen(p.pos, 70.0):
+			draw_pickup(p)
 	for a in afterimages:
 		draw_hero(a.pos, a.angle, Color(1, 1, 1, clampf(a.life * 1.6, 0.0, 0.55)), 0.8)
 	for e in enemies:
@@ -8591,28 +8629,37 @@ func _draw() -> void:
 		if player.shield > 0:
 			draw_shield_hex()
 	for b in ebullets:
-		draw_ebullet(b)
+		if on_screen(b.pos, 50.0):
+			draw_ebullet(b)
 	# smoke puffs (clustered shaded lobes) + debris plates (bent, faceted)
 	for p in particles:
-		if p.get("kind", "spark") == "smoke":
+		if p.get("kind", "spark") == "smoke" and on_screen(p.pos, 60.0):
 			var sa = clampf(p.life / p.max, 0.0, 1.0)
 			var scol = Color(p.color.r, p.color.g, p.color.b)
-			draw_circle(p.pos + Vector2(p.r * 0.45, p.r * 0.3), p.r * 0.78, Color(scol.darkened(0.35), sa * 0.5))
 			draw_circle(p.pos, p.r, Color(scol, sa * 0.55))
-			draw_circle(p.pos + Vector2(-p.r * 0.35, -p.r * 0.4), p.r * 0.62, Color(scol.lightened(0.3), sa * 0.5))
-			draw_arc(p.pos, p.r * 0.92, PI * 0.8, PI * 1.7, 18, Color(1, 1, 1, sa * 0.28), 1.8, true)
+			if quality < 2:
+				draw_circle(p.pos + Vector2(p.r * 0.45, p.r * 0.3), p.r * 0.78, Color(scol.darkened(0.35), sa * 0.5))
+				draw_circle(p.pos + Vector2(-p.r * 0.35, -p.r * 0.4), p.r * 0.62, Color(scol.lightened(0.3), sa * 0.5))
+			if quality == 0:
+				draw_arc(p.pos, p.r * 0.92, PI * 0.8, PI * 1.7, 12, Color(1, 1, 1, sa * 0.28), 1.8, true)
 	for d in debris:
+		if not on_screen(d.pos, 40.0):
+			continue
 		var da2 = clampf(d.life / d.max, 0.0, 1.0)
 		var dpts = PackedVector2Array()
 		for k in 5:
 			var a = d.rot + TAU * float(k) / 5.0
 			dpts.append(d.pos + Vector2.from_angle(a) * d.size * (0.72 + 0.4 * float(k % 2)))
 		var dcol = Color(d.color.r, d.color.g, d.color.b, da2)
-		ink_poly(self, dpts, dcol, 1.6)
-		draw_colored_polygon(sc_scaled(dpts, 0.58, Vector2(-1, -1.5)), Color(dcol.lightened(0.35), da2 * 0.9))
-		draw_line(dpts[0], dpts[2], Color(0, 0, 0, da2 * 0.45), 1.4, true)
-		draw_circle(d.pos, 1.7, Color(0.08, 0.09, 0.11, da2))
+		ink_poly(self, dpts, dcol, 1.6 if quality < 2 else 0.0)
+		if quality < 2:
+			draw_colored_polygon(sc_scaled(dpts, 0.58, Vector2(-1, -1.5)), Color(dcol.lightened(0.35), da2 * 0.9))
+		if quality == 0:
+			draw_line(dpts[0], dpts[2], Color(0, 0, 0, da2 * 0.45), 1.4, true)
+			draw_circle(d.pos, 1.7, Color(0.08, 0.09, 0.11, da2))
 	for cs in casings:
+		if not on_screen(cs.pos, 30.0):
+			continue
 		var ca = clampf(cs.life / cs.max, 0.0, 1.0)
 		var cdir = Vector2.from_angle(cs.rot)
 		var cperp = cdir.orthogonal()
@@ -8728,7 +8775,7 @@ func draw_background_fx() -> void:
 	draw_rect(Rect2(0, 0, W, H),
 		Color(0.04, 0.34, 0.32, 0.21) if selected_stage == 1 else Color(0.04, 0.1, 0.26, 0.2))
 	# far parallax star layer (deterministic, slow)
-	for i in [90, 55, 30][quality]:
+	for i in [60, 36, 18][quality]:
 		var fx = fmod(float(i * 197) + time * 9.0, W)
 		var fy = fmod(float(i * 149) + time * 22.0, H)
 		draw_circle(Vector2(fx, fy), 0.8, Color(0.75, 0.85, 1.0, 0.35))
@@ -8747,7 +8794,7 @@ func draw_background_fx() -> void:
 		if dep > 0.75:
 			draw_rect(Rect2(stx - 2, sty + st.s * 2.0, st.s + 4.0, 1.0), Color(col, col.a * 0.5))
 	# foreground embers / dust
-	for i in [36, 22, 10][quality]:
+	for i in [24, 14, 6][quality]:
 		var ex = fmod(float(i * 271) + time * 30.0 * float(1 + i % 3), W)
 		var ey = fmod(float(i * 173) + time * 110.0 * (1.0 + float(i % 4) * 0.4), H + 30.0) - 15.0
 		draw_circle(Vector2(ex, ey), 1.0 + float(i % 3) * 0.7,
@@ -8980,11 +9027,13 @@ func solid_poly(pts: PackedVector2Array, base: Color, rim: Color, seed_i: int = 
 	grad_poly(self, pts, solid.lightened(0.3), solid.darkened(0.42), ymin, ymax,
 		2.4, Color(0.015, 0.02, 0.045))
 	draw_colored_polygon(sc_scaled(pts, 0.8, Vector2(-2, -3)), solid.lightened(0.1))
-	draw_colored_polygon(sc_scaled(pts, 0.52, Vector2(-3, -5)), solid.lightened(0.26))
-	var ctr = sc_centroid(pts)
-	for i in pts.size():
-		if (i + seed_i) % 2 == 0:
-			draw_line(ctr, pts[i], Color(0, 0, 0, 0.22), 1.4, true)
+	if quality < 2:
+		draw_colored_polygon(sc_scaled(pts, 0.52, Vector2(-3, -5)), solid.lightened(0.26))
+	if quality == 0:
+		var ctr = sc_centroid(pts)
+		for i in pts.size():
+			if (i + seed_i) % 2 == 0:
+				draw_line(ctr, pts[i], Color(0, 0, 0, 0.22), 1.4, true)
 	# rim light on the two highest vertices (lit top edge only)
 	var top_a = pts[0]
 	var top_b = pts[0]
@@ -8996,8 +9045,10 @@ func solid_poly(pts: PackedVector2Array, base: Color, rim: Color, seed_i: int = 
 			top_b = p
 	draw_line(top_a, top_b, Color(rim, 0.9), 2.6, true)
 	# seeded texture marks: scratches, chips, rust/rock speckle
+	if quality == 2:
+		return
 	var inner = sc_scaled(pts, 0.72, Vector2.ZERO)
-	for m in 7:
+	for m in (7 if quality == 0 else 3):
 		var a = inner[(seed_i + m * 2) % inner.size()]
 		var b = inner[(seed_i + m * 2 + 1) % inner.size()]
 		var mp = a.lerp(b, lvl_hash(seed_i * 31 + m * 17))
@@ -9008,6 +9059,7 @@ func solid_poly(pts: PackedVector2Array, base: Color, rim: Color, seed_i: int = 
 
 
 func sc_marks(c: Vector2, rot: float, seed_i: int, spread: Vector2, dark: Color, light: Color, n: int = 10) -> void:
+	n = [n, n / 2, 0][quality]
 	for m in n:
 		var lx = (lvl_hash(seed_i * 13 + m * 29) * 2.0 - 1.0) * spread.x
 		var ly = (lvl_hash(seed_i * 19 + m * 37) * 2.0 - 1.0) * spread.y
@@ -9020,6 +9072,8 @@ func sc_marks(c: Vector2, rot: float, seed_i: int, spread: Vector2, dark: Color,
 
 
 func sc_panels(c: Vector2, rot: float, half: Vector2, seed_i: int, seam: Color, n: int = 4) -> void:
+	if quality == 2:
+		n = 1
 	for i in n:
 		var fx = -half.x + (float(i) + 1.0) * (2.0 * half.x) / float(n + 1)
 		draw_line(c + Vector2(fx, -half.y + 2).rotated(rot),
@@ -9043,7 +9097,7 @@ func sc_panels(c: Vector2, rot: float, half: Vector2, seed_i: int, seam: Color, 
 
 
 func sc_windows(c: Vector2, rot: float, y: float, x0: float, x1: float, seed_i: int, lit_col: Color) -> void:
-	var count = maxi(2, int((x1 - x0) / 20.0))
+	var count = maxi(2, int((x1 - x0) / (20.0 if quality == 0 else 34.0)))
 	for i in count:
 		var wx = x0 + (float(i) + 0.5) * (x1 - x0) / float(count)
 		var wp = c + Vector2(wx, y).rotated(rot)
@@ -9056,6 +9110,7 @@ func sc_windows(c: Vector2, rot: float, y: float, x0: float, x1: float, seed_i: 
 
 
 func sc_frost(c: Vector2, rot: float, seed_i: int, spread: Vector2, n: int = 4) -> void:
+	n = [n, 2, 0][quality]
 	for i in n:
 		var lx = (lvl_hash(seed_i * 23 + i * 41) * 2.0 - 1.0) * spread.x
 		var ly = (lvl_hash(seed_i * 29 + i * 43) * 2.0 - 1.0) * spread.y
@@ -9220,7 +9275,7 @@ func draw_light_cone(from_p: Vector2, to_p: Vector2, half_w: float, col: Color, 
 	# Artificial floodlight cone from a visible fixture to its pool.
 	var dir = (to_p - from_p).normalized()
 	var perp = Vector2(-dir.y, dir.x)
-	for layer in 3:
+	for layer in [3, 2, 1][quality]:
 		var f = 1.0 - float(layer) * 0.28
 		draw_colored_polygon(PackedVector2Array([from_p,
 			to_p + perp * half_w * f, to_p - perp * half_w * f]),
@@ -10706,7 +10761,7 @@ func draw_visible_shield(pos: Vector2, r: float, frac: float, col: Color, flash:
 	# light hex cells near the bubble surface only; cells die as
 	# integrity falls. Kept faint so the bubble reads first.
 	var cell = clampf(sr * 0.24, 8.0, 18.0)
-	for ring_i in 2:
+	for ring_i in [2, 1, 0][quality]:
 		var rr = sr * (0.79 + 0.14 * float(ring_i))
 		var count = maxi(8, int(TAU * rr / (cell * 1.7)))
 		for ci in count:
@@ -10723,23 +10778,25 @@ func draw_visible_shield(pos: Vector2, r: float, frac: float, col: Color, flash:
 				cell_a *= 0.4 + 0.6 * absf(sin(time * 18.0 + float(ci)))
 			draw_polyline(hex_pts, Color(bright, cell_a), 1.3, true)
 	# energy flow: bright sweeps racing around the bubble skin
-	for sweep in 3:
+	for sweep in [3, 2, 1][quality]:
 		var sa = time * (1.7 + float(sweep) * 0.55) + TAU * float(sweep) / 3.0
-		draw_arc(pos, sr - 2.0, sa, sa + 0.85, 22, Color(1, 1, 1, 0.45 * fail), 2.6, true)
+		draw_arc(pos, sr - 2.0, sa, sa + 0.85, 14, Color(1, 1, 1, 0.45 * fail), 2.6, true)
 		draw_circle(pos + Vector2.from_angle(sa + 0.85) * (sr - 2.0), 3.0, Color(1, 1, 1, 0.85 * fail))
 	# thin iridescent rim: white-hot edge with cyan/magenta/gold
 	# soap-film segments drifting around it
 	var film_cols = [Color(0.45, 0.95, 1.0), Color(1.0, 0.55, 0.95),
 		Color(1.0, 0.85, 0.45), Color(0.55, 1.0, 0.8)]
-	for seg in 8:
+	var rim_segs = [8, 6, 4][quality]
+	for seg in rim_segs:
 		if frac < 0.3 and seg % 3 == int(time * 7.0) % 3:
 			continue # failing rim section drops out
-		var a0 = time * 0.35 + TAU * float(seg) / 8.0
-		draw_arc(pos, sr, a0, a0 + TAU / 8.0 - 0.07, 20,
+		var a0 = time * 0.35 + TAU * float(seg) / float(rim_segs)
+		draw_arc(pos, sr, a0, a0 + TAU / float(rim_segs) - 0.07, 12,
 			Color(bright, 0.95 * fail), 3.6, true)
-		draw_arc(pos, sr + 2.6, a0 + 0.05, a0 + TAU / 8.0 - 0.12, 20,
-			Color(film_cols[seg % 4], 0.5 * fail), 1.8, true)
-	draw_arc(pos, sr - 4.0, -time * 0.5, -time * 0.5 + TAU * 0.8, 40,
+		if quality < 2:
+			draw_arc(pos, sr + 2.6, a0 + 0.05, a0 + TAU / float(rim_segs) - 0.12, 12,
+				Color(film_cols[seg % 4], 0.5 * fail), 1.8, true)
+	draw_arc(pos, sr - 4.0, -time * 0.5, -time * 0.5 + TAU * 0.8, 24,
 		Color(1, 1, 1, 0.30 * fail), 1.6, true)
 	# dim patches + cracks on the bubble surface as integrity falls
 	if frac < 0.6:
@@ -10781,17 +10838,17 @@ func draw_overshield_arc(pos: Vector2, r: float, frac: float, col: Color, flash:
 	var a0 = face - span * 0.5
 	var a1 = face + span * 0.5
 	var wedge = PackedVector2Array()
-	for wi in 25:
-		wedge.append(pos + Vector2.from_angle(a0 + span * float(wi) / 24.0) * sr)
-	for wi in 25:
-		wedge.append(pos + Vector2.from_angle(a1 - span * float(wi) / 24.0) * inner_r)
+	for wi in 13:
+		wedge.append(pos + Vector2.from_angle(a0 + span * float(wi) / 12.0) * sr)
+	for wi in 13:
+		wedge.append(pos + Vector2.from_angle(a1 - span * float(wi) / 12.0) * inner_r)
 	draw_colored_polygon(wedge, Color(col, 0.12 + 0.05 * pulse + 0.22 * flash))
 	# specular crescent along the bubble skin
 	draw_arc(pos, sr - 5.0, face - span * 0.32, face + span * 0.05, 24,
 		Color(1, 1, 1, 0.45), 3.2, true)
 	# light hex cells on the bubble skin
 	var cell = 15.0
-	for ring_i in 2:
+	for ring_i in [2, 1, 0][quality]:
 		var rr = inner_r + 4.0 + float(ring_i) * 7.0
 		var count = maxi(4, int(span * rr / (cell * 1.7)))
 		for ci in count:
