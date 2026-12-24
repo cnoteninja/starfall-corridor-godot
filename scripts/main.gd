@@ -150,6 +150,7 @@ const OVERCLOCK_DESC := {
 const ASC_MAX_LEVEL := 6 # Ascension draft cap (LV1 already ~= base LV3+)
 const TRIPLE_MAX_LEVEL := 7 # Triple draft cap (LV1 ~= three base LV3s)
 const HYBRID_MAX_LEVEL := 5 # generic/Ascended hybrids draft cap
+const AUTO_SALVAGE_AMOUNT := 50 # maxed draft/reactor auto-converts to this ◆ (old Salvage card value)
 const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
 
 func asc_max_level(id: String) -> int:
@@ -376,6 +377,7 @@ const STAGES := [
 ]
 var salvage = 0 # contract pay / recovered material, banked win or lose
 var last_salvage = 0
+var run_auto_salvage = 0 # ◆ from maxed auto-converts this run, banked with contract pay
 var fragments_recovered = {} # story progress: {"emberheart": true, ...}
 var side_choice = "" # future allegiance: vespera / iron_concord / dawnbound / helion / wakeborn / independent
 # Intro rework (Dec 23 evening, Christopher: text + presentation).
@@ -1330,7 +1332,7 @@ func start_run() -> void:
 		weapon_slots = 4; passive_slots = 2
 	elif sel_protocol == "protocol_deep" and meta_unlocks.has("protocol_deep"):
 		weapon_slots = 2; passive_slots = 4
-	run_banked = false; last_salvage = 0; dash_prev = true # launch key held != dash
+	run_banked = false; last_salvage = 0; run_auto_salvage = 0; dash_prev = true # launch key held != dash
 	run_specials_used = 0; boss_spawn_run_time = -1.0; boss_kill_time = 0.0
 	summary_sel = 0; new_records = []; contract_bonus_paid = 0
 	contract_active = contract_on
@@ -5519,7 +5521,10 @@ func hybrid_key(f: Dictionary) -> String:
 	return "fused:" + "+".join(PackedStringArray(comps))
 
 
-func build_draft_choices() -> Array:
+func draft_pool() -> Array:
+	# Every meaningful draft choice right now: base powers below LV3
+	# with a free slot, Ascended tiers below cap, hybrids below cap.
+	# Empty = fully maxed (or everything left banished/slot-locked).
 	var pool: Array = []
 	for u in UPGRADES:
 		if banished.has(u.id) or is_fused_component(u.id) or is_ascension_component(u.id):
@@ -5544,6 +5549,11 @@ func build_draft_choices() -> Array:
 		if int(f.level) < HYBRID_MAX_LEVEL and not banished.has(hybrid_key(f)):
 			pool.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
 				"desc": "Hybrid LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + " / " + str(HYBRID_MAX_LEVEL) + ": all effects grow together" + (" + hybrid surge." if int(f.level) >= 3 else ".")})
+	return pool
+
+
+func build_draft_choices() -> Array:
+	var pool = draft_pool()
 	var picked: Array = []
 	while picked.size() < 3 and pool.size() > 0:
 		var total = 0.0
@@ -5564,6 +5574,58 @@ func build_draft_choices() -> Array:
 	return picked
 
 
+func surge_pool_empty() -> bool:
+	# Mirrors the SURGE (fission) pool in apply_upgrade.
+	for u in UPGRADES:
+		var lvl: int = upgrades.get(u.id, 0)
+		if lvl > 0 and lvl < 3 and not banished.has(u.id):
+			return false
+	for i in fusions.size():
+		if int(fusions[i].level) < HYBRID_MAX_LEVEL and not banished.has(hybrid_key(fusions[i])):
+			return false
+	for ae in owned_ascensions():
+		if int(upgrades.get(ae.id, 0)) < asc_max_level(ae.id):
+			return false
+	return true
+
+
+func reactor_has_meaningful_choices() -> bool:
+	# A Reactor only pauses when a real pick exists. SURGE with an
+	# empty pool is just score, so it does not count on its own.
+	if available_triples().size() > 0:
+		return true
+	if available_evolutions("WEAPON").size() > 0:
+		return true
+	if available_evolutions("PASSIVE").size() > 0:
+		return true
+	if fusion_eligible().size() >= 2:
+		return true
+	if overclock_eligible().size() >= 2:
+		return true
+	return not surge_pool_empty()
+
+
+func auto_convert_salvage() -> void:
+	# QoL (Christopher, Dec 24): fully maxed = no draft pause. Grant
+	# the old Salvage card value as ◆ (banked with contract pay at
+	# run end) plus its repair/score, floater + sound, action flows.
+	run_auto_salvage += AUTO_SALVAGE_AMOUNT
+	score += 2000
+	heal_player(50.0, false)
+	add_floater(player.pos + Vector2(0, -52), "+◆%d SALVAGE (MAXED)" % AUTO_SALVAGE_AMOUNT, GOLD, 18, 1.6)
+	burst(player.pos, Color(1.0, 0.82, 0.4), 22, 240.0)
+	play_sfx(snd_upgrade, -3.0, 1.25)
+
+
+func choices_are_salvage_only() -> bool:
+	if choices.is_empty():
+		return false
+	for u in choices:
+		if u.id != "salvage":
+			return false
+	return true
+
+
 func reroll_draft() -> void:
 	if state != "upgrade" or reactor_mode or rerolls <= 0:
 		return
@@ -5571,6 +5633,10 @@ func reroll_draft() -> void:
 	choices = build_draft_choices()
 	card_sel = 0
 	play_sfx(snd_reroll if snd_reroll != null else snd_upgrade, -4.0, 1.0)
+	if choices_are_salvage_only():
+		choices = []
+		auto_convert_salvage()
+		resume_after_pick()
 
 
 func banish_selected() -> void:
@@ -5591,25 +5657,37 @@ func banish_selected() -> void:
 	choices = build_draft_choices()
 	card_sel = 0
 	play_sfx(snd_banish if snd_banish != null else snd_upgrade, -4.0, 1.0)
+	if choices_are_salvage_only():
+		choices = []
+		auto_convert_salvage()
+		resume_after_pick()
 
 
 func present_pending_offers() -> bool:
 	# One queued offer at a time, at frame end or right after a pick.
 	# Reactors first (deliberate pickup), then drafts, then the boss.
+	# Maxed offers auto-convert to salvage without pausing, so keep
+	# draining the queue until a real choice (or the boss) presents.
 	if state not in ["playing", "boss"]:
 		return false
-	if pending_reactors > 0:
-		pending_reactors -= 1
-		offer_upgrades(true)
-		return true
-	if pending_draft > 0:
-		pending_draft -= 1
-		offer_upgrades(false)
-		return true
-	if pending_boss and state == "playing":
-		pending_boss = false
-		spawn_boss(zone_boss_id())
-		return true
+	var guard = 0
+	while guard < 32:
+		guard += 1
+		if pending_reactors > 0:
+			pending_reactors -= 1
+			if offer_upgrades(true):
+				return true
+			continue # auto-converted: next queued offer, no pause
+		if pending_draft > 0:
+			pending_draft -= 1
+			if offer_upgrades(false):
+				return true
+			continue
+		if pending_boss and state == "playing":
+			pending_boss = false
+			spawn_boss(zone_boss_id())
+			return true
+		return false
 	return false
 
 
@@ -5619,16 +5697,24 @@ func resume_after_pick() -> void:
 	present_pending_offers() # next queued draft/reactor/boss, if any
 
 
-func offer_upgrades(from_reactor: bool) -> void:
+func offer_upgrades(from_reactor: bool) -> bool:
+	# Returns true when a pausing offer was presented (or queued),
+	# false when it auto-converted to salvage with no pause.
 	if state in ["dead", "win"]:
-		return
+		return true
 	if state == "upgrade":
 		# Never overwrite a live offer: queue behind it instead.
 		if from_reactor:
 			pending_reactors += 1
 		else:
 			pending_draft += 1
-		return
+		return true
+	if from_reactor and not reactor_has_meaningful_choices():
+		auto_convert_salvage()
+		return false
+	if not from_reactor and draft_pool().is_empty():
+		auto_convert_salvage()
+		return false
 	reactor_mode = from_reactor
 	if state in ["playing", "boss"]:
 		pre_upgrade_state = state
@@ -5659,6 +5745,7 @@ func offer_upgrades(from_reactor: bool) -> void:
 		choices = build_draft_choices()
 	card_sel = 0
 	state = "upgrade"
+	return true
 
 
 func choose_upgrade(i: int) -> void:
@@ -6344,7 +6431,7 @@ func save_best() -> void:
 		# Salvage banks win or lose: kills + shards + boss bonus.
 		run_banked = true
 		finalize_run_records(state == "win") # before best_* update: NEW RECORD flags
-		last_salvage = int(roundf((float(run_kills) + float(shards) / 2.0 + (250.0 if state == "win" else 0.0)) * float(player.get("ship_salvage_mult", 1.0))))
+		last_salvage = int(roundf((float(run_kills) + float(shards) / 2.0 + (250.0 if state == "win" else 0.0)) * float(player.get("ship_salvage_mult", 1.0)))) + run_auto_salvage
 		contract_bonus_paid = 0
 		if contract_active and state == "win" and not bool(contract_done.get(contract_date, false)):
 			contract_done[contract_date] = true
@@ -12500,6 +12587,8 @@ func draw_end(won: bool) -> void:
 		text(str(stats[i][0]), Vector2(x, y), 11, Color(0.6, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 186.0)
 		text(str(stats[i][1]), Vector2(x, y + 26), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 186.0)
 	var pay = "CONTRACT PAY ◆ %d    BANKED TOTAL ◆ %d" % [last_salvage, salvage]
+	if run_auto_salvage > 0:
+		pay += "    (includes auto-salvage ◆ %d)" % run_auto_salvage
 	if contract_bonus_paid > 0:
 		pay += "    (includes daily contract bonus ◆ %d)" % contract_bonus_paid
 	elif contract_active:
