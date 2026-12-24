@@ -487,6 +487,7 @@ var ghosts: Array = []
 var vortices: Array = []
 var debris: Array = []
 var trail: Array = []
+var casings: Array = [] # ejected brass, capped (weapons detail Dec 24)
 var hitstop = 0.0
 var hitstop_cd = 0.0 # min gap between micro-freezes: dense kills must not stutter
 var dmg_dir_angle = 0.0 # damage-direction indicator: world angle toward attacker
@@ -2369,6 +2370,12 @@ func fire_volley(from: Vector2, angle: float) -> void:
 	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0))
 	flashes.append({"pos": nose, "r": (34.0 if slug_volley else 20.0) + 3.0 * float(n), "life": 0.07, "max": 0.07, "color": flash_col})
 	burst(nose, flash_col, 10 if slug_volley else 3, 220.0 if slug_volley else 120.0)
+	starbursts.append({"pos": nose, "r": 6.0, "grow": 340.0 if slug_volley else 230.0, "life": 0.09, "max": 0.09, "color": flash_col})
+	spawn_casing(from + Vector2.from_angle(angle) * 10.0, angle)
+	if slug_volley or n >= 3:
+		spawn_casing(from + Vector2.from_angle(angle) * 10.0, angle)
+	if quality == 0 and randf() < 0.35:
+		spawn_smoke(nose, 1, 8.0)
 	if slug_volley:
 		shake = maxf(shake, 3.5 if shake_on else 0.0)
 		play_sfx(snd_nova, -5.0, 1.25)
@@ -2388,6 +2395,7 @@ func vent_heat(auto: bool) -> void:
 	burst(player.pos, Color(1.0, 0.62, 0.25), int(18.0 + 40.0 * heat), 340.0)
 	burst(player.pos, Color(1.0, 0.9, 0.6), int(8.0 + 20.0 * heat), 240.0)
 	spawn_smoke(player.pos, 5, 40.0)
+	spawn_embers(player.pos, 14, Color(1.0, 0.72, 0.3))
 	for e in enemies.duplicate(): # vent, snapshot vs kill-erase
 		var d: float = e.pos.distance_to(player.pos)
 		if d < radius + e.r:
@@ -2416,6 +2424,9 @@ func update_triples(delta: float) -> void:
 			rings.append({"pos": player.pos, "r": 24.0, "grow": nr / 0.35, "life": 0.45, "max": 0.45, "color": GOLD})
 			flashes.append({"pos": player.pos, "r": 120.0 + float(nova_lvl) * 25.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.85, 0.45)})
 			burst(player.pos, GOLD, 30 + nova_lvl * 10, 380.0)
+			starbursts.append({"pos": player.pos, "r": 16.0, "grow": 520.0, "life": 0.3, "max": 0.3, "color": GOLD})
+			rings.append({"pos": player.pos, "r": 10.0, "grow": nr / 0.55, "life": 0.6, "max": 0.6, "color": Color(1.0, 0.95, 0.8)})
+			spawn_embers(player.pos, 16, Color(1.0, 0.82, 0.4))
 			for e in enemies_near(player.pos, nr + 44.0).duplicate():
 				if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 					continue
@@ -2440,6 +2451,8 @@ func update_triples(delta: float) -> void:
 				add_arc(e.pos + Vector2(randf_range(-30, 30), -420.0), e.pos, Color(0.85, 0.9, 1.0), 6.5)
 				burst(e.pos, Color(0.85, 0.72, 1.0), 14, 300.0)
 				flashes.append({"pos": e.pos, "r": 64.0, "life": 0.14, "max": 0.14, "color": Color(0.8, 0.85, 1.0)})
+				rings.append({"pos": e.pos, "r": 8.0, "grow": 460.0, "life": 0.3, "max": 0.3, "color": Color(0.85, 0.9, 1.0)})
+				spawn_debris(e.pos, Color(0.85, 0.9, 1.0), 3, 280.0)
 				damage_enemy(e, player.damage * 7.0, true, true)
 			if state == "boss" and not boss.is_empty() and boss.pos.distance_to(player.pos) < 640.0:
 				add_arc(boss.pos + Vector2(0, -420), boss.pos, Color(0.85, 0.9, 1.0), 7.5)
@@ -2484,6 +2497,8 @@ func update_triples(delta: float) -> void:
 			rings.append({"pos": player.pos, "r": 24.0, "grow": fr / 0.4, "life": 0.5, "max": 0.5, "color": Color(0.68, 0.97, 1.0)})
 			flashes.append({"pos": player.pos, "r": 130.0, "life": 0.16, "max": 0.16, "color": Color(0.68, 0.97, 1.0)})
 			burst(player.pos, Color(0.85, 0.97, 1.0), 36, 320.0)
+			spawn_debris(player.pos, Color(0.68, 0.97, 1.0), 12, 300.0)
+			starbursts.append({"pos": player.pos, "r": 14.0, "grow": 460.0, "life": 0.28, "max": 0.28, "color": Color(0.68, 0.97, 1.0)})
 			for e in enemies_near(player.pos, fr + 44.0).duplicate():
 				if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 					continue
@@ -2511,6 +2526,8 @@ func update_weapons(delta: float) -> void:
 				if along > 0.0 and along < 760.0 and absf(rel.cross(dir)) < width + e.r:
 					if randf() < 0.6:
 						burst(e.pos, Color(0.68, 0.97, 1.0), 2, 140.0)
+					if randf() < 0.22:
+						impact_detail(e.pos, dir, Color(0.68, 0.97, 1.0), 0.6)
 					ion_hits.append(e.pos)
 					damage_enemy(e, player.damage * (0.55 + player.ion * 0.45), false, true)
 			if player.ion >= 4 and ion_hits.size() > 0:
@@ -2582,6 +2599,8 @@ func update_weapons(delta: float) -> void:
 			play_sfx_at(snd_launch, -3.5 if oc("seeker") else -5.0, randf_range(0.72, 0.85) if oc("seeker") else randf_range(0.95, 1.05), player.pos)
 			flashes.append({"pos": player.pos + Vector2(0, -10), "r": 44.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.7, 0.28)})
 			burst(player.pos, Color(1.0, 0.7, 0.28), 18, 220.0)
+			spawn_smoke(player.pos - Vector2.from_angle(player.angle) * 22.0, 3, 18.0)
+			rings.append({"pos": player.pos, "r": 10.0, "grow": 260.0, "life": 0.24, "max": 0.24, "color": Color(1.0, 0.7, 0.28)})
 			# precompute distances once; comparator reads pair[0]
 			var foe_pairs: Array = []
 			for e in enemies:
@@ -2634,6 +2653,7 @@ func update_weapons(delta: float) -> void:
 						play_sfx_at(snd_drone_shot, -7.0, randf_range(0.94, 1.08), dp)
 					var a: float = (target.pos - dp).angle()
 					beams.append({"from": dp, "to": dp + Vector2.from_angle(a) * 78.0, "life": 0.14, "max": 0.14, "color": Color(0.22, 1.0, 0.6)})
+					flashes.append({"pos": dp + Vector2.from_angle(a) * 16.0, "r": 13.0, "life": 0.07, "max": 0.07, "color": Color(0.22, 1.0, 0.6)})
 					bullets.append({
 						"pos": dp, "vel": Vector2.from_angle(a) * 680.0, "r": 4.8 if oc("drone") else 3.5,
 						"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0) * float(player.get("ship_drone_mult", 1.0)), "pierce": 0, "ricochet": player.ricochet if upgrades.get("swarmsovereign", 0) > 0 else 0, "life": 1.2, "hit": [],
@@ -2732,6 +2752,7 @@ func explode_flak(b: Dictionary) -> void:
 	spawn_smoke(b.pos, 4, 40.0)
 	flashes.append({"pos": b.pos, "r": radius * 0.55, "life": 0.13, "max": 0.13, "color": Color(1.0, 0.7, 0.28)})
 	rings.append({"pos": b.pos, "r": 12.0, "grow": radius / 0.2, "life": 0.32, "max": 0.32, "color": Color(1.0, 0.62, 0.25)})
+	explosion_detail(b.pos, radius, Color(1.0, 0.62, 0.25), 1.1)
 	aoe_damage(b.pos, radius, dmg)
 	# shrapnel cone along the shell's travel direction
 	var base_a: float = b.vel.angle()
@@ -2786,6 +2807,7 @@ func explode_mine(m: Dictionary, mp: Dictionary) -> void:
 	flashes.append({"pos": m.pos, "r": float(mp.radius) * 0.6, "life": 0.15, "max": 0.15, "color": Color(0.78, 0.57, 1.0)})
 	rings.append({"pos": m.pos, "r": 14.0, "grow": float(mp.radius) / 0.22, "life": 0.36, "max": 0.36, "color": Color(0.78, 0.57, 1.0)})
 	shake = maxf(shake, 4.0 if shake_on else 0.0)
+	explosion_detail(m.pos, float(mp.radius), Color(0.78, 0.57, 1.0), 1.3)
 	aoe_damage(m.pos, float(mp.radius), player.damage * float(mp.dmg_mult))
 
 
@@ -2844,9 +2866,11 @@ func update_new_weapons(delta: float) -> void:
 				bullets.append({"pos": player.pos + Vector2.from_angle(player.angle) * 20.0,
 					"vel": (aim_at - player.pos).normalized() * 560.0, "r": 7.0,
 					"dmg": player.damage * float(fp.dmg_mult) * float(player.get("ship_flak_mult", 1.0)) * (1.0 + 0.5 * float(player.get("pyre_heat", 0.0))), "pierce": 0, "ricochet": 0,
-					"life": fuse + 0.05, "hit": [], "flak": true, "fuse": fuse,
+					"life": fuse + 0.05, "hit": [], "flak": true, "fuse": fuse, "fuse_max": fuse,
 					"blast_r": float(fp.radius), "shrapnel_n": int(fp.shrapnel)})
 			burst(player.pos + Vector2.from_angle(player.angle) * 30.0, Color(1.0, 0.62, 0.25), 8, 200.0)
+		spawn_casing(player.pos, player.angle)
+		spawn_smoke(player.pos + Vector2.from_angle(player.angle) * 26.0, 2, 12.0)
 	# --- Plasma Saw
 	if effective_level("saw") > 0:
 		var sp = saw_params()
@@ -3041,6 +3065,7 @@ func update_new_weapons(delta: float) -> void:
 				add_particle(fp2)
 			spawn_smoke(mt.pos, int(10.0 * power), 72.0 * power)
 			spawn_debris(mt.pos, Color(0.49, 0.42, 0.35), int(10.0 * power), 330.0 * power)
+			spawn_embers(mt.pos, int(12.0 * power), Color(0.68, 0.97, 1.0) if mt.freeze else Color(1.0, 0.62, 0.18))
 			flashes.append({"pos": mt.pos, "r": mr * 1.05, "life": 0.2, "max": 0.2,
 				"color": Color(0.68, 0.97, 1.0) if mt.freeze else Color(1.0, 0.7, 0.28)})
 			flashes.append({"pos": mt.pos, "r": mr * 0.5, "life": 0.13, "max": 0.13,
@@ -3074,6 +3099,7 @@ func update_new_weapons(delta: float) -> void:
 			pending_blasts.remove_at(i)
 			play_sfx_at(snd_nova, -7.0, randf_range(1.0, 1.15), pb.pos)
 			burst(pb.pos, Color(1.0, 0.82, 0.4), 18, 300.0)
+			explosion_detail(pb.pos, float(pb.radius), Color(1.0, 0.82, 0.4), 0.7)
 			flashes.append({"pos": pb.pos, "r": float(pb.radius) * 0.55, "life": 0.11, "max": 0.11, "color": Color(1.0, 0.7, 0.28)})
 			rings.append({"pos": pb.pos, "r": 8.0, "grow": float(pb.radius) / 0.18, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.82, 0.4)})
 			aoe_damage(pb.pos, float(pb.radius), float(pb.dmg))
@@ -3214,6 +3240,9 @@ func fire_railgun(idx: int) -> void:
 	if sun > 0:
 		burst(nose, Color(1.0, 0.62, 0.16), 30 if sun >= 2 else 20, 460.0)
 		burst(nose, Color(1.0, 0.9, 0.55), 16 if sun >= 2 else 10, 300.0)
+	spawn_embers(nose, 12, scol)
+	beams.append({"from": nose, "to": nose + dir.rotated(0.32) * 120.0, "life": 0.12, "max": 0.12, "color": scol})
+	beams.append({"from": nose, "to": nose + dir.rotated(-0.32) * 120.0, "life": 0.12, "max": 0.12, "color": scol})
 	player.vel -= dir * (190.0 if unstable else 130.0)
 	shake = maxf(shake, (12.0 if unstable else 9.0) if shake_on else 0.0)
 	hitstop = maxf(hitstop, 0.045)
@@ -4291,6 +4320,10 @@ func use_special() -> void:
 		"bastion": # CATHEDRAL BELL: shockwave, shield, repair
 			special_flash(Color(1.0, 0.92, 0.65))
 			special_ring(player.pos, GOLD)
+			for bk in 8:
+				var ba = TAU * float(bk) / 8.0
+				beams.append({"from": player.pos + Vector2.from_angle(ba) * 30.0, "to": player.pos + Vector2.from_angle(ba) * 340.0, "life": 0.34, "max": 0.34, "color": GOLD})
+			rings.append({"pos": player.pos, "r": 120.0, "grow": 620.0, "life": 0.55, "max": 0.55, "color": Color(1.0, 0.92, 0.65)})
 			player.shield = int(player.shield) + 2
 			heal_player(35.0)
 			player.invuln = maxf(player.invuln, 1.6)
@@ -4319,6 +4352,8 @@ func use_special() -> void:
 				afterimages.append({"pos": e.pos, "angle": (e.pos - prev).angle(), "life": 0.45})
 				ghosts.append({"pos": e.pos, "angle": (e.pos - prev).angle(), "life": 0.4, "max": 0.4})
 				burst(e.pos, Color(0.72, 0.62, 1.0), 18, 340.0)
+				add_arc(prev, e.pos, Color(0.72, 0.62, 1.0), 4.2)
+				starbursts.append({"pos": e.pos, "r": 10.0, "grow": 380.0, "life": 0.26, "max": 0.26, "color": Color(0.78, 0.7, 1.0)})
 				prev = e.pos
 				if e.get("mini", false) or e.get("reactor", false):
 					damage_enemy(e, e.max_hp * 0.07, false, true)
@@ -4336,6 +4371,7 @@ func use_special() -> void:
 				if not on_screen(e.pos, 40.0):
 					continue
 				burst(e.pos, Color(0.55, 1.0, 0.65), 10, 260.0)
+				beams.append({"from": player.pos, "to": e.pos, "life": 0.22, "max": 0.22, "color": Color(0.22, 1.0, 0.6)})
 				if e.get("mini", false) or e.get("reactor", false):
 					damage_enemy(e, e.max_hp * 0.07, false, true)
 				elif e.get("elite", false):
@@ -4351,6 +4387,7 @@ func use_special() -> void:
 				if not on_screen(e.pos, 60.0):
 					continue
 				burst(e.pos, ORANGE, 12, 300.0)
+				spawn_embers(e.pos, 5, ORANGE)
 				if e.get("mini", false) or e.get("reactor", false):
 					damage_enemy(e, e.max_hp * 0.06, false, true)
 				elif e.get("elite", false):
@@ -4370,6 +4407,7 @@ func use_special() -> void:
 				# everything gets dragged toward the Jackal first
 				e.pos = e.pos.lerp(player.pos, 0.55 if not e.get("mini", false) else 0.12)
 				burst(e.pos, Color(0.65, 1.0, 0.55), 8, 240.0)
+				spawn_debris(e.pos, Color(0.65, 0.85, 0.55), 3, 320.0)
 				if e.get("mini", false) or e.get("reactor", false):
 					damage_enemy(e, e.max_hp * 0.05, false, true)
 				elif e.get("elite", false):
@@ -4386,6 +4424,8 @@ func use_special() -> void:
 		"glasswing": # LISTENER SCREAM: shatter trash, freeze survivors
 			special_flash(Color(0.75, 0.95, 1.0))
 			special_ring(player.pos, ICE)
+			spawn_debris(player.pos, Color(0.75, 0.95, 1.0), 22, 520.0)
+			starbursts.append({"pos": player.pos, "r": 20.0, "grow": 820.0, "life": 0.42, "max": 0.42, "color": ICE})
 			for e in enemies.duplicate():
 				if not on_screen(e.pos, 60.0):
 					continue
@@ -4409,8 +4449,12 @@ func special_flash(col: Color) -> void:
 func special_ring(pos: Vector2, col: Color) -> void:
 	rings.append({"pos": pos, "r": 24.0, "grow": 2600.0, "life": 0.55, "max": 0.55, "color": col})
 	rings.append({"pos": pos, "r": 10.0, "grow": 1700.0, "life": 0.7, "max": 0.7, "color": Color.WHITE})
+	rings.append({"pos": pos, "r": 60.0, "grow": 1150.0, "life": 0.8, "max": 0.8, "color": col})
+	starbursts.append({"pos": pos, "r": 22.0, "grow": 760.0, "life": 0.4, "max": 0.4, "color": col})
 	burst(pos, col, 60, 520.0)
 	burst(pos, Color.WHITE, 34, 380.0)
+	spawn_embers(pos, 26, col)
+	spawn_debris(pos, col, 10, 420.0)
 
 
 func special_boss_chip(frac: float) -> void:
@@ -4497,6 +4541,8 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		return
 	boss.hp -= dmg
 	boss.flash = 1.0
+	if dmg >= 2.0 and randf() < 0.5:
+		impact_detail(src, to_src, Color(1.0, 0.82, 0.5), 0.9)
 	boss.dmg_acc = float(boss.dmg_acc) + dmg
 	# phase thresholds 75 / 50 / 25%
 	var frac = boss.hp / boss.max_hp
@@ -4515,6 +4561,9 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		burst(boss.pos, Color.WHITE, 60, 380.0)
 		spawn_debris(boss.pos, Color(0.49, 0.42, 0.35), 26, 320.0)
 		spawn_smoke(boss.pos, 22, 90.0)
+		explosion_detail(boss.pos, 230.0, Color(1.0, 0.62, 0.25), 3.2)
+		spawn_embers(boss.pos, 60, Color(1.0, 0.62, 0.22))
+		starbursts.append({"pos": boss.pos, "r": 30.0, "grow": 900.0, "life": 0.5, "max": 0.5, "color": GOLD})
 		flashes.append({"pos": boss.pos, "r": 150.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.85, 0.55)})
 		rings.append({"pos": boss.pos, "r": 30.0, "grow": 900.0, "life": 0.6, "max": 0.6, "color": Color(1.0, 0.82, 0.4)})
 		rings.append({"pos": boss.pos, "r": 16.0, "grow": 620.0, "life": 0.8, "max": 0.8, "color": Color(1.0, 0.47, 0.28)})
@@ -4551,6 +4600,7 @@ func seeker_explode(b: Dictionary, exclude, skip_boss: bool = false) -> void:
 	burst(b.pos, Color(1.0, 0.82, 0.4), 16, 260.0)
 	flashes.append({"pos": b.pos, "r": radius * 0.55, "life": 0.12, "max": 0.12, "color": Color(1.0, 0.7, 0.28)})
 	rings.append({"pos": b.pos, "r": 10.0, "grow": radius / 0.18, "life": 0.3, "max": 0.3, "color": Color(1.0, 0.6, 0.3)})
+	explosion_detail(b.pos, radius, Color(1.0, 0.55, 0.25), 1.0)
 	for e in enemies.duplicate(): # per-missile, snapshot vs kill-erase
 		if e == exclude or e.get("dead", false):
 			continue
@@ -4801,6 +4851,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 		add_floater(at + Vector2(0, -16), "CRIT " + str(int(total * 10)), Color(1.0, 0.82, 0.4), 24, 0.7)
 		starbursts.append({"pos": at, "r": 8.0, "grow": 260.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.82, 0.4)})
 		burst(at, Color(1.0, 0.82, 0.4), 16, 260.0)
+		impact_detail(at, (at - player.pos).normalized(), Color(1.0, 0.82, 0.4), 1.8)
 		# no per-crit hitstop: at high fire rates it read as constant stutter
 		if time - last_crit_sfx > 0.18:
 			last_crit_sfx = time
@@ -4809,6 +4860,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 	else:
 		add_floater(at + Vector2(0, -14), str(int(total * 10)), Color(0.87, 0.96, 1.0), 15, 0.65)
 		burst(at, Color(0.49, 0.98, 1.0), 6, 170.0)
+		impact_detail(at, (at - player.pos).normalized(), Color(0.49, 0.98, 1.0), 0.8)
 		if time - last_hit_sfx > 0.055:
 			last_hit_sfx = time
 			play_sfx_at(snd_enemy_hits[randi() % snd_enemy_hits.size()], -5.0, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05), e.pos)
@@ -4848,6 +4900,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 			add_arc(from, best.pos, Color(0.88, 0.78, 1.0) if tempest else Color(0.78, 0.57, 1.0), 4.6 if tempest else (6.5 if oc("chain") else 3.5))
 			rings.append({"pos": best.pos, "r": 6.0, "grow": 190.0, "life": 0.25, "max": 0.25, "color": Color(0.78, 0.57, 1.0)})
 			burst(best.pos, Color(0.85, 0.72, 1.0) if tempest else Color(0.78, 0.57, 1.0), 10, 200.0)
+			starbursts.append({"pos": best.pos, "r": 7.0, "grow": 300.0, "life": 0.2, "max": 0.2, "color": Color(0.85, 0.72, 1.0)})
 			if time - last_zap_sfx > 0.09:
 				last_zap_sfx = time
 				play_sfx_at(snd_zaps[randi() % snd_zaps.size()], -4.5 if oc("chain") or tempest else -6.0, randf_range(1.15, 1.45) if tempest else (randf_range(1.1, 1.4) if oc("chain") else randf_range(0.8, 1.0)), e.pos)
@@ -4865,6 +4918,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 		rings.append({"pos": at, "r": 14.0, "grow": radius / 0.2, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.82, 0.4)})
 		rings.append({"pos": at, "r": 10.0, "grow": radius / 0.28, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.47, 0.28)})
 		spawn_smoke(at, 6, 55.0)
+		spawn_embers(at, 10, Color(1.0, 0.62, 0.25))
 		for other in enemies.duplicate():
 			if other != e and not other.get("dead", false) and other.pos.distance_to(at) < radius + other.r:
 				damage_enemy(other, total * 0.6, true)
@@ -4899,6 +4953,8 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 			e["vuln_t"] = 3.0
 			spawn_debris(e.pos, Color(0.55, 0.9, 1.0), 14, 320.0)
 			burst(e.pos, Color(0.65, 0.98, 1.0), 24, 360.0)
+			spawn_embers(e.pos, 10, Color(0.65, 0.98, 1.0))
+			starbursts.append({"pos": e.pos, "r": 10.0, "grow": 420.0, "life": 0.26, "max": 0.26, "color": Color(0.65, 0.98, 1.0)})
 			rings.append({"pos": e.pos, "r": e.r + 6.0, "grow": 520.0, "life": 0.4, "max": 0.4, "color": Color(1.0, 0.82, 0.4)})
 			add_floater(e.pos + Vector2(0, -e.r - 16), "SHIELD DOWN — VULNERABLE!", Color(1.0, 0.82, 0.4), 16, 1.1)
 			if snd_shield != null:
@@ -4910,6 +4966,8 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		add_floater(e.pos + Vector2(0, -e.r - 6), str(int(dmg * 10)), Color(0.87, 0.96, 1.0), 14, 0.6)
 	e.hp -= dmg
 	e.flash = 1.0
+	if show_number and randf() < 0.4:
+		impact_detail(e.pos, (e.pos - player.pos).normalized(), Color(1.0, 0.85, 0.6), 0.7)
 	if e.get("mini", false) and e.hp > 0.0 and int(e.get("phase", 1)) == 1 and e.hp <= e.max_hp * 0.5:
 		# mini phase 2 at 50%: armor cracks, speed + radial bursts, fresh
 		# smaller shield goes up (visible) — break it again
@@ -4965,6 +5023,10 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 	spawn_smoke(e.pos, 8 if big else 4, 70.0)
 	rings.append({"pos": e.pos, "r": 26.0 if big else 16.0, "grow": 720.0 if big else 520.0, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.82, 0.4)})
 	rings.append({"pos": e.pos, "r": 8.0, "grow": 480.0 if big else 340.0, "life": 0.42, "max": 0.42, "color": Color(1.0, 0.47, 0.28)})
+	explosion_detail(e.pos, (120.0 if big else 74.0) * clampf(e.r / 24.0, 0.7, 1.8), e.color, 1.6 if big else 0.85)
+	if e.get("elite", false) or e.get("mini", false) or e.get("reactor", false):
+		starbursts.append({"pos": e.pos, "r": 16.0, "grow": 620.0, "life": 0.36, "max": 0.36, "color": GOLD})
+		rings.append({"pos": e.pos, "r": 20.0, "grow": 860.0, "life": 0.55, "max": 0.55, "color": GOLD})
 	var is_mini: bool = e.get("mini", false) or e.get("reactor", false)
 	var is_elite: bool = e.get("elite", false)
 	add_shake(10.0 if (big or is_mini) else (6.0 if is_elite else 2.2))
@@ -5036,6 +5098,8 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 			dr *= 1.35; ddmg *= 1.5
 		play_sfx_at(snd_nova, -7.5, randf_range(0.95, 1.1), e.pos)
 		burst(e.pos, Color(1.0, 0.47, 0.28), 20, 340.0)
+		spawn_embers(e.pos, 10, Color(1.0, 0.55, 0.25))
+		spawn_debris(e.pos, Color(1.0, 0.62, 0.3), 4, 320.0)
 		flashes.append({"pos": e.pos, "r": dr * 0.55, "life": 0.11, "max": 0.11, "color": Color(1.0, 0.6, 0.3)})
 		rings.append({"pos": e.pos, "r": 10.0, "grow": dr / 0.18, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.47, 0.28)})
 		aoe_damage(e.pos, dr, ddmg, false, deton_depth + 1, false, false)
@@ -5101,6 +5165,8 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 		player.shield_recharge_t = 0.0 # recharge restarts from the consume
 		player.invuln = 1.2
 		burst(player.pos, Color(0.49, 0.98, 1.0), 40, 340.0)
+		spawn_debris(player.pos, Color(0.49, 0.98, 1.0), 10, 340.0)
+		starbursts.append({"pos": player.pos, "r": 14.0, "grow": 520.0, "life": 0.3, "max": 0.3, "color": Color(0.49, 0.98, 1.0)})
 		ebullets = ebullets.filter(func(b): return b.pos.distance_to(player.pos) > 190.0)
 		rings.append({"pos": player.pos, "r": 20.0, "grow": 620.0, "life": 0.35, "max": 0.35, "color": Color(0.49, 0.98, 1.0)})
 		add_floater(player.pos + Vector2(0, -34), "AEGIS!", Color(0.49, 0.98, 1.0), 20, 0.9)
@@ -5138,6 +5204,8 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 		play_sfx_at(snd_spite, -4.0, randf_range(0.9, 1.05), player.pos)
 		rings.append({"pos": player.pos, "r": 16.0, "grow": 460.0, "life": 0.3, "max": 0.3, "color": Color(1.0, 0.36, 0.88)})
 		burst(player.pos, Color(1.0, 0.36, 0.88), 16, 280.0)
+		add_arc(player.pos, attacker.pos, Color(1.0, 0.36, 0.88), 4.6)
+		spawn_debris(attacker.pos, Color(1.0, 0.36, 0.88), 5, 320.0)
 		if attacker.get("is_boss", false):
 			var boss_at: Vector2 = boss.pos # capture: damage_boss may clear boss (win)
 			damage_boss(reflect)
@@ -5171,6 +5239,8 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 	if amount >= 9.0 and player.hp > 0.0:
 		add_hitstop(0.05, 0.6) # heavy hit lands: brief freeze
 	burst(player.pos, Color(1.0, 0.22, 0.38), 20, 240.0)
+	impact_detail(player.pos, (player.pos - src_pos).normalized() if src_pos != Vector2.INF else Vector2.UP, Color(1.0, 0.55, 0.4), 1.2)
+	spawn_smoke(player.pos, 3, 22.0)
 	if player.hp <= 0.0:
 		player.hp = 0.0
 		burst(player.pos, Color.WHITE, 70, 340.0)
@@ -5195,8 +5265,8 @@ func update_pickups(delta: float) -> void:
 			# Vacuum: shards accelerate as they close in (snap, not drift)
 			var pull = 380.0 + (1.0 - clampf(d / maxf(magnet_r, 1.0), 0.0, 1.0)) * 780.0
 			p.vel = p.vel.lerp((player.pos - p.pos).normalized() * pull, minf(1.0, delta * 9.0))
-			if player.magnet > 150.0 and randf() < 0.5:
-				var gp = mk_particle(p.pos, Vector2(randf_range(-20, 20), randf_range(-20, 20)), Color(1.0, 0.82, 0.4), 0.3)
+			if randf() < (0.5 if player.magnet > 150.0 else 0.22):
+				var gp = mk_particle(p.pos, (player.pos - p.pos).normalized() * 60.0 + Vector2(randf_range(-24, 24), randf_range(-24, 24)), GREEN if repair_amt > 0.0 else (PURPLE if p.reactor else Color(1.0, 0.82, 0.4)), 0.3)
 				gp.r = 1.8; add_particle(gp)
 		p.pos += p.vel * delta
 		if d < player.r + p.r + 6.0:
@@ -5223,6 +5293,7 @@ func update_pickups(delta: float) -> void:
 				else:
 					play_sfx(snd_ping, ping_db, randf_range(0.97, 1.03), 0)
 			burst(p.pos, GREEN if repair_amt > 0.0 else Color(1.0, 0.82, 0.4), 10 if repair_amt > 0.0 else 6, 140.0 if repair_amt > 0.0 else 120.0)
+			rings.append({"pos": player.pos, "r": 8.0, "grow": 240.0, "life": 0.24, "max": 0.24, "color": GREEN if repair_amt > 0.0 else (PURPLE if p.reactor else GOLD)})
 			if repair_amt > 0.0:
 				heal_player(repair_amt)
 			elif p.reactor:
@@ -6405,6 +6476,8 @@ func cap_fx_arrays() -> void:
 		pending_blasts.pop_front()
 	while crater_glows.size() > [24, 16, 10][quality]:
 		crater_glows.pop_front()
+	while casings.size() > [90, 60, 36][quality]:
+		casings.pop_front()
 
 
 func mk_particle(pos: Vector2, vel: Vector2, color: Color, life: float) -> Dictionary:
@@ -6460,6 +6533,63 @@ func add_arc(from: Vector2, to: Vector2, color: Color, width: float) -> void:
 	arcs.append({"from": from, "to": to, "life": 0.3, "max": 0.3, "color": color, "width": width})
 
 
+func spawn_embers(pos: Vector2, n: int, col: Color) -> void:
+	# Slow falling ember fallout after explosions (kind "ember": gravity
+	# + flicker in update/draw). Capped by particle_cap like everything.
+	n = maxi(1, int(float(n) * fx_scale()))
+	for i in n:
+		if particles.size() >= particle_cap():
+			break
+		var a = randf() * TAU
+		var ep = mk_particle(pos + Vector2(randf_range(-14, 14), randf_range(-10, 10)),
+			Vector2.from_angle(a) * randf_range(30.0, 150.0), col, randf_range(0.7, 1.5))
+		ep.r = randf_range(1.4, 3.0)
+		ep.kind = "ember"
+		add_particle(ep)
+
+
+func impact_detail(pos: Vector2, dir: Vector2, col: Color, power: float) -> void:
+	# Directional hit feedback: spark cone back toward the shooter,
+	# armor chips (debris), tiny impact ring. power ~0.5 tick .. 2 crit.
+	var back = -dir
+	if back == Vector2.ZERO:
+		back = Vector2.UP
+	var n = maxi(2, int(round((5.0 + power * 6.0) * fx_scale())))
+	for i in n:
+		if particles.size() >= particle_cap():
+			break
+		var a = back.angle() + randf_range(-0.85, 0.85)
+		var sp = mk_particle(pos, Vector2.from_angle(a) * randf_range(90.0, 300.0) * (0.7 + power * 0.35),
+			col if randf() < 0.7 else Color(1.0, 0.9, 0.65), randf_range(0.16, 0.4))
+		sp.r = randf_range(1.2, 2.6)
+		add_particle(sp)
+	if randf() < 0.55 * power:
+		spawn_debris(pos, Color(0.82, 0.85, 0.9), 2, 190.0)
+	if rings.size() < 70:
+		rings.append({"pos": pos, "r": 4.0, "grow": 190.0 + power * 90.0, "life": 0.18, "max": 0.18, "color": col})
+
+
+func explosion_detail(pos: Vector2, radius: float, col: Color, power: float) -> void:
+	# Layered explosion dressing on top of existing bursts: white core,
+	# colored fireball, double shockwave, smoke, debris, ember fallout.
+	flashes.append({"pos": pos, "r": radius * 0.34, "life": 0.1, "max": 0.1, "color": Color.WHITE})
+	flashes.append({"pos": pos, "r": radius * 0.62, "life": 0.16, "max": 0.16, "color": col})
+	rings.append({"pos": pos, "r": radius * 0.16, "grow": radius / 0.16, "life": 0.34, "max": 0.34, "color": col})
+	rings.append({"pos": pos, "r": radius * 0.08, "grow": radius / 0.3, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.9, 0.65)})
+	spawn_smoke(pos, int(3.0 + power * 4.0), radius * 0.4)
+	spawn_debris(pos, col, int(3.0 + power * 5.0), 260.0 + power * 80.0)
+	spawn_embers(pos, int(6.0 + power * 9.0), Color(1.0, 0.62, 0.22))
+
+
+func spawn_casing(pos: Vector2, angle: float) -> void:
+	if casings.size() >= [90, 60, 36][quality]:
+		casings.pop_front()
+	var side = 1.0 if randf() < 0.5 else -1.0
+	var eject = Vector2.from_angle(angle + side * randf_range(1.15, 1.65))
+	casings.append({"pos": pos, "vel": eject * randf_range(90.0, 170.0) - Vector2.from_angle(angle) * 40.0,
+		"rot": randf() * TAU, "vr": randf_range(-14.0, 14.0), "life": randf_range(0.5, 0.85), "max": 0.85})
+
+
 func update_fx(delta: float) -> void:
 	cap_fx_arrays()
 	# Reverse-index remove_at everywhere: duplicate()+erase() was O(n^2)
@@ -6483,6 +6613,9 @@ func update_fx(delta: float) -> void:
 		if p.get("kind", "spark") == "smoke":
 			p.r += delta * 9.0
 			p.vel.y -= delta * 22.0
+		elif p.get("kind", "spark") == "ember":
+			p.vel.y += delta * 150.0 # ember fallout sinks and drifts
+			p.vel.x += sin(time * 7.0 + p.pos.y * 0.05) * delta * 26.0
 	for i in range(crater_glows.size() - 1, -1, -1):
 		crater_glows[i].life -= delta
 		if crater_glows[i].life <= 0.0:
@@ -6518,6 +6651,16 @@ func update_fx(delta: float) -> void:
 				arr.remove_at(i)
 	for v in vortices:
 		v.r = maxf(24.0, v.r - 200.0 * delta)
+	for i in range(casings.size() - 1, -1, -1):
+		var cs = casings[i]
+		cs.life -= delta
+		if cs.life <= 0.0:
+			casings.remove_at(i)
+			continue
+		cs.pos += cs.vel * delta
+		cs.vel *= damp
+		cs.vel.y += delta * 120.0
+		cs.rot += cs.vr * delta
 	for i in range(debris.size() - 1, -1, -1):
 		var d = debris[i]
 		d.life -= delta
@@ -8030,6 +8173,12 @@ func draw_meteor_telegraph(ci, mt: Dictionary) -> void:
 			Color(2.8, 1.7, 0.6, 0.95) if not freeze else Color(1.8, 2.6, 2.8, 0.95), 2.2, true)
 	ci.draw_circle(head - entry * rock_r * 0.25, rock_r * 0.42, Color(3.2, 2.2, 1.1, 0.95))
 	ci.draw_circle(head - entry * rock_r * 0.25, rock_r * 0.22, Color(3.8, 3.4, 2.8, 1.0))
+	for fk in [5, 3, 2][quality]:
+		var fh = fposmod(sin(float(fk) * 17.3 + seed * 5.0 + floor(time * 9.0)) * 9137.9, 1.0)
+		var fpos = head + entry * rock_r * (1.6 + fh * 2.6) + perp * (fh - 0.5) * rock_r * 2.4
+		ci.draw_colored_polygon(star_pts(fpos, rock_r * 0.22, rock_r * 0.1, 5, time * 6.0 + float(fk)), Color(mcol, 0.85))
+	ci.draw_line(head + perp * rock_r * 1.3, head + entry * rock_r * 4.2, Color(hot, 0.4), 2.2, true)
+	ci.draw_line(head - perp * rock_r * 1.3, head + entry * rock_r * 4.2, Color(hot, 0.4), 2.2, true)
 
 
 # Normal-blend ground pass: meteor shadows (grow + darken as the rock
@@ -8218,6 +8367,14 @@ func _draw() -> void:
 			var a = d.rot + TAU * float(k) / 3.0
 			pts.append(d.pos + Vector2.from_angle(a) * d.size)
 		ink_poly(self, pts, Color(d.color, clampf(d.life / d.max, 0.0, 1.0)), 1.6)
+	for cs in casings:
+		var ca = clampf(cs.life / cs.max, 0.0, 1.0)
+		var cdir = Vector2.from_angle(cs.rot)
+		var cperp = cdir.orthogonal()
+		var cpts = PackedVector2Array([cs.pos + cdir * 5.0 + cperp * 1.8, cs.pos + cdir * 5.0 - cperp * 1.8,
+			cs.pos - cdir * 5.0 - cperp * 1.8, cs.pos - cdir * 5.0 + cperp * 1.8])
+		draw_colored_polygon(cpts, Color(0.95, 0.72, 0.28, ca))
+		draw_line(cs.pos - cdir * 5.0, cs.pos + cdir * 5.0, Color(1.0, 0.92, 0.6, ca), 1.2, true)
 	if additive == null or not additive.has_signal("draw"):
 		draw_fx_layer(self)
 	for f in floaters:
@@ -11128,6 +11285,11 @@ func draw_fx_layer(ci) -> void:
 		var col = Color(0.49, 0.98, 1.0) if b.get("hot", false) else base_col
 		ci.draw_line(a.pos, b.pos, Color(col, f * 0.35), 2.0 + f * 9.0, true)
 		ci.draw_line(a.pos, b.pos, Color(1, 1, 1, f * 0.5), 1.0 + f * 3.0, true)
+		if quality == 0 and i % 3 == 0:
+			var tw = (b.pos - a.pos).orthogonal().normalized() * (4.0 + f * 7.0)
+			ci.draw_line(a.pos + tw, b.pos + tw * 0.6, Color(col, f * 0.22), 1.6, true)
+			ci.draw_line(a.pos - tw, b.pos - tw * 0.6, Color(col, f * 0.22), 1.6, true)
+			ci.draw_circle(b.pos, 1.6 + f * 2.2, Color(1.0, 0.82, 0.45, f * 0.7))
 	# dash ghosts
 	for g in ghosts:
 		var a = clampf(g.life / g.max, 0.0, 1.0) * 0.55
@@ -11135,9 +11297,18 @@ func draw_fx_layer(ci) -> void:
 			g.pos, g.angle, 0.8, 0.8)
 		ci.draw_colored_polygon(dart, Color(0.49, 0.98, 1.0, 0.35 * a))
 		outline_pts(ci, dart, Color(0.49, 0.98, 1.0, a), 2.0)
+		var gdir = Vector2.from_angle(g.angle)
+		for gl in [-14.0, 0.0, 14.0]:
+			var gp0 = g.pos + gdir.orthogonal() * gl - gdir * 18.0
+			ci.draw_line(gp0, gp0 - gdir * (34.0 + a * 46.0), Color(0.49, 0.98, 1.0, a * 0.55), 1.8, true)
 	# pickup glow
 	for p in pickups:
 		glow_disc(ci, p.pos, 26.0 if p.reactor else 15.0, PURPLE if p.reactor else GOLD, 0.4)
+		if quality < 2:
+			for pk in 3:
+				var pa = time * 3.4 + TAU * float(pk) / 3.0 + p.pos.x * 0.01
+				ci.draw_circle(p.pos + Vector2.from_angle(pa) * (17.0 if p.reactor else 12.0), 1.8,
+					Color(0.91, 0.84, 1.0, 0.9) if p.reactor else Color(1.0, 0.9, 0.55, 0.9))
 	# gravity vortices: 3 spiral arms + black core + accretion ellipse
 	for v in vortices:
 		var a = clampf(v.life / v.max, 0.0, 1.0)
@@ -11186,9 +11357,16 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_line(start_p, end_p, Color(0.0, 0.78, 1.0, 0.32), bw * 1.7, true)
 			ci.draw_line(start_p, end_p, Color(0.47, 0.92, 1.0, 0.75), bw, true)
 			ci.draw_line(start_p, end_p, Color(1, 1, 1, 0.95), bw * 0.42, true)
+		var ion_gold = upgrades.get("tempestbeam", 0) > 0 or upgrades.get("stormfield", 0) > 0 or upgrades.get("lanceofdawn", 0) > 0 or upgrades.get("zeus", 0) > 0 or upgrades.get("horizon", 0) > 0 or upgrades.get("skyfall", 0) > 0
+		for pulse_i in [7, 5, 3][quality]:
+			var pt = fposmod(time * 1.9 + float(pulse_i) / 7.0, 1.0)
+			var pp2 = start_p.lerp(end_p, pt)
+			glow_disc(ci, pp2, bw * (1.5 - pt * 0.6), GOLD if ion_gold else CYAN, 0.55)
+			ci.draw_circle(pp2, bw * 0.3, Color(1, 1, 1, 0.8))
+		ci.draw_arc(start_p, bw * 1.15, time * 6.0, time * 6.0 + PI * 1.4, 24, Color(GOLD if ion_gold else CYAN, 0.85), 2.6, true)
 		glow_disc(ci, start_p, bw * (2.1 if oc_ion else 1.6), ORANGE if oc_ion else CYAN, 0.85)
 		glow_disc(ci, player.pos + dir * 560.0, bw * 2.2, CYAN, 0.65)
-		for k in (11 if oc_ion else 3):
+		for k in (11 if oc_ion else (3 + player.ion * 2)):
 			var base = player.pos + dir * randf_range(60.0, 520.0)
 			var off = Vector2(-dir.y, dir.x) * randf_range(-1.7, 1.7) * bw
 			ci.draw_line(base, base + off + dir * randf_range(-24.0, 24.0), Color(1.0, 0.8, 0.45, 0.95) if oc_ion else Color(0.75, 0.96, 1.0, 0.85), 2.6 if oc_ion else 1.8, true)
@@ -11214,6 +11392,14 @@ func draw_fx_layer(ci) -> void:
 		for i in 28:
 			var a0 = dash_off + TAU * float(i) / 28.0
 			ci.draw_arc(player.pos, radius, a0, a0 + TAU / 28.0 * 0.58, 8, Color(bubble_col, 0.65), 2.4 if oc_tesla else 2.2, true)
+		var node_n = [10, 8, 6][quality] + player.tesla * 2
+		for ni in node_n:
+			var na = -time * 0.9 + TAU * float(ni) / float(node_n)
+			var np = player.pos + Vector2.from_angle(na) * radius
+			ci.draw_circle(np, 3.2, Color(1, 1, 1, 0.9))
+			glow_disc(ci, np, 11.0, bubble_col, 0.65)
+			if quality == 0 and ni % 2 == 0:
+				ci.draw_line(player.pos + Vector2.from_angle(na) * radius * 0.55, np, Color(bubble_col, 0.16), 1.6, true)
 		for k in (12 if oc_tesla else (6 if aegis else 4)):
 			var a0 = randf() * TAU
 			var span = randf_range(0.5, 1.3)
@@ -11280,6 +11466,28 @@ func draw_fx_layer(ci) -> void:
 	# shield glow ring
 	if player.get("shield", 0) > 0 and alive:
 		ci.draw_arc(player.pos, 32.0, 0, TAU, 48, Color(CYAN, 0.22), 7.0, true)
+		for si in mini(int(player.shield), 6):
+			var sa2 = time * 2.6 + TAU * float(si) / 6.0
+			ci.draw_circle(player.pos + Vector2.from_angle(sa2) * 38.0, 3.0, Color(0.49, 0.98, 1.0, 0.95))
+	if alive and effective_level("spite") > 0:
+		for tk in 8:
+			var ta2 = time * 1.8 + TAU * float(tk) / 8.0
+			var tp3 = player.pos + Vector2.from_angle(ta2) * 34.0
+			ci.draw_colored_polygon(PackedVector2Array([tp3 + Vector2.from_angle(ta2) * 13.0,
+				tp3 + Vector2.from_angle(ta2 + 0.32) * 4.0, tp3 + Vector2.from_angle(ta2 - 0.32) * 4.0]),
+				Color(1.0, 0.36, 0.88, 0.75))
+	if alive and float(player.get("overheal", 0.0)) > 0.0:
+		var ofrac = clampf(float(player.overheal) / maxf(overheal_cap(), 1.0), 0.0, 1.0)
+		ci.draw_arc(player.pos, 44.0, -PI / 2, -PI / 2 + TAU * ofrac, 40, Color(GREEN, 0.8), 4.0, true)
+	if alive and effective_level("crit") > 0 and quality < 2:
+		var cpa = time * 3.2
+		var cpp = player.pos + Vector2.from_angle(cpa) * 46.0
+		ci.draw_colored_polygon(star_pts(cpp, 6.0, 2.4, 4, time * 5.0), Color(1.0, 0.82, 0.4, 0.95))
+	if alive and effective_level("scavenger") > 0 and player.hp < player.max_hp and quality == 0:
+		for mk in 4:
+			var ma = time * 2.2 + TAU * float(mk) / 4.0
+			var mr2 = 52.0 - fposmod(time * 26.0 + float(mk) * 13.0, 30.0)
+			ci.draw_circle(player.pos + Vector2.from_angle(ma) * mr2, 2.2, Color(GREEN, 0.75))
 	# railgun charge: plasma orb grows at the nose, ship glow builds, aim line
 	if player.get("railgun", 0) > 0 and player.rail_charge_t > 0.0 and state in ["playing", "boss", "warning"]:
 		var rdir = Vector2.from_angle(player.angle)
@@ -11302,6 +11510,17 @@ func draw_fx_layer(ci) -> void:
 		if sun_ch > 0:
 			ci.draw_arc(nose, lerpf(full_r + 88.0, full_r * 1.45, frac), time * 2.4, time * 2.4 + PI * 1.5, 40,
 				Color(1.0, 0.72, 0.25, 0.25 + frac * 0.55), 3.4, true)
+		for ring_i in 2:
+			var epts = ellipse_pts(nose, full_r * (1.25 + float(ring_i) * 0.28), full_r * (0.45 + float(ring_i) * 0.16),
+				player.angle + time * (3.4 if ring_i == 0 else -2.6), 36)
+			epts.append(epts[0])
+			ci.draw_polyline(epts, Color(rcol, 0.35 + frac * 0.5), 2.4, true)
+		ci.draw_arc(nose, full_r * 1.5, -PI / 2, -PI / 2 + TAU * frac, 40, Color(1, 1, 1, 0.85), 3.2, true)
+		if quality == 0:
+			for sk in 6:
+				var sa3 = time * 5.0 + TAU * float(sk) / 6.0
+				var sp0 = nose + Vector2.from_angle(sa3) * (full_r + 44.0)
+				ci.draw_line(sp0, sp0.lerp(nose, 0.45), Color(rcol, 0.55), 2.0, true)
 		var orb_r = full_r * lerpf(0.3, 1.0, pow(frac, 0.65))
 		draw_plasma_orb(ci, nose, orb_r, player.angle, rail_level_idx() + 1, unstable_ch, god_ch, sun_ch)
 		for seg in 9:
@@ -11313,6 +11532,8 @@ func draw_fx_layer(ci) -> void:
 		var dash_slash = player.dash_time > 0.0
 		ci.draw_arc(player.pos, float(sp.orbit_r), 0, TAU, 64, Color(0.3, 0.95, 1.0, 0.20 if dash_slash else 0.12), 2.5, true)
 		ci.draw_arc(player.pos, float(sp.orbit_r), time * 1.7, time * 1.7 + 1.9, 28, Color(1.0, 0.35, 0.9, 0.35), 3.5, true)
+		if upgrades.get("razorstorm", 0) > 0 or upgrades.get("grinderfield", 0) > 0:
+			ci.draw_arc(player.pos, float(sp.orbit_r) + 9.0, -time * 2.3, -time * 2.3 + 2.4, 30, Color(GOLD, 0.55), 3.0, true)
 		for g in saw_trail:
 			var ga = clampf(float(g.life) / 0.22, 0.0, 1.0) * 0.30
 			ci.draw_colored_polygon(star_pts(g.pos, float(g.r) * 1.05, float(g.r) * 0.66, 9, float(g.rot)), Color(0.3, 0.95, 1.0, ga))
@@ -11341,8 +11562,24 @@ func draw_fx_layer(ci) -> void:
 		var fusing = float(m.fuse_t) >= 0.0
 		if float(m.arm_t) <= 0.0:
 			ci.draw_arc(m.pos, float(mp.pull_r), 0, TAU, 48, Color(0.78, 0.57, 1.0, 0.30 if fusing else 0.12), 2.0, true)
+		if quality == 0 and float(m.arm_t) <= 0.0:
+			for sk in 6:
+				var sa4 = time * 1.4 + TAU * float(sk) / 6.0
+				var spts = PackedVector2Array()
+				for step in 5:
+					var st = float(step) / 4.0
+					spts.append(m.pos + Vector2.from_angle(sa4 + st * 0.9) * lerpf(float(mp.pull_r) * 0.85, 18.0, st))
+				ci.draw_polyline(spts, Color(0.78, 0.57, 1.0, 0.28 if fusing else 0.15), 1.8, true)
 		glow_disc(ci, m.pos, 44.0 if fusing else 30.0, PURPLE, 0.6 if fusing else 0.4)
+		for pk in 6:
+			var pa2 = time * 0.8 + TAU * float(pk) / 6.0
+			var pp3 = m.pos + Vector2.from_angle(pa2) * 15.0
+			ci.draw_colored_polygon(PackedVector2Array([pp3 + Vector2.from_angle(pa2) * 8.0,
+				pp3 + Vector2.from_angle(pa2 + 0.5) * 5.0, pp3 + Vector2.from_angle(pa2 - 0.5) * 5.0]),
+				Color(0.35, 0.2, 0.55, 0.95))
 		ci.draw_circle(m.pos, 13.0, Color(0.05, 0.01, 0.1))
+		if fusing:
+			ci.draw_arc(m.pos, 24.0, -PI / 2, -PI / 2 + TAU * clampf(float(m.fuse_t) / 0.55, 0.0, 1.0), 32, Color(1.0, 0.5, 0.3, 0.95), 3.4, true)
 		ci.draw_arc(m.pos, 13.0, time * 3.0, time * 3.0 + PI * 1.5, 28, Color(0.91, 0.84, 1.0), 3.0, true)
 		for k in 4:
 			var sa = time * 2.0 + TAU * float(k) / 4.0
@@ -11358,10 +11595,21 @@ func draw_fx_layer(ci) -> void:
 	for pb in pending_blasts:
 		ci.draw_arc(pb.pos, float(pb.radius) * clampf(float(pb.t) / 0.45, 0.2, 1.0), 0, TAU, 32, Color(1.0, 0.82, 0.4, 0.8), 2.2, true)
 		ci.draw_circle(pb.pos, 5.0, GOLD)
+	if alive and player.get("drones", 0) > 0 and quality < 2:
+		for di in player.drones:
+			var dp2 = drone_pos(di)
+			glow_disc(ci, dp2, 20.0, Color(0.22, 1.0, 0.6), 0.4)
+			for tk in 4:
+				var ta4 = time * 3.0 - float(tk) * 0.16 + TAU * float(di) / float(maxi(1, player.drones))
+				ci.draw_circle(player.pos + Vector2.from_angle(ta4) * 44.0, 2.4 - float(tk) * 0.4, Color(0.22, 1.0, 0.6, 0.55 - float(tk) * 0.12))
 	# player bullets: long additive comets, heavy-gold variant
 	var oc_bullets = oc("rapid") or oc("split") or oc("ricochet") or oc("damage") or oc("explosive") or oc("pierce") or oc("torpedo") or oc("reactor")
 	for b in bullets:
 		if b.get("delay", 0.0) > 0.0:
+			if b.get("lance", false) and quality < 2:
+				var ldir2 = b.vel.normalized()
+				ci.draw_line(b.pos, b.pos + ldir2 * 760.0, Color(0.6, 0.88, 1.0, 0.13), 3.0, true)
+				ci.draw_circle(b.pos, 5.0, Color(0.85, 0.95, 1.0, 0.8))
 			continue
 		var dir = b.vel.normalized()
 		if b.get("lance", false):
@@ -11421,13 +11669,25 @@ func draw_fx_layer(ci) -> void:
 			continue
 		if b.get("flak", false):
 			var fpos: Vector2 = b.pos
+			var fperp = dir.orthogonal()
 			glow_disc(ci, fpos, 26.0, ORANGE, 0.7)
-			ci.draw_colored_polygon(ellipse_pts(fpos, 11.0, 6.5, dir.angle(), 18), Color(1.0, 0.82, 0.4))
+			ci.draw_line(fpos - dir * 46.0, fpos, Color(1.0, 0.62, 0.25, 0.35), 5.0, true)
+			ci.draw_colored_polygon(PackedVector2Array([fpos + dir * 14.0, fpos + fperp * 6.5 - dir * 4.0,
+				fpos - dir * 11.0 + fperp * 5.0, fpos - dir * 11.0 - fperp * 5.0, fpos - fperp * 6.5 - dir * 4.0]),
+				Color(1.0, 0.72, 0.3))
+			ci.draw_line(fpos + dir * 3.0 + fperp * 6.0, fpos + dir * 3.0 - fperp * 6.0, Color(0.45, 0.25, 0.1), 2.6, true)
+			ci.draw_line(fpos - dir * 5.0 + fperp * 5.4, fpos - dir * 5.0 - fperp * 5.4, Color(0.45, 0.25, 0.1), 2.2, true)
+			var fuse_frac = clampf(float(b.get("fuse", 0.0)) / maxf(float(b.get("fuse_max", 1.0)), 0.01), 0.0, 1.0)
+			ci.draw_arc(fpos, 17.0, -PI / 2, -PI / 2 + TAU * fuse_frac, 24, Color(1.0, 0.82, 0.4, 0.9), 2.4, true)
+			if int(time * (10.0 + (1.0 - fuse_frac) * 22.0)) % 2 == 0:
+				ci.draw_circle(fpos + dir * 12.0, 3.4, Color.WHITE)
 			ci.draw_circle(fpos, 4.0, Color.WHITE)
 			continue
 		if b.get("shrapnel", false):
 			var spos3: Vector2 = b.pos
+			ci.draw_line(spos3 - dir * 30.0, spos3, Color(1.0, 0.62, 0.25, 0.3), 4.2, true)
 			ci.draw_line(spos3 - dir * 22.0, spos3, Color(1.0, 0.82, 0.4, 0.8), 2.6, true)
+			ci.draw_colored_polygon(star_pts(spos3, 6.0, 2.4, 5, time * 18.0 + spos3.x * 0.05), Color(1.0, 0.88, 0.55))
 			ci.draw_circle(spos3, 2.6, Color.WHITE)
 			continue
 		if b.get("slug", false):
@@ -11436,8 +11696,44 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_line(spos2 - dir * 95.0, spos2, Color(1.0, 0.72, 0.3, 0.42), b.r * 1.3, true)
 			ci.draw_line(spos2 - dir * 64.0, spos2, Color(1, 1, 1, 0.8), b.r * 0.55, true)
 			glow_disc(ci, spos2, b.r * 3.4, ORANGE, 0.8)
+			ci.draw_arc(spos2 + dir * b.r * 1.2, b.r * 1.5, dir.angle() - 1.05, dir.angle() + 1.05, 20, Color(1.0, 0.82, 0.45, 0.85), 3.0, true)
 			ci.draw_colored_polygon(ellipse_pts(spos2 + dir * b.r * 0.6, b.r * 2.1, b.r * 0.72, dir.angle(), 24), Color.WHITE)
 			ci.draw_colored_polygon(ellipse_pts(spos2 - dir * b.r * 0.4, b.r * 1.4, b.r * 0.5, dir.angle(), 20), Color(1.0, 0.62, 0.25, 0.95))
+			continue
+		if b.get("seeker", false):
+			var mpos: Vector2 = b.pos
+			var mperp = dir.orthogonal()
+			var mlen = 30.0 if oc("seeker") else 23.0
+			var mwid = b.r * 0.95
+			# exhaust flame (layered) + glow
+			ci.draw_colored_polygon(PackedVector2Array([mpos - dir * mlen * 0.4 + mperp * mwid * 0.7,
+				mpos - dir * (mlen + randf_range(12.0, 26.0)), mpos - dir * mlen * 0.4 - mperp * mwid * 0.7]),
+				Color(1.0, 0.5, 0.14, 0.75))
+			ci.draw_colored_polygon(PackedVector2Array([mpos - dir * mlen * 0.4 + mperp * mwid * 0.4,
+				mpos - dir * (mlen + randf_range(4.0, 12.0)), mpos - dir * mlen * 0.4 - mperp * mwid * 0.4]),
+				Color(1.0, 0.88, 0.55, 0.95))
+			glow_disc(ci, mpos, b.r * 2.7, Color(1.0, 0.59, 0.27), 0.6)
+			# fins
+			for fside in [-1.0, 1.0]:
+				ci.draw_colored_polygon(PackedVector2Array([
+					mpos - dir * mlen * 0.18 + mperp * fside * mwid * 0.8,
+					mpos - dir * mlen * 0.52 + mperp * fside * mwid * 2.0,
+					mpos - dir * mlen * 0.55 + mperp * fside * mwid * 0.8]), Color(0.85, 0.3, 0.18))
+			# body + nose + bands + window
+			ci.draw_colored_polygon(PackedVector2Array([mpos + dir * mlen * 0.62, mpos + dir * mlen * 0.2 + mperp * mwid,
+				mpos - dir * mlen * 0.42 + mperp * mwid * 0.85, mpos - dir * mlen * 0.42 - mperp * mwid * 0.85,
+				mpos + dir * mlen * 0.2 - mperp * mwid]), Color(0.96, 0.9, 0.82))
+			ci.draw_colored_polygon(PackedVector2Array([mpos + dir * mlen * 0.62, mpos + dir * mlen * 0.2 + mperp * mwid,
+				mpos + dir * mlen * 0.2 - mperp * mwid]), Color(1.0, 0.45, 0.2))
+			ci.draw_line(mpos - dir * mlen * 0.05 + mperp * mwid, mpos - dir * mlen * 0.05 - mperp * mwid, Color(0.4, 0.32, 0.28), 2.2, true)
+			ci.draw_circle(mpos + dir * mlen * 0.28, mwid * 0.42, Color(0.2, 0.75, 0.95))
+			# lock glint: blinking seeker eye + faint lock line to target
+			if int(time * 9.0 + mpos.x * 0.05) % 2 == 0:
+				ci.draw_circle(mpos + dir * mlen * 0.55, 2.6, Color.WHITE)
+			var mtgt = b.get("target", null)
+			if quality == 0 and mtgt != null and not mtgt.get("dead", false):
+				ci.draw_line(mpos + dir * mlen * 0.62, mtgt.pos, Color(1.0, 0.59, 0.27, 0.10), 1.6, true)
+				ci.draw_arc(mtgt.pos, 14.0, time * 4.0, time * 4.0 + PI * 1.3, 20, Color(1.0, 0.59, 0.27, 0.5), 2.0, true)
 			continue
 		var r: float = b.r * (1.3 if oc_bullets and not b.get("seeker", false) else 1.0)
 		var bpos: Vector2 = b.pos
@@ -11465,26 +11761,43 @@ func draw_fx_layer(ci) -> void:
 				Color(col, 0.10 + f * 0.30))
 		glow_disc(ci, bpos, r * 2.6, col, 0.55)
 		ci.draw_colored_polygon(ellipse_pts(bpos + dir * r * 0.6, r * 1.9, r * 0.5, dir.angle(), 20), Color.WHITE)
+		ci.draw_line(bpos - dir * r * 7.5, bpos + dir * r * 2.6, Color(1, 1, 1, 0.75), 1.6, true)
+		if b.ricochet > 0 and quality < 2:
+			for hk in 4:
+				var ht = float(hk) / 3.0
+				var hp2 = bpos - dir * r * (1.0 + ht * 5.0) + dir.orthogonal() * sin(time * 26.0 + ht * 9.0) * r * 0.9
+				ci.draw_circle(hp2, 1.9, Color(1.0, 0.82, 0.4, 0.9))
+		if upgrades.get("glasscannon", 0) > 0 or upgrades.get("glassstar", 0) > 0:
+			ci.draw_colored_polygon(star_pts(bpos, r * 2.3, r * 0.8, 4, time * 9.0), Color(1.0, 0.95, 0.8, 0.55))
 	# enemy bullet halos
 	for b in ebullets:
 		glow_disc(ci, b.pos, b.r * 2.4, PINK, 0.4)
+		if not b.get("wreck", false):
+			var edir = b.vel.normalized()
+			ci.draw_line(b.pos - edir * b.r * 3.2, b.pos, Color(1.0, 0.3, 0.55, 0.35), b.r * 0.9, true)
+			ci.draw_arc(b.pos, b.r * 1.45, time * 7.0 + b.pos.x * 0.02, time * 7.0 + b.pos.x * 0.02 + PI * 1.2, 18, Color(1.0, 0.55, 0.75, 0.55), 1.8, true)
 	# chain/tesla arcs: re-jittered live, branches, impact glow
 	for a in arcs:
 		var alpha = clampf(a.life / a.max, 0.0, 1.0)
 		var pts = PackedVector2Array()
 		var perp = (a.to - a.from).normalized().orthogonal()
-		for i in 8:
-			var t = float(i) / 7.0
+		for i in 12:
+			var t = float(i) / 11.0
 			var p = a.from.lerp(a.to, t)
-			if i > 0 and i < 7:
+			if i > 0 and i < 11:
 				p += perp * randf_range(-13.0, 13.0) * (a.width / 3.5) + Vector2(randf_range(-5, 5), randf_range(-5, 5))
 			pts.append(p)
 		glow_polyline(ci, pts, a.color, a.width, alpha)
+		ci.draw_polyline(pts, Color(1, 1, 1, 0.85 * alpha), maxf(1.2, a.width * 0.34), true)
+		glow_disc(ci, a.from, 30.0 if a.width > 4.5 else 20.0, a.color, 0.5 * alpha)
 		for bt in ([0.18, 0.34, 0.5, 0.66, 0.82] if a.width > 4.5 else [0.3, 0.5, 0.7]):
 			var base = a.from.lerp(a.to, bt)
 			var endp = base + Vector2(randf_range(-55, 55), randf_range(-55, 55))
 			var midp = base.lerp(endp, 0.5) + Vector2(randf_range(-10, 10), randf_range(-10, 10))
 			ci.draw_polyline(PackedVector2Array([base, midp, endp]), Color(a.color, 0.8 * alpha), 2.0, true)
+			if quality == 0:
+				var sub_end = midp + Vector2(randf_range(-34, 34), randf_range(-34, 34))
+				ci.draw_polyline(PackedVector2Array([midp, midp.lerp(sub_end, 0.5) + Vector2(randf_range(-7, 7), randf_range(-7, 7)), sub_end]), Color(a.color, 0.55 * alpha), 1.4, true)
 		glow_disc(ci, a.to, 52.0 if a.width > 4.5 else 34.0, a.color, 0.6 * alpha)
 	# rings: 3-stroke shockwaves
 	for r in rings:
@@ -11492,16 +11805,26 @@ func draw_fx_layer(ci) -> void:
 		ci.draw_arc(r.pos, r.r, 0, TAU, 56, Color(r.color, alpha * 0.35), 7.0, true)
 		ci.draw_arc(r.pos, r.r, 0, TAU, 56, Color(r.color, alpha), 3.4, true)
 		ci.draw_arc(r.pos, maxf(1.0, r.r - 4.0), 0, TAU, 56, Color(1, 1, 1, alpha * 0.9), 1.4, true)
+		if r.r > 90.0 and quality < 2:
+			for tk in 12:
+				var ta3 = TAU * float(tk) / 12.0 + time * 0.7
+				ci.draw_line(r.pos + Vector2.from_angle(ta3) * (r.r - 9.0), r.pos + Vector2.from_angle(ta3) * (r.r + 5.0), Color(r.color, alpha * 0.8), 2.2, true)
 	# flashes (muzzle / kill / nova fireballs)
 	for f in flashes:
 		var alpha = clampf(f.life / f.max, 0.0, 1.0)
 		glow_disc(ci, f.pos, f.r, f.color, 0.85 * alpha)
 		ci.draw_circle(f.pos, f.r * 0.45, Color(1, 1, 1, 0.5 * alpha))
+		if quality < 2:
+			for sk in 4:
+				var sa5 = time * 3.0 + TAU * float(sk) / 4.0 + f.pos.x * 0.01
+				ci.draw_line(f.pos + Vector2.from_angle(sa5) * f.r * 0.3, f.pos + Vector2.from_angle(sa5) * f.r * 1.25, Color(f.color, alpha * 0.65), 2.4, true)
 	# drone beams
 	for bm in beams:
 		var alpha = clampf(bm.life / bm.max, 0.0, 1.0)
 		ci.draw_line(bm.from, bm.to, Color(ORANGE, alpha * 0.7) if oc("drone") else Color(bm.color, alpha), 14.0 if oc("drone") else 8.0, true)
 		ci.draw_line(bm.from, bm.to, Color(1, 1, 1, alpha), 3.0, true)
+		glow_disc(ci, bm.to, 16.0, bm.color, 0.7 * alpha)
+		glow_disc(ci, bm.from, 11.0, bm.color, 0.6 * alpha)
 	# crit starbursts
 	for sb in starbursts:
 		var alpha = clampf(sb.life / sb.max, 0.0, 1.0)
@@ -11515,6 +11838,10 @@ func draw_fx_layer(ci) -> void:
 		if p.get("kind", "spark") == "smoke":
 			continue
 		var alpha = clampf(p.life / p.max, 0.0, 1.0)
+		if p.get("kind", "spark") == "ember":
+			alpha *= 0.55 + 0.45 * sin(time * 13.0 + p.pos.x * 0.11 + p.pos.y * 0.07)
+		if quality < 2 and p.vel.length_squared() > 9000.0:
+			ci.draw_line(p.pos - p.vel * 0.035, p.pos, Color(p.color, alpha * 0.75), maxf(1.2, p.r * 0.8), true)
 		ci.draw_circle(p.pos, p.r * 2.0, Color(p.color, alpha * 0.25))
 		ci.draw_circle(p.pos, p.r, Color(p.color, alpha))
 		ci.draw_circle(p.pos, p.r * 0.45, Color(1, 1, 1, alpha * 0.85))
@@ -11546,6 +11873,10 @@ func draw_shield_hex() -> void:
 	draw_colored_polygon(pts, Color(ORANGE, 0.05) if oc_shield else Color(CYAN, 0.04))
 	outline_pts(self, pts, Color(1.0, 0.75, 0.35, 0.95) if oc_shield else Color(0.49, 0.98, 1.0, 0.9), 3.6 if oc_shield else 2.4)
 	draw_arc(player.pos, 24.0, time * 1.5 - 2.4, time * 1.5 - 1.2, 20, Color(1, 1, 1, 0.55), 1.4, true)
+	for i in 6:
+		var ha = time * (3.2 if oc_shield else 1.5) + TAU * float(i) / 6.0
+		var hp3 = player.pos + Vector2.from_angle(ha) * ((40.0) if oc_shield else 30.0)
+		draw_circle(hp3, 2.6, Color(1.0, 0.85, 0.5, 0.95) if oc_shield else Color(0.85, 1.0, 1.0, 0.95))
 
 
 func draw_drone(pos: Vector2) -> void:
@@ -11618,9 +11949,11 @@ func draw_pickup(p: Dictionary) -> void:
 		for local in [Vector2(0, -9), Vector2(3, 0), Vector2(0, 2), Vector2(-3, 0)]:
 			facet.append(p.pos + local.rotated(rot))
 		draw_colored_polygon(facet, Color(1, 1, 1, 0.85))
-		if sin(time * 6.0 + p.pos.x * 0.1) > 0.92:
-			draw_line(p.pos + Vector2(-7, 0), p.pos + Vector2(7, 0), Color(1, 1, 1, 0.9), 1.4, true)
-			draw_line(p.pos + Vector2(0, -7), p.pos + Vector2(0, 7), Color(1, 1, 1, 0.9), 1.4, true)
+		var glint = 0.5 + 0.5 * sin(time * 6.0 + p.pos.x * 0.1)
+		var gl = 5.0 + glint * 8.0
+		draw_line(p.pos + Vector2(-gl, 0), p.pos + Vector2(gl, 0), Color(1, 1, 1, 0.25 + glint * 0.65), 1.4, true)
+		draw_line(p.pos + Vector2(0, -gl), p.pos + Vector2(0, gl), Color(1, 1, 1, 0.25 + glint * 0.65), 1.4, true)
+		draw_arc(p.pos, 13.0, time * 2.8 + p.pos.x * 0.01, time * 2.8 + p.pos.x * 0.01 + PI * 1.25, 20, Color(GOLD, 0.55), 1.8, true)
 
 
 func draw_low_hull_vignette() -> void:
