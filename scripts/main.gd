@@ -9424,77 +9424,97 @@ const Z2_TYPES := ["scrap", "boarder", "welder", "sniper", "tug", "minelayer",
 	"scrapmine", "magnet", "fuelpod"]
 
 
+func overshield_radius(body_r: float) -> float:
+	# Christopher Dec 24: "over shield needs to be off of the unit" /
+	# "it should look kinda like a bubble" — the shell floats clear of
+	# the hull with an air gap, sized from the BODY radius passed in.
+	return maxf(body_r + 30.0, body_r * 1.48 + 18.0)
+
+
 func draw_visible_shield(pos: Vector2, r: float, frac: float, col: Color, flash: float, hit_a: float = 999.0) -> void:
-	# Christopher Dec 24: "shield needs to be visible as an over shield" —
-	# Halo-style OVER-SHIELD: a bright energy shell hugging the silhouette,
-	# hex cells + flowing energy + white-hot rim, unmistakable in a crowd.
-	# Integrity: full = solid bright; <60% cracks/dim patches; <30%
-	# flickering failing sections. Hit = ripple from the impact point.
+	# Translucent energy BUBBLE around the enemy, off the body: thin
+	# iridescent rim, specular highlight, subtle refraction tint, and
+	# light hex/energy detail so the bubble reads first and the unit
+	# stays fully visible inside. Integrity: <60% cracks/dim patches
+	# on the bubble surface; <30% flickering failing sections. Hit =
+	# ripple across the bubble from the impact point.
 	var pulse = 0.5 + 0.5 * sin(time * 5.0 + pos.x * 0.01)
 	var fail = 1.0
 	if frac < 0.3:
 		fail = 0.55 + 0.45 * sin(time * 26.0 + pos.y * 0.05) # failing flicker
-	var sr = r + 13.0 + pulse * 2.5
+	var sr = overshield_radius(r) + pulse * 2.0
 	var bright = col.lerp(Color.WHITE, 0.35 + flash * 0.6)
-	# outer glow halo (reads at play speed, even in density)
-	glow_disc(self, pos, sr * 1.55, col, (0.34 + 0.18 * pulse + 0.4 * flash) * fail)
-	draw_circle(pos, sr + 5.0, Color(col, 0.16 * fail))
-	# energy shell body: layered translucent fill over the hull
-	draw_circle(pos, sr, Color(col, (0.30 + 0.10 * pulse + 0.30 * flash) * fail))
-	draw_circle(pos, sr * 0.82, Color(bright, 0.13 * fail))
-	# specular highlight, upper-left — sells the shell as a surface
-	draw_circle(pos + Vector2(-sr * 0.36, -sr * 0.42), sr * 0.42, Color(1, 1, 1, 0.10 * fail))
-	draw_arc(pos, sr * 0.9, -2.5, -1.5, 20, Color(1, 1, 1, 0.35 * fail), 3.0, true)
-	# hex cell pattern across the shell; cells die as integrity falls
-	var cell = clampf(sr * 0.30, 9.0, 22.0)
-	var rings = 3 if sr < 70.0 else 4
-	for ring_i in rings:
-		var rr = sr * (0.34 + 0.22 * float(ring_i))
-		var count = maxi(6, int(TAU * rr / (cell * 1.55)))
+	# soft halo just outside the bubble skin (not a filled disc)
+	glow_disc(self, pos, sr * 1.16, col, (0.20 + 0.10 * pulse + 0.35 * flash) * fail)
+	# soap-bubble body: very light tint so the unit reads through it,
+	# with an offset refraction sheen toward the upper-left light
+	draw_circle(pos, sr, Color(col, (0.10 + 0.04 * pulse + 0.22 * flash) * fail))
+	draw_circle(pos + Vector2(-sr * 0.14, -sr * 0.16), sr * 0.76,
+		Color(bright, 0.055 * fail))
+	draw_arc(pos, sr * 0.88, 0.65, 2.15, 28, Color(col, 0.16 * fail), 5.0, true)
+	# specular highlight spot + crescent — the bubble tell
+	draw_circle(pos + Vector2(-sr * 0.42, -sr * 0.50), sr * 0.13,
+		Color(1, 1, 1, (0.38 + 0.25 * flash) * fail))
+	draw_circle(pos + Vector2(-sr * 0.42, -sr * 0.50), sr * 0.055,
+		Color(1, 1, 1, 0.75 * fail))
+	draw_arc(pos, sr * 0.93, -2.65, -1.85, 22, Color(1, 1, 1, 0.55 * fail), 3.4, true)
+	draw_arc(pos, sr * 0.80, 0.95, 1.55, 16, Color(1, 1, 1, 0.20 * fail), 2.4, true)
+	# light hex cells near the bubble surface only; cells die as
+	# integrity falls. Kept faint so the bubble reads first.
+	var cell = clampf(sr * 0.24, 8.0, 18.0)
+	for ring_i in 2:
+		var rr = sr * (0.79 + 0.14 * float(ring_i))
+		var count = maxi(8, int(TAU * rr / (cell * 1.7)))
 		for ci in count:
-			var ca = TAU * float(ci) / float(count) + float(ring_i) * 0.42 + time * 0.12
+			var ca = TAU * float(ci) / float(count) + float(ring_i) * 0.42 + time * 0.10
 			var cp = pos + Vector2.from_angle(ca) * rr
 			var alive_cell = fmod(float(ci * 7 + ring_i * 13) * 0.618, 1.0)
 			if alive_cell > frac + 0.25:
 				continue # dead cell: integrity lost here
 			var hex_pts = PackedVector2Array()
 			for hk in 7:
-				hex_pts.append(cp + Vector2.from_angle(TAU * float(hk % 6) / 6.0 + 0.52) * cell * 0.52)
-			var cell_a = (0.30 + 0.30 * pulse) * fail
+				hex_pts.append(cp + Vector2.from_angle(TAU * float(hk % 6) / 6.0 + 0.52) * cell * 0.5)
+			var cell_a = (0.16 + 0.14 * pulse) * fail
 			if frac < 0.3 and alive_cell > frac:
 				cell_a *= 0.4 + 0.6 * absf(sin(time * 18.0 + float(ci)))
-			draw_polyline(hex_pts, Color(bright, cell_a), 1.6, true)
-	# energy flow: bright sweeps racing around the shell
+			draw_polyline(hex_pts, Color(bright, cell_a), 1.3, true)
+	# energy flow: bright sweeps racing around the bubble skin
 	for sweep in 3:
 		var sa = time * (1.7 + float(sweep) * 0.55) + TAU * float(sweep) / 3.0
-		draw_arc(pos, sr - 3.0, sa, sa + 0.85, 22, Color(1, 1, 1, 0.55 * fail), 3.2, true)
-		draw_circle(pos + Vector2.from_angle(sa + 0.85) * (sr - 3.0), 3.4, Color(1, 1, 1, 0.9 * fail))
-	# white-hot rim: the unmistakable overshield edge
+		draw_arc(pos, sr - 2.0, sa, sa + 0.85, 22, Color(1, 1, 1, 0.45 * fail), 2.6, true)
+		draw_circle(pos + Vector2.from_angle(sa + 0.85) * (sr - 2.0), 3.0, Color(1, 1, 1, 0.85 * fail))
+	# thin iridescent rim: white-hot edge with cyan/magenta/gold
+	# soap-film segments drifting around it
+	var film_cols = [Color(0.45, 0.95, 1.0), Color(1.0, 0.55, 0.95),
+		Color(1.0, 0.85, 0.45), Color(0.55, 1.0, 0.8)]
 	for seg in 8:
 		if frac < 0.3 and seg % 3 == int(time * 7.0) % 3:
 			continue # failing rim section drops out
 		var a0 = time * 0.35 + TAU * float(seg) / 8.0
 		draw_arc(pos, sr, a0, a0 + TAU / 8.0 - 0.07, 20,
-			Color(bright, 0.95 * fail), 5.0, true)
-	draw_arc(pos, sr + 3.5, 0, TAU, 48, Color(col, 0.55 * fail), 2.0, true)
-	draw_arc(pos, sr - 5.0, -time * 0.5, -time * 0.5 + TAU * 0.8, 40, Color(1, 1, 1, 0.4 * fail), 2.0, true)
-	# dim patches + cracks as integrity falls
+			Color(bright, 0.95 * fail), 3.6, true)
+		draw_arc(pos, sr + 2.6, a0 + 0.05, a0 + TAU / 8.0 - 0.12, 20,
+			Color(film_cols[seg % 4], 0.5 * fail), 1.8, true)
+	draw_arc(pos, sr - 4.0, -time * 0.5, -time * 0.5 + TAU * 0.8, 40,
+		Color(1, 1, 1, 0.30 * fail), 1.6, true)
+	# dim patches + cracks on the bubble surface as integrity falls
 	if frac < 0.6:
 		for ci in 3:
 			var ca = pos.x * 0.013 + float(ci) * 2.1
-			draw_circle(pos + Vector2.from_angle(ca) * sr * 0.62, sr * 0.30, Color(0.02, 0.05, 0.08, 0.30))
-			draw_line(pos + Vector2.from_angle(ca) * (sr * 0.35),
+			draw_circle(pos + Vector2.from_angle(ca) * sr * 0.86, sr * 0.20,
+				Color(0.02, 0.05, 0.08, 0.22))
+			draw_line(pos + Vector2.from_angle(ca) * (sr * 0.68),
 				pos + Vector2.from_angle(ca + 0.5) * sr, Color(1, 1, 1, 0.55), 1.8, true)
-			draw_line(pos + Vector2.from_angle(ca + 0.28) * (sr * 0.6),
-				pos + Vector2.from_angle(ca + 0.72) * (sr * 0.92), Color(0, 0, 0, 0.6), 1.6, true)
+			draw_line(pos + Vector2.from_angle(ca + 0.28) * (sr * 0.8),
+				pos + Vector2.from_angle(ca + 0.72) * (sr * 0.97), Color(0, 0, 0, 0.6), 1.6, true)
 	if frac < 0.3:
 		for ci in 3:
 			var ca2 = pos.y * 0.017 + float(ci) * 2.3 + 1.0
-			draw_line(pos + Vector2.from_angle(ca2) * (sr * 0.25),
+			draw_line(pos + Vector2.from_angle(ca2) * (sr * 0.62),
 				pos + Vector2.from_angle(ca2 - 0.6) * sr, Color(1, 1, 1, 0.7), 2.2, true)
 		if int(time * 6.0) % 2 == 0:
 			draw_arc(pos, sr + 6.0, 0, TAU, 44, Color(1.0, 0.35, 0.3, 0.7), 2.4, true)
-	# impact ripple: rings expand across the shell from the hit point
+	# impact ripple: rings expand across the bubble from the hit point
 	if flash > 0.02 and hit_a < 900.0:
 		var ip = pos + Vector2.from_angle(hit_a) * sr
 		glow_disc(self, ip, 30.0 * flash + 8.0, Color(1, 1, 1), 0.95 * flash)
@@ -9506,23 +9526,30 @@ func draw_visible_shield(pos: Vector2, r: float, frac: float, col: Color, flash:
 
 
 func draw_overshield_arc(pos: Vector2, r: float, frac: float, col: Color, flash: float, face: float, span: float, hit_a: float = 999.0) -> void:
-	# Frontal overshield (Boulder King plates): energy shell wedge over the
-	# armored arc — plates visible UNDER it, bright rim on the facing side.
+	# Frontal bubble wedge (Boulder King plates): a translucent bubble
+	# skin floating FORWARD of the plates with a clear gap — annular
+	# sector only, nothing drawn over the hull. Iridescent rim on the
+	# facing arc, specular crescent, light hex detail.
 	var pulse = 0.5 + 0.5 * sin(time * 5.0 + pos.x * 0.01)
-	var sr = r + 16.0 + pulse * 2.5
+	var inner_r = r + 40.0 # plates end ~r+38; bubble skin starts clear of them
+	var sr = r + 54.0 + pulse * 2.0
 	var bright = col.lerp(Color.WHITE, 0.35 + flash * 0.6)
 	var a0 = face - span * 0.5
 	var a1 = face + span * 0.5
 	var wedge = PackedVector2Array()
-	wedge.append(pos)
 	for wi in 25:
 		wedge.append(pos + Vector2.from_angle(a0 + span * float(wi) / 24.0) * sr)
-	draw_colored_polygon(wedge, Color(col, 0.20 + 0.08 * pulse + 0.25 * flash))
-	# hex cells along the arc
-	var cell = 17.0
-	for ring_i in 3:
-		var rr = sr * (0.55 + 0.20 * float(ring_i))
-		var count = maxi(4, int(span * rr / (cell * 1.55)))
+	for wi in 25:
+		wedge.append(pos + Vector2.from_angle(a1 - span * float(wi) / 24.0) * inner_r)
+	draw_colored_polygon(wedge, Color(col, 0.12 + 0.05 * pulse + 0.22 * flash))
+	# specular crescent along the bubble skin
+	draw_arc(pos, sr - 5.0, face - span * 0.32, face + span * 0.05, 24,
+		Color(1, 1, 1, 0.45), 3.2, true)
+	# light hex cells on the bubble skin
+	var cell = 15.0
+	for ring_i in 2:
+		var rr = inner_r + 4.0 + float(ring_i) * 7.0
+		var count = maxi(4, int(span * rr / (cell * 1.7)))
 		for ci in count:
 			var ca = a0 + span * (float(ci) + 0.5) / float(count)
 			if fmod(float(ci * 7 + ring_i * 13) * 0.618, 1.0) > frac + 0.25:
@@ -9530,16 +9557,17 @@ func draw_overshield_arc(pos: Vector2, r: float, frac: float, col: Color, flash:
 			var cp = pos + Vector2.from_angle(ca) * rr
 			var hex_pts = PackedVector2Array()
 			for hk in 7:
-				hex_pts.append(cp + Vector2.from_angle(TAU * float(hk % 6) / 6.0 + 0.52) * cell * 0.52)
-			draw_polyline(hex_pts, Color(bright, 0.35 + 0.3 * pulse), 1.6, true)
-	# energy sweep + white-hot rim on the facing arc
+				hex_pts.append(cp + Vector2.from_angle(TAU * float(hk % 6) / 6.0 + 0.52) * cell * 0.5)
+			draw_polyline(hex_pts, Color(bright, 0.20 + 0.16 * pulse), 1.3, true)
+	# energy sweep + thin iridescent rim on the facing arc
 	var sweep_a = a0 + fmod(time * 0.9, 1.0) * span
-	draw_arc(pos, sr - 3.0, sweep_a - 0.3, sweep_a + 0.3, 16, Color(1, 1, 1, 0.6), 3.2, true)
-	draw_arc(pos, sr, a0, a1, 44, Color(bright, 0.95), 5.5, true)
-	draw_arc(pos, sr + 4.0, a0, a1, 44, Color(col, 0.55), 2.2, true)
+	draw_arc(pos, sr - 2.0, sweep_a - 0.3, sweep_a + 0.3, 16, Color(1, 1, 1, 0.55), 2.6, true)
+	draw_arc(pos, sr, a0, a1, 44, Color(bright, 0.95), 3.8, true)
+	draw_arc(pos, sr + 2.6, a0 + 0.04, a1 - 0.04, 44, Color(1.0, 0.55, 0.95, 0.45), 1.8, true)
+	draw_arc(pos, inner_r, a0, a1, 44, Color(col, 0.45), 1.8, true)
 	for edge_a in [a0, a1]:
-		draw_line(pos + Vector2.from_angle(edge_a) * (r - 6.0),
-			pos + Vector2.from_angle(edge_a) * sr, Color(bright, 0.8), 3.0, true)
+		draw_line(pos + Vector2.from_angle(edge_a) * inner_r,
+			pos + Vector2.from_angle(edge_a) * sr, Color(bright, 0.8), 2.6, true)
 	if flash > 0.02 and hit_a < 900.0:
 		var ip = pos + Vector2.from_angle(hit_a) * sr
 		glow_disc(self, ip, 34.0 * flash + 8.0, Color(1, 1, 1), 0.95 * flash)
@@ -9547,6 +9575,7 @@ func draw_overshield_arc(pos: Vector2, r: float, frac: float, col: Color, flash:
 			var rip_r = (1.0 - flash) * sr * 1.3 + float(ri) * 14.0
 			if rip_r > 4.0:
 				draw_arc(ip, rip_r, 0, TAU, 36, Color(bright, flash * (0.75 - float(ri) * 0.2)), 3.0 - float(ri) * 0.7, true)
+
 
 func draw_shield_overlay(e: Dictionary) -> void:
 	var pos: Vector2 = e.pos
@@ -9557,8 +9586,9 @@ func draw_shield_overlay(e: Dictionary) -> void:
 		draw_visible_shield(pos, e.r, frac, col, clampf(float(e.get("shield_flash", 0.0)), 0.0, 1.0), float(e.get("shield_hit_a", 999.0)))
 		# shield pips above hull bar
 		var pw = 44.0
-		draw_rect(Rect2(pos.x - pw / 2, pos.y - e.r - 26, pw, 5), Color(0, 0, 0, 0.65))
-		draw_rect(Rect2(pos.x - pw / 2 + 1, pos.y - e.r - 25, (pw - 2) * frac, 3), col)
+		var pip_y = pos.y - overshield_radius(e.r) - 14.0
+		draw_rect(Rect2(pos.x - pw / 2, pip_y, pw, 5), Color(0, 0, 0, 0.65))
+		draw_rect(Rect2(pos.x - pw / 2 + 1, pip_y + 1, (pw - 2) * frac, 3), col)
 	elif float(e.get("vuln_t", 0.0)) > 0.0:
 		# vulnerable: gold dashed ring, shrinking with the window
 		var vf = clampf(float(e.vuln_t) / 3.0, 0.0, 1.0)
@@ -9967,7 +9997,7 @@ func draw_boss_defenses() -> void:
 				draw_line(c + Vector2.from_angle((a0 + a1) * 0.5) * (boss.r + 20.0), c + Vector2.from_angle((a0 + a1) * 0.5 + 0.12) * (boss.r + 40.0), Color(0, 0, 0, 0.65), 2.2, true)
 			var mid_a = (a0 + a1) * 0.5
 			draw_circle(c + Vector2.from_angle(mid_a) * (boss.r + 30.0), 3.4, Color(0.9, 0.92, 0.96))
-		draw_overshield_arc(c, boss.r + 14.0, sh_frac_b, Color(0.45, 0.85, 1.0),
+		draw_overshield_arc(c, boss.r, sh_frac_b, Color(0.45, 0.85, 1.0),
 			clampf(float(boss.get("shield_flash", 0.0)), 0.0, 1.0), face, 2.26,
 			float(boss.get("shield_hit_a", 999.0)))
 	elif boss.get("charge_state", "") == "recover":
@@ -10198,15 +10228,15 @@ func draw_baron_defenses() -> void:
 				Color(1.0, 0.82, 0.4, 0.85), 4.0, true)
 	if float(boss.get("shield_hp", 0.0)) > 0.0:
 		var sh_frac = clampf(float(boss.shield_hp) / maxf(1.0, float(boss.get("shield_max", 90.0))), 0.0, 1.0)
-		draw_visible_shield(c, boss.r + 22.0, sh_frac, Color(0.35, 0.95, 0.85),
+		draw_visible_shield(c, boss.r, sh_frac, Color(0.35, 0.95, 0.85),
 			clampf(float(boss.get("shield_flash", 0.0)), 0.0, 1.0),
 			float(boss.get("shield_hit_a", 999.0)))
 		for si in 9:
 			var sa = time * 0.7 + TAU * float(si) / 9.0
-			var sp = c + Vector2.from_angle(sa) * (boss.r + 20.0) # debris under the overshield shell
+			var sp = c + Vector2.from_angle(sa) * (boss.r + 18.0) # debris inside the bubble, clear of the skin
 			var spts = PackedVector2Array()
 			for dk in 4:
-				spts.append(sp + Vector2.from_angle(sa + TAU * float(dk) / 4.0) * (13.0 + 7.0 * sh_frac))
+				spts.append(sp + Vector2.from_angle(sa + TAU * float(dk) / 4.0) * (10.0 + 5.0 * sh_frac))
 			ink_poly(self, spts, Color(0.5, 0.38, 0.28, 0.65 + 0.35 * sh_frac), 2.0,
 				Color(0.35, 0.95, 0.85, 0.75))
 	if boss.get("crane_state", "") == "grab":
