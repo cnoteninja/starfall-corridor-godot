@@ -1574,10 +1574,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif state == "upgrade" and overclock_step > 0:
 			if k == KEY_ESCAPE or k == KEY_BACKSPACE:
 				overclock_back()
-			elif k == KEY_LEFT or k == KEY_A or k == KEY_UP or k == KEY_W:
+			elif k == KEY_LEFT or k == KEY_A:
 				card_sel = maxi(0, card_sel - 1)
-			elif k == KEY_RIGHT or k == KEY_D or k == KEY_DOWN or k == KEY_S:
+			elif k == KEY_RIGHT or k == KEY_D:
 				card_sel = maxi(0, mini(overclock_options().size() - 1, card_sel + 1))
+			elif k == KEY_UP or k == KEY_W:
+				card_sel = maxi(0, card_sel - reactor_nav_cols(overclock_options().size()))
+			elif k == KEY_DOWN or k == KEY_S:
+				card_sel = maxi(0, mini(overclock_options().size() - 1,
+					card_sel + reactor_nav_cols(overclock_options().size())))
 			elif k == KEY_ENTER or k == KEY_SPACE:
 				choose_overclock_option(card_sel)
 			elif k >= KEY_1 and k <= KEY_8:
@@ -1704,7 +1709,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					overclock_back() # back to Reactor menu, Reactor not consumed
 				else:
 					for i in overclock_options().size():
-						if overclock_row_rect(i).has_point(mp):
+						if reactor_card_rect(i, overclock_options().size()).has_point(mp):
 							choose_overclock_option(i)
 							break
 			else:
@@ -1952,10 +1957,15 @@ func pad_poll() -> void:
 		"upgrade":
 			if overclock_step > 0:
 				var n_opts = overclock_options().size()
-				if du or dl:
+				var n_cols = reactor_nav_cols(n_opts)
+				if dl:
 					card_sel = maxi(0, card_sel - 1)
-				if dd or dr:
+				if dr:
 					card_sel = mini(n_opts - 1, card_sel + 1)
+				if du:
+					card_sel = maxi(0, card_sel - n_cols)
+				if dd:
+					card_sel = mini(n_opts - 1, card_sel + n_cols)
 				if b:
 					overclock_back()
 				elif a:
@@ -1989,19 +1999,35 @@ func card_rect(i: int) -> Rect2:
 	return Rect2(28 + i * (w + 10.0), 168, w, 286)
 
 
-func overclock_row_rect(i: int) -> Rect2:
-	# Taller rows when few options, so Ascension details get 3 lines
-	# instead of spilling into the next row.
-	var n = overclock_options().size()
+func reactor_nav_cols(n: int) -> int:
+	# Reactor choices are cards like the draft (Christopher, Dec 24):
+	# 1-4 in one row, 5-6 in a 3-wide grid, 7-8 in a 4-wide grid.
 	if n <= 4:
-		return Rect2(190, 138 + i * 52, 580, 46)
-	if n <= 6:
-		return Rect2(190, 138 + i * 44, 580, 40)
-	return Rect2(190, 138 + i * 36, 580, 32)
+		return maxi(1, n)
+	return 3 if n <= 6 else 4
+
+
+func reactor_card_rect(i: int, n: int) -> Rect2:
+	if n <= 3:
+		var total_w = float(n) * 260.0 + float(n - 1) * 24.0
+		return Rect2((W - total_w) / 2.0 + float(i) * 284.0, 146, 260, 300)
+	if n == 4:
+		var w4 = (W - 56.0 - 30.0) / 4.0
+		return Rect2(28.0 + float(i) * (w4 + 10.0), 146, w4, 300)
+	var cols = reactor_nav_cols(n)
+	var rows = int(ceil(float(n) / float(cols)))
+	var w = (W - 56.0 - float(cols - 1) * 12.0) / float(cols)
+	var h = 230.0 if rows <= 2 else (466.0 - float(rows - 1) * 10.0) / float(rows)
+	var row = i / cols
+	var col = i % cols
+	var in_row = mini(cols, n - row * cols)
+	var row_w = float(in_row) * w + float(in_row - 1) * 12.0
+	return Rect2((W - row_w) / 2.0 + float(col) * (w + 12.0),
+		146.0 + float(row) * (h + 10.0), w, h)
 
 
 func back_rect() -> Rect2:
-	return Rect2(190, 100, 150, 30)
+	return Rect2(28, 102, 140, 32)
 
 
 func reroll_rect() -> Rect2:
@@ -2048,7 +2074,7 @@ func _process(delta: float) -> void:
 			offer_mouse_pos = omp
 			if overclock_step > 0:
 				for i in overclock_options().size():
-					if overclock_row_rect(i).has_point(omp):
+					if reactor_card_rect(i, overclock_options().size()).has_point(omp):
 						card_sel = i
 						break
 			else:
@@ -11954,9 +11980,10 @@ func draw_upgrade_header(title: String, sub: String, accent: Color) -> void:
 	detail_vertical_jp(18.0, 120.0, "強化選択", Color(accent, 0.55))
 	detail_vertical_jp(W - 30.0, 120.0, "契約更新", Color(GOLD, 0.5))
 	detail_seal(Vector2(66, 58), 24.0)
-	text_ink(title, Vector2(0, 62), 37, ICE, 7)
+	text_ink(title, Vector2(130, 62), 37, ICE, 7, HORIZONTAL_ALIGNMENT_CENTER, 700.0)
 	detail_divider(76.0, 300.0, W - 300.0, accent)
-	text(sub, Vector2(0, 96), 14, Color(0.78, 0.94, 1.0))
+	text(sub, Vector2(100, 96), 14, Color(0.78, 0.94, 1.0),
+		HORIZONTAL_ALIGNMENT_CENTER, 760.0)
 
 
 func upgrade_deal(i: int) -> float:
@@ -11970,7 +11997,8 @@ func draw_upgrade() -> void:
 	card_sel_visual = lerpf(card_sel_visual, float(card_sel), 0.32)
 	if overclock_step > 0:
 		draw_overclock_list()
-		draw_loadout()
+		if overclock_options().size() <= 4:
+			draw_loadout() # grid cards (5+) use the full height instead
 		return
 	var accent = PURPLE if reactor_mode else CYAN
 	draw_upgrade_header("FUSION REACTOR" if reactor_mode else "CHOOSE AN UPGRADE",
@@ -12076,70 +12104,194 @@ func draw_upgrade() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	draw_loadout()
 
+func reactor_option_icon(id: String, center: Vector2, sc: float) -> void:
+	# One representative icon for any option id (plain / asc: / fused:).
+	if id.begins_with("fused:"):
+		var fi = int(id.trim_prefix("fused:"))
+		if fi >= 0 and fi < fusions.size() and fusions[fi].comps.size() > 0:
+			draw_upgrade_icon(str(fusions[fi].comps[0]), center, sc)
+			return
+	if id.begins_with("asc:"):
+		var comps = ascension_components(id.trim_prefix("asc:"))
+		if comps.size() > 0:
+			draw_upgrade_icon(str(comps[0]), center, sc)
+			return
+	draw_upgrade_icon(id, center, sc)
+
+
+func draw_reactor_medallion(u: Dictionary, med: Vector2, med_r: float, accent: Color, hover: bool) -> void:
+	# Same medallion as draft cards; pairing screens show
+	# component + component -> result inside it.
+	glow_disc(self, med, med_r + 10.0, accent, 0.5 if hover else 0.3)
+	draw_circle(med, med_r, Color(0.02, 0.04, 0.1, 0.85))
+	draw_arc(med, med_r, 0, TAU, 44, Color(accent, 0.8), 2.2, true)
+	for k in 6:
+		var a0 = time * (0.9 if hover else 0.4) + TAU * float(k) / 6.0
+		draw_arc(med, med_r + 5.0, a0, a0 + 0.55, 10, Color(GOLD, 0.75 if hover else 0.4), 2.4, true)
+	if hover:
+		detail_reticle(med, med_r + 14.0, Color(GOLD, 0.85))
+	var pair_scale = med_r / 66.0
+	if list_mode.begins_with("ascend"):
+		var comps = ascension_components(u.id)
+		if comps.size() >= 3:
+			reactor_option_icon(str(comps[0]), med + Vector2(-med_r * 0.62, -med_r * 0.3), pair_scale * 0.82)
+			reactor_option_icon(str(comps[1]), med + Vector2(0, -med_r * 0.48), pair_scale * 0.82)
+			reactor_option_icon(str(comps[2]), med + Vector2(med_r * 0.62, -med_r * 0.3), pair_scale * 0.82)
+		elif comps.size() == 2:
+			reactor_option_icon(str(comps[0]), med + Vector2(-med_r * 0.58, -med_r * 0.24), pair_scale)
+			reactor_option_icon(str(comps[1]), med + Vector2(med_r * 0.58, -med_r * 0.24), pair_scale)
+			text("+", med + Vector2(-10, -med_r * 0.24 + 7), 18, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
+		text("→", med + Vector2(-10, med_r * 0.42), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
+		draw_upgrade_icon(u.id, med + Vector2(0, med_r * 0.62), pair_scale * 0.72)
+	elif list_mode == "fuse" and overclock_step == 2 and overclock_target != "":
+		reactor_option_icon(overclock_target, med + Vector2(-med_r * 0.58, -med_r * 0.24), pair_scale)
+		reactor_option_icon(u.id, med + Vector2(med_r * 0.58, -med_r * 0.24), pair_scale)
+		text("+", med + Vector2(-10, -med_r * 0.24 + 7), 18, PURPLE, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
+		text("→ ◆", med + Vector2(-20, med_r * 0.72), 17, PURPLE, HORIZONTAL_ALIGNMENT_CENTER, 40.0)
+	elif u.id.begins_with("fused:"):
+		var comps2: Array = fusions[int(u.id.trim_prefix("fused:"))].comps
+		reactor_option_icon(str(comps2[0]), med + Vector2(-med_r * 0.5, 0), pair_scale)
+		if comps2.size() > 1:
+			reactor_option_icon(str(comps2[1]), med + Vector2(med_r * 0.5, 0), pair_scale)
+			text("+", med + Vector2(-10, 7), 18, PURPLE, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
+	elif u.id.begins_with("asc:"):
+		var comps3 = ascension_components(u.id.trim_prefix("asc:"))
+		if comps3.size() >= 2:
+			reactor_option_icon(str(comps3[0]), med + Vector2(-med_r * 0.5, 0), pair_scale)
+			reactor_option_icon(str(comps3[1]), med + Vector2(med_r * 0.5, 0), pair_scale)
+			text("★", med + Vector2(-10, -med_r * 0.62), 18, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
+		else:
+			reactor_option_icon(u.id, med, pair_scale * 1.3)
+	else:
+		draw_upgrade_icon(u.id, med, pair_scale * 1.45 if hover else pair_scale * 1.32)
+	if list_mode == "overclock" and overclock_step == 2:
+		# Sacrifice: red X over the medallion, unmistakable.
+		var xr = med_r * 0.72
+		draw_line(med + Vector2(-xr, -xr), med + Vector2(xr, xr), Color(RED, 0.9), 4.0, true)
+		draw_line(med + Vector2(xr, -xr), med + Vector2(-xr, xr), Color(RED, 0.9), 4.0, true)
+
+
 func draw_overclock_list() -> void:
+	# Reactor choices as cards, same design as draft cards
+	# (Christopher, Dec 24: "should look like all of the other cards").
 	var opts = overclock_options()
 	var mouse = get_global_mouse_position()
 	if list_mode.begins_with("ascend"):
 		var ascend_title = "★★★ TRIPLE ASCEND" if list_mode == "ascend_triple" else ("WEAPON ASCEND" if list_mode == "ascend_weapon" else "ACCESSORY ASCEND")
-		draw_upgrade_header(ascend_title, "Components are CONSUMED; the Ascension takes one slot in its category. Tracks separate.", GOLD)
+		draw_upgrade_header(ascend_title, "Components are CONSUMED. The Ascension takes one slot. Tracks stay separate.", GOLD)
 	elif list_mode == "fuse" and overclock_step == 1:
-		draw_upgrade_header("FUSE — CHOOSE FIRST LV3", "Any two LV3 powers merge into a hybrid with both effects. Restarts LV1, frees a slot.", PURPLE)
+		draw_upgrade_header("FUSE — CHOOSE FIRST LV3", "Any two LV3 powers merge into a hybrid with both effects. Frees a slot.", PURPLE)
 	elif list_mode == "fuse":
-		draw_upgrade_header("FUSE — CHOOSE SECOND LV3", "Hybrid carries all effects, drafts to LV5. Ascended+Ascended starts LV3. Hybrids cannot Ascend/Overclock.", PURPLE)
+		draw_upgrade_header("FUSE — CHOOSE SECOND LV3", "Hybrid carries all effects, drafts to LV5. Ascended+Ascended starts LV3.", PURPLE)
 	elif overclock_step == 1:
-		draw_upgrade_header("OVERCLOCK — CHOOSE POWER", "Push one LV3 power to LV4, or an Ascended tier beyond its cap. Next, sacrifice a different LV3+ power.", ORANGE)
+		draw_upgrade_header("OVERCLOCK — CHOOSE POWER", "Push one LV3 power to LV4, or an Ascended tier beyond its cap.", ORANGE)
 	else:
-		draw_upgrade_header("CHOOSE SACRIFICE", power_name(overclock_target) + " climbs one tier. The sacrificed power is lost entirely, slot freed.", ORANGE)
-	text("D-pad + A pick — B: BACK to Reactor menu (not consumed)." if pad_active else "Click / 1-8 pick — ESC / right-click / BACK: Reactor menu (not consumed).", Vector2(352, 118), 13, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_LEFT, 430.0)
+		draw_upgrade_header("CHOOSE SACRIFICE", power_name(overclock_target) + " climbs one tier. The sacrificed power is lost entirely.", ORANGE)
 	var br = back_rect()
 	var br_hover = br.has_point(mouse)
 	ink_poly(self, rounded_pts(br, 8.0), Color(0.1, 0.16, 0.3, 0.95) if br_hover else Color(0.04, 0.05, 0.12, 0.92),
 		2.4 if br_hover else 1.6, Color.WHITE if br_hover else ICE)
-	text("< BACK" + ("  (B)" if pad_active else "  (ESC)"), br.position + Vector2(0, 20), 14, Color.WHITE,
+	text("< BACK" + ("  (B)" if pad_active else "  (ESC)"), br.position + Vector2(0, 21), 14, Color.WHITE,
 		HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
+	text("D-pad + A pick — B: BACK to Reactor menu (not consumed)." if pad_active else "Click / 1-8 pick — ESC / right-click / BACK: Reactor menu (not consumed).",
+		Vector2(180, 124), 12, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 752.0)
 	for i in opts.size():
 		var u: Dictionary = opts[i]
-		var r = overclock_row_rect(i)
-		r.position.x += (1.0 - upgrade_deal(i)) * -46.0
+		var r = reactor_card_rect(i, opts.size())
+		var deal = upgrade_deal(i)
+		r.position.y += (1.0 - deal) * 40.0
 		var hover = r.has_point(mouse) or i == card_sel
-		var accent = GOLD if list_mode.begins_with("ascend") else (PURPLE if list_mode == "fuse" else (ORANGE if overclock_step == 1 else RED))
+		var compact = r.size.y < 260.0
+		var sacrifice = list_mode == "overclock" and overclock_step == 2
+		var accent = GOLD if list_mode.begins_with("ascend") else (PURPLE if list_mode == "fuse" else (RED if sacrifice else ORANGE))
+		var fill = Color(0.31, 0.22, 0.0, 0.96) if list_mode.begins_with("ascend") else (
+			Color(0.2, 0.08, 0.34, 0.96) if list_mode == "fuse" else (
+			Color(0.32, 0.05, 0.05, 0.96) if sacrifice else Color(0.34, 0.13, 0.02, 0.96)))
+		if list_mode == "ascend_triple":
+			fill = Color(0.42, 0.3, 0.0, 0.97)
 		if hover:
-			glow_disc(self, r.get_center(), r.size.x * 0.4, accent, 0.22)
-			r = r.grow(2.0)
-		draw_card_frame(r, hover, accent, Color(0.13, 0.08, 0.16, 0.96) if hover else Color(0.04, 0.06, 0.14, 0.94))
-		draw_line(r.position + Vector2(5, 5), r.position + Vector2(5, r.size.y - 5), Color(accent, 0.9), 3.0, true)
-		if u.id.begins_with("fused:"):
-			var comps2: Array = fusions[int(u.id.trim_prefix("fused:"))].comps
-			draw_upgrade_icon(comps2[0], Vector2(r.position.x + 24, r.get_center().y), 0.42)
+			r = r.grow(5.0)
+			r.position.y -= 6.0 if compact else 12.0
+			glow_disc(self, r.get_center(), r.size.x * 0.66, accent, 0.3)
 		else:
-			draw_upgrade_icon(u.id, Vector2(r.position.x + 24, r.get_center().y), 0.42)
-		if list_mode.begins_with("ascend"):
-			var comps_r = ascension_components(u.id)
-			if comps_r.size() > 1:
-				draw_upgrade_icon(comps_r[1], Vector2(r.position.x + 58, r.get_center().y), 0.42)
-				text("+", Vector2(r.position.x + 34, r.get_center().y + 6), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 16.0)
-				text("→ ★", Vector2(r.position.x + 76, r.get_center().y + 6), 14, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 44.0)
-		elif list_mode == "fuse" and overclock_step == 2 and overclock_target != "":
-			text("→ ◆", Vector2(r.position.x + 40, r.get_center().y + 6), 14, PURPLE, HORIZONTAL_ALIGNMENT_LEFT, 44.0)
-		var label = u.name
-		if list_mode == "overclock":
-			if u.id.begins_with("asc:"):
-				var aid5 = u.id.trim_prefix("asc:")
-				var al5: int = upgrades.get(aid5, 0)
-				label += "  " + asc_tier_label(aid5, al5) + (" -> " + ROMAN[clampi(al5, 0, ROMAN.size() - 1)] if overclock_step == 1 else " — SACRIFICE")
-			else:
-				label += "  LV3 -> LV4" if overclock_step == 1 else "  LV3 — SACRIFICE"
+			r = r.grow(-2.0)
+		draw_card_frame(r, hover, accent, fill)
+		detail_panel_chrome(r, accent, "")
+		detail_scanlines(r, 0.028 if hover else 0.016)
+		# banner: mode + category, like draft rarity banner
+		var cat_label = "ACCESSORY" if u.cat == "PASSIVE" else str(u.cat)
+		var banner = ""
+		if list_mode == "ascend_triple":
+			banner = "★★★ TRIPLE · " + cat_label
+		elif list_mode.begins_with("ascend"):
+			banner = "★ ASCENDED · " + cat_label
 		elif list_mode == "fuse":
-			label += "  " + (asc_tier_label(u.id.trim_prefix("asc:"), int(upgrades.get(u.id.trim_prefix("asc:"), 0))) if u.id.begins_with("asc:") else "LV3")
-		text(label, Vector2(r.position.x + (118 if list_mode.begins_with("ascend") else 48), r.position.y + 21), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 204.0 if list_mode.begins_with("ascend") else 274.0)
-		var detail: String = u.get("desc", "")
+			banner = "◆ FUSE · " + cat_label
+		elif sacrifice:
+			banner = "✕ SACRIFICE · " + cat_label
+		else:
+			banner = "▲ OVERCLOCK · " + cat_label
+		ink_poly(self, rounded_pts(Rect2(r.position + Vector2(8, 8), Vector2(r.size.x - 16, 22)), 7.0),
+			Color(accent, 0.2 if hover else 0.13), 1.2, Color(accent, 0.75))
+		text(banner, r.position + Vector2(8, 24), 11 if compact else 12, accent,
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		# tier label + level pips
+		var tier_label = ""
+		var pip_lvl = 0
+		var pip_total = 0
+		if list_mode.begins_with("ascend"):
+			pip_total = asc_max_level(u.id)
+			tier_label = asc_tier_label(u.id, 1) + " · beats " + ("three LV3s" if is_triple_ascension(u.id) else "LV3")
+		elif u.id.begins_with("asc:"):
+			var aid = u.id.trim_prefix("asc:")
+			pip_lvl = int(upgrades.get(aid, 0))
+			pip_total = asc_max_level(aid)
+			tier_label = asc_tier_label(aid, pip_lvl)
+			if list_mode == "overclock" and overclock_step == 1:
+				tier_label += " → " + ROMAN[clampi(pip_lvl, 0, ROMAN.size() - 1)]
+		elif u.id.begins_with("fused:"):
+			pip_lvl = int(fusions[int(u.id.trim_prefix("fused:"))].level)
+			pip_total = HYBRID_MAX_LEVEL
+			tier_label = "HYBRID LV%d / %d" % [pip_lvl, pip_total]
+		else:
+			pip_lvl = 3
+			pip_total = 4 if list_mode == "overclock" and overclock_step == 1 else 3
+			tier_label = "LV3 → LV4" if pip_total == 4 else "LV3"
+		text(tier_label, r.position + Vector2(8, 36 if compact else 42), 12 if compact else 13, GOLD,
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 44 if compact else 50), pip_lvl, pip_total, accent)
+		# icon medallion with pairing visuals
+		var med = r.position + Vector2(r.size.x / 2, 76 if compact else 92)
+		draw_reactor_medallion(u, med, 30.0 if compact else 40.0, accent, hover)
+		# name + description in reserved zones (never reach gain strip)
+		draw_wrapped_text_fit(u.name, r.position + Vector2(10, 114 if compact else 146),
+			15 if compact else 19, Color.WHITE, r.size.x - 20, true, 1, 11)
+		var detail: String = str(u.get("desc", ""))
+		var gain = ""
 		if list_mode.begins_with("ascend"):
 			detail = asc_plain_desc(u.id) + (" Consumes all 3, one slot." if is_triple_ascension(u.id) else " Consumes both, one slot.")
-		elif list_mode == "overclock":
-			detail = OVERCLOCK_DESC.get(u.id, "") if overclock_step == 1 else "Lose all 3 levels and its effects."
-		var detail_lines = 3 if r.size.y >= 46.0 else 2
-		draw_wrapped_text_fit(detail, Vector2(r.position.x + 322, r.position.y + 14), 10, Color(0.75, 0.85, 0.95), 206.0, false, detail_lines, 9)
-		text("[ %d ]" % (i + 1), Vector2(r.position.x + r.size.x - 44, r.position.y + 21), 14, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
+			gain = "▲ CONSUMES 3 · RUN-DEFINING" if is_triple_ascension(u.id) else "▲ CONSUMES PAIR · ONE SLOT"
+		elif list_mode == "fuse" and overclock_step == 1:
+			gain = "▲ PICK FIRST · THEN PARTNER"
+		elif list_mode == "fuse":
+			detail += " Merges with first pick; frees slot."
+			gain = "▲ MERGE · FREES A SLOT"
+		elif sacrifice:
+			detail = "Lose all levels and effects of this power. Its slot is freed."
+			gain = "✕ LOST ENTIRELY · SLOT FREED"
+		else:
+			detail = str(OVERCLOCK_DESC.get(u.id, detail))
+			gain = "▲ +1 TIER · SACRIFICE NEXT"
+		draw_wrapped_text_fit(detail, r.position + Vector2(14, 126 if compact else 164),
+			11 if compact else 12, Color(0.8, 0.94, 1.0), r.size.x - 28, true, 8, 9,
+			56.0 if compact else 86.0)
+		# gain strip + key hint, pinned to card bottom like draft cards
+		ink_poly(self, rounded_pts(Rect2(r.position + Vector2(8, r.size.y - 42), Vector2(r.size.x - 16, 20)), 6.0),
+			Color(GOLD, 0.14 if hover else 0.08), 1.0, Color(GOLD, 0.55))
+		text(gain, r.position + Vector2(8, r.size.y - 28), 11, GOLD,
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
+		text("[ %d ]" % (i + 1), r.position + Vector2(0, r.size.y - 8), 14,
+			Color.WHITE if hover else GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
 func wrapped_lines(s: String, width: float, size: int) -> Array:
