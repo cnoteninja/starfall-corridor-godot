@@ -49,7 +49,7 @@ const WORLD_CX := 480.0 # corridor center x (== W/2)
 # can all be removed") + Railstorm/Executioner/Storm Nova ascensions. Gameplay code left inert below;
 # re-add the UPGRADES + EVOLUTIONS entries to bring them back.
 const UPGRADES := [
-	{"id": "ion", "cat": "WEAPON", "name": "Ion Cannon", "desc": "Constant thick ion beam in your aim direction. Each level: wider, stronger."},
+	{"id": "ion", "cat": "WEAPON", "name": "Ion Cannon", "desc": "Replaces your main cannons: hold fire for a constant ion beam in your aim direction. Each level wider and stronger. Split Shot splits the beam."},
 	{"id": "railgun", "cat": "WEAPON", "name": "Orbital Blaster", "desc": "Charge up a plasma orb that pierces everything in its path. Fully charged, nothing survives the line."},
 	{"id": "seeker", "cat": "WEAPON", "name": "Seeker Missiles", "desc": "Frequent homing missiles with splash damage. They hunt rogues down."},
 	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Shield", "desc": "Shield bubble shocks everything inside it. Personal space, enforced."},
@@ -59,7 +59,7 @@ const UPGRADES := [
 	{"id": "singmines", "cat": "WEAPON", "name": "Singularity Mines", "desc": "Drops mines behind you. They pull rogues in, then explode."},
 	{"id": "hullborer", "cat": "WEAPON", "name": "Hullborer Hive", "desc": "Launches little drone bugs that latch onto hulls and chew over time. Bugs chew overshields first, stack on one ship, and spread to a new ship when their host dies."},
 	{"id": "rapid", "cat": "PASSIVE", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. Fire rate, pure and simple."},
-	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan."},
+	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan. With Ion Cannon, splits the beam into extra beams instead."},
 	{"id": "ricochet", "cat": "PASSIVE", "name": "Ricochet Rounds", "desc": "Shots bounce off corridor walls, +45% damage per bounce."},
 	{"id": "drone", "cat": "PASSIVE", "name": "Orbit Drone", "desc": "A drone orbits your ship and auto-fires at the nearest enemy."},
 	{"id": "reactor", "cat": "PASSIVE", "name": "Reactor Core", "desc": "+18% damage and +5% fire rate. Damage focus."},
@@ -82,7 +82,7 @@ const UPGRADES := [
 # Judgement, Chain Reaction): their effect code is parked inert below.
 const EVOLUTIONS := [
 	# --- WEAPON track (weapon + weapon)
-	["tempestbeam", "Tempest Beam", "ion", "chain", "LV4 ion beam; cannons fire lightning that arcs and re-hits. The storm feeds itself.", "WEAPON"],
+	["tempestbeam", "Tempest Beam", "ion", "chain", "LV4 ion beam; beam hits arc lightning that re-hits. The storm feeds itself.", "WEAPON"],
 	["stormfield", "Storm Field", "ion", "tesla", "LV4 beam inside a giant Tesla bubble. Nothing enters, nothing leaves.", "WEAPON"],
 	["homingsun", "Homing Sun", "railgun", "seeker", "Gold always-crit orb, bigger; +2 seekers that hit harder. A sun with escorts.", "WEAPON"],
 	["clustersun", "Cluster Sun", "railgun", "flak", "Orb crits at 5x; flak bursts into bomblets that detonate again.", "WEAPON"],
@@ -182,7 +182,7 @@ func asc_next_gain(id: String, lvl: int) -> String:
 
 
 const ASC_PLAIN_DESC := {
-	"tempestbeam": "Ion Cannon + Chain Lightning: max beam, cannon hits arc lightning to nearby enemies.",
+	"tempestbeam": "Ion Cannon + Chain Lightning: max beam, and beam hits arc lightning to nearby enemies.",
 	"stormfield": "Ion Cannon + Tesla Shield: max beam inside a huge electric bubble that shocks enemies.",
 	"homingsun": "Orbital Blaster + Seeker Missiles: huge always-crit orb, plus 2 stronger homing missiles.",
 	"clustersun": "Orbital Blaster + Flak Cannon: orb crits for 5x, flak bursts into exploding bomblets.",
@@ -951,7 +951,7 @@ func update_graphics_nodes() -> void:
 			var oc_t = oc("tesla")
 			idx = _set_light(idx, player.pos, tesla_radius() * 1.15,
 				Color(1.0, 0.6, 0.25) if oc_t else Color(0.1, 0.85, 1.0), 0.6 if oc_t else 0.45)
-		if player.get("ion", 0) > 0:
+		if ion_active():
 			var oc_i = oc("ion")
 			idx = _set_light(idx, player.pos + dir * 300.0, 260.0,
 				Color(1.0, 0.55, 0.2) if oc_i else Color(0.2, 0.8, 1.0), 0.7)
@@ -2517,7 +2517,7 @@ func _process(delta: float) -> void:
 			trail.remove_at(0) # small array; slice() allocated every frame
 	# ion beam loop gain follows weapon/state
 	if ion_player != null:
-		var want_ion = sfx_on and player.get("ion", 0) > 0 and state in ["playing", "boss"] and not paused
+		var want_ion = sfx_on and ion_active() and state in ["playing", "boss"] and not paused
 		if want_ion and not ion_player.playing:
 			ion_player.play()
 		elif not want_ion and ion_player.playing:
@@ -2623,8 +2623,9 @@ func update_player(delta: float) -> void:
 		if upgrades.get("bloodengine", 0) > 0:
 			heat_mult *= 1.0 + 0.6 * player.blood_heat
 		player.fire_timer = 1.0 / (player.fire_rate * heat_mult * (0.5 if float(player.get("pyre_overheat_t", 0.0)) > 0.0 else 1.0))
-		fire_volley(player.pos, player.angle)
-		if time - last_shoot_sfx > 0.05:
+		if int(player.get("ion", 0)) <= 0:
+			fire_volley(player.pos, player.angle) # Ion Cannon replaces main cannons
+		if int(player.get("ion", 0)) <= 0 and time - last_shoot_sfx > 0.05:
 			last_shoot_sfx = time
 			var base = 1180.0 + randf() * 220.0 + float(player.projectiles) * 45.0
 			play_sfx_at(snd_shoots[randi() % snd_shoots.size()], -2.0, base / 1250.0 * (1.22 if oc("rapid") or oc("reactor") else 1.0), player.pos)
@@ -2809,29 +2810,65 @@ func update_triples(delta: float) -> void:
 			play_sfx(snd_gravity, -4.0, 1.25)
 
 
+func ion_beam_count() -> int:
+	# Split Shot (and anything adding projectiles) splits the beam.
+	return maxi(1, int(player.get("projectiles", 1)))
+
+
+func ion_beam_frac(n: int) -> float:
+	# Per-beam damage fraction: total grows sublinearly so Split
+	# widens coverage without exploding single-target DPS.
+	# n=1:1.00 2:0.65(1.29) 3:0.48(1.43) 4:0.38(1.51) 6:0.27(1.60)
+	return 1.0 / (1.0 + 0.55 * float(n - 1))
+
+
+func ion_beam_spread(i: int, n: int) -> float:
+	if n <= 1:
+		return 0.0
+	return lerpf(-0.14, 0.14, float(i) / float(n - 1)) * (1.0 + float(n) * 0.25)
+
+
+func ion_active() -> bool:
+	# Ion Cannon IS the main firing mode: beam only while firing.
+	return int(player.get("ion", 0)) > 0 and bool(player.get("was_firing", false))
+
+
 func update_weapons(delta: float) -> void:
 	update_triples(delta)
 	update_railgun(delta)
 	update_new_weapons(delta)
-	if player.ion > 0:
+	if ion_active():
 		player.ion_tick -= delta
 		if player.ion_tick <= 0.0:
 			player.ion_tick = 0.1
-			var dir = Vector2.from_angle(player.angle)
-			var width = [10.0, 23.0, 37.0, 52.0][clampi(player.ion - 1, 0, 3)]
+			var n_beams = ion_beam_count()
+			var frac = ion_beam_frac(n_beams)
+			var width = [10.0, 23.0, 37.0, 52.0][clampi(player.ion - 1, 0, 3)] * maxf(0.55, 1.0 / sqrt(float(n_beams)))
+			# Main-fire scaling: ship cannon mult + Rapid/fire-rate (sqrt, capped)
+			var rate_mult = minf(2.0, sqrt(maxf(1.0, player.fire_rate / 8.0)))
+			var tick_dmg = player.damage * float(player.get("ship_cannon_mult", 1.0)) * (0.55 + player.ion * 0.45) * frac * rate_mult
 			var ion_hits: Array = []
-			for e in enemies.duplicate(): # 10Hz tick, snapshot vs kill-erase
-				var rel: Vector2 = e.pos - player.pos
-				var along = rel.dot(dir)
-				if along > 0.0 and along < 760.0 and absf(rel.cross(dir)) < width + e.r:
-					if randf() < 0.6:
-						burst(e.pos, Color(0.68, 0.97, 1.0), 2, 140.0)
-					if randf() < 0.22:
-						impact_detail(e.pos, dir, Color(0.68, 0.97, 1.0), 0.6)
-					ion_hits.append(e.pos)
-					damage_enemy(e, player.damage * (0.55 + player.ion * 0.45), false, true)
-			if player.ion >= 4 and ion_hits.size() > 0:
-				# LV4: beam arcs jump from a struck rogue to a nearby one
+			for bi in n_beams:
+				var dir = Vector2.from_angle(player.angle + ion_beam_spread(bi, n_beams))
+				for e in enemies.duplicate(): # 10Hz tick, snapshot vs kill-erase
+					var rel: Vector2 = e.pos - player.pos
+					var along = rel.dot(dir)
+					if along > 0.0 and along < 760.0 and absf(rel.cross(dir)) < width + e.r:
+						if randf() < 0.6:
+							burst(e.pos, Color(0.68, 0.97, 1.0), 2, 140.0)
+						if randf() < 0.22:
+							impact_detail(e.pos, dir, Color(0.68, 0.97, 1.0), 0.6)
+						ion_hits.append(e.pos)
+						var crit_roll = randf() < float(player.crit)
+						damage_enemy(e, tick_dmg * (float(player.crit_mult) if crit_roll else 1.0), false, true)
+				if not boss.is_empty():
+					var rel2: Vector2 = boss.pos - player.pos
+					var along2 = rel2.dot(dir)
+					if along2 > 0.0 and along2 < 760.0 and absf(rel2.cross(dir)) < width + boss.r:
+						var bcrit = randf() < float(player.crit)
+						damage_boss(tick_dmg * (float(player.crit_mult) if bcrit else 1.0), player.pos, true, bcrit, float(player.crit_mult) if bcrit else 1.0, Vector2.INF, dir)
+			if (player.ion >= 4 or player.get("tempest", 0) > 0) and ion_hits.size() > 0:
+				# LV4 / Tempest Beam: beam arcs jump from a struck rogue to a nearby one
 				var arc_from: Vector2 = ion_hits[0]
 				var arc_best = null
 				var arc_bd = 190.0
@@ -2842,12 +2879,7 @@ func update_weapons(delta: float) -> void:
 						arc_best = other
 				if arc_best != null:
 					add_arc(arc_from, arc_best.pos, Color(0.49, 0.98, 1.0), 5.5)
-					damage_enemy(arc_best, player.damage * 0.9, true, true)
-			if not boss.is_empty():
-				var rel2: Vector2 = boss.pos - player.pos
-				var along2 = rel2.dot(dir)
-				if along2 > 0.0 and along2 < 760.0 and absf(rel2.cross(dir)) < width + boss.r:
-					damage_boss(player.damage * (0.55 + player.ion * 0.45), player.pos, true)
+					damage_enemy(arc_best, player.damage * 0.9 * frac, true, true)
 	if player.tesla > 0:
 		# Tesla Shield: continuous shock ticks to EVERYTHING inside the bubble.
 		var radius = tesla_radius()
@@ -5038,7 +5070,8 @@ func special_boss_chip(frac: float) -> void:
 
 
 func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = false,
-		crit: bool = false, crit_mult: float = 1.0, hit_pos: Vector2 = Vector2.INF) -> void:
+		crit: bool = false, crit_mult: float = 1.0, hit_pos: Vector2 = Vector2.INF,
+		beam_dir: Vector2 = Vector2.ZERO) -> void:
 	if boss.is_empty() or state != "boss" or amount <= 0.0:
 		return
 	var def = boss_def()
@@ -5064,7 +5097,7 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		var pp = boss_part_pos(part)
 		var pd = hit_at.distance_to(pp)
 		if hit_pos == Vector2.INF and src == player.pos:
-			var aim_dir = Vector2.from_angle(player.angle)
+			var aim_dir = beam_dir if beam_dir != Vector2.ZERO else Vector2.from_angle(player.angle)
 			var rel_p = pp - player.pos
 			pd = absf(rel_p.cross(aim_dir)) if rel_p.dot(aim_dir) > 0.0 else 1e9
 		if pd < float(part.r) + 16.0 and pd < part_bd:
@@ -12541,43 +12574,45 @@ func draw_fx_layer(ci) -> void:
 		var acc = ellipse_pts(v.pos, 20, 7, 0.3, 32)
 		acc.append(acc[0])
 		ci.draw_polyline(acc, Color(0.91, 0.84, 1.0, a), 2.0, true)
-	# ion beam: 4 layers, muzzle+impact glow, crackle
-	if player.get("ion", 0) > 0 and state in ["playing", "boss", "warning"]:
-		var dir = Vector2.from_angle(player.angle)
-		var start_p = player.pos + dir * 26.0
-		var end_p = player.pos + dir * 760.0
-		var oc_ion = oc("ion")
-		var bw = [10.0, 23.0, 37.0, 52.0][clampi(player.ion - 1, 0, 3)] * (randf_range(0.62, 1.5) if oc_ion else (0.85 + randf() * 0.3))
-		if oc_ion:
-			# UNSTABLE: segmented beam, violent perpendicular jitter, orange-hot core
-			var perp = Vector2(-dir.y, dir.x)
-			var seg_pts = PackedVector2Array()
-			for i in 13:
-				var t = float(i) / 12.0
-				var jitter = randf_range(-1.0, 1.0) * bw * 0.55 * sin(t * PI)
-				seg_pts.append(start_p.lerp(end_p, t) + perp * jitter)
-			ci.draw_polyline(seg_pts, Color(1.0, 0.45, 0.12, 0.30), bw * 2.7, true)
-			ci.draw_polyline(seg_pts, Color(0.0, 0.78, 1.0, 0.42), bw * 1.8, true)
-			ci.draw_polyline(seg_pts, Color(0.55, 0.95, 1.0, 0.85), bw, true)
-			ci.draw_polyline(seg_pts, Color(1.0, 0.92, 0.75, 0.98), bw * 0.45, true)
-		else:
-			ci.draw_line(start_p, end_p, Color(0.0, 0.55, 1.0, 0.16), bw * 2.6, true)
-			ci.draw_line(start_p, end_p, Color(0.0, 0.78, 1.0, 0.32), bw * 1.7, true)
-			ci.draw_line(start_p, end_p, Color(0.47, 0.92, 1.0, 0.75), bw, true)
-			ci.draw_line(start_p, end_p, Color(1, 1, 1, 0.95), bw * 0.42, true)
-		var ion_gold = upgrades.get("tempestbeam", 0) > 0 or upgrades.get("stormfield", 0) > 0 or upgrades.get("lanceofdawn", 0) > 0 or upgrades.get("zeus", 0) > 0 or upgrades.get("horizon", 0) > 0 or upgrades.get("skyfall", 0) > 0
-		for pulse_i in [7, 5, 3][quality]:
-			var pt = fposmod(time * 1.9 + float(pulse_i) / 7.0, 1.0)
-			var pp2 = start_p.lerp(end_p, pt)
-			glow_disc(ci, pp2, bw * (1.5 - pt * 0.6), GOLD if ion_gold else CYAN, 0.55)
-			ci.draw_circle(pp2, bw * 0.3, Color(1, 1, 1, 0.8))
-		ci.draw_arc(start_p, bw * 1.15, time * 6.0, time * 6.0 + PI * 1.4, 24, Color(GOLD if ion_gold else CYAN, 0.85), 2.6, true)
-		glow_disc(ci, start_p, bw * (2.1 if oc_ion else 1.6), ORANGE if oc_ion else CYAN, 0.85)
-		glow_disc(ci, player.pos + dir * 560.0, bw * 2.2, CYAN, 0.65)
-		for k in (11 if oc_ion else (3 + player.ion * 2)):
-			var base = player.pos + dir * randf_range(60.0, 520.0)
-			var off = Vector2(-dir.y, dir.x) * randf_range(-1.7, 1.7) * bw
-			ci.draw_line(base, base + off + dir * randf_range(-24.0, 24.0), Color(1.0, 0.8, 0.45, 0.95) if oc_ion else Color(0.75, 0.96, 1.0, 0.85), 2.6 if oc_ion else 1.8, true)
+	# ion beam(s): main firing mode; Split Shot splits the beam
+	if ion_active() and state in ["playing", "boss", "warning"]:
+		var n_beams = ion_beam_count()
+		for bi in n_beams:
+			var dir = Vector2.from_angle(player.angle + ion_beam_spread(bi, n_beams))
+			var start_p = player.pos + dir * 26.0
+			var end_p = player.pos + dir * 760.0
+			var oc_ion = oc("ion")
+			var bw = [10.0, 23.0, 37.0, 52.0][clampi(player.ion - 1, 0, 3)] * maxf(0.55, 1.0 / sqrt(float(n_beams))) * (randf_range(0.62, 1.5) if oc_ion else (0.85 + randf() * 0.3))
+			if oc_ion:
+				# UNSTABLE: segmented beam, violent perpendicular jitter, orange-hot core
+				var perp = Vector2(-dir.y, dir.x)
+				var seg_pts = PackedVector2Array()
+				for i in 13:
+					var t = float(i) / 12.0
+					var jitter = randf_range(-1.0, 1.0) * bw * 0.55 * sin(t * PI)
+					seg_pts.append(start_p.lerp(end_p, t) + perp * jitter)
+				ci.draw_polyline(seg_pts, Color(1.0, 0.45, 0.12, 0.30), bw * 2.7, true)
+				ci.draw_polyline(seg_pts, Color(0.0, 0.78, 1.0, 0.42), bw * 1.8, true)
+				ci.draw_polyline(seg_pts, Color(0.55, 0.95, 1.0, 0.85), bw, true)
+				ci.draw_polyline(seg_pts, Color(1.0, 0.92, 0.75, 0.98), bw * 0.45, true)
+			else:
+				ci.draw_line(start_p, end_p, Color(0.0, 0.55, 1.0, 0.16), bw * 2.6, true)
+				ci.draw_line(start_p, end_p, Color(0.0, 0.78, 1.0, 0.32), bw * 1.7, true)
+				ci.draw_line(start_p, end_p, Color(0.47, 0.92, 1.0, 0.75), bw, true)
+				ci.draw_line(start_p, end_p, Color(1, 1, 1, 0.95), bw * 0.42, true)
+			var ion_gold = upgrades.get("tempestbeam", 0) > 0 or upgrades.get("stormfield", 0) > 0 or upgrades.get("lanceofdawn", 0) > 0 or upgrades.get("zeus", 0) > 0 or upgrades.get("horizon", 0) > 0 or upgrades.get("skyfall", 0) > 0
+			for pulse_i in maxi(2, [7, 5, 3][quality] / n_beams):
+				var pt = fposmod(time * 1.9 + float(pulse_i) / 7.0, 1.0)
+				var pp2 = start_p.lerp(end_p, pt)
+				glow_disc(ci, pp2, bw * (1.5 - pt * 0.6), GOLD if ion_gold else CYAN, 0.55)
+				ci.draw_circle(pp2, bw * 0.3, Color(1, 1, 1, 0.8))
+			ci.draw_arc(start_p, bw * 1.15, time * 6.0, time * 6.0 + PI * 1.4, 24, Color(GOLD if ion_gold else CYAN, 0.85), 2.6, true)
+			glow_disc(ci, start_p, bw * (2.1 if oc_ion else 1.6), ORANGE if oc_ion else CYAN, 0.85)
+			glow_disc(ci, player.pos + dir * 560.0, bw * 2.2, CYAN, 0.65)
+			for k in maxi(2, (11 if oc_ion else (3 + player.ion * 2)) / n_beams):
+				var base = player.pos + dir * randf_range(60.0, 520.0)
+				var off = Vector2(-dir.y, dir.x) * randf_range(-1.7, 1.7) * bw
+				ci.draw_line(base, base + off + dir * randf_range(-24.0, 24.0), Color(1.0, 0.8, 0.45, 0.95) if oc_ion else Color(0.75, 0.96, 1.0, 0.85), 2.6 if oc_ion else 1.8, true)
 	# Tesla Shield bubble: hex energy shell, dashed rotating rim, surface crackle.
 	# Drawn radius matches tesla_radius(), the actual shock-damage range.
 	if player.get("tesla", 0) > 0 and state in ["playing", "boss", "warning"]:
