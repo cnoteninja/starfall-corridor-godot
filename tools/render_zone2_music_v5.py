@@ -363,7 +363,7 @@ def master_circular(mix, drive=0.98, ceiling=0.90, target_rms=None):
             curve = 1.0 - curve
         return 10.0 ** (db / 20.0 * curve)
 
-    eq = shelf(62, 3.6, "low") * shelf(170, 2.0, "low") * shelf(420, -0.8, "low")
+    eq = shelf(62, 1.9, "low") * shelf(170, 1.1, "low") * shelf(420, -0.8, "low")
     eq = eq * shelf(3400, 1.6, "high") * shelf(7600, -1.2, "high")
     eq = eq * (1.0 - np.exp(-(freqs / 24.0) ** 2))
     mix = np.fft.irfft(spec * eq[:, None], N, axis=0)
@@ -625,7 +625,7 @@ def build_variants(S):
             "theme_piano", "theme_glass", "counter_domra", "sonar", "choir_clean"}
 
     def mix(layers, delay_g=1.0, hall_g=1.0, abyss_g=1.0, tape_g=1.0,
-            target_rms=0.162):
+            target_rms=0.176):
         m = np.zeros((N, 2))
         for name, gain in layers:
             layer = S[name] * gain
@@ -644,39 +644,39 @@ def build_variants(S):
     v["fleet_sparse"] = mix([
         ("theme_piano", 1.18), ("theme_glass", 1.0), ("choir_warped", 1.05),
         ("pads", 0.95), ("organ", 0.8), ("strings", 0.6),
-        ("kick_soft", 0.55), ("kick_deep", 0.30), ("sub", 0.55),
+        ("kick_soft", 0.55), ("kick_deep", 0.18), ("sub", 0.30),
         ("choir_clean", 0.7), ("stabs", 0.22), ("riff", 0.20),
-        ("bass_off", 0.35), ("groans", 1.18), ("radio", 1.18),
+        ("bass_off", 0.30), ("groans", 1.18), ("radio", 1.18),
         ("sonar", 1.12), ("timpani", 0.30),
-    ], delay_g=1.35, hall_g=1.25, abyss_g=1.5, tape_g=1.25, target_rms=0.088)
+    ], delay_g=1.35, hall_g=1.25, abyss_g=1.5, tape_g=1.25, target_rms=0.094)
     # Groove: full Euro engine + theme hook + fragment riff.
     v["fleet_groove"] = mix([
-        ("kick", 1.0), ("kick_deep", 0.95), ("sub", 1.05),
-        ("hats", 1.0), ("claps", 0.95), ("bass_off", 1.25),
+        ("kick", 1.0), ("kick_deep", 0.55), ("sub", 0.58),
+        ("hats", 1.0), ("claps", 0.95), ("bass_off", 1.08),
         ("choir_clean", 0.8),
         ("stabs", 1.0), ("riff", 1.0), ("lead", 0.95), ("pads", 0.95),
         ("choir_warped", 0.85), ("organ", 0.7), ("strings", 0.75),
         ("theme_piano", 0.45), ("theme_glass", 0.6), ("hoovers", 0.9),
         ("brass_rust", 0.6), ("groans", 0.5), ("radio", 0.65),
         ("sonar", 0.6), ("timpani", 0.55),
-    ], target_rms=0.155)
+    ], target_rms=0.176)
     # Surge: everything + 16th riff/hats, rolling bass, choir chops.
     v["fleet_surge"] = mix([
-        ("kick", 1.05), ("kick_deep", 1.05), ("sub", 1.1),
+        ("kick", 1.05), ("kick_deep", 0.62), ("sub", 0.62),
         ("hats", 1.05), ("hats16", 1.0), ("claps", 1.05),
-        ("bass_off", 1.2), ("bass_roll", 1.05), ("choir_clean", 0.9), ("stabs", 1.1),
+        ("bass_off", 1.08), ("bass_roll", 0.95), ("choir_clean", 0.9), ("stabs", 1.1),
         ("riff", 0.85), ("riff16", 0.95), ("lead", 1.05), ("chops", 1.0),
         ("hoovers", 1.1), ("pads", 1.0), ("choir_warped", 0.95),
         ("organ", 0.8), ("strings", 0.9), ("counter_domra", 0.9),
         ("theme_piano", 0.35), ("theme_glass", 0.65), ("brass_rust", 0.8),
         ("clanks", 0.6), ("fx", 1.0), ("groans", 0.42), ("radio", 0.5),
         ("sonar", 0.5), ("timpani", 0.65),
-    ], delay_g=0.92, hall_g=1.05, abyss_g=1.0, tape_g=0.9, target_rms=0.182)
+    ], delay_g=0.92, hall_g=1.05, abyss_g=1.0, tape_g=0.9, target_rms=0.196)
     # Boss: heavier kick, corrupted stabs, siren/crane, anthem lead.
     v["fleet_boss"] = mix([
-        ("kick", 1.05), ("kick_boss", 1.0), ("kick_deep", 1.15),
-        ("sub", 1.15), ("hats", 1.0), ("hats16", 0.8),
-        ("claps", 1.1), ("bass_off", 1.25), ("bass_roll", 0.95),
+        ("kick", 1.05), ("kick_boss", 1.0), ("kick_deep", 0.68),
+        ("sub", 0.66), ("hats", 1.0), ("hats16", 0.8),
+        ("claps", 1.1), ("bass_off", 1.1), ("bass_roll", 0.9),
         ("choir_clean", 1.0),
         ("stabs", 0.9), ("stabs_boss", 0.9), ("riff", 0.9), ("riff16", 0.7),
         ("lead", 0.8), ("lead_boss", 1.0), ("chops", 0.9),
@@ -685,7 +685,7 @@ def build_variants(S):
         ("theme_piano", 0.32), ("theme_glass", 0.55), ("brass_rust", 1.1),
         ("siren", 1.0), ("clanks", 0.95), ("fx", 1.0), ("groans", 0.58),
         ("radio", 0.44), ("sonar", 0.42), ("timpani", 0.85),
-    ], delay_g=0.88, hall_g=1.1, abyss_g=1.15, tape_g=1.05, target_rms=0.198)
+    ], delay_g=0.88, hall_g=1.1, abyss_g=1.15, tape_g=1.05, target_rms=0.212)
     return v
 
 

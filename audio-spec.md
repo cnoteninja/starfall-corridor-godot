@@ -1,5 +1,16 @@
 # Starfall Corridor — Audio Spec: HTML (WebAudio) vs Godot (AudioStreamWAV)
 
+> **Update Dec 24, 2026 — Zone 2 music v5: fuller mix, more bass**
+> (Christopher on v4: "Music is getting closer needs the be fuller
+> more bass"): `tools/render_zone2_music_v5.py`. Same v4 composition/
+> hook/structure/filenames, 641455-frame loops. Added sine/triangle
+> sub following the root (sidechain-ducked, incl. filtered sparse
+> pulse), deep sine-drop kick weight with longer tail, octave-stacked
+> saturated offbeat bass, low-shelf lift, high-passed non-bass stems,
+> mono lows below ~120 Hz, 7-voice supersaw, octave pads/clean choir/
+> string fill, wider stereo, master glue saturation, slightly hotter
+> RMS (.094/.176/.196/.212). Low-band (<120 Hz) energy 1.67-1.94x v4.
+>
 > **Update Dec 24, 2026 — Zone 2 music v4: 90s Euro club x haunted
 > graveyard** (Christopher: "Music needs to be catchier. research euro
 > club music from the 90s and fuse with the theme of the level. using
