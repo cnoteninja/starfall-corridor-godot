@@ -627,6 +627,7 @@ var prop_tex = {}
 var prop_tex_ready = false
 var prop_tex_building = false
 var gpu_scenery = true # feature flag: false = procedural scenery
+var prop_capture = false # true while baking prop textures
 var sfx_frame_count = 0
 var last_crit_sfx = -1.0
 
@@ -862,7 +863,8 @@ func _build_prop_textures() -> void:
 		var key3 = _prop_key(["ovl", v3])
 		jobs.append([key3, _overlay_callable(v3)])
 	var saved_quality = quality
-	quality = 0 # capture at full detail; tiers scale FX, not baked art
+	quality = 0
+	prop_capture = true # capture at full detail; tiers scale FX, not baked art
 	var batch = 6
 	var idx = 0
 	while idx < jobs.size():
@@ -890,6 +892,7 @@ func _build_prop_textures() -> void:
 				prop_tex[entry[0]] = ImageTexture.create_from_image(img)
 			entry[1].queue_free()
 		idx += batch
+	prop_capture = false
 	quality = saved_quality
 	apply_quality()
 	prop_tex_building = false
@@ -9171,11 +9174,20 @@ func draw_corridor() -> void:
 				if not _blit_prop(_prop_key(["der", hsh % 3, int(side), (hsh / 3) % 3]), Vector2(x, y)):
 					draw_derelict_margin(Vector2(x, y), side, hsh)
 					draw_scenery_overlay(Vector2(x, y), side, hsh, 44.0)
-				elif hsh % 2 == 0:
-					var on = int(time * 1.3 + float(hsh % 5)) % 2 == 0
-					if on:
-						glow_disc(self, Vector2(x, y), 16.0, RED, 0.5)
-					draw_circle(Vector2(x, y), 3.2, RED if on else Color(0.45, 0.13, 0.16))
+				else:
+					if hsh % 2 == 0:
+						var on = int(time * 1.3 + float(hsh % 5)) % 2 == 0
+						if on:
+							glow_disc(self, Vector2(x, y), 16.0, RED, 0.5)
+						draw_circle(Vector2(x, y), 3.2, RED if on else Color(0.45, 0.13, 0.16))
+					if hsh % 4 == 1:
+						# sweeping searchlight stays dynamic over baked hull
+						var sweep_a = -side * PI * 0.5 + sin(time * 0.45 + float(hsh)) * 0.55
+						var cone = PackedVector2Array([Vector2(x, y),
+							Vector2(x, y) + Vector2.from_angle(sweep_a - 0.16) * 330.0,
+							Vector2(x, y) + Vector2.from_angle(sweep_a + 0.16) * 330.0])
+						draw_colored_polygon(cone, Color(0.75, 0.95, 0.9, 0.05))
+						draw_line(Vector2(x, y), Vector2(x, y) + Vector2.from_angle(sweep_a) * 330.0, Color(0.75, 0.95, 0.9, 0.13), 2.0, true)
 			else:
 				var ar = 17.0 + float(hsh % 20)
 				draw_asteroid(Vector2(x, y), ar, hsh % 14)
@@ -9458,7 +9470,7 @@ func draw_derelict_margin_ci(ci, c: Vector2, side: float, hsh: int) -> void:
 			glow_disc(ci, c, 16.0, RED, 0.5)
 		ci.draw_circle(c, 4.4, Color(0.12, 0.14, 0.17))
 		ci.draw_circle(c, 3.2, RED if on else Color(0.45, 0.13, 0.16))
-	if hsh % 4 == 1:
+	if hsh % 4 == 1 and not prop_capture:
 		var sweep_a = -side * PI * 0.5 + sin(time * 0.45 + float(hsh)) * 0.55
 		var cone = PackedVector2Array([c,
 			c + Vector2.from_angle(sweep_a - 0.16) * 330.0,
