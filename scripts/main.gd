@@ -329,6 +329,14 @@ var vortices: Array = []
 var debris: Array = []
 var trail: Array = []
 var hitstop = 0.0
+var hitstop_cd = 0.0 # min gap between micro-freezes: dense kills must not stutter
+var dmg_dir_angle = 0.0 # damage-direction indicator: world angle toward attacker
+var dmg_dir_t = 0.0
+var dmg_dir_strength = 0.0
+var streak_pop_t = 0.0 # HUD streak counter pop on increment
+var muffle_bus = -1 # low-hull audio muffle bus index (-1 = unavailable)
+var muffle_filter = null
+var muffle_cutoff = 18000.0
 var sector_t = 0.0
 var shake_offset = Vector2.ZERO
 var additive = null
@@ -813,7 +821,8 @@ func start_run() -> void:
 	bullets.clear(); ebullets.clear(); enemies.clear(); particles.clear()
 	pickups.clear(); floaters.clear(); rings.clear(); arcs.clear(); afterimages.clear()
 	flashes.clear(); beams.clear(); starbursts.clear(); ghosts.clear()
-	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0
+	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0; hitstop_cd = 0.0
+	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
 	sing_mines.clear(); meteors.clear(); pending_blasts.clear(); crater_glows.clear()
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
@@ -1187,6 +1196,35 @@ func pad_pressed(btn: int) -> bool:
 	return now and not was
 
 
+func add_hitstop(dur: float, min_gap: float = 0.35) -> void:
+	# Game-feel pack (Dec 23): micro-freezes, frequency-capped. Small
+	# freezes never stack or chain; big beats (>=90ms) may override.
+	if state not in ["playing", "boss", "warning"]:
+		return
+	if hitstop > 0.0 and dur < 0.09:
+		return
+	if hitstop_cd > 0.0 and dur < 0.09:
+		return
+	hitstop = maxf(hitstop, dur)
+	hitstop_cd = maxf(hitstop_cd, min_gap)
+
+
+func add_shake(amount: float) -> void:
+	if shake_on:
+		shake = maxf(shake, amount)
+
+
+func note_damage_direction(from_pos: Vector2, amount: float) -> void:
+	if from_pos == Vector2.INF or player.is_empty():
+		return
+	var away = from_pos - player.pos
+	if away.length_squared() < 4.0:
+		return
+	dmg_dir_angle = away.angle()
+	dmg_dir_t = 0.6
+	dmg_dir_strength = clampf(0.45 + amount / 16.0, 0.45, 1.0)
+
+
 func rumble(weak: float, strong: float, dur: float) -> void:
 	if rumble_on and pad_id >= 0:
 		Input.start_joy_vibration(pad_id, weak, strong, dur)
@@ -1345,6 +1383,10 @@ func _process(delta: float) -> void:
 			state = "title"
 	if hurt_flash > 0.0:
 		hurt_flash = maxf(0.0, hurt_flash - delta * 1.6)
+	hitstop_cd = maxf(0.0, hitstop_cd - delta)
+	dmg_dir_t = maxf(0.0, dmg_dir_t - delta)
+	streak_pop_t = maxf(0.0, streak_pop_t - delta)
+	update_low_hull_muffle(delta)
 	shake = maxf(0.0, shake - delta * 40.0)
 	shake_offset = Vector2(randf_range(-shake, shake), randf_range(-shake, shake)) if shake > 0.0 else Vector2.ZERO
 	if not player.is_empty():
@@ -1376,11 +1418,13 @@ func _process(delta: float) -> void:
 	if state == "meta" and meta_sel != prev_meta_sel:
 		play_sfx(snd_ui_hover, -6.0)
 	prev_meta_sel = meta_sel
-	if state in ["playing", "boss"] and not player.is_empty() and player.hp > 0.0 and player.hp < player.max_hp * 0.3:
+	if state in ["playing", "boss"] and not paused and not player.is_empty() and player.hp > 0.0 and player.hp <= player.max_hp * 0.25:
+		# Heartbeat: faster as hull drops (1.15s at 25% -> ~0.7s near death)
 		low_hull_t -= delta
 		if low_hull_t <= 0.0:
-			low_hull_t = 1.6
-			play_sfx(snd_low_hull, -5.0)
+			var hull_frac = clampf(player.hp / player.max_hp, 0.0, 0.25)
+			low_hull_t = lerpf(0.7, 1.15, hull_frac / 0.25)
+			play_sfx(snd_low_hull, -4.0, lerpf(1.08, 0.92, hull_frac / 0.25))
 	if state in ["playing", "boss"] and snd_mine_beep != null:
 		mine_beep_t -= delta
 		if mine_beep_t <= 0.0:
@@ -1389,6 +1433,8 @@ func _process(delta: float) -> void:
 				if e.type == "mine" and e.entered and e.pos.distance_to(player.pos) < 300.0:
 					play_sfx_at(snd_mine_beep, -8.0, 1.0, e.pos)
 					break
+	if hitstop > 0.0 and (paused or state not in ["playing", "boss", "warning"]):
+		hitstop = 0.0 # never freeze menus / pause / death / win
 	if hitstop > 0.0:
 		hitstop -= delta
 		update_fx(delta * 0.15)
@@ -2754,8 +2800,8 @@ func boss_enter_phase(new_phase: int) -> void:
 	spawn_smoke(boss.pos, 12, 80.0)
 	flashes.append({"pos": boss.pos, "r": 190.0, "life": 0.2, "max": 0.2, "color": Color(1.0, 0.8, 0.45)})
 	rings.append({"pos": boss.pos, "r": 30.0, "grow": 760.0, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.82, 0.4)})
-	shake = maxf(shake, 10.0 if shake_on else 0.0)
-	hitstop = maxf(hitstop, 0.06)
+	add_shake(12.0)
+	add_hitstop(0.09, 0.6) # armor-break beat (visual only, never announced)
 	rumble(0.6, 0.9, 0.45)
 	if snd_boss_roar != null:
 		play_sfx(snd_boss_roar, -2.5, 0.85 + float(new_phase) * 0.08)
@@ -2821,6 +2867,8 @@ func update_boss(delta: float) -> void:
 				"color": Color(0.68, 0.97, 1.0)})
 			add_floater(boss.pos + Vector2(0, -92), "SHELL BROKEN — FLANK HIM", GOLD, 19, 1.3)
 			play_sfx_at(snd_nova, -4.0, 0.85, boss.pos)
+			add_shake(7.0)
+			add_hitstop(0.05, 0.5)
 	# facing turns toward the player slowly enough to flank (dash around
 	# him, or bait the charge and shoot his back during recovery)
 	if boss.charge_state != "charge":
@@ -2854,7 +2902,10 @@ func update_boss(delta: float) -> void:
 			boss.charge_state = "recover"
 			boss.charge_t = 1.15
 			add_floater(boss.pos + Vector2(0, -84), "EXPOSED!", Color(0.49, 0.98, 1.0), 20, 1.0)
-			shake = maxf(shake, 8.0 if shake_on else 0.0)
+			add_shake(11.0 if hit_wall else 8.0) # slam into wall hits harder
+			if hit_wall:
+				add_hitstop(0.045, 0.5)
+				rumble(0.55, 0.9, 0.4)
 			burst(boss.pos, Color(0.85, 0.87, 0.91), 24, 320.0)
 	elif boss.charge_state == "recover":
 		boss.charge_t = float(boss.charge_t) - delta
@@ -2950,10 +3001,13 @@ func use_special() -> void:
 	play_sfx(snd_nova, -2.0, 0.62)
 	duck_music(3.0)
 	rumble(0.7, 1.0, 0.5)
-	shake = maxf(shake, 11.0 if shake_on else 0.0)
-	hitstop = maxf(hitstop, 0.06)
-	ebullets.clear() # every special clears enemy fire: breathing room
 	var id = str(ship.id)
+	var special_shake = {"standard07": 12.0, "lancer": 9.0, "bastion": 8.0,
+		"wraith": 7.0, "carrier": 8.0, "pyre": 11.0, "scavenger_ship": 9.0,
+		"glasswing": 10.0}
+	add_shake(float(special_shake.get(id, 10.0)))
+	add_hitstop(0.05, 0.4)
+	ebullets.clear() # every special clears enemy fire: breathing room
 	match id:
 		"standard07": # NOVA BOMB: clear trash, elites/mini/boss only chipped
 			special_flash(Color(1.0, 0.85, 0.5))
@@ -3427,7 +3481,7 @@ func update_bullets(delta: float) -> void:
 			ebullets.remove_at(bi)
 		elif b.pos.distance_squared_to(player.pos) < (b.r + player.r * 0.8) * (b.r + player.r * 0.8):
 			ebullets.remove_at(bi)
-			damage_player(float(b.get("dmg", 5.0)))
+			damage_player(float(b.get("dmg", 5.0)), null, b.pos - b.vel * 0.18)
 
 
 func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false, from_cannon: bool = false) -> void:
@@ -3547,6 +3601,8 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 	run_kills += 1
 	streak += 1
 	streak_t = 3.0
+	if streak >= 10:
+		streak_pop_t = 0.18
 	best_chain = maxi(best_chain, streak)
 	var streak_names = {25: "RAMPAGE", 50: "MASSACRE", 100: "UNSTOPPABLE", 150: "GATEKEEPER BAIT", 200: "CORRIDOR LEGEND"}
 	if streak_names.has(streak):
@@ -3577,10 +3633,17 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 	spawn_smoke(e.pos, 8 if big else 4, 70.0)
 	rings.append({"pos": e.pos, "r": 26.0 if big else 16.0, "grow": 720.0 if big else 520.0, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.82, 0.4)})
 	rings.append({"pos": e.pos, "r": 8.0, "grow": 480.0 if big else 340.0, "life": 0.42, "max": 0.42, "color": Color(1.0, 0.47, 0.28)})
-	shake = maxf(shake, (10.0 if big else 2.2) if shake_on else 0.0)
-	if big:
-		hitstop = maxf(hitstop, 0.07) # small kills: no hitstop (stutter at density)
-	if big:
+	var is_mini: bool = e.get("mini", false) or e.get("reactor", false)
+	var is_elite: bool = e.get("elite", false)
+	add_shake(10.0 if (big or is_mini) else (6.0 if is_elite else 2.2))
+	if is_mini:
+		add_hitstop(0.09, 0.6) # mini-boss down: the big beat
+		rumble(0.55, 0.9, 0.4)
+	elif is_elite:
+		add_hitstop(0.04, 0.45) # elite micro-freeze, capped vs density
+		rumble(0.35, 0.6, 0.22)
+	elif big:
+		add_hitstop(0.07, 0.5) # small kills: no hitstop (stutter at density)
 		rumble(0.4, 0.65, 0.25)
 	score += int(e.score * multiplier)
 	shards += 8 if big else 1
@@ -3678,11 +3741,15 @@ func heal_player(amount: float, show_floater: bool = true) -> float:
 	return healed
 
 
-func damage_player(amount: float, attacker = null) -> void:
+func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2.INF) -> void:
 	if player.invuln > 0.0 or player.dash_time > 0.0 or state in ["dead", "win", "upgrade"]:
 		return
 	if pending_draft > 0 or pending_reactors > 0:
 		return # an offer is queued this frame: no lethal damage under it
+	var src_pos = source_pos
+	if src_pos == Vector2.INF and attacker != null and typeof(attacker) == TYPE_DICTIONARY:
+		src_pos = attacker.pos
+	note_damage_direction(src_pos, amount)
 	if player.shield > 0:
 		player.shield -= 1
 		player.shield_recharge_t = 0.0 # recharge restarts from the consume
@@ -3751,10 +3818,12 @@ func damage_player(amount: float, attacker = null) -> void:
 	player.hp -= amount
 	player.invuln = 1.0 # survivability: swarm cannot touch-chain delete you
 	hurt_flash = 1.0
-	rumble(0.45, 0.7, 0.22)
+	rumble(0.35 + clampf(amount / 30.0, 0.0, 0.4), 0.6 + clampf(amount / 25.0, 0.0, 0.4), 0.22)
 	multiplier = 1.0
 	mult_timer = 0.0
-	shake = maxf(shake, 8.0 if shake_on else 0.0)
+	add_shake(clampf(4.0 + amount * 0.55, 5.0, 12.0)) # shake scales with the hit
+	if amount >= 9.0 and player.hp > 0.0:
+		add_hitstop(0.05, 0.6) # heavy hit lands: brief freeze
 	burst(player.pos, Color(1.0, 0.22, 0.38), 20, 240.0)
 	if player.hp <= 0.0:
 		player.hp = 0.0
@@ -5064,14 +5133,46 @@ func _load_wav(path: String, loop: bool):
 	return stream
 
 
+func _setup_muffle_bus() -> void:
+	# Low-hull muffle: everything routes through one bus with a lowpass
+	# that closes under 25% hull. Falls back silently if unavailable.
+	var idx = AudioServer.get_bus_index("Muffle")
+	if idx < 0:
+		AudioServer.add_bus()
+		idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, "Muffle")
+		AudioServer.set_bus_send(idx, "Master")
+		muffle_filter = AudioEffectLowPassFilter.new()
+		muffle_filter.cutoff_hz = 18000.0
+		AudioServer.add_bus_effect(idx, muffle_filter)
+		AudioServer.set_bus_effect_enabled(idx, 0, false)
+	muffle_bus = idx
+	if muffle_filter == null and AudioServer.get_bus_effect_count(idx) > 0:
+		muffle_filter = AudioServer.get_bus_effect(idx, 0)
+
+
+func update_low_hull_muffle(delta: float) -> void:
+	if muffle_bus < 0 or muffle_filter == null:
+		return
+	var want = 18000.0
+	if state in ["playing", "boss", "warning"] and not paused and not player.is_empty() and player.hp > 0.0 and player.hp <= player.max_hp * 0.25:
+		want = 850.0
+	muffle_cutoff = lerpf(muffle_cutoff, want, minf(1.0, delta * 5.0))
+	muffle_filter.cutoff_hz = muffle_cutoff
+	AudioServer.set_bus_effect_enabled(muffle_bus, 0, muffle_cutoff < 17000.0)
+
+
 func _make_audio() -> void:
+	_setup_muffle_bus()
 	for i in 2:
 		var mp = AudioStreamPlayer.new()
+		mp.bus = "Muffle"
 		mp.volume_db = music_vol_db
 		add_child(mp)
 		music_players.append(mp)
 	music_player = music_players[0]
 	ion_player = AudioStreamPlayer.new()
+	ion_player.bus = "Muffle"
 	ion_player.volume_db = -24.0
 	add_child(ion_player)
 	# world SFX: positional pool (distance attenuation + panning by position)
@@ -5080,6 +5181,7 @@ func _make_audio() -> void:
 	audio_listener.make_current()
 	for i in 16:
 		var p = AudioStreamPlayer2D.new()
+		p.bus = "Muffle"
 		p.max_distance = 1500.0
 		p.attenuation = 1.1
 		p.panning_strength = 0.85
@@ -5088,6 +5190,7 @@ func _make_audio() -> void:
 	# UI/global SFX: plain pool, no position
 	for i in 8:
 		var up = AudioStreamPlayer.new()
+		up.bus = "Muffle"
 		add_child(up)
 		ui_players.append(up)
 	# Rendered SFX (tools/render_sfx.py) first; procedural bakes as fallback.
@@ -6392,8 +6495,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if hurt_flash > 0.0:
 		draw_hurt_flash()
-	if state in ["playing", "boss", "warning"] and player.hp / player.max_hp <= 0.3:
-		draw_rect(Rect2(0, 0, W, H), Color(0.08, 0.08, 0.13, 0.22 + sin(time * 6.0) * 0.1))
+	if state in ["playing", "boss", "warning"] and not player.is_empty() and player.hp > 0.0 and player.hp / player.max_hp <= 0.25:
+		draw_low_hull_vignette()
+	if dmg_dir_t > 0.0 and state in ["playing", "boss", "warning"]:
+		draw_damage_direction()
 	match state:
 		"intro": draw_intro()
 		"title": draw_title()
@@ -7964,6 +8069,40 @@ func draw_pickup(p: Dictionary) -> void:
 			draw_line(p.pos + Vector2(0, -7), p.pos + Vector2(0, 7), Color(1, 1, 1, 0.9), 1.4, true)
 
 
+func draw_low_hull_vignette() -> void:
+	# Pulsing red edge vignette under 25% hull, heartbeat-synced-ish.
+	var frac = clampf(player.hp / player.max_hp, 0.0, 0.25)
+	var urgency = 1.0 - frac / 0.25
+	var pulse = 0.5 + 0.5 * sin(time * lerpf(5.5, 9.0, urgency))
+	draw_rect(Rect2(0, 0, W, H), Color(0.1, 0.02, 0.05, 0.10 + 0.10 * pulse + 0.08 * urgency))
+	for k in 5:
+		var f = float(k) / 4.0
+		var pts = ellipse_pts(Vector2(W / 2, H / 2), lerpf(W * 0.36, W * 0.63, f), lerpf(H * 0.34, H * 0.74, f), 0, 48)
+		pts.append(pts[0])
+		draw_polyline(pts, Color(0.9, 0.05, 0.12, (0.05 + 0.16 * pulse) * f * (0.6 + 0.6 * urgency)), 40.0, true)
+
+
+func draw_damage_direction() -> void:
+	# Red arc on the screen edge toward the attacker, fading over 0.6s.
+	var a = clampf(dmg_dir_t / 0.6, 0.0, 1.0) * dmg_dir_strength
+	var center = Vector2(W / 2, H / 2)
+	var dirv = Vector2.from_angle(dmg_dir_angle)
+	# place arc center on the screen-edge ellipse in the attack direction
+	var edge = center + Vector2(dirv.x * W * 0.47, dirv.y * H * 0.47)
+	var arc_r = 120.0
+	var mid = (center - edge).angle()
+	for k in 3:
+		var rr = arc_r + float(k) * 26.0
+		draw_arc(edge, rr, mid - 0.62, mid + 0.62, 36,
+			Color(1.0, 0.12, 0.2, a * (0.75 - float(k) * 0.22)), 13.0 - float(k) * 3.0, true)
+	# chevron pointing outward toward the threat
+	var tip = edge + dirv * 6.0
+	var side = Vector2(-dirv.y, dirv.x)
+	draw_colored_polygon(PackedVector2Array([tip + dirv * 20.0,
+		tip - dirv * 10.0 + side * 15.0, tip - dirv * 10.0 - side * 15.0]),
+		Color(1.0, 0.2, 0.28, a * 0.9))
+
+
 func draw_hurt_flash() -> void:
 	# radial hurt vignette + chromatic red/cyan edge offset (beyond HTML)
 	var a = clampf(hurt_flash, 0.0, 1.0)
@@ -8062,6 +8201,16 @@ func draw_hud() -> void:
 	if mult_s == "x":
 		mult_s = "x1"
 	text("SHARDS ◆ %d   %s" % [shards, mult_s], Vector2(W - 258, 60), 15, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 240.0)
+	if streak >= 10:
+		var pop = 1.0 + 0.35 * clampf(streak_pop_t / 0.18, 0.0, 1.0)
+		var streak_col = GOLD if streak < 50 else ORANGE
+		if streak >= 100:
+			streak_col = Color(1.0, 0.45, 0.75)
+		var fade = clampf(streak_t / 0.8, 0.35, 1.0)
+		text_ink("STREAK x%d" % streak, Vector2(W - 258, 92), int(21.0 * pop),
+			Color(streak_col, fade), 5, HORIZONTAL_ALIGNMENT_RIGHT, 240.0)
+		draw_rect(Rect2(W - 138, 98, 120, 4), Color(1, 1, 1, 0.14))
+		draw_rect(Rect2(W - 138, 98, 120.0 * clampf(streak_t / 3.0, 0.0, 1.0), 4), Color(streak_col, fade))
 	if state == "playing":
 		ink_poly(self, rounded_pts(Rect2(W / 2 - 196, 10, 392, 64), 8.0), Color(0.02, 0.0, 0.08, 0.55), 1.2, Color(MAGENTA, 0.4))
 		draw_rect(Rect2(W / 2 - 190, 16, 380, 13), Color(1, 1, 1, 0.14))
