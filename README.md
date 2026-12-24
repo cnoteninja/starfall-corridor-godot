@@ -88,10 +88,10 @@ procedural synthesis remains as fallback if a file is missing.
   Mini-bosses/carriers get the light version: frontal armor, per-hit
   cap, phase 2 at 50% (faster + radial bursts).
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
-  3 accessory slots**. Roster (Dec 23, 2026 rework): **9 weapons** (Ion
+  3 accessory slots**. Roster (Dec 23, 2026 rework): **10 weapons** (Ion
   Cannon, **Orbital Blaster** — formerly Railgun, Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
-  Hullborer Hive**) + **11 accessories** (Overclocked Cannons, Split Shot,
+  Hullborer Hive, Sub-Zero**) + **11 accessories** (Overclocked Cannons, Split Shot,
   Ricochet Rounds, Orbit Drone, Reactor Core, Armor Plating, Crit Core,
   Aegis Shield, **Scavenger Core, Detonator Rounds, Spite Armor**).
   Reactor Core is the damage accessory, Overclocked Cannons the fire-rate
@@ -114,7 +114,7 @@ procedural synthesis remains as fallback if a file is missing.
   Reactor+Crit+Rapid, ETERNAL BASTION Armor+Aegis+Spite, CARRION GOD
   Scavenger+Detonator+Armor, SWARM SOVEREIGN Drone+Split+Ricochet,
   BLOOD ENGINE Scavenger+Rapid+Detonator — consumes all 3),
-  **Weapon Ascend** (10 weapon+weapon pairs: Tempest Beam, Storm Field,
+  **Weapon Ascend** (11 weapon+weapon pairs: Tempest Beam, Storm Field,
   Homing Sun, Cluster Sun, Skyfall Swarm, Razor Storm, Judgement Storm,
   Minefield Barrage, Grinder Field, Lance of Dawn),
   **Accessory Ascend** (11 accessory+accessory pairs: Glass Cannon,
@@ -151,7 +151,7 @@ procedural synthesis remains as fallback if a file is missing.
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —
-  9 weapons, 11 accessories, 21 ascensions (10 weapon + 11 accessory,
+  10 weapons, 11 accessories, 22 ascensions (11 weapon + 11 accessory,
   separate tracks), 10 triples (5 weapon + 5 accessory). Overdrive
   (rapid+reactor): heat, every 10th volley an overcharged slug, release
   to vent a shockwave. Spite Armor reflects contact (hull) damage only —
@@ -194,3 +194,6 @@ procedural synthesis remains as fallback if a file is missing.
 - **Nova Torpedoes + Supernova ascension** — parked Dec 23, 2026 at Christopher's word ("remove 6"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
 - **Gravity Well + Singularity ascension** — parked Dec 23, 2026 at Christopher's word ("remove this one for now"). Code left inert in `main.gd`; re-add the UPGRADES/EVOLUTIONS entries to bring them back.
 - **Shard Vacuum / Ion Thrusters / Dash Capacitor / Targeting Computer / Repair Nanites** — cut Dec 23, 2026 ("those are good cuts"): magnet is base QoL, Armor Plating absorbed Repair Nanites, Crit Core absorbed Targeting. Code parked inert in `main.gd`. Old meta node ids kept for save compat (`acc_magnet` now starts Scavenger Core, `acc_dash` now starts Split Shot, `start_drone` is an accessory start).
+
+
+Sub-Zero (Dec 24, 2026): periodic ice shards chill/weaken ships; 3 stacks freeze normal ships (5 for elite/mini/reactor), frozen ships shatter on hard hits/kills. Bosses never freeze — chill slows attack cadence and weakens hull/parts. Ascends with Tesla Shield into Cryo Storm.

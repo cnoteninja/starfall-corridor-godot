@@ -8,7 +8,7 @@ extends Node2D
 ## boss (guaranteed by 4:00). Arena rework Dec 23: longer/wider corridor,
 ## camera follow, dense converging enemies, spawn-entry protection.
 ## Ball x Pit rules: powers cap LV3, 3 weapon + 3 accessory slots (Christopher, Dec 23).
-## Roster rework Dec 23, 2026: 9 weapons + 11 accessories. Railgun renamed
+## Roster rework Dec 23, 2026: 9 weapons + 11 accessories; Sub-Zero added Dec 24 as weapon #10. Railgun renamed
 ## Orbital Blaster (id "railgun" kept). Separate Ascension tracks Dec 23:
 ## 10 weapon+weapon + 11 accessory+accessory Ascensions, 5 weapon Triples
 ## + 5 accessory Triples. Cross-mixed recipes removed (code parked inert).
@@ -58,6 +58,7 @@ const UPGRADES := [
 	{"id": "saw", "cat": "WEAPON", "name": "Plasma Saw", "desc": "Plasma blades orbit your ship, shredding and burning anything they touch. Blades cut enemy bullets out of the air. Dash to spin them faster and hit harder."},
 	{"id": "singmines", "cat": "WEAPON", "name": "Singularity Mines", "desc": "Drops mines behind you. They pull rogues in, then explode."},
 	{"id": "hullborer", "cat": "WEAPON", "name": "Hullborer Hive", "desc": "Launches little drone bugs that latch onto hulls and chew over time. Bugs chew overshields first, stack on one ship, and spread to a new ship when their host dies."},
+	{"id": "subzero", "cat": "WEAPON", "name": "Sub-Zero", "desc": "Fires ice shards every few seconds. Hits chill and weaken ships: chilled ships slow down, take bonus damage, and freeze solid at 3 stacks. Frozen ships shatter for bonus damage when hit hard or killed. Frost coats overshields; weaken bonus applies to hull after the shield breaks."},
 	{"id": "rapid", "cat": "PASSIVE", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. Fire rate, pure and simple."},
 	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan. With Ion Cannon, splits the beam into extra beams instead."},
 	{"id": "ricochet", "cat": "PASSIVE", "name": "Ricochet Rounds", "desc": "Shots bounce off corridor walls, +45% damage per bounce."},
@@ -92,6 +93,7 @@ const EVOLUTIONS := [
 	["minefield", "Minefield Barrage", "flak", "singmines", "Bomblet flak over armored creeping mines with huge pull. No safe ground.", "WEAPON"],
 	["grinderfield", "Grinder Field", "saw", "singmines", "Faster saw halo over armored creeping mines. Pulled in, ground up.", "WEAPON"],
 	["lanceofdawn", "Lance of Dawn", "ion", "railgun", "LV4 beam AND unstable orb, crits at 5x. Dawn breaks the line.", "WEAPON"],
+	["cryostorm", "Cryo Storm", "subzero", "tesla", "Sub-Zero fires +2 shards faster; frozen ships shatter in a frost nova that chills nearby ships inside a harder Tesla bubble.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
 	["glasscannon", "Glass Cannon", "reactor", "crit", "Huge damage and crit, hull capped low. Kill first or die.", "PASSIVE"],
 	["bastion", "Bastion", "armor", "shield", "+2 Aegis, shield recharges, contact thorns. A flying fortress.", "PASSIVE"],
@@ -135,6 +137,7 @@ const OVERCLOCK_DESC := {
 	"saw": "LV4: dual huge blades on a wide, fast orbit. A blender halo that eats bullets.",
 	"singmines": "LV4: rapid drops, enormous pull radius, crushing blasts.",
 	"hullborer": "LV4: six bugs per volley, faster chewing, longer latch, hosts can hold 8 bugs.",
+	"subzero": "LV4: six ice shards about every second, longer freeze, weakened ships take +28% hull damage.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
 	"ricochet": "LV4: +2 bounces, each bounce hits 70% harder.",
@@ -192,6 +195,7 @@ const ASC_PLAIN_DESC := {
 	"minefield": "Flak Cannon + Singularity Mines: bomblet flak plus armored mines that pull enemies in.",
 	"grinderfield": "Plasma Saw + Singularity Mines: faster saw halo plus mines that pull enemies into it.",
 	"lanceofdawn": "Ion Cannon + Orbital Blaster: max beam and max orb, crits deal 5x damage.",
+	"cryostorm": "Sub-Zero + Tesla Shield: +2 faster ice shards, frozen ships shatter into a frost nova, electric bubble shocks harder.",
 	"glasscannon": "Reactor Core + Crit Core: much more damage and crit, but your max hull is capped low.",
 	"bastion": "Armor Plating + Aegis Shield: +2 shield blocks, shields recharge, contact damage hurts attackers.",
 	"pinball": "Split Shot + Ricochet Rounds: shots bounce from enemy to enemy and gain damage.",
@@ -602,6 +606,7 @@ var saw_prev_pos: Array = [] # last tick blade positions for swept-arc hits + tr
 var saw_trail: Array = [] # capped afterimage ghosts {pos, r, life, rot}
 var snd_mine_drop = null
 var snd_hullborer = null
+var snd_subzero = null
 var snd_spite = null
 var snd_z2 = {} # Zone 2 enemy/boss SFX by key
 var prev_card_sel = 0
@@ -1074,6 +1079,7 @@ func reset_player() -> void:
 		"tempest": 0, "overdrive": 0, "heat": 0.0, "heat_shots": 0, "was_firing": false, "triple_t": 0.0,
 		"flak": 0, "flak_timer": 0.0, "saw": 0, "saw_angle": 0.0, "saw_tick": 0.0, "saw_sfx_t": 0.0,
 		"singmines": 0, "mines_timer": 0.0, "hullborer": 0, "hullborer_timer": 0.0, "hullborer_sfx_t": 0.0,
+		"subzero": 0, "subzero_timer": 0.0, "subzero_sfx_t": 0.0,
 		"scavenger": 0, "scav_budget": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
 		"spite": 0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
 		"shield_recharge_t": 0.0, "blood_heat": 0.0, "hull_cap": 0.0, # 0 = no cap; Glass Cannon/GLASS STAR set it
@@ -3144,6 +3150,189 @@ func explode_mine(m: Dictionary, mp: Dictionary) -> void:
 
 
 
+# --- Sub-Zero (Christopher, Dec 24: freezes and weakens ships, firing
+# periodically). Ice shards home lightly to distinct ships. Chill stacks
+# slow movement/fire cadence and weaken hull (+bonus damage taken, less
+# contact damage dealt); 3 stacks freeze normal ships solid (5 for
+# elite/mini/reactor, shorter), then freeze immunity prevents lock.
+# Frozen ships shatter for bonus damage on a hard hit or death.
+# Overshield: frost coats the bubble and chill builds, but weaken bonus
+# applies only to hull after the shield breaks. Bosses never freeze:
+# chill slows attack cadence (diminishing, max -28%) and weakens hull /
+# the hit part; weak-point hits still pay their normal bonus.
+# Balance vs base cannon 8x player.damage/s: direct shard DPS if every
+# shard lands = 1.8/3.7/7.0/19.6x LV1-4, but shards spread across
+# distinct targets and much of the value is control + weaken amplification
+# for the rest of the build, so single-target LV1-3 stays below Ion.
+func subzero_params() -> Dictionary:
+	var lvl = clampi(effective_level("subzero"), 1, 4)
+	var storm = upgrades.get("cryostorm", 0) > 0
+	return {"lvl": lvl, "interval": [1.65, 1.45, 1.25, 0.95][lvl - 1] * (0.85 if storm else 1.0),
+		"shards": [2, 3, 4, 6][lvl - 1] + (2 if storm else 0),
+		"dmg_mult": [1.5, 1.8, 2.2, 3.1][lvl - 1],
+		"freeze": [0.85, 1.05, 1.25, 1.6][lvl - 1] + (0.35 if storm else 0.0),
+		"weaken": [0.12, 0.16, 0.20, 0.28][lvl - 1] + (0.06 if storm else 0.0),
+		"weaken_dur": [3.5, 4.0, 4.5, 5.5][lvl - 1],
+		"chill_dur": [3.4, 3.8, 4.2, 5.0][lvl - 1]}
+
+
+func cryo_freeze_threshold(e: Dictionary) -> int:
+	if e.type == "carrier":
+		return 6
+	if e.get("elite", false) or e.get("mini", false) or e.get("reactor", false):
+		return 5
+	return 3
+
+
+func apply_cryo_enemy(e: Dictionary, stacks: int = 1) -> void:
+	if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+		return
+	var cp = subzero_params()
+	e["cryo_t"] = float(cp.chill_dur)
+	e["weaken_t"] = float(cp.weaken_dur)
+	e["weaken_pct"] = maxf(float(e.get("weaken_pct", 0.0)), float(cp.weaken))
+	var threshold = cryo_freeze_threshold(e)
+	var cap = threshold if float(e.get("cryo_immune_t", 0.0)) <= 0.0 else threshold - 1
+	e["cryo_stacks"] = mini(cap, int(e.get("cryo_stacks", 0)) + stacks)
+	burst(e.pos, Color(0.68, 0.97, 1.0), 7, 210.0)
+	if int(e.cryo_stacks) >= threshold and float(e.get("frozen_t", 0.0)) <= 0.0 and float(e.get("cryo_immune_t", 0.0)) <= 0.0:
+		var dur = float(cp.freeze)
+		if threshold >= 5:
+			dur *= 0.55
+		if e.type == "carrier":
+			dur *= 0.8
+		e["frozen_t"] = dur
+		e["cryo_immune_t"] = dur + 2.4 # diminishing: no permanent freeze lock
+		e["cryo_stacks"] = 0
+		e.vel = Vector2.ZERO
+		rings.append({"pos": e.pos, "r": e.r + 4.0, "grow": 300.0, "life": 0.34, "max": 0.34, "color": Color(0.68, 0.97, 1.0)})
+		spawn_debris(e.pos, Color(0.68, 0.97, 1.0), 7, 220.0)
+		add_floater(e.pos + Vector2(0, -e.r - 18), "FROZEN!", Color(0.68, 0.97, 1.0), 16, 0.9)
+		if player.get("subzero_sfx_t", 0.0) <= 0.0:
+			player.subzero_sfx_t = 0.22
+			play_sfx_at(snd_subzero, -6.0, randf_range(0.82, 0.95), e.pos)
+
+
+func cryo_shatter_enemy(e: Dictionary, killed: bool = false) -> float:
+	# Returns bonus hull damage for a hard hit; on kill, damages/chills
+	# neighbours instead. Cryo Storm shatters bigger and chills wider.
+	var cp = subzero_params()
+	var storm = upgrades.get("cryostorm", 0) > 0
+	var radius = 118.0 if storm else 82.0
+	burst(e.pos, Color(0.85, 0.98, 1.0), 26, 360.0)
+	spawn_debris(e.pos, Color(0.68, 0.97, 1.0), 12, 320.0)
+	rings.append({"pos": e.pos, "r": e.r + 6.0, "grow": radius / 0.22, "life": 0.34, "max": 0.34, "color": Color(0.68, 0.97, 1.0)})
+	add_floater(e.pos + Vector2(0, -e.r - 20), "SHATTER!", Color(0.85, 0.98, 1.0), 17, 0.95)
+	play_sfx_at(snd_subzero, -4.5, randf_range(1.15, 1.35), e.pos)
+	for other in enemies_near(e.pos, radius + 44.0).duplicate():
+		if other == e or other.get("dead", false) or not other.get("entered", true):
+			continue
+		if other.pos.distance_to(e.pos) < radius + other.r:
+			apply_cryo_enemy(other, 2 if storm else 1)
+			if killed:
+				damage_enemy(other, player.damage * (1.5 if storm else 1.1), true, false, 1, e.pos)
+	return player.damage * (1.4 + 0.35 * float(cp.lvl)) * (1.35 if storm else 1.0)
+
+
+func apply_cryo_boss(hit_pos: Vector2) -> void:
+	if boss.is_empty() or state != "boss":
+		return
+	var cp = subzero_params()
+	boss["cryo_t"] = float(cp.chill_dur)
+	boss["weaken_t"] = float(cp.weaken_dur)
+	boss["weaken_pct"] = maxf(float(boss.get("weaken_pct", 0.0)), float(cp.weaken))
+	# Diminishing chill: stacks decay with cryo_t, cadence factor caps.
+	boss["cryo_stacks"] = mini(8, int(boss.get("cryo_stacks", 0)) + 1)
+	# Frost the hit part too, so part breaks/weak points benefit.
+	var best_part: Dictionary = {}
+	var best_d = 1e9
+	for part in boss.get("parts", []):
+		if bool(part.broken):
+			continue
+		var pd = hit_pos.distance_to(boss_part_pos(part))
+		if pd < float(part.r) + 18.0 and pd < best_d:
+			best_d = pd
+			best_part = part
+	if not best_part.is_empty():
+		best_part["cryo_stacks"] = mini(8, int(best_part.get("cryo_stacks", 0)) + 1)
+		best_part["cryo_t"] = float(cp.chill_dur)
+		best_part["weaken_t"] = float(cp.weaken_dur)
+		best_part["weaken_pct"] = maxf(float(best_part.get("weaken_pct", 0.0)), float(cp.weaken))
+		burst(boss_part_pos(best_part), Color(0.68, 0.97, 1.0), 8, 220.0)
+	else:
+		burst(hit_pos, Color(0.68, 0.97, 1.0), 7, 210.0)
+
+
+func boss_chill_factor() -> float:
+	if boss.is_empty() or float(boss.get("cryo_t", 0.0)) <= 0.0:
+		return 1.0
+	return 1.0 - minf(0.28, float(int(boss.get("cryo_stacks", 0))) * 0.035)
+
+
+func tick_boss_cryo(delta: float) -> void:
+	if boss.is_empty():
+		return
+	boss["cryo_t"] = maxf(0.0, float(boss.get("cryo_t", 0.0)) - delta)
+	boss["weaken_t"] = maxf(0.0, float(boss.get("weaken_t", 0.0)) - delta)
+	if float(boss.cryo_t) <= 0.0:
+		boss["cryo_stacks"] = 0
+	if float(boss.weaken_t) <= 0.0:
+		boss["weaken_pct"] = 0.0
+	for part in boss.get("parts", []):
+		part["cryo_t"] = maxf(0.0, float(part.get("cryo_t", 0.0)) - delta)
+		part["weaken_t"] = maxf(0.0, float(part.get("weaken_t", 0.0)) - delta)
+		if float(part.cryo_t) <= 0.0:
+			part["cryo_stacks"] = 0
+		if float(part.weaken_t) <= 0.0:
+			part["weaken_pct"] = 0.0
+
+
+func update_subzero(delta: float) -> void:
+	player.subzero_sfx_t = maxf(0.0, float(player.get("subzero_sfx_t", 0.0)) - delta)
+	if effective_level("subzero") <= 0:
+		return
+	player.subzero_timer -= delta
+	if player.subzero_timer > 0.0:
+		return
+	var cp = subzero_params()
+	player.subzero_timer = float(cp.interval)
+	# Distinct targets first (spread the chill), nearest within range.
+	var targets: Array = []
+	for e in enemies:
+		if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+			continue
+		if e.pos.distance_to(player.pos) < 780.0:
+			targets.append(e)
+	targets.sort_custom(func(a, b): return a.pos.distance_squared_to(player.pos) < b.pos.distance_squared_to(player.pos))
+	var shards = int(cp.shards)
+	var boss_shards = 0
+	if state == "boss" and not boss.is_empty():
+		boss_shards = maxi(1, shards / 2) if targets.is_empty() else shards / 3
+	var made = 0
+	for i in shards:
+		var to_boss = i < boss_shards
+		var target = null
+		if not to_boss:
+			if i - boss_shards < targets.size():
+				target = targets[i - boss_shards]
+			elif state == "boss" and not boss.is_empty():
+				to_boss = true
+			else:
+				continue
+		var dest = boss_weak_pos() if to_boss else target.pos
+		var a = (dest - player.pos).angle() + randf_range(-0.05, 0.05)
+		var from = player.pos + Vector2.from_angle(player.angle) * 24.0
+		bullets.append({"pos": from, "vel": Vector2.from_angle(a) * 640.0,
+			"r": 6.5, "dmg": player.damage * float(cp.dmg_mult), "pierce": 0, "ricochet": 0,
+			"life": 1.45, "hit": [], "cryo": true, "target": target, "cryo_boss": to_boss})
+		made += 1
+	if made > 0:
+		burst(player.pos + Vector2.from_angle(player.angle) * 28.0, Color(0.68, 0.97, 1.0), 7, 190.0)
+		if player.subzero_sfx_t <= 0.0:
+			player.subzero_sfx_t = 0.3
+			play_sfx_at(snd_subzero, -7.0, randf_range(0.95, 1.12), player.pos)
+
+
 # --- Hullborer Hive (Christopher, Dec 24: little drone bugs that attack
 # the hull causing DoT; Ball x Pit Brood Mother/Leech inspired).
 # Balance vs base cannon 8x player.damage/s: per-bug chew DPS
@@ -3538,6 +3727,8 @@ func update_new_weapons(delta: float) -> void:
 				explode_mine(m, mp)
 	elif not sing_mines.is_empty():
 		sing_mines.clear() # sacrificed/fused away: mines fizzle
+	# --- Sub-Zero periodic ice shards
+	update_subzero(delta)
 	# --- Hullborer Hive drone bugs
 	update_hull_bugs(delta)
 	# --- pending bomblets
@@ -3945,6 +4136,18 @@ func update_enemies(delta: float) -> void:
 			e.grace = 0.35 # brief grace after entering view
 		if e.grace > 0.0:
 			e.grace -= delta
+		# Sub-Zero chill/weaken timers; frozen ships do not move or fire.
+		e["cryo_t"] = maxf(0.0, float(e.get("cryo_t", 0.0)) - delta)
+		e["weaken_t"] = maxf(0.0, float(e.get("weaken_t", 0.0)) - delta)
+		e["cryo_immune_t"] = maxf(0.0, float(e.get("cryo_immune_t", 0.0)) - delta)
+		if float(e.cryo_t) <= 0.0:
+			e["cryo_stacks"] = 0
+		if float(e.weaken_t) <= 0.0:
+			e["weaken_pct"] = 0.0
+		if float(e.get("frozen_t", 0.0)) > 0.0:
+			e["frozen_t"] = maxf(0.0, float(e.frozen_t) - delta)
+			e.vel = Vector2.ZERO
+			continue
 		var to_player: Vector2 = player.pos - e.pos
 		var dir = to_player.normalized()
 		var perp = Vector2(-dir.y, dir.x)
@@ -4140,10 +4343,14 @@ func update_enemies(delta: float) -> void:
 		if slow_t > 0.0:
 			e["tesla_slow_t"] = maxf(0.0, slow_t - delta)
 			e.vel *= float(e.get("tesla_slow_factor", 1.0))
-		var frozen_t = float(e.get("frozen_t", 0.0))
-		if frozen_t > 0.0:
-			e["frozen_t"] = maxf(0.0, frozen_t - delta)
-			e.vel *= 0.05 # Listener Scream freeze
+		var cryo_stacks = int(e.get("cryo_stacks", 0))
+		if cryo_stacks > 0:
+			var chill_slow = minf(0.55, float(cryo_stacks) * 0.13)
+			e.vel *= 1.0 - chill_slow
+			# Chill also slows attack cadence: give back part of timers.
+			for timer_key in ["fire", "charge_t", "beam_t", "aim_t", "drop_t", "pulse_t", "radial_t"]:
+				if e.has(timer_key):
+					e[timer_key] = float(e[timer_key]) + delta * chill_slow
 		var burn_t = float(e.get("saw_burn_t", 0.0))
 		if burn_t > 0.0 and not e.get("dead", false):
 			e["saw_burn_t"] = maxf(0.0, burn_t - delta)
@@ -4515,9 +4722,12 @@ func boss_radial_burst() -> void:
 func update_boss(delta: float) -> void:
 	if boss.is_empty():
 		return
+	tick_boss_cryo(delta)
+	var chill_delta = delta * boss_chill_factor() # chill slows attack cadence, never freezes boss
 	if boss.get("def_id", "") == "salvage_baron":
-		update_baron(delta)
+		update_baron(chill_delta)
 		return
+	delta = chill_delta
 	var def = boss_def()
 	var phase = int(boss.phase)
 	boss.t += delta
@@ -5151,6 +5361,11 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 			if snd_sting_armor_break != null:
 				play_sfx(snd_sting_armor_break, -3.0, 1.05, 4)
 		return # hull untouched while shield was up
+	var weaken_pct = float(boss.get("weaken_pct", 0.0)) if float(boss.get("weaken_t", 0.0)) > 0.0 else 0.0
+	if not part_hit.is_empty() and float(part_hit.get("weaken_t", 0.0)) > 0.0:
+		weaken_pct = maxf(weaken_pct, float(part_hit.get("weaken_pct", 0.0)))
+	if weaken_pct > 0.0:
+		dmg *= 1.0 + weaken_pct # Sub-Zero weakened boss/part hull
 	var break_chunk = 0.0
 	if not part_hit.is_empty():
 		var pdmg = minf(dmg * (2.2 if weak_hit else 1.0), 34.0)
@@ -5290,6 +5505,19 @@ func update_bullets(delta: float) -> void:
 			var sm = mk_particle(b.pos, Vector2(randf_range(-15, 15), 60), Color(0.75, 0.75, 0.82, 0.8), 0.8)
 			sm.r = 7.5 if oc_seeker else 4.6; sm.kind = "smoke"
 			add_particle(sm)
+		if b.get("cryo", false):
+			var cryo_dest = Vector2.INF
+			if b.get("cryo_boss", false) and not boss.is_empty() and state == "boss":
+				cryo_dest = boss_weak_pos()
+			elif b.get("target", null) != null and not b.target.get("dead", false):
+				cryo_dest = b.target.pos
+			if cryo_dest != Vector2.INF:
+				var cryo_want: Vector2 = (cryo_dest - b.pos).normalized() * 640.0
+				b.vel = b.vel.lerp(cryo_want, minf(1.0, delta * 3.4))
+			if particles.size() < particle_cap() and randf() < 0.75:
+				var cp2 = mk_particle(b.pos, Vector2(randf_range(-24, 24), randf_range(-24, 24)), Color(0.68, 0.97, 1.0), 0.34)
+				cp2.r = randf_range(1.8, 3.4)
+				add_particle(cp2)
 		if b.get("rail", false):
 			# spiral energy wisps shed off the orb shell + unstable sparks
 			var bdir = b.vel.normalized()
@@ -5395,6 +5623,8 @@ func update_bullets(delta: float) -> void:
 					else:
 						damage_enemy(e, 99999.0, false)
 					continue
+				if b.get("cryo", false):
+					apply_cryo_enemy(e, 1)
 				hit_enemy(e, b.dmg, b.pos, b.get("god", false) or b.get("force_crit", false), b.get("cannon", false))
 				if b.get("rail", false) and int(b.get("rail_level", 1)) >= 3:
 					# fully-upgraded orb detonates energy off everything it touches
@@ -5452,6 +5682,8 @@ func update_bullets(delta: float) -> void:
 						last_hit_sfx = time
 						play_sfx_at(snd_enemy_hits[randi() % snd_enemy_hits.size()], -5.0, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05), b.pos)
 				burst(b.pos, Color(0.49, 0.98, 1.0), 6, 170.0)
+				if b.get("cryo", false):
+					apply_cryo_boss(b.pos)
 				damage_boss(boss.max_hp * 0.002 if b.get("lance", false) else b.dmg * (player.crit_mult if crit else 1.0), b.pos, false, crit and not b.get("lance", false), player.crit_mult, b.pos)
 				if b.get("seeker", false):
 					seeker_explode(b, null, true)
@@ -5603,6 +5835,14 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		return # hull untouched while shield was up
 	if float(e.get("vuln_t", 0.0)) > 0.0:
 		dmg *= 1.25
+	if float(e.get("weaken_t", 0.0)) > 0.0:
+		dmg *= 1.0 + float(e.get("weaken_pct", 0.0)) # Sub-Zero weakened hull
+	if float(e.get("frozen_t", 0.0)) > 0.0 and dmg >= player.damage * 2.2 and not e.get("cryo_shattering", false):
+		e["cryo_shattering"] = true
+		e["frozen_t"] = 0.0
+		e["cryo_stacks"] = 0
+		dmg += cryo_shatter_enemy(e, false)
+		e["cryo_shattering"] = false
 	if show_number:
 		add_floater(e.pos + Vector2(0, -e.r - 6), str(int(dmg * 10)), Color(0.87, 0.96, 1.0), 14, 0.6)
 	e.hp -= dmg
@@ -5627,6 +5867,10 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		kill_enemy(e, deton_depth)
 
 func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
+	if float(e.get("frozen_t", 0.0)) > 0.0 and not e.get("cryo_shattering", false):
+		e["cryo_shattering"] = true
+		e["frozen_t"] = 0.0
+		cryo_shatter_enemy(e, true) # frozen kill shatters into neighbours
 	release_bugs_from(e) # hullborer bugs spread off the dying hull
 	e["dead"] = true
 	enemies.erase(e)
@@ -5798,6 +6042,8 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 		return
 	if pending_draft > 0 or pending_reactors > 0:
 		return # an offer is queued this frame: no lethal damage under it
+	if attacker != null and typeof(attacker) == TYPE_DICTIONARY and float(attacker.get("weaken_t", 0.0)) > 0.0:
+		amount *= 0.8 # Sub-Zero weakened ships deal less contact damage
 	var src_pos = source_pos
 	if src_pos == Vector2.INF and attacker != null and typeof(attacker) == TYPE_DICTIONARY:
 		src_pos = attacker.pos
@@ -6132,6 +6378,8 @@ func tesla_radius() -> float:
 	var radius = [105.0, 135.0, 170.0, 235.0][lvl - 1]
 	if upgrades.get("stormfield", 0) > 0 or upgrades.get("razorstorm", 0) > 0:
 		radius *= 1.7 # Storm Field / Razor Storm: bubble swallows the lane
+	if upgrades.get("cryostorm", 0) > 0:
+		radius *= 1.3 # Cryo Storm: wider frost-electric bubble
 	if upgrades.get("zeus", 0) > 0:
 		radius *= 1.6 # ZEUS PROTOCOL: storm bubble swallows the corridor
 	return radius
@@ -6142,7 +6390,7 @@ func tesla_tick_damage() -> float:
 	if lvl <= 0:
 		return 0.0
 	# Ticks every 0.25s, so DPS = 2.2x / 3.4x / 4.8x / 8.0x player.damage.
-	return player.damage * [0.55, 0.85, 1.2, 2.0][lvl - 1] * (2.2 if upgrades.get("zeus", 0) > 0 else (1.6 if upgrades.get("razorstorm", 0) > 0 else 1.0))
+	return player.damage * [0.55, 0.85, 1.2, 2.0][lvl - 1] * (2.2 if upgrades.get("zeus", 0) > 0 else (1.6 if upgrades.get("razorstorm", 0) > 0 else (1.4 if upgrades.get("cryostorm", 0) > 0 else 1.0)))
 
 
 func tesla_slow_factor() -> float:
@@ -6851,6 +7099,7 @@ func remove_power(id: String) -> void:
 		"saw": player.saw = maxi(0, player.saw - 3)
 		"singmines": player.singmines = maxi(0, player.singmines - 3); sing_mines.clear()
 		"hullborer": player.hullborer = maxi(0, player.hullborer - 3); hull_bugs.clear()
+		"subzero": player.subzero = maxi(0, player.subzero - 3); bullets = bullets.filter(func(b): return not b.get("cryo", false))
 		"scavenger": player.scavenger = maxi(0, player.scavenger - 3); player.scav_budget = 0.0
 		"detonator": player.detonator = maxi(0, player.detonator - 3)
 		"spite": player.spite = maxi(0, player.spite - 3)
@@ -6895,6 +7144,7 @@ func apply_overclock(id: String) -> void:
 		"saw": player.saw = 4
 		"singmines": player.singmines = 4; player.mines_timer = minf(player.mines_timer, 0.4)
 		"hullborer": player.hullborer = 4; player.hullborer_timer = minf(player.hullborer_timer, 0.4)
+		"subzero": player.subzero = 4; player.subzero_timer = minf(player.subzero_timer, 0.35)
 		"scavenger": player.scavenger = 4
 		"detonator": player.detonator = 4
 		"spite": player.spite = 4
@@ -6980,6 +7230,10 @@ func apply_upgrade(id: String) -> void:
 			player.hullborer += 1
 			if player.hullborer == 1:
 				player.hullborer_timer = 0.5
+		"subzero":
+			player.subzero += 1
+			if player.subzero == 1:
+				player.subzero_timer = 0.45
 		"scavenger": player.scavenger += 1
 		"detonator": player.detonator += 1
 		"spite": player.spite += 1
@@ -7033,6 +7287,7 @@ func apply_upgrade(id: String) -> void:
 		"minefield": player.damage *= 1.15 # bomblets + armored creeping mines via flags
 		"grinderfield": player.damage *= 1.15 # faster halo + armored creeping mines via flags
 		"lanceofdawn": player.ion = 4; player.railgun = 4; player.crit_mult = maxf(player.crit_mult, 5.0); player.damage *= 1.25
+		"cryostorm": player.damage *= 1.12; player.subzero_timer = minf(player.subzero_timer, 0.35) # +2 shards/frost nova via subzero_params()/shatter
 		# --- Accessory Ascensions (accessory+accessory)
 		"glasscannon":
 			player.damage *= 1.6; player.crit += 0.2; player.crit_mult += 1.5; player.fire_rate *= 1.15
@@ -7671,6 +7926,8 @@ func _make_audio() -> void:
 	if snd_mine_drop == null: snd_mine_drop = _bake_low_thock(150.0, 55.0, 0.22, 0.06)
 	snd_hullborer = _load_wav("res://assets/sfx_hullborer.ogg", false)
 	if snd_hullborer == null: snd_hullborer = _bake_chitter()
+	snd_subzero = _load_wav("res://assets/sfx_subzero.ogg", false)
+	if snd_subzero == null: snd_subzero = _bake_ice_crackle()
 	snd_spite = _load_wav("res://assets/sfx_spite.ogg", false)
 	if snd_spite == null: snd_spite = _bake_low_thock(260.0, 90.0, 0.2, 0.12)
 	# Audio pack: boss stingers + per-ship specials (tools/render_audio_pack.py).
@@ -8284,6 +8541,17 @@ func _bake_chitter() -> AudioStreamWAV:
 		add_voice(mix, null, t0, 0.035, 2400.0 - float(k) * 160.0, 900.0, 1, 0.05, 5000.0, 0)
 		add_noise_hp(mix, t0, 0.025, 0.045, 1600.0, 0)
 	add_voice(mix, null, 0.0, 0.22, 420.0, 180.0, 3, 0.06, 900.0, 0)
+	return _wav_mono(mix, false, true)
+
+
+func _bake_ice_crackle() -> AudioStreamWAV:
+	# Sub-Zero ice crackle: brittle high clicks + cold descending body.
+	var mix = _mix_buf(0.38)
+	for k in 9:
+		var t0 = float(k) * 0.032 + randf_range(0.0, 0.012)
+		add_voice(mix, null, t0, 0.045, randf_range(2600.0, 4200.0), 1100.0, 1, 0.035, 6500.0, 0)
+		add_noise_hp(mix, t0, 0.035, 0.05, 2400.0, 0)
+	add_voice(mix, null, 0.0, 0.3, 880.0, 330.0, 3, 0.055, 2600.0, 0)
 	return _wav_mono(mix, false, true)
 
 
@@ -11511,13 +11779,35 @@ func draw_reactor_markers() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, 120.0)
 
 
+func draw_cryo_overlay(pos: Vector2, r: float, stacks: int, frozen: bool, seed_v: float = 0.0) -> void:
+	if stacks <= 0 and not frozen:
+		return
+	var n = 7 if frozen else mini(6, 2 + stacks)
+	# Frost shell: solid ice facets on the hull, not a translucent blob.
+	draw_arc(pos, r + (5.0 if frozen else 2.5), seed_v, seed_v + TAU * (0.95 if frozen else 0.45 + 0.12 * float(stacks)), 28, Color(0.68, 0.97, 1.0, 0.95), 3.2 if frozen else 2.2, true)
+	for i in n:
+		var a = seed_v + TAU * float(i) / float(n) + sin(time * 1.7 + float(i)) * 0.05
+		var base = pos + Vector2.from_angle(a) * r * 0.72
+		var tip = pos + Vector2.from_angle(a) * (r + (15.0 if frozen else 8.0 + float(stacks) * 1.6))
+		var side = Vector2.from_angle(a).orthogonal() * (5.0 if frozen else 3.6)
+		draw_colored_polygon(PackedVector2Array([base + side, tip, base - side]), Color(0.72, 0.97, 1.0))
+		draw_line(base, tip, Color.WHITE, 1.5, true)
+	if stacks > 0 and not frozen:
+		for i in stacks:
+			draw_circle(pos + Vector2((float(i) - float(stacks - 1) * 0.5) * 9.0, -r - 12.0), 3.0, Color(0.68, 0.97, 1.0))
+
+
 func draw_enemy(e: Dictionary) -> void:
 	if e.type == "carrier":
 		draw_carrier(e)
+		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
+		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
 		draw_shield_overlay(e)
 		return
 	if e.type in Z2_TYPES and not e.get("reactor", false):
 		draw_enemy_z2(e)
+		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
+		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
 		draw_shield_overlay(e)
 		return
 	var ename = "miniboss" if e.get("reactor", false) else e.type
@@ -11549,9 +11839,11 @@ func draw_enemy(e: Dictionary) -> void:
 			for i in 12:
 				ring.append(pos + Vector2.from_angle(e.t * 4.0 + TAU * float(i) / 12.0) * (e.r + 3.0))
 			outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
+		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
 		draw_shield_overlay(e)
 		return
 	draw_enemy_procedural(e)
+	draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
 	draw_shield_overlay(e)
 
 
@@ -11887,6 +12179,7 @@ func draw_boss_parts() -> void:
 	if boss.is_empty():
 		return
 	var c: Vector2 = boss.pos
+	draw_cryo_overlay(c, float(boss.r) * 0.9, int(boss.get("cryo_stacks", 0)), false, 0.7)
 	for part in boss.get("parts", []):
 		var pp = boss_part_pos(part)
 		var pid = str(part.id)
@@ -11936,6 +12229,7 @@ func draw_boss_parts() -> void:
 					c0 + Vector2.from_angle(ca2 - 0.3) * 22.0]), Color(0.05, 0.04, 0.04, 0.85), 2.0, true)
 		if float(part.flash) > 0.0:
 			draw_circle(pp, float(part.r) * 0.8, Color(1, 1, 1, float(part.flash) * 0.4))
+		draw_cryo_overlay(pp, float(part.r) * 0.82, int(part.get("cryo_stacks", 0)), false, pp.x * 0.01)
 		if pfrac < 0.999:
 			var hp_y = pp.y - float(part.r) - 12.0
 			draw_rect(Rect2(pp.x - 22, hp_y, 44, 5), Color(0, 0, 0, 0.65))
@@ -12944,6 +13238,17 @@ func draw_fx_layer(ci) -> void:
 			if int(time * (10.0 + (1.0 - fuse_frac) * 22.0)) % 2 == 0:
 				ci.draw_circle(fpos + dir * 12.0, 3.4, Color.WHITE)
 			ci.draw_circle(fpos, 4.0, Color.WHITE)
+			continue
+		if b.get("cryo", false):
+			var cpos: Vector2 = b.pos
+			var cperp = dir.orthogonal()
+			glow_disc(ci, cpos, 24.0, Color(0.68, 0.97, 1.0), 0.65)
+			ci.draw_line(cpos - dir * 42.0, cpos, Color(0.68, 0.97, 1.0, 0.35), 5.0, true)
+			ci.draw_colored_polygon(PackedVector2Array([cpos + dir * 18.0, cpos + cperp * 7.0 - dir * 5.0, cpos - dir * 13.0, cpos - cperp * 7.0 - dir * 5.0]), Color(0.78, 0.98, 1.0))
+			ci.draw_colored_polygon(PackedVector2Array([cpos + dir * 18.0, cpos + cperp * 3.5 - dir * 2.0, cpos - dir * 8.0, cpos - cperp * 3.5 - dir * 2.0]), Color.WHITE)
+			for fk in 3:
+				var fa = dir.angle() + PI + (float(fk) - 1.0) * 0.55
+				ci.draw_colored_polygon(PackedVector2Array([cpos - dir * 6.0, cpos + Vector2.from_angle(fa) * 17.0, cpos - dir * 12.0]), Color(0.45, 0.85, 1.0))
 			continue
 		if b.get("shrapnel", false):
 			var spos3: Vector2 = b.pos
@@ -14288,6 +14593,16 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			for a in [0.0, PI / 2, PI, PI * 1.5]:
 				icon_line(center, sc, Vector2.from_angle(a) * 8.0, Vector2.from_angle(a) * 30.0, Color(1.0, 0.36, 0.88), 4.0)
 			draw_circle(center, 6.0 * sc, Color.WHITE)
+		"subzero", "cryostorm":
+			if id == "cryostorm":
+				draw_arc(center, 34.0 * sc, 0, TAU, 44, Color(CYAN, 0.8), 3.2 * sc, true)
+			for i in 6:
+				var a = -PI / 2 + TAU * float(i) / 6.0
+				icon_line(center, sc, Vector2.ZERO, Vector2.from_angle(a) * 31.0, ICE, 4.2)
+				icon_line(center + Vector2.from_angle(a) * 20.0 * sc, sc, Vector2.from_angle(a + 2.5) * 10.0, Vector2.ZERO, Color.WHITE, 2.6)
+				icon_line(center + Vector2.from_angle(a) * 20.0 * sc, sc, Vector2.from_angle(a - 2.5) * 10.0, Vector2.ZERO, Color.WHITE, 2.6)
+			icon_poly(center, sc, [Vector2(0, -13), Vector2(11, 0), Vector2(0, 13), Vector2(-11, 0)], Color(0.78, 0.98, 1.0), 2.0)
+			draw_circle(center, 4.5 * sc, Color.WHITE)
 		"abszero":
 			draw_arc(center, 32.0 * sc, 0, TAU, 44, Color(0.68, 0.97, 1.0), 3.2 * sc, true)
 			for i in 6:
