@@ -499,3 +499,38 @@ Zone 1 demo slice:
 - salvage framed as contract pay;
 - ship select with 8 faction-tied hulls, perks, weaknesses, and unlocks;
 - save file records recovered fragments and future side choice.
+
+## Zone 2 — Derelict Fleet (built Dec 24, 2026)
+
+Christopher: "Let's start building level two. Needs its own vibe, music,
+all new enemies all of it" + "Boss needs to be different as well
+completely different stack of abilities."
+
+- **Unlock:** beating Zone 1 (Emberheart recovered) opens Zone 2
+  permanently; the fragment save is the unlock record. Zones 3-8 stay
+  locked previews.
+- **Vibe:** graveyard of dead ships — broken twin-boom hulls, cargo pods,
+  tether cables, blinking nav lights, searchlight sweeps in the margins;
+  colder teal/rust palette, teal rails, hull-groan ambience.
+- **Roster (no Zone 1 types):** scrap latch drones (clamp on, slow you,
+  chew), boarding pods (telegraphed dash), welder bots (cutting-beam
+  telegraph), sniper skiffs (long aim line, fast bolt), tug drones
+  (debris shield plate), mine-layers (drop armed scrap mines), magnet
+  haulers (drag you and steal shards), fuel pods (cook off, chain them).
+- **Salvage Baron — completely different stack from Boulder King:** no
+  frontal armor, no summoning shell, no charge, no radial/spiral rock
+  patterns. Anchored to a wreck spine. Magnet crane grabs debris into a
+  shield pool and throws splitting wreckage; harpoon tether drags you
+  (dash breaks it); reactor pods are the weak points. Phase breaks are
+  never announced: crane arm shears off (throws scatter, regrab slows),
+  reactor overcharge adds welder sweep + fuel-vent fire zones, final
+  phase adds scrap vortex. Pod deployment is crew, not a shell gate.
+  Lines: "Every wreck here has a price. So do you." / "That fragment is
+  claimed. Walk away, or be salvaged."
+- **Music:** own rendered set (sparse/groove/surge/boss), industrial
+  clanks, detuned strings, sonar pings, descending derelict motif,
+  124 BPM Dm family, dynamic intensity per zone.
+- **Story beats:** June Park zone card (Helion claim vs Wakeborn families
+  in the hulls), Keelstar recovery, heat-ration milestone on the win
+  screen, first faction bid tease — Helion offers to buy Keelstar and
+  lease Vespera its mornings; June Park: "Your call, runner."

@@ -348,7 +348,7 @@ const DAILY_CONTRACTS := [
 	{"id": "no_specials", "name": "NO SPECIAL", "desc": "Special weapon offline. Cannons and build only.", "bonus": 350},
 	{"id": "crit_storm", "name": "CRIT STORM", "desc": "+25% crit chance, rogues move 12% faster.", "bonus": 300},
 	{"id": "fast_dash", "name": "SLIPSTREAM", "desc": "Dash recharges 55% faster, surges come sooner.", "bonus": 250},
-	{"id": "early_enrage", "name": "ANGRY KING", "desc": "The Boulder King enrages after 35s instead of 90s.", "bonus": 350},
+	{"id": "early_enrage", "name": "ANGRY KING", "desc": "The boss enrages after 35s instead of 90s.", "bonus": 350},
 	{"id": "max_magnet", "name": "TRACTOR FIELD", "desc": "Huge shard magnet, rogues are 15% tougher.", "bonus": 250},
 ]
 var records = {} # ship_id or "overall" -> record dict (additive save)
@@ -417,6 +417,10 @@ var muffle_bus = -1 # low-hull audio muffle bus index (-1 = unavailable)
 var muffle_filter = null
 var muffle_cutoff = 18000.0
 var sector_t = 0.0
+var hazard_zones: Array = [] # Baron fuel-vent fire zones {pos,r,life,max}
+var latch_count = 0 # scrap drones currently latched (player slow)
+var player_pull = Vector2.ZERO # magnet/tether/vortex pull velocity
+var hull_groan_t = 9.0 # Zone 2 ambient derelict groans
 var shake_offset = Vector2.ZERO
 var additive = null
 # --- graphics pass: sprites / lights / bloom / shader bubbles
@@ -451,7 +455,7 @@ var snd_streak = null
 var ion_player = null
 var music_players: Array = []
 var music_streams: Array = []
-var music_variant = -1 # 0-4 gameplay loops, 5 intro score, 6 title theme
+var music_variant = -1 # 0-4 Z1 loops, 5 intro, 6 title, 7-10 Derelict Fleet
 var music_fade_dur = 0.7
 var music_bar = 0
 var music_last_pos = 0.0
@@ -500,6 +504,7 @@ var snd_saw = null
 var snd_mine_drop = null
 var snd_meteor = null
 var snd_spite = null
+var snd_z2 = {} # Zone 2 enemy/boss SFX by key
 var prev_card_sel = 0
 var prev_meta_sel = 0
 var low_hull_t = 0.0
@@ -907,7 +912,7 @@ func set_music_on(on: bool) -> void:
 		var offset = 0.0
 		if want == 5:
 			offset = intro_elapsed # rejoin the score where the beats are
-		elif want <= 4:
+		elif want <= 4 or want >= 7:
 			offset = float(music_bar % 8) * BAR_DUR
 		set_music_variant(want, offset)
 	else:
@@ -1053,12 +1058,43 @@ func stage_card_rect(i: int) -> Rect2:
 	return Rect2(c - Vector2(34, 34), Vector2(68, 68))
 
 
+func zone_unlocked(i: int) -> bool:
+	# Zone 1 always open. Zone 2 unlocks permanently once Emberheart is
+	# recovered (beating Zone 1); the fragment save is the unlock record,
+	# so existing saves with a Zone 1 win open it immediately.
+	if i == 0:
+		return true
+	if i == 1:
+		return bool(fragments_recovered.get("emberheart", false))
+	return false
+
+
+func zone_goal() -> int:
+	return 620 if selected_stage == 1 else GOAL
+
+
+func zone_boss_time() -> float:
+	return 255.0 if selected_stage == 1 else BOSS_TIME
+
+
+func zone_difficulty() -> float:
+	return 0.78 if selected_stage == 1 else ZONE_DIFFICULTY
+
+
+func zone_boss_id() -> String:
+	return "salvage_baron" if selected_stage == 1 else "boulder_king"
+
+
+func zone_fragment_id() -> String:
+	return "keelstar" if selected_stage == 1 else "emberheart"
+
+
 func confirm_stage(i: int) -> void:
 	if i < 0 or i >= STAGES.size():
 		return
 	stage_sel = i
-	if not STAGES[i].unlocked:
-		play_sfx(snd_hit, -6.0, 0.7) # locked in demo
+	if not zone_unlocked(i):
+		play_sfx(snd_hit, -6.0, 0.7) # locked: beat Zone 1 / future zone
 		return
 	selected_stage = i
 	play_sfx(snd_ui_confirm, -4.0)
@@ -1203,6 +1239,7 @@ func start_run() -> void:
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0; hitstop_cd = 0.0
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
 	sing_mines.clear(); meteors.clear(); pending_blasts.clear(); crater_glows.clear()
+	hazard_zones.clear(); latch_count = 0; player_pull = Vector2.ZERO; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
 	special_charges = 3; special_flash_t = 0.0
@@ -1225,7 +1262,7 @@ func start_run() -> void:
 	run_time = 0.0; score = 0; shards = 0; multiplier = 1.0; mult_timer = 0.0
 	streak = 0; best_chain = 0; evo_count = 0; oc_count = 0; spawn_timer = 0.7 # brief breath before first trickle
 	overclock_step = 0; overclock_target = ""
-	banner_text = ""; banner_t = 0.0; sector_t = 3.4
+	banner_text = ""; banner_t = 0.0; sector_t = 4.6 if selected_stage == 1 else 3.4
 	paused = false
 	apply_ship()
 	if meta_unlocks.has("magnet_qol"):
@@ -1250,7 +1287,7 @@ func start_run() -> void:
 	music_intensity = 0.0; music_pressure = 0.0; music_duck = 0.0; music_duck_hold = 0.0
 	music_loops = 0; music_bar = 0; music_last_pos = 0.0
 	if music_on:
-		set_music_variant(0, 0.0)
+		set_music_variant(7 if selected_stage == 1 else 0, 0.0)
 
 
 func corridor_half(y: float) -> float:
@@ -1971,12 +2008,18 @@ func _process(delta: float) -> void:
 			var hull_frac = clampf(player.hp / player.max_hp, 0.0, 0.25)
 			low_hull_t = lerpf(0.7, 1.15, hull_frac / 0.25)
 			play_sfx(snd_low_hull, -4.0, lerpf(1.08, 0.92, hull_frac / 0.25))
+	if selected_stage == 1 and state in ["playing", "boss"] and not paused:
+		hull_groan_t -= delta
+		if hull_groan_t <= 0.0:
+			hull_groan_t = randf_range(11.0, 19.0)
+			if snd_z2.has("hull_groan"):
+				play_sfx(snd_z2["hull_groan"], -13.0, randf_range(0.85, 1.05))
 	if state in ["playing", "boss"] and snd_mine_beep != null:
 		mine_beep_t -= delta
 		if mine_beep_t <= 0.0:
 			mine_beep_t = 0.55
 			for e in enemies:
-				if e.type == "mine" and e.entered and e.pos.distance_to(player.pos) < 300.0:
+				if e.type in ["mine", "scrapmine"] and e.entered and e.pos.distance_to(player.pos) < 300.0:
 					play_sfx_at(snd_mine_beep, -8.0, 1.0, e.pos)
 					break
 	if hitstop > 0.0 and (paused or state not in ["playing", "boss", "warning"]):
@@ -2022,7 +2065,7 @@ func _process(delta: float) -> void:
 					if not mini_done[1] and (run_time >= 160.0 or kills >= 400):
 						mini_done[1] = true
 						spawn_miniboss_squadron()
-					if run_time >= BOSS_TIME:
+					if run_time >= zone_boss_time():
 						pending_boss = true # queued behind any pending offers
 				else:
 					update_boss(delta)
@@ -2114,8 +2157,12 @@ func update_player(delta: float) -> void:
 		afterimages.append({"pos": player.pos, "angle": player.angle, "life": 0.3})
 		ghosts.append({"pos": player.pos, "angle": player.angle, "life": 0.28, "max": 0.28})
 	else:
-		player.vel = player.vel.lerp(dir * player.speed, minf(1.0, delta * 10.0))
+		var spd = player.speed * (0.60 if latch_count > 0 else 1.0) # scrap latch drag
+		player.vel = player.vel.lerp(dir * spd, minf(1.0, delta * 10.0))
 	player.pos += player.vel * delta
+	if player_pull.length() > 1.0 and player.dash_time <= 0.0:
+		player.pos += player_pull * delta
+	player_pull = player_pull.lerp(Vector2.ZERO, minf(1.0, delta * 5.0))
 	var half = corridor_half(player.pos.y) - 24.0
 	player.pos.x = clampf(player.pos.x, W / 2 - half, W / 2 + half)
 	player.pos.y = clampf(player.pos.y, 60.0, WORLD_H - 60.0)
@@ -3083,13 +3130,17 @@ func zone_ramp(t: float, difficulty := ZONE_DIFFICULTY) -> Dictionary:
 func update_spawning(delta: float) -> void:
 	spawn_timer -= delta
 	var t = run_time
-	var ramp = zone_ramp(t)
+	var ramp = zone_ramp(t, zone_difficulty())
 	if spawn_timer <= 0.0 and enemies.size() < ramp.cap:
 		spawn_timer = ramp.interval
 		if randf() < ramp.pack_chance:
 			# pack: same type, clustered, one direction (none in the opening)
 			var anchor = spawn_point()
-			var ptype = ["drifter", "dart", "weaver"][randi() % 3] if t > 75.0 else "drifter"
+			var ptype = "drifter"
+			if selected_stage == 1:
+				ptype = ["scrap", "boarder", "welder"][randi() % 3] if t > 75.0 else "scrap"
+			elif t > 75.0:
+				ptype = ["drifter", "dart", "weaver"][randi() % 3]
 			for k in ramp.pack_size:
 				if enemies.size() >= ramp.cap:
 					break
@@ -3112,7 +3163,7 @@ func update_spawning(delta: float) -> void:
 			var half = corridor_half(pos.y) - 30.0
 			pos.x = clampf(pos.x, WORLD_CX - half, WORLD_CX + half)
 			pos.y = clampf(pos.y, 30.0, WORLD_H - 30.0)
-			spawn_enemy("dart" if k % 3 == 0 else "drifter", pos)
+			spawn_enemy(("boarder" if k % 3 == 0 else "scrap") if selected_stage == 1 else ("dart" if k % 3 == 0 else "drifter"), pos)
 		banner_text = "SURGE INCOMING"
 		banner_t = 1.4
 		if snd_surge_warn != null:
@@ -3129,7 +3180,21 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		# Type mix follows the ramp: opening is mostly drifters/darts so the
 		# player learns the space; weavers/bulwarks/mines join gradually.
 		var weights = {"drifter": 85.0, "dart": 15.0, "weaver": 0.0, "bulwark": 0.0, "mine": 0.0}
-		if run_time >= 95.0:
+		if selected_stage == 1:
+			# Derelict Fleet roster only — no Zone 1 types in Zone 2.
+			weights = {"scrap": 82.0, "boarder": 18.0}
+			if run_time >= 95.0:
+				weights = {"scrap": 24.0, "boarder": 16.0, "welder": 15.0, "sniper": 11.0,
+					"tug": 10.0, "minelayer": 9.0, "magnet": 8.0, "fuelpod": 7.0}
+			elif run_time >= 60.0:
+				weights = {"scrap": 34.0, "boarder": 18.0, "welder": 14.0, "sniper": 9.0,
+					"tug": 7.0, "minelayer": 8.0, "magnet": 5.0, "fuelpod": 5.0}
+			elif run_time >= 35.0:
+				weights = {"scrap": 46.0, "boarder": 20.0, "welder": 13.0, "minelayer": 8.0,
+					"fuelpod": 7.0, "sniper": 6.0}
+			elif run_time >= 20.0:
+				weights = {"scrap": 62.0, "boarder": 22.0, "welder": 16.0}
+		elif run_time >= 95.0:
 			weights = {"drifter": 32.0, "dart": 25.0, "weaver": 20.0, "bulwark": 13.0, "mine": 10.0}
 		elif run_time >= 60.0:
 			weights = {"drifter": 40.0, "dart": 28.0, "weaver": 17.0, "bulwark": 5.0, "mine": 10.0}
@@ -3156,7 +3221,17 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"weaver": e.merge({"r": 15.0, "hp": 5.0, "speed": 79.0, "score": 250, "color": Color(0.7, 0.53, 1.0)})
 		"bulwark": e.merge({"r": 27.0, "hp": 16.0, "speed": 44.0, "score": 500, "color": Color(1.0, 0.47, 0.28)})
 		"mine": e.merge({"r": 13.0, "hp": 2.0, "speed": 52.0, "score": 100, "color": Color(1.0, 0.22, 0.38)})
-	var ramp = zone_ramp(run_time)
+		# --- Zone 2 Derelict Fleet roster (all-new mechanics)
+		"scrap": e.merge({"r": 10.0, "hp": 2.0, "speed": 168.0, "score": 120, "color": Color(0.35, 0.95, 0.85), "latched": false, "latch_t": 0.0})
+		"boarder": e.merge({"r": 13.0, "hp": 4.0, "speed": 92.0, "score": 200, "color": Color(1.0, 0.55, 0.25), "charge_t": randf_range(1.2, 2.2), "dash_t": 0.0, "dash_dir": Vector2.DOWN})
+		"welder": e.merge({"r": 15.0, "hp": 5.0, "speed": 74.0, "score": 300, "color": Color(1.0, 0.85, 0.3), "beam_t": randf_range(1.0, 2.0), "beam_state": "", "beam_dir": Vector2.DOWN})
+		"sniper": e.merge({"r": 13.0, "hp": 5.0, "speed": 66.0, "score": 350, "color": Color(0.55, 0.85, 1.0), "aim_t": randf_range(1.4, 2.4), "aim_state": "", "aim_dir": Vector2.DOWN})
+		"tug": e.merge({"r": 24.0, "hp": 16.0, "speed": 42.0, "score": 550, "color": Color(0.85, 0.5, 0.3), "shield_hp": 14.0})
+		"minelayer": e.merge({"r": 18.0, "hp": 8.0, "speed": 54.0, "score": 400, "color": Color(0.6, 0.9, 0.45), "drop_t": randf_range(1.5, 3.0)})
+		"scrapmine": e.merge({"r": 12.0, "hp": 2.0, "speed": 0.0, "score": 100, "color": Color(1.0, 0.4, 0.3), "arm_t": 0.8})
+		"magnet": e.merge({"r": 22.0, "hp": 12.0, "speed": 44.0, "score": 500, "color": Color(0.75, 0.45, 1.0), "pulse_t": 2.5})
+		"fuelpod": e.merge({"r": 15.0, "hp": 3.0, "speed": 58.0, "score": 150, "color": Color(1.0, 0.45, 0.15)})
+	var ramp = zone_ramp(run_time, zone_difficulty())
 	e.hp = roundf(e.hp * ramp.hp_scale) # 0.8x opening -> 2.2x at boss
 	e.speed *= ramp.speed_scale # gentler approach speed early
 	# Elite variants only once the ramp is well underway (~1:35+)
@@ -3172,6 +3247,7 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 
 
 func update_enemies(delta: float) -> void:
+	latch_count = 0
 	# Separation via shared spatial hash (reused by bullet collision).
 	# Only near the player: far off-screen stacking is invisible, skip it.
 	rebuild_enemy_grid()
@@ -3235,6 +3311,122 @@ func update_enemies(delta: float) -> void:
 						play_sfx_at(snd_enemy_shot, -7.0, 0.78, e.pos)
 			"mine":
 				e.vel = dir * e.speed
+			# --- Zone 2 behaviors
+			"scrap":
+				if e.get("latched", false):
+					latch_count += 1
+					e["latch_t"] = float(e.get("latch_t", 0.0)) + delta
+					var la = e.t * 2.6 + e.seed * TAU
+					e.pos = player.pos + Vector2.from_angle(la) * (player.r + 9.0)
+					e.vel = Vector2.ZERO
+					if float(e["latch_t"]) > 4.5:
+						e["latched"] = false
+						e["latch_t"] = 0.0
+						e["kb"] = (e.pos - player.pos).normalized() * 420.0
+					elif fmod(float(e["latch_t"]), 0.8) < delta:
+						damage_player(2.0, e) # chewing through the hull, i-frames gate it
+				else:
+					e.vel = dir * e.speed + perp * sin(e.t * 5.0 + e.seed * 9.0) * 46.0
+			"boarder":
+				if float(e.get("dash_t", 0.0)) > 0.0:
+					e["dash_t"] = float(e["dash_t"]) - delta
+					e.vel = e.get("dash_dir", Vector2.DOWN) * 540.0
+				else:
+					e.vel = dir * e.speed
+					e["charge_t"] = float(e.get("charge_t", 2.0)) - delta
+					if float(e["charge_t"]) <= 0.0 and e.entered and to_player.length() < 430.0:
+						e["charge_t"] = randf_range(2.4, 3.4)
+						e["dash_t"] = 0.55
+						e["dash_dir"] = dir
+						if snd_z2.has("board"):
+							play_sfx_at(snd_z2["board"], -8.0, randf_range(0.95, 1.1), e.pos)
+			"welder":
+				var wd = to_player.length()
+				e.vel = dir * e.speed if wd > 270.0 else (-dir * e.speed * 0.7 if wd < 205.0 else perp * e.speed * 0.55)
+				e["beam_t"] = float(e.get("beam_t", 2.0)) - delta
+				if e.get("beam_state", "") == "" and float(e["beam_t"]) <= 0.0 and e.entered and wd < 400.0:
+					e["beam_state"] = "charge"
+					e["beam_t"] = 0.7
+					e["beam_dir"] = dir
+					e.vel = Vector2.ZERO
+				elif e.get("beam_state", "") == "charge":
+					e.vel = Vector2.ZERO
+					e["beam_dir"] = e.get("beam_dir", dir).lerp(dir, minf(1.0, delta * 1.6)).normalized()
+					if float(e["beam_t"]) <= 0.0:
+						e["beam_state"] = "fire"
+						e["beam_t"] = 0.38
+						if snd_z2.has("welder"):
+							play_sfx_at(snd_z2["welder"], -6.0, randf_range(0.95, 1.08), e.pos)
+				elif e.get("beam_state", "") == "fire":
+					e.vel = Vector2.ZERO
+					var bd: Vector2 = e.get("beam_dir", Vector2.DOWN)
+					var rel = player.pos - e.pos
+					var along = rel.dot(bd)
+					var side_d = absf(rel.dot(bd.orthogonal()))
+					if along > 0.0 and along < 400.0 and side_d < 26.0:
+						damage_player(6.0, e)
+					if randf() < 0.8:
+						burst(e.pos + bd * randf_range(40.0, 360.0), Color(1.0, 0.85, 0.3), 2, 150.0)
+					if float(e["beam_t"]) <= 0.0:
+						e["beam_state"] = ""
+						e["beam_t"] = randf_range(2.6, 3.6)
+			"sniper":
+				var sd = to_player.length()
+				e.vel = dir * e.speed if sd > 470.0 else (-dir * e.speed * 0.8 if sd < 380.0 else perp * sin(e.t * 0.9 + e.seed * 7.0) * e.speed * 0.6)
+				e["aim_t"] = float(e.get("aim_t", 2.0)) - delta
+				if e.get("aim_state", "") == "" and float(e["aim_t"]) <= 0.0 and e.entered and sd < 640.0:
+					e["aim_state"] = "aim"
+					e["aim_t"] = 0.9
+					e["aim_dir"] = dir
+				elif e.get("aim_state", "") == "aim":
+					e.vel *= 0.25
+					e["aim_dir"] = e.get("aim_dir", dir).lerp(dir, minf(1.0, delta * 1.1)).normalized()
+					if float(e["aim_t"]) <= 0.0:
+						e["aim_state"] = ""
+						e["aim_t"] = randf_range(3.0, 4.0)
+						var ad: Vector2 = e.get("aim_dir", Vector2.DOWN)
+						ebullets.append({"pos": e.pos + ad * 18.0, "vel": ad * 540.0, "r": 4.5, "life": 2.2, "dmg": 9.0})
+						if snd_z2.has("sniper"):
+							play_sfx_at(snd_z2["sniper"], -6.0, randf_range(0.95, 1.05), e.pos)
+			"tug":
+				e.vel = dir * e.speed # debris shield plate rides in front (draw + damage)
+			"minelayer":
+				var md = to_player.length()
+				e.vel = dir * e.speed if md > 330.0 else perp * e.speed * 0.8
+				e["drop_t"] = float(e.get("drop_t", 2.5)) - delta
+				if float(e["drop_t"]) <= 0.0 and e.entered:
+					e["drop_t"] = randf_range(3.2, 4.4)
+					var mine_e = spawn_enemy("scrapmine", e.pos - dir * 26.0)
+					mine_e.entered = true
+					mine_e.grace = 0.2
+					if snd_z2.has("mine_arm"):
+						play_sfx_at(snd_z2["mine_arm"], -9.0, 1.0, e.pos)
+			"scrapmine":
+				e.vel = Vector2.ZERO
+				e["arm_t"] = maxf(0.0, float(e.get("arm_t", 0.8)) - delta)
+				if float(e["arm_t"]) <= 0.0 and e.entered and to_player.length() < 74.0:
+					e["dead"] = true
+					enemies.erase(e)
+					burst(e.pos, e.color, 26, 300.0)
+					aoe_damage(e.pos, 82.0, player.damage * 1.2, false, 0, false, false)
+					damage_player(8.0, e)
+					continue
+			"magnet":
+				e.vel = dir * e.speed
+				var mdist = to_player.length()
+				if e.entered and mdist < 340.0 and mdist > 60.0:
+					player_pull += -dir * 150.0 * delta * 8.0 # drags you off your line
+					if snd_z2.has("magnet") and randf() < delta * 0.7:
+						play_sfx_at(snd_z2["magnet"], -11.0, randf_range(0.9, 1.05), e.pos)
+				for pk in pickups:
+					if pk.pos.distance_squared_to(e.pos) < 57600.0:
+						pk.pos += (e.pos - pk.pos).normalized() * 130.0 * delta # steals shards
+				e["pulse_t"] = float(e.get("pulse_t", 2.5)) - delta
+				if float(e["pulse_t"]) <= 0.0:
+					e["pulse_t"] = 3.2
+					rings.append({"pos": e.pos, "r": 18.0, "grow": 300.0, "life": 0.5, "max": 0.5, "color": Color(0.75, 0.45, 1.0)})
+			"fuelpod":
+				e.vel = dir * e.speed + perp * sin(e.t * 2.2 + e.seed * 8.0) * 30.0
 		if e.get("mini", false):
 			# mini-boss facing turns slowly: flank for full damage
 			var want_face = to_player.angle()
@@ -3269,19 +3461,33 @@ func update_enemies(delta: float) -> void:
 		e.pos.x = clampf(e.pos.x, WORLD_CX - half, WORLD_CX + half)
 		e.pos.y = clampf(e.pos.y, 24.0, WORLD_H - 24.0)
 		# Left far behind: recycle to a fresh spawn edge, keep pressure on
-		if not e.get("mini", false) and e.pos.distance_squared_to(player.pos) > 2250000.0:
+		if not e.get("mini", false) and not e.get("latched", false) and e.type != "scrapmine" and e.pos.distance_squared_to(player.pos) > 2250000.0:
 			e.pos = spawn_point()
 			e.entered = false
 			e.grace = 0.0
 			continue
-		if e.entered and e.grace <= 0.0 and e.pos.distance_squared_to(player.pos) < (e.r + player.r) * (e.r + player.r):
-			if e.type == "mine":
+		if e.entered and e.grace <= 0.0 and not e.get("latched", false) and e.pos.distance_squared_to(player.pos) < (e.r + player.r) * (e.r + player.r):
+			if e.type == "scrap" and latch_count < 3:
+				e["latched"] = true
+				e["latch_t"] = 0.0
+				if snd_z2.has("latch"):
+					play_sfx_at(snd_z2["latch"], -6.0, randf_range(0.95, 1.1), e.pos)
+				add_floater(player.pos + Vector2(0, -46), "LATCHED — SLOWED", Color(0.35, 0.95, 0.85), 15, 0.9)
+				continue
+			if e.type in ["mine", "fuelpod"]:
 				burst(e.pos, e.color, 26, 300.0)
 				e["dead"] = true
 				enemies.erase(e)
+				if e.type == "fuelpod":
+					aoe_damage(e.pos, 95.0, player.damage * 1.5, false, 0, false, false)
+					if snd_z2.has("fuel"):
+						play_sfx_at(snd_z2["fuel"], -4.0, 1.0, e.pos)
 			var contact_dmg = 5.0
 			if e.type == "bulwark": contact_dmg = 7.0
 			if e.type == "mine": contact_dmg = 7.0
+			if e.type == "fuelpod": contact_dmg = 10.0
+			if e.type == "boarder": contact_dmg = 10.0 if float(e.get("dash_t", 0.0)) > 0.0 else 6.0
+			if e.type in ["tug", "magnet"]: contact_dmg = 8.0
 			if e.get("elite", false): contact_dmg = 8.0
 			if e.reactor: contact_dmg = 10.0 # mini-boss contact still chunks
 			damage_player(contact_dmg, e)
@@ -3303,6 +3509,16 @@ const BOSS_DEFS := {
 		"hit_cap_frac": 0.06, # no single hit > 6% max HP (sun orb included)
 		"armor_dps": [30.0, 36.0, 42.0, 50.0], # sustained-DPS budget by phase
 		"front_factor": [0.35, 0.45, 0.55, 0.65]}, # frontal damage taken, armor breaks
+	# Salvage Baron: COMPLETELY different stack (Christopher, Dec 24) — no
+	# frontal armor, no shell, no charge, no radial/spiral rock patterns.
+	# Anchored to a wreck spine; magnet crane debris shield + wreck throws,
+	# harpoon tether, welder sweep, fuel vents, scrap vortex. Weak points:
+	# the two reactor pods. Defense is the debris shield pool, not armor.
+	"salvage_baron": {"name": "SALVAGE BARON", "hp": 1650.0, "r": 54.0,
+		"contact": 12.0, "charge_contact": 12.0, "bullet_dmg": 8.0,
+		"hit_cap_frac": 0.055,
+		"armor_dps": [34.0, 40.0, 47.0, 56.0],
+		"front_factor": [1.0, 1.0, 1.0, 1.0]},
 }
 
 
@@ -3323,7 +3539,7 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		play_sfx(snd_boss_roar, -2.0, 1.0, 3)
 	duck_music(5.0, 0.9)
 	if music_on:
-		set_music_variant(4, music_loop_pos())
+		set_music_variant(9 if def_id == "salvage_baron" else 4, music_loop_pos())
 	var def = BOSS_DEFS[def_id]
 	var bhp = float(def.hp)
 	boss = {"def_id": def_id,
@@ -3334,7 +3550,13 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		"charge_state": "", "charge_t": 0.0, "charge_dir": Vector2.DOWN,
 		"shell_t": 0.0, "armor_budget": float(def.armor_dps[0]) * 1.6,
 		"armor_note_t": 0.0, "shell_note_t": 0.0, "dmg_acc": 0.0, "dmg_acc_t": 0.0,
-		"enraged": false, "flash": 0.0, "is_boss": true}
+		"enraged": false, "flash": 0.0, "is_boss": true,
+		# Baron-only state (inert for Boulder King)
+		"shield_hp": 0.0, "crane_t": 2.2, "crane_state": "", "throw_t": 4.0,
+		"harpoon_t": 7.0, "harpoon_state": "", "harpoon_dir": Vector2.DOWN,
+		"tether_t": 0.0, "beam_t": 6.0, "beam_state": "", "beam_a": 0.0,
+		"pod_t": 8.0, "vent_t": 5.0, "vortex_t": 9.0, "vortex_on": 0.0,
+		"anchor_y": 0.0, "pod_note_t": 0.0}
 
 
 func boss_adds_alive() -> int:
@@ -3346,9 +3568,9 @@ func boss_adds_alive() -> int:
 
 
 func boss_spawn_adds(n: int) -> void:
-	var types = ["drifter", "dart", "weaver", "drifter", "dart", "bulwark"]
+	var types = ["scrap", "boarder", "welder", "scrap", "fuelpod", "tug"] if selected_stage == 1 else ["drifter", "dart", "weaver", "drifter", "dart", "bulwark"]
 	for i in n:
-		if enemies.size() >= ENEMY_CAP or boss_adds_alive() >= 8:
+		if enemies.size() >= int(roundf(140.0 * zone_difficulty())) or boss_adds_alive() >= 8:
 			break
 		var a = TAU * float(i) / float(maxi(1, n)) + randf_range(-0.3, 0.3)
 		var at = boss.pos + Vector2.from_angle(a) * randf_range(120.0, 190.0)
@@ -3363,6 +3585,33 @@ func boss_spawn_adds(n: int) -> void:
 
 func boss_enter_phase(new_phase: int) -> void:
 	boss.phase = new_phase
+	if boss.get("def_id", "") == "salvage_baron":
+		# Baron breaks differently: no shell, no summoning gate. He loses
+		# parts and overcharges instead (never announced — watch him).
+		# P2 crane arm shears off (throws scatter, shield regrab slows),
+		# P3 reactor overcharge (welder sweep + fuel vents),
+		# P4 magnet vortex. Bullet clear keeps every break fair.
+		ebullets.clear()
+		burst(boss.pos, Color(0.4, 0.95, 0.85), 50, 420.0)
+		burst(boss.pos, Color(1.0, 0.6, 0.3), 40, 360.0)
+		spawn_debris(boss.pos, Color(0.55, 0.45, 0.38), 20, 340.0)
+		spawn_smoke(boss.pos, 14, 90.0)
+		flashes.append({"pos": boss.pos, "r": 190.0, "life": 0.2, "max": 0.2, "color": Color(0.55, 0.95, 0.85)})
+		rings.append({"pos": boss.pos, "r": 30.0, "grow": 760.0, "life": 0.5, "max": 0.5, "color": Color(0.4, 0.95, 0.85)})
+		add_shake(12.0)
+		add_hitstop(0.09, 0.6)
+		rumble(0.6, 0.9, 0.45)
+		if snd_z2.has("baron_clank"):
+			play_sfx(snd_z2["baron_clank"], -2.0, 0.8, 4)
+		if snd_sting_armor_break != null:
+			play_sfx(snd_sting_armor_break, -2.5, 0.9 + float(new_phase) * 0.05, 4)
+		duck_music(4.0, 0.45)
+		boss.shield_hp = 0.0 # the break strips his debris shield
+		boss.crane_state = ""
+		boss.harpoon_state = ""
+		boss.beam_state = ""
+		boss.crane_t = 3.5
+		return
 	# Armor break: plate explosion, bullet clear (fair reset), then the
 	# invulnerable shell goes up while he summons — kill adds to break it.
 	ebullets.clear()
@@ -3408,6 +3657,9 @@ func boss_radial_burst() -> void:
 
 func update_boss(delta: float) -> void:
 	if boss.is_empty():
+		return
+	if boss.get("def_id", "") == "salvage_baron":
+		update_baron(delta)
 		return
 	var def = boss_def()
 	var phase = int(boss.phase)
@@ -3557,6 +3809,175 @@ func update_boss(delta: float) -> void:
 #  tick resistance (continuous weapons x0.55) > frontal armor (flank him;
 #  off during charge recovery) > per-hit cap (6% max HP) > armor DPS
 #  budget (sustained cap by phase). from_pos = where the hit came from.
+
+
+func update_baron(delta: float) -> void:
+	# Salvage Baron — anchored salvage mech on a wreck spine. He does not
+	# chase, charge, or summon shells. He works the graveyard: crane,
+	# harpoon, welder, vents, vortex. Counterplay: break the debris
+	# shield, shoot the reactor pods, dash the tether, leave vent zones.
+	var def = boss_def()
+	var phase = int(boss.phase)
+	boss.t += delta
+	boss.fight_t += delta
+	boss.flash = maxf(0.0, float(boss.flash) - delta * 5.0)
+	var dps_cap = float(def.armor_dps[phase - 1])
+	boss.armor_budget = minf(dps_cap * 1.6, float(boss.armor_budget) + dps_cap * delta)
+	boss.armor_note_t = maxf(0.0, float(boss.armor_note_t) - delta)
+	boss.pod_note_t = maxf(0.0, float(boss.pod_note_t) - delta)
+	boss.dmg_acc_t -= delta
+	if boss.dmg_acc_t <= 0.0:
+		boss.dmg_acc_t = 0.3
+		if float(boss.dmg_acc) >= 1.0:
+			add_floater(boss.pos + Vector2(randf_range(-30, 30), -82),
+				str(int(float(boss.dmg_acc) * 10.0)), Color(0.75, 1.0, 0.92), 16, 0.55)
+		boss.dmg_acc = 0.0
+	if not boss.enraged and boss.fight_t > (35.0 if contract_active and contract_id == "early_enrage" else 90.0):
+		boss.enraged = true
+		if snd_z2.has("baron_clank"):
+			play_sfx(snd_z2["baron_clank"], -2.0, 0.7, 3)
+	var rate = 0.75 if boss.enraged else 1.0
+	# anchored movement: slides along the wreck spine, keeps his distance
+	var anchor = Vector2(WORLD_CX + sin(boss.t * 0.32) * 210.0,
+		clampf(player.pos.y - 330.0, 130.0, WORLD_H - 130.0))
+	boss.pos = boss.pos.lerp(anchor, minf(1.0, delta * 0.85))
+	boss.face = (player.pos - boss.pos).angle()
+	# --- magnet crane: grabs debris into a shield pool
+	boss.crane_t = float(boss.crane_t) - delta
+	if boss.crane_state == "" and float(boss.crane_t) <= 0.0 and float(boss.shield_hp) < 45.0:
+		boss.crane_state = "grab"
+		boss.crane_t = 1.15
+		if snd_z2.has("magnet"):
+			play_sfx_at(snd_z2["magnet"], -5.0, 0.8, boss.pos)
+	elif boss.crane_state == "grab" and float(boss.crane_t) <= 0.0:
+		boss.crane_state = ""
+		boss.crane_t = (9.0 if phase >= 2 else 6.5) * rate # arm gone: slower regrab
+		boss.shield_hp = 85.0 + float(phase) * 22.0 + (35.0 if boss.enraged else 0.0)
+		burst(boss.pos, Color(0.85, 0.6, 0.4), 30, 320.0)
+		spawn_debris(boss.pos, Color(0.6, 0.48, 0.38), 12, 260.0)
+		if snd_z2.has("baron_clank"):
+			play_sfx_at(snd_z2["baron_clank"], -3.0, 1.0, boss.pos, 2)
+	# --- wreck throw: spends shield to hurl a splitting hull chunk
+	boss.throw_t = float(boss.throw_t) - delta
+	if float(boss.throw_t) <= 0.0:
+		boss.throw_t = (5.2 if phase >= 2 else 4.4) * rate
+		if float(boss.shield_hp) >= 25.0:
+			boss.shield_hp = float(boss.shield_hp) - 25.0
+			var tdir = (player.pos - boss.pos).normalized()
+			var throws = 3 if phase >= 2 else 1 # broken crane scatters
+			for ti in throws:
+				var ta = tdir.angle() + (float(ti) - float(throws - 1) * 0.5) * 0.24
+				ebullets.append({"pos": boss.pos + Vector2.from_angle(ta) * 60.0,
+					"vel": Vector2.from_angle(ta) * 238.0, "r": 15.0, "life": 4.5,
+					"dmg": 12.0, "wreck": true, "split_t": 1.15})
+			if snd_z2.has("baron_throw"):
+				play_sfx_at(snd_z2["baron_throw"], -4.0, 1.0, boss.pos, 2)
+	# --- harpoon tether: telegraph, then drag (dash breaks it)
+	boss.harpoon_t = float(boss.harpoon_t) - delta
+	if boss.harpoon_state == "" and float(boss.harpoon_t) <= 0.0:
+		boss.harpoon_state = "aim"
+		boss.harpoon_t = 0.85
+		boss.harpoon_dir = (player.pos - boss.pos).normalized()
+	elif boss.harpoon_state == "aim":
+		boss.harpoon_dir = boss.harpoon_dir.lerp((player.pos - boss.pos).normalized(),
+			minf(1.0, delta * 1.3)).normalized()
+		if float(boss.harpoon_t) <= 0.0:
+			boss.harpoon_state = ""
+			boss.harpoon_t = 9.5 * rate
+			var rel = player.pos - boss.pos
+			var along = rel.dot(boss.harpoon_dir)
+			var side_d = absf(rel.dot(boss.harpoon_dir.orthogonal()))
+			if along > 0.0 and along < 600.0 and side_d < 36.0 and player.dash_time <= 0.0:
+				boss.tether_t = 0.75
+				damage_player(6.0, boss)
+				add_floater(player.pos + Vector2(0, -48), "HARPOONED — DASH!", Color(1.0, 0.65, 0.4), 16, 1.0)
+			if snd_z2.has("baron_throw"):
+				play_sfx_at(snd_z2["baron_throw"], -5.0, 1.35, boss.pos)
+	if float(boss.tether_t) > 0.0:
+		boss.tether_t = float(boss.tether_t) - delta
+		if player.dash_time > 0.0:
+			boss.tether_t = 0.0 # dash snaps the cable
+		else:
+			player_pull += (boss.pos - player.pos).normalized() * 1500.0 * delta
+	# --- welder sweep (reactor overcharge, phase 3+)
+	if phase >= 3:
+		boss.beam_t = float(boss.beam_t) - delta
+		if boss.beam_state == "" and float(boss.beam_t) <= 0.0:
+			boss.beam_state = "sweep"
+			boss.beam_t = 2.3
+			boss.beam_a = (player.pos - boss.pos).angle() - 0.85
+			if snd_z2.has("welder"):
+				play_sfx_at(snd_z2["welder"], -4.0, 0.75, boss.pos, 2)
+		elif boss.beam_state == "sweep":
+			boss.beam_a = float(boss.beam_a) + delta * 0.78
+			var bdir = Vector2.from_angle(float(boss.beam_a))
+			var rel2 = player.pos - boss.pos
+			var along2 = rel2.dot(bdir)
+			var side2 = absf(rel2.dot(bdir.orthogonal()))
+			if along2 > 0.0 and along2 < 620.0 and side2 < 30.0:
+				damage_player(7.0, boss)
+			if randf() < 0.85:
+				burst(boss.pos + bdir * randf_range(80.0, 560.0), Color(1.0, 0.85, 0.3), 2, 160.0)
+			if float(boss.beam_t) <= 0.0:
+				boss.beam_state = ""
+				boss.beam_t = 7.5 * rate
+	# --- fuel vents (phase 3+): burning zones deny ground
+	if phase >= 3:
+		boss.vent_t = float(boss.vent_t) - delta
+		if float(boss.vent_t) <= 0.0:
+			boss.vent_t = 6.5 * rate
+			for vi in 3:
+				var vp = player.pos + Vector2(randf_range(-260, 260), randf_range(-200, 200))
+				vp.x = clampf(vp.x, 70.0, W - 70.0)
+				vp.y = clampf(vp.y, 70.0, WORLD_H - 70.0)
+				hazard_zones.append({"pos": vp, "r": 86.0, "life": 5.0, "max": 5.0})
+			if snd_z2.has("fuel"):
+				play_sfx_at(snd_z2["fuel"], -6.0, 0.85, boss.pos)
+	# --- scrap vortex (phase 4): drags you and your shards in
+	if phase >= 4:
+		boss.vortex_t = float(boss.vortex_t) - delta
+		if float(boss.vortex_t) <= 0.0 and float(boss.vortex_on) <= 0.0:
+			boss.vortex_on = 2.6
+			boss.vortex_t = 11.0 * rate
+			if snd_z2.has("magnet"):
+				play_sfx_at(snd_z2["magnet"], -3.0, 0.65, boss.pos, 2)
+	if float(boss.vortex_on) > 0.0:
+		boss.vortex_on = float(boss.vortex_on) - delta
+		player_pull += (boss.pos - player.pos).normalized() * 1150.0 * delta
+		for pk in pickups:
+			pk.pos += (boss.pos - pk.pos).normalized() * 210.0 * delta
+		if randf() < 0.7:
+			var va = randf() * TAU
+			burst(boss.pos + Vector2.from_angle(va) * randf_range(90.0, 240.0),
+				Color(0.75, 0.45, 1.0), 2, 200.0)
+	# --- pod deployment: working crew, not a shell gate
+	boss.pod_t = float(boss.pod_t) - delta
+	if float(boss.pod_t) <= 0.0:
+		boss.pod_t = 10.5 * rate
+		if boss_adds_alive() < 6:
+			boss_spawn_adds(2)
+	# hazard zones tick
+	for hi in range(hazard_zones.size() - 1, -1, -1):
+		var hz = hazard_zones[hi]
+		hz.life -= delta
+		if hz.life <= 0.0:
+			hazard_zones.remove_at(hi)
+			continue
+		if player.pos.distance_to(hz.pos) < float(hz.r):
+			damage_player(5.0, boss, hz.pos)
+		if randf() < 0.5:
+			burst(hz.pos + Vector2(randf_range(-60, 60), randf_range(-40, 40)),
+				Color(1.0, 0.5, 0.18), 2, 130.0)
+	if boss.hp < boss.max_hp * 0.55 and randf() < 0.6:
+		var bsp = mk_particle(boss.pos + Vector2(randf_range(-55, 55), -40),
+			Vector2(randf_range(-15, 15), randf_range(-120, -70)),
+			Color(ORANGE, 0.8) if randf() < 0.4 else Color(0.47, 0.47, 0.55, 0.8), 1.1)
+		bsp.r = randf_range(5.0, 10.0)
+		bsp.kind = "smoke"
+		add_particle(bsp)
+	if boss.pos.distance_to(player.pos) < boss.r + player.r:
+		damage_player(float(def.contact), boss)
+
 
 # Ship special weapons (Christopher, Dec 23): unique per ship, 3 charges
 # per run, screen-clearing vs trash, WEAK against boss ships (mini-boss
@@ -3761,6 +4182,31 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 			Color(0.68, 0.97, 1.0), 3, 200.0)
 		return
 	var dmg = amount
+	if boss.get("def_id", "") == "salvage_baron":
+		# Reactor pods are the weak points (hit position near a pod).
+		var src0 = player.pos if from_pos == Vector2.INF else from_pos
+		for pod_off in [Vector2(-98, 18), Vector2(98, 18)]:
+			if src0.distance_to(boss.pos + pod_off) < 52.0:
+				dmg *= 1.6
+				if float(boss.pod_note_t) <= 0.0:
+					boss.pod_note_t = 2.5
+					add_floater(boss.pos + pod_off + Vector2(0, -34), "REACTOR POD", Color(0.4, 0.95, 0.85), 15, 0.9)
+				break
+		if float(boss.shield_hp) > 0.0:
+			var absorbed = minf(dmg, float(boss.shield_hp))
+			boss.shield_hp = float(boss.shield_hp) - absorbed
+			dmg -= absorbed
+			burst(boss.pos + Vector2(randf_range(-70, 70), randf_range(-50, 50)),
+				Color(0.85, 0.6, 0.4), 3, 200.0)
+			if float(boss.shield_hp) <= 0.0:
+				spawn_debris(boss.pos, Color(0.6, 0.48, 0.38), 16, 320.0)
+				add_floater(boss.pos + Vector2(0, -92), "DEBRIS SHIELD DOWN", Color(0.4, 0.95, 0.85), 18, 1.2)
+				add_shake(7.0)
+				if snd_z2.has("baron_clank"):
+					play_sfx_at(snd_z2["baron_clank"], -3.0, 0.9, boss.pos, 2)
+			if dmg <= 0.0:
+				boss.flash = 0.5
+				return
 	if crit and crit_mult > 1.0:
 		dmg = dmg / crit_mult * (1.0 + (crit_mult - 1.0) * 0.4)
 	if tick:
@@ -3824,7 +4270,7 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		enemies.clear()
 		enemy_grid.clear()
 		pending_draft = 0; pending_reactors = 0; pending_boss = false
-		fragments_recovered["emberheart"] = true # Zone 1 fragment recovered
+		fragments_recovered[zone_fragment_id()] = true # fragment recovered (unlocks next zone)
 		state = "win"
 		save_best()
 		# Title theme returns at the next bar boundary (update_music), so the
@@ -4062,6 +4508,17 @@ func update_bullets(delta: float) -> void:
 		var b = ebullets[bi]
 		b.life -= delta
 		b.pos += b.vel * delta
+		if b.get("wreck", false):
+			b["split_t"] = float(b.get("split_t", 1.15)) - delta
+			if float(b["split_t"]) <= 0.0:
+				b["wreck"] = false
+				b.r = 9.0
+				b.dmg = 8.0
+				for si in [-0.42, 0.42]:
+					ebullets.append({"pos": b.pos, "vel": b.vel.rotated(si) * 1.12,
+						"r": 6.0, "life": 3.0, "dmg": 7.0})
+				burst(b.pos, Color(0.85, 0.6, 0.4), 16, 260.0)
+				spawn_debris(b.pos, Color(0.6, 0.48, 0.38), 6, 240.0)
 		if b.life <= 0.0 or not on_screen(b.pos, 220.0):
 			ebullets.remove_at(bi)
 		elif b.pos.distance_squared_to(player.pos) < (b.r + player.r * 0.8) * (b.r + player.r * 0.8):
@@ -4162,6 +4619,20 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		if to_src.dot(Vector2.from_angle(float(e.get("face", 0.0)))) > 0.42:
 			dmg *= 0.6 if int(e.get("phase", 1)) == 1 else 0.75
 		dmg = minf(dmg, e.max_hp * 0.12)
+	if e.type == "tug" and float(e.get("shield_hp", 0.0)) > 0.0:
+		# Debris shield plate absorbs first; break it, then the tug is soft.
+		var absorbed = minf(dmg, float(e["shield_hp"]))
+		e["shield_hp"] = float(e["shield_hp"]) - absorbed
+		dmg -= absorbed
+		burst(e.pos + (player.pos - e.pos).normalized() * e.r, Color(0.85, 0.6, 0.4), 4, 180.0)
+		if float(e["shield_hp"]) <= 0.0:
+			spawn_debris(e.pos, Color(0.7, 0.5, 0.35), 10, 280.0)
+			add_floater(e.pos + Vector2(0, -e.r - 10), "SHIELD DOWN", Color(1.0, 0.75, 0.45), 15, 0.9)
+			if snd_z2.has("tug"):
+				play_sfx_at(snd_z2["tug"], -5.0, 0.9, e.pos)
+		if dmg <= 0.0:
+			e.flash = 0.6
+			return
 	if show_number:
 		add_floater(e.pos + Vector2(0, -e.r - 6), str(int(dmg * 10)), Color(0.87, 0.96, 1.0), 14, 0.6)
 	e.hp -= dmg
@@ -4194,7 +4665,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 		banner_text = streak_names[streak] + "  x" + str(streak)
 		banner_t = 1.8
 		play_sfx(snd_streak, -7.0, 1.0 + minf(float(streak), 200.0) / 2000.0)
-	var big: bool = e.type == "bulwark"
+	var big: bool = e.type in ["bulwark", "tug", "magnet"]
 	# Kill pitch ladder: booms climb with the streak, trackable through noise
 	var ladder = 0.92 + minf(float(streak), 48.0) * 0.014
 	if big or time - last_boom_sfx > 0.07:
@@ -4230,6 +4701,14 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 	elif big:
 		add_hitstop(0.07, 0.5) # small kills: no hitstop (stutter at density)
 		rumble(0.4, 0.65, 0.25)
+	if e.type == "fuelpod":
+		# Fuel pods cook off: hurts rogues around it (chain them), not you
+		# unless you are point blank when it goes.
+		aoe_damage(e.pos, 95.0, player.damage * 1.5, false, deton_depth + 1, false, false)
+		if e.pos.distance_to(player.pos) < 80.0:
+			damage_player(8.0, e)
+		if snd_z2.has("fuel"):
+			play_sfx_at(snd_z2["fuel"], -4.0, randf_range(0.92, 1.05), e.pos)
 	score += int(e.score * multiplier)
 	shards += 8 if big else 1
 	multiplier = minf(9.0, multiplier + 0.25)
@@ -4301,7 +4780,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 		while kills >= next_upgrade_at:
 			next_upgrade_at += UPGRADE_EVERY
 			pending_draft += 1 # presented at frame end, never mid-frame
-		if state == "playing" and kills >= GOAL:
+		if state == "playing" and kills >= zone_goal():
 			pending_boss = true # after any queued draft/reactor
 
 func overheal_cap() -> float:
@@ -4536,7 +5015,7 @@ func spawn_reactor_carrier(hp: float, repair_amt: float) -> void:
 	var at = Vector2(player.pos.x + 240.0, player.pos.y - 440.0)
 	at.x = clampf(at.x, 120.0, 840.0)
 	at.y = clampf(at.y, 60.0, WORLD_H - 60.0)
-	var c = spawn_enemy("bulwark", at)
+	var c = spawn_enemy("tug" if selected_stage == 1 else "bulwark", at)
 	c.r = 28.0
 	c.hp = hp
 	c.max_hp = hp
@@ -4559,7 +5038,7 @@ func spawn_miniboss_squadron() -> void:
 		var at = Vector2(player.pos.x + (260.0 if k == 0 else -260.0), player.pos.y + (-430.0 if k == 0 else 430.0))
 		at.x = clampf(at.x, 120.0, 840.0)
 		at.y = clampf(at.y, 60.0, WORLD_H - 60.0)
-		var mb = spawn_enemy("bulwark", at)
+		var mb = spawn_enemy("magnet" if selected_stage == 1 else "bulwark", at)
 		mb.r = 30.0
 		mb.hp = 140.0
 		mb.max_hp = 140.0
@@ -4924,7 +5403,7 @@ func present_pending_offers() -> bool:
 		return true
 	if pending_boss and state == "playing":
 		pending_boss = false
-		spawn_boss()
+		spawn_boss(zone_boss_id())
 		return true
 	return false
 
@@ -5960,6 +6439,27 @@ func _make_audio() -> void:
 	var title_theme = _load_wav("res://assets/music_title_theme.ogg", true)
 	music_streams.append(intro_score if intro_score != null else music_streams[0])
 	music_streams.append(title_theme if title_theme != null else music_streams[0])
+	# Zone 2 Derelict Fleet score (tools/render_zone2_audio.py): variants
+	# 7 sparse / 8 groove / 9 boss / 10 surge, same 124 BPM loop length so
+	# bar-boundary crossfades and phase stay exact. Fallback = Zone 1 set.
+	for fleet_name in ["sparse", "groove", "boss", "surge"]:
+		var fleet = _load_wav("res://assets/music_fleet_%s.ogg" % fleet_name, true)
+		var fallback_idx = {"sparse": 0, "groove": 1, "boss": 4, "surge": 2}[fleet_name]
+		music_streams.append(fleet if fleet != null else music_streams[fallback_idx])
+	# Zone 2 SFX with Zone 1 fallbacks (never silent if a file is missing).
+	var z2_files = {"latch": "sfx_z2_latch", "welder": "sfx_z2_welder",
+		"magnet": "sfx_z2_magnet", "mine_arm": "sfx_z2_mine_arm",
+		"board": "sfx_z2_board", "sniper": "sfx_z2_sniper",
+		"fuel": "sfx_z2_fuel", "baron_clank": "sfx_z2_baron_clank",
+		"baron_throw": "sfx_z2_baron_throw", "hull_groan": "sfx_z2_hull_groan",
+		"tug": "sfx_z2_tug"}
+	var z2_fallback = {"latch": snd_dash, "welder": snd_zap, "magnet": snd_gravity,
+		"mine_arm": snd_mine_beep, "board": snd_dash, "sniper": snd_rail_fire,
+		"fuel": snd_nova, "baron_clank": snd_boss_roar, "baron_throw": snd_nova,
+		"hull_groan": snd_boss_roar, "tug": snd_shield}
+	for z2_key in z2_files:
+		var z2_stream = _load_wav("res://assets/%s.ogg" % z2_files[z2_key], false)
+		snd_z2[z2_key] = z2_stream if z2_stream != null else z2_fallback[z2_key]
 	if music_on:
 		set_music_variant(5, 0.0) # boot straight into the story score
 
@@ -6090,14 +6590,21 @@ func desired_music_variant() -> int:
 	# switched at bar boundaries with the existing crossfade. Hysteresis
 	# bands keep it from flapping when density hovers at a threshold.
 	if state in ["warning", "boss"]:
-		return 4
+		return 9 if selected_stage == 1 else 4
 	if state == "intro":
 		return 5 # dedicated story score, one-shot arc over the 8 beats
 	if state in ["title", "options", "stages", "ships", "meta", "records", "dead", "win"]:
 		return 6 # title theme, continuous across menus, returns after a run
 	if state == "upgrade":
-		return music_variant if music_variant in [0, 1, 2, 3, 4] else 1 # hold through drafts
+		return music_variant if music_variant in [0, 1, 2, 3, 4, 7, 8, 9, 10] else 1 # hold through drafts
 	var i = music_intensity
+	if selected_stage == 1:
+		# Derelict Fleet set: 7 sparse -> 8 groove -> 10 surge.
+		if i >= 0.55:
+			return 10
+		if i >= 0.16:
+			return 8
+		return 7
 	if music_variant == 3 and i > 0.52:
 		return 3 # motif holds while pressure stays high
 	if i >= 0.62:
@@ -6182,7 +6689,7 @@ func update_music(delta: float) -> void:
 	if state in ["title", "options", "stages", "ships", "meta", "records"] and music_variant != 6:
 		set_music_variant(6, 0.0)
 		return
-	if music_variant >= 5:
+	if music_variant in [5, 6]:
 		return # intro score / title theme: no intensity or bar logic
 	var p = music_players[music_active]
 	if not p.playing:
@@ -6199,7 +6706,7 @@ func update_music(delta: float) -> void:
 		if want != music_variant:
 			# Dead/win return to the title theme from its downbeat; gameplay
 			# variants keep phase with the running loop.
-			set_music_variant(want, 0.0 if want >= 5 else fmod(total, music_loop_dur))
+			set_music_variant(want, 0.0 if want in [5, 6] else fmod(total, music_loop_dur))
 
 
 # --- synthesis primitives (phase-integrated; never sin(TAU*f(t)*t)) ---
@@ -7233,10 +7740,14 @@ func _draw() -> void:
 	for g in death_ghosts:
 		if on_screen(g.pos, 100.0):
 			var ga = clampf(g.life / g.max, 0.0, 1.0)
-			var gname = "miniboss" if g.reactor else g.type
-			var glen = enemy_sprite_len(g.type, g.r, g.reactor) * (1.0 + (1.0 - ga) * 0.35)
-			draw_sprite(gname, g.pos, g.angle, glen,
-				Color(2.2, 2.0, 1.8, ga * 0.75), shake_offset - cam)
+			if g.type in Z2_TYPES and not g.reactor:
+				draw_arc(g.pos, g.r * (1.0 + (1.0 - ga) * 0.5), 0, TAU, 24,
+					Color(0.6, 1.0, 0.92, ga * 0.7), 2.4, true)
+			else:
+				var gname = "miniboss" if g.reactor else g.type
+				var glen = enemy_sprite_len(g.type, g.r, g.reactor) * (1.0 + (1.0 - ga) * 0.35)
+				draw_sprite(gname, g.pos, g.angle, glen,
+					Color(2.2, 2.0, 1.8, ga * 0.75), shake_offset - cam)
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
 		draw_boss()
 		draw_boss_defenses()
@@ -7314,9 +7825,10 @@ func draw_background() -> void:
 		var dh = ts.y * cover
 		var off = Vector2(-fmod(cam.x * 0.06 + 400.0, 80.0) - 40.0,
 			-fmod(cam.y * 0.045 + 400.0, 80.0) - 40.0)
-		draw_texture_rect(tex, Rect2(off + shake_offset, Vector2(dw, dh)), false,
-			Color(0.82, 0.84, 0.95))
-		draw_rect(Rect2(-24, -24, W + 48, H + 48), Color(0.05, 0.02, 0.12, 0.22))
+		var neb_tint = Color(0.55, 0.85, 0.82) if selected_stage == 1 else Color(0.82, 0.84, 0.95)
+		draw_texture_rect(tex, Rect2(off + shake_offset, Vector2(dw, dh)), false, neb_tint)
+		draw_rect(Rect2(-24, -24, W + 48, H + 48),
+			Color(0.01, 0.07, 0.08, 0.34) if selected_stage == 1 else Color(0.05, 0.02, 0.12, 0.22))
 	else:
 		draw_sky_procedural()
 	draw_background_fx()
@@ -7360,8 +7872,9 @@ func draw_background_fx() -> void:
 			var f = sin(PI * (float(b) + 0.5) / 6.0)
 			draw_rect(Rect2(0, hy + b * 44.0 / 6.0, W, 44.0 / 6.0 + 1.0),
 				Color(0.12, 0.05, 0.23, (0.16 + i * 0.03) * f))
-	# zone tint
-	draw_rect(Rect2(0, 0, W, H), Color(0.47, 0.31, 0.16, 0.13))
+	# zone tint: warm belt vs cold teal/rust graveyard
+	draw_rect(Rect2(0, 0, W, H),
+		Color(0.05, 0.32, 0.3, 0.16) if selected_stage == 1 else Color(0.47, 0.31, 0.16, 0.13))
 	# far parallax star layer (deterministic, slow)
 	for i in [90, 55, 30][quality]:
 		var fx = fmod(float(i * 197) + time * 9.0, W)
@@ -7386,7 +7899,7 @@ func draw_background_fx() -> void:
 		var ex = fmod(float(i * 271) + time * 30.0 * float(1 + i % 3), W)
 		var ey = fmod(float(i * 173) + time * 110.0 * (1.0 + float(i % 4) * 0.4), H + 30.0) - 15.0
 		draw_circle(Vector2(ex, ey), 1.0 + float(i % 3) * 0.7,
-			Color(0.0, 0.9, 1.0, 0.4) if i % 5 == 0 else Color(1.0, 0.71, 0.43, 0.35))
+			Color(0.4, 0.95, 0.85, 0.4) if selected_stage == 1 and i % 3 != 0 else (Color(0.0, 0.9, 1.0, 0.4) if i % 5 == 0 else Color(1.0, 0.71, 0.43, 0.35)))
 
 
 func draw_gas_giant() -> void:
@@ -7552,23 +8065,28 @@ func draw_corridor() -> void:
 		draw_line(Vector2(WORLD_CX + half, rib + 54.0), Vector2(WORLD_CX + half - 26, rib + 74.0), Color(0.24, 0.47, 1.0, 0.55), 2.0, true)
 		rib += 108.0
 	# neon rails: glow pass + core + travelling energy dashes
-	draw_polyline(pts_l, Color(MAGENTA, 0.32), 8.0, true)
-	draw_polyline(pts_r, Color(MAGENTA, 0.32), 8.0, true)
-	draw_polyline(pts_l, Color(MAGENTA, 0.92), 3.0, true)
-	draw_polyline(pts_r, Color(MAGENTA, 0.92), 3.0, true)
+	var rail_col = Color(0.2, 0.95, 0.82) if selected_stage == 1 else MAGENTA
+	draw_polyline(pts_l, Color(rail_col, 0.32), 8.0, true)
+	draw_polyline(pts_r, Color(rail_col, 0.32), 8.0, true)
+	draw_polyline(pts_l, Color(rail_col, 0.92), 3.0, true)
+	draw_polyline(pts_r, Color(rail_col, 0.92), 3.0, true)
 	for side in [-1.0, 1.0]:
 		for k in 9:
 			var y = cam.y - 40.0 + fmod(float(k) * 97.0 + time * 420.0, H + 80.0)
 			var x = WORLD_CX + side * corridor_half(y)
 			draw_line(Vector2(x, y), Vector2(x, y + 22), Color(1.0, 0.75, 0.92, 0.75), 2.2, true)
-	# asteroids OUTSIDE rails only, deterministic per world row
+	# scenery OUTSIDE rails only, deterministic per world row: asteroids in
+	# Zone 1, dead hulls / cargo pods / debris in the Derelict Fleet.
 	var row = int(floorf(y0 / 150.0)) - 1
 	while row < int(floorf(y1 / 150.0)) + 2:
 		for side in [-1.0, 1.0]:
 			var hsh = absi(row * 37 + (11 if side > 0.0 else 5))
 			var y = float(row) * 150.0 + float(hsh % 90)
 			var x = WORLD_CX + side * (corridor_half(y) + 58.0 + float(hsh % 120))
-			draw_asteroid(Vector2(x, y), 17.0 + float(hsh % 20), hsh % 14)
+			if selected_stage == 1:
+				draw_derelict_margin(Vector2(x, y), side, hsh)
+			else:
+				draw_asteroid(Vector2(x, y), 17.0 + float(hsh % 20), hsh % 14)
 		if row % 6 == 3 and sprites.has("wreck"):
 			var wside = 1.0 if (row / 6) % 2 == 0 else -1.0
 			var wy = float(row) * 150.0 + 60.0
@@ -7576,6 +8094,76 @@ func draw_corridor() -> void:
 			draw_sprite("wreck", Vector2(wx, wy), wside * 0.35 - PI / 2.0, 210.0,
 				Color(0.62, 0.66, 0.8, 0.9), shake_offset - cam)
 		row += 1
+
+
+func draw_derelict_margin(c: Vector2, side: float, hsh: int) -> void:
+	# Dead-ship scenery: broken twin-boom hulls, cargo pods, tether cables,
+	# blinking nav lights, searchlight sweeps. Margins only, never gameplay.
+	var kind = hsh % 3
+	var rot = side * (0.5 + float(hsh % 40) / 90.0)
+	var hull_col = Color(0.16, 0.24, 0.26, 0.95)
+	var rust_col = Color(0.42, 0.26, 0.16, 0.95)
+	if kind == 0:
+		# broken twin-boom wreck, one boom sheared off
+		for boom in [-1.0, 1.0]:
+			if boom > 0.0 and hsh % 2 == 0:
+				continue # sheared boom: jagged stub only
+			var bp = c + Vector2(0, boom * 26).rotated(rot)
+			var pts = PackedVector2Array()
+			for lp in [Vector2(-72, -9), Vector2(38, -12), Vector2(74, 0), Vector2(38, 12), Vector2(-72, 9)]:
+				pts.append(bp + lp.rotated(rot))
+			ink_poly(self, pts, hull_col, 2.0, Color(0.35, 0.75, 0.7, 0.5))
+			for wi in 5:
+				if (wi + hsh) % 3 == 0:
+					continue
+				var wp = bp + Vector2(-48 + wi * 22, -2).rotated(rot)
+				draw_rect(Rect2(wp - Vector2(2.5, 1.7), Vector2(5, 3.4)),
+					Color(1.0, 0.75, 0.35, 0.4 + 0.3 * sin(time * 1.6 + float(wi + hsh))))
+		var spine = PackedVector2Array()
+		for lp2 in [Vector2(-30, -34), Vector2(6, -34), Vector2(6, 34), Vector2(-30, 34)]:
+			spine.append(c + lp2.rotated(rot))
+		ink_poly(self, spine, rust_col, 2.0, Color(0.35, 0.75, 0.7, 0.45))
+		# tether cable trailing off the wreck
+		var cable = PackedVector2Array()
+		for ci in 9:
+			var ct = float(ci) / 8.0
+			cable.append(c + Vector2(-72 - ct * 90.0, sin(ct * 5.0 + time * 0.6 + float(hsh)) * 14.0).rotated(rot))
+		draw_polyline(cable, Color(0.6, 0.7, 0.72, 0.45), 1.8, true)
+	elif kind == 1:
+		# cargo pod cluster with hazard stripes
+		for pi in 3:
+			var pp = c + Vector2(float(pi - 1) * 44.0, float((pi + hsh) % 2) * 26.0 - 13.0).rotated(rot)
+			var pod = PackedVector2Array()
+			for lp3 in [Vector2(-20, -13), Vector2(20, -13), Vector2(20, 13), Vector2(-20, 13)]:
+				pod.append(pp + lp3.rotated(rot + float(pi) * 0.22))
+			ink_poly(self, pod, rust_col if pi % 2 == 0 else hull_col, 2.0, Color(0.35, 0.75, 0.7, 0.45))
+			draw_line(pp + Vector2(-20, 4).rotated(rot), pp + Vector2(20, 4).rotated(rot),
+				Color(0.91, 0.71, 0.0, 0.7), 3.0, true)
+	else:
+		# debris field: hull plates + drifting shards
+		for di in 7:
+			var dp = c + Vector2(float((hsh * (di + 3)) % 130) - 65.0,
+				float((hsh * (di + 7)) % 90) - 45.0)
+			var ds = 7.0 + float((hsh + di * 13) % 16)
+			var dpts = PackedVector2Array()
+			for dk in 4:
+				var da = rot + float(di) + TAU * float(dk) / 4.0
+				dpts.append(dp + Vector2.from_angle(da) * ds)
+			ink_poly(self, dpts, hull_col if di % 2 == 0 else rust_col, 1.6,
+				Color(0.35, 0.75, 0.7, 0.4))
+	# blinking nav light + searchlight sweep on some wrecks
+	if hsh % 2 == 0:
+		var on = int(time * 1.3 + float(hsh % 5)) % 2 == 0
+		if on:
+			glow_disc(self, c, 16.0, RED, 0.5)
+		draw_circle(c, 3.2, RED if on else Color(0.4, 0.1, 0.12))
+	if hsh % 4 == 1:
+		var sweep_a = -side * PI * 0.5 + sin(time * 0.45 + float(hsh)) * 0.55
+		var cone = PackedVector2Array([c,
+			c + Vector2.from_angle(sweep_a - 0.16) * 330.0,
+			c + Vector2.from_angle(sweep_a + 0.16) * 330.0])
+		draw_colored_polygon(cone, Color(0.75, 0.95, 0.9, 0.055))
+		draw_line(c, c + Vector2.from_angle(sweep_a) * 330.0, Color(0.75, 0.95, 0.9, 0.14), 2.0, true)
 
 
 func draw_asteroid(c: Vector2, r: float, seed_i: int) -> void:
@@ -8248,28 +8836,29 @@ func draw_stages() -> void:
 	for i in STAGES.size() - 1:
 		var a2 = stage_node_pos(i)
 		var b2 = stage_node_pos(i + 1)
+		var route_open = zone_unlocked(i + 1)
 		for seg2 in 12:
 			var t0 = float(seg2) / 12.0
 			var pulse = 0.5 + 0.5 * sin(time * 3.0 - t0 * 9.0 - float(i))
-			var col = Color(CYAN, 0.24 + 0.34 * pulse) if i == 0 else Color(0.62, 0.68, 0.85, 0.2 + 0.18 * pulse)
-			draw_line(a2.lerp(b2, t0), a2.lerp(b2, t0 + 0.045), Color(col, col.a * 0.35), 5.0 if i == 0 else 3.4, true)
-			draw_line(a2.lerp(b2, t0), a2.lerp(b2, t0 + 0.045), col, 2.2 if i == 0 else 1.6, true)
+			var col = Color(CYAN, 0.24 + 0.34 * pulse) if route_open else Color(0.62, 0.68, 0.85, 0.2 + 0.18 * pulse)
+			draw_line(a2.lerp(b2, t0), a2.lerp(b2, t0 + 0.045), Color(col, col.a * 0.35), 5.0 if route_open else 3.4, true)
+			draw_line(a2.lerp(b2, t0), a2.lerp(b2, t0 + 0.045), col, 2.2 if route_open else 1.6, true)
 			# traveling energy pulse along the route
 		var pt = fmod(time * 0.22 + float(i) * 0.37, 1.0)
 		var pp = a2.lerp(b2, pt)
-		glow_disc(self, pp, 9.0, GOLD if i == 0 else CYAN, 0.75 if i == 0 else 0.4)
+		glow_disc(self, pp, 9.0, GOLD if route_open else CYAN, 0.75 if route_open else 0.4)
 		# direction chevron at route midpoint
 		var mid_r = a2.lerp(b2, 0.5)
 		var rdir = (b2 - a2).normalized()
 		var rperp = Vector2(-rdir.y, rdir.x)
 		draw_polyline(PackedVector2Array([mid_r - rdir * 6.0 + rperp * 6.0, mid_r + rdir * 7.0,
-			mid_r - rdir * 6.0 - rperp * 6.0]), Color(GOLD, 0.85) if i == 0 else Color(CYAN, 0.5), 2.2, true)
+			mid_r - rdir * 6.0 - rperp * 6.0]), Color(GOLD, 0.85) if route_open else Color(CYAN, 0.5), 2.2, true)
 	# Zone nodes. Selected node eases up in scale/glow (map_sel_t).
 	var sel_ease = 1.0 - pow(1.0 - map_sel_t, 3.0)
 	for i in STAGES.size():
 		var st: Dictionary = STAGES[i]
 		var c = stage_node_pos(i)
-		var unlocked: bool = st.unlocked
+		var unlocked: bool = zone_unlocked(i)
 		var selected = i == stage_sel
 		var node_col = GOLD if unlocked else Color(0.58, 0.64, 0.78)
 		var nscale = 1.0 + (0.22 * sel_ease if selected else 0.0)
@@ -8309,7 +8898,7 @@ func draw_stages() -> void:
 		ink_poly(self, rounded_pts(Rect2(plate_x, plate_y, 156, plate_h), 6.0), Color(0.02, 0.03, 0.1, 0.78 if selected else 0.62), 1.0, Color(GOLD, 0.75) if selected else Color(node_col, 0.35))
 		text(str(st.name), Vector2(plate_x + 2, label_y), 11, Color.WHITE if unlocked or selected else Color(0.72, 0.77, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 152.0)
 		if not unlocked:
-			text("◆ LOCKED", Vector2(plate_x + 33, label_y + 15), 9, Color(0.88, 0.6, 0.52), HORIZONTAL_ALIGNMENT_CENTER, 90.0)
+			text("◆ BEAT ZONE 1" if i == 1 else "◆ LOCKED", Vector2(plate_x + 33, label_y + 15), 9, Color(0.88, 0.6, 0.52), HORIZONTAL_ALIGNMENT_CENTER, 90.0)
 	# Gliding selection reticle travels between nodes.
 	if map_cursor_pos.x > -100.0:
 		var cp = map_cursor_pos
@@ -8318,6 +8907,7 @@ func draw_stages() -> void:
 		draw_arc(cp, 44.0, -time * 1.2 + PI, -time * 1.2 + PI + TAU * 0.3, 24, Color(CYAN, 0.8), 2.0, true)
 	# Selected-zone detail panel.
 	var sel: Dictionary = STAGES[stage_sel]
+	var sel_unlocked = zone_unlocked(stage_sel)
 	var panel_ease = 1.0 - pow(1.0 - map_panel_t, 3.0)
 	var panel = Rect2(672 + (1.0 - panel_ease) * 18.0, 108, 260, 438)
 	ink_poly(self, rounded_pts(panel, 14.0), Color(0.02, 0.03, 0.1, 0.95), 1.8, Color(GOLD, 0.6))
@@ -8330,7 +8920,7 @@ func draw_stages() -> void:
 		Color(GOLD, 0.4))
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.65), 18.0, 2.2)
 	text("ZONE %d / 8" % (stage_sel + 1), panel.position + Vector2(18, 30), 12, CYAN, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
-	text_ink(str(sel.name), panel.position + Vector2(18, 62), 23, GOLD if sel.unlocked else Color(0.78, 0.82, 0.92), 5, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
+	text_ink(str(sel.name), panel.position + Vector2(18, 62), 23, GOLD if sel_unlocked else Color(0.78, 0.82, 0.92), 5, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	text("FRAGMENT", panel.position + Vector2(18, 92), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	text(str(sel.fragment), panel.position + Vector2(18, 114), 19, Color(1.0, 0.78, 0.42), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	text("BOSS", panel.position + Vector2(18, 142), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
@@ -8344,14 +8934,15 @@ func draw_stages() -> void:
 	draw_wrapped_text(str(sel.note), panel.position + Vector2(18, 262), 13, Color.WHITE, 224.0)
 	draw_wrapped_text(str(sel.lore), panel.position + Vector2(18, 306), 12, Color(0.78, 0.85, 0.96), 224.0)
 	draw_wrapped_text("\"" + str(sel.taunt) + "\"", panel.position + Vector2(18, 368), 12, Color(1.0, 0.82, 0.55), 224.0)
-	var action = "ENTER / A — CHOOSE SHIP" if sel.unlocked else "LOCKED — DEMO"
-	if pad_active and sel.unlocked:
+	var lock_txt = "BEAT ZONE 1 TO UNLOCK" if stage_sel == 1 else "LOCKED — DEMO"
+	var action = "ENTER / A — CHOOSE SHIP" if sel_unlocked else lock_txt
+	if pad_active and sel_unlocked:
 		action = "A — CHOOSE SHIP"
-	draw_card_frame(Rect2(panel.position + Vector2(18, 398), Vector2(224, 30)), bool(sel.unlocked), GREEN if sel.unlocked else Color(0.65, 0.45, 0.45), Color(0.04, 0.12, 0.08, 0.95) if sel.unlocked else Color(0.08, 0.04, 0.06, 0.95))
-	text(action, panel.position + Vector2(18, 418), 12, GREEN if sel.unlocked else Color(0.85, 0.62, 0.58), HORIZONTAL_ALIGNMENT_CENTER, 224.0)
+	draw_card_frame(Rect2(panel.position + Vector2(18, 398), Vector2(224, 30)), sel_unlocked, GREEN if sel_unlocked else Color(0.65, 0.45, 0.45), Color(0.04, 0.12, 0.08, 0.95) if sel_unlocked else Color(0.08, 0.04, 0.06, 0.95))
+	text(action, panel.position + Vector2(18, 418), 12, GREEN if sel_unlocked else Color(0.85, 0.62, 0.58), HORIZONTAL_ALIGNMENT_CENTER, 224.0)
 	# dossier stamp, rotated, bottom-right of panel
-	var stamp_col = GREEN if sel.unlocked else Color(0.92, 0.42, 0.38)
-	var stamp_txt = "CONTRACT AVAILABLE" if sel.unlocked else "LOCKED — DEMO"
+	var stamp_col = GREEN if sel_unlocked else Color(0.92, 0.42, 0.38)
+	var stamp_txt = "CONTRACT AVAILABLE" if sel_unlocked else lock_txt
 	draw_set_transform(panel.position + Vector2(178, 372), -0.21, Vector2.ONE)
 	draw_rect(Rect2(-72, -14, 144, 28), Color(stamp_col, 0.14), true)
 	draw_rect(Rect2(-72, -14, 144, 28), Color(stamp_col, 0.85), false, 2.2)
@@ -8372,7 +8963,7 @@ func draw_ships() -> void:
 	draw_menu_backdrop(0.6)
 	var browse = ships_return != "stages"
 	text_ink("SHIP SELECT", Vector2(0, 42), 36, GOLD, 7)
-	text("Contract pay ◆ %d · flying: %s · %s" % [salvage, str(ship_def().name), "browse / buy / select" if browse else "Zone 1 contract — choose your hull"], Vector2(0, 66), 14, Color(0.87, 0.96, 1.0))
+	text("Contract pay ◆ %d · flying: %s · %s" % [salvage, str(ship_def().name), "browse / buy / select" if browse else "Zone %d contract — choose your hull" % (selected_stage + 1)], Vector2(0, 66), 14, Color(0.87, 0.96, 1.0))
 	text("D-pad/stick choose · A: %s · B/Y: back" % ("select / unlock" if browse else "launch / unlock") if pad_active else "Arrows/WASD choose · Enter/click: %s · ESC: back" % ("select / unlock" if browse else "launch / unlock"), Vector2(0, 86), 12, Color(0.55, 0.62, 0.75))
 	var sel: Dictionary = SHIPS[ship_sel]
 	var sel_owned = ship_unlocked(sel.id)
@@ -8573,7 +9164,14 @@ func enemy_sprite_len(type: String, r: float, reactor: bool) -> float:
 	return r * 3.4
 
 
+const Z2_TYPES := ["scrap", "boarder", "welder", "sniper", "tug", "minelayer",
+	"scrapmine", "magnet", "fuelpod"]
+
+
 func draw_enemy(e: Dictionary) -> void:
+	if e.type in Z2_TYPES and not e.get("reactor", false):
+		draw_enemy_z2(e)
+		return
 	var ename = "miniboss" if e.get("reactor", false) else e.type
 	if sprites.has(ename):
 		var pos: Vector2 = e.pos
@@ -8767,11 +9365,169 @@ func draw_enemy_procedural(e: Dictionary) -> void:
 		outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
 
 
+
+func draw_enemy_z2(e: Dictionary) -> void:
+	# Derelict Fleet procedural hulls: teal/rust salvage craft, ink outlines,
+	# panel lines, rivets, hazard stripes — same art language as the ships.
+	var pos: Vector2 = e.pos
+	var r: float = e.r
+	var ang = (player.pos - pos).angle()
+	var hi = Color(0.42, 0.62, 0.62)
+	var mid = Color(0.24, 0.4, 0.42)
+	var lo = Color(0.1, 0.18, 0.2)
+	var rust = Color(0.55, 0.34, 0.2)
+	var panel_col = Color(0.03, 0.06, 0.07, 0.55)
+	match e.type:
+		"scrap":
+			# latch drone: claw ring that visibly clamps when attached
+			var claw = 0.5 if e.get("latched", false) else 1.0
+			for ci in 6:
+				var ca = e.t * 3.0 + TAU * float(ci) / 6.0
+				var tip = pos + Vector2.from_angle(ca) * (r + 7.0 * claw)
+				draw_line(pos, tip, Color(0.75, 0.8, 0.82), 2.6, true)
+				draw_circle(tip, 2.4, Color(0.35, 0.95, 0.85))
+			grad_poly(self, ellipse_pts(pos, r, r * 0.85, ang, 24), hi, lo, pos.y - r, pos.y + r, 2.4)
+			draw_circle(pos, r * 0.42, Color(0.35, 0.95, 0.85))
+			outline_pts(self, ellipse_pts(pos, r * 0.42, r * 0.42), INK, 1.8)
+			draw_circle(pos + Vector2(-2, -2), 2.0, Color.WHITE)
+		"boarder":
+			var dashing = float(e.get("dash_t", 0.0)) > 0.0
+			if dashing:
+				ang = e.get("dash_dir", Vector2.DOWN).angle()
+			draw_exhaust(pos, ang, 1.0, 1.0, Vector2(-17, 0), 26.0 if dashing else 15.0, 3.6, Color(1.0, 0.6, 0.3))
+			hp_grad([Vector2(24, 0), Vector2(10, -7), Vector2(-14, -9), Vector2(-20, 0),
+				Vector2(-14, 9), Vector2(10, 7)], pos, ang, 1.0, 1.0, hi, lo, -10.0, 10.0, 2.6)
+			for side in [-1.0, 1.0]:
+				hp_poly([Vector2(16, side * 6), Vector2(26, side * 13), Vector2(8, side * 12)],
+					pos, ang, 1.0, 1.0, rust, 2.0) # boarding claws
+			hp_rect(-6, -5, 12, 10, pos, ang, 1.0, 1.0, rust, 2.0)
+			hp_ellipse(Vector2(12, 0), 5.0, 2.8, 0.0, pos, ang, 1.0, 1.0, Color(1.0, 0.55, 0.25), 1.8)
+			hp_line(Vector2(-10, -7), Vector2(-10, 7), pos, ang, 1.0, 1.0, panel_col, 1.0)
+			hp_rivets(Vector2(-12, 5.5), Vector2(8, 5.5), 5, pos, ang, 1.0, 1.0)
+		"welder":
+			if e.get("beam_state", "") == "charge":
+				var bd: Vector2 = e.get("beam_dir", Vector2.DOWN)
+				draw_line(pos, pos + bd * 400.0, Color(1.0, 0.85, 0.3, 0.35 + 0.3 * sin(time * 24.0)), 2.0, true)
+			elif e.get("beam_state", "") == "fire":
+				var bd2: Vector2 = e.get("beam_dir", Vector2.DOWN)
+				draw_line(pos, pos + bd2 * 400.0, Color(1.0, 0.7, 0.2, 0.35), 11.0, true)
+				draw_line(pos, pos + bd2 * 400.0, Color(1.0, 0.95, 0.75), 3.4, true)
+				glow_disc(self, pos + bd2 * 26.0, 22.0, Color(1.0, 0.85, 0.3), 0.8)
+			draw_exhaust(pos, ang, 1.0, 1.0, Vector2(-18, 0), 16.0, 3.4, Color(0.4, 0.9, 0.85))
+			hp_grad([Vector2(18, 0), Vector2(8, -11), Vector2(-16, -10), Vector2(-20, 0),
+				Vector2(-16, 10), Vector2(8, 11)], pos, ang, 1.0, 1.0, hi, lo, -12.0, 12.0, 2.6)
+			hp_rect(8, -3, 18, 6, pos, ang, 1.0, 1.0, rust, 2.0) # cutting arm
+			var tip2 = hp_pt(Vector2(27, 0), pos, ang, 1.0, 1.0)
+			glow_disc(self, tip2, 13.0, Color(1.0, 0.85, 0.3), 0.65)
+			draw_circle(tip2, 3.4, Color(1.0, 0.95, 0.75))
+			hp_ellipse(Vector2(2, 0), 5.6, 3.0, 0.0, pos, ang, 1.0, 1.0, Color(0.35, 0.95, 0.85), 1.8)
+			hp_hatch(Vector2(-14, 4), 16.0, 4.5, pos, ang, 1.0, 1.0)
+			hp_rivets(Vector2(-14, -6), Vector2(6, -6), 5, pos, ang, 1.0, 1.0)
+		"sniper":
+			if e.get("aim_state", "") == "aim":
+				var ad: Vector2 = e.get("aim_dir", Vector2.DOWN)
+				draw_line(pos, pos + ad * 640.0, Color(1.0, 0.25, 0.3, 0.4 + 0.3 * sin(time * 18.0)), 1.6, true)
+				draw_circle(pos + ad * 640.0, 4.0, Color(1.0, 0.25, 0.3, 0.8))
+			draw_exhaust(pos, ang, 1.0, 1.0, Vector2(-20, 0), 18.0, 3.0, Color(0.5, 0.8, 1.0))
+			hp_grad([Vector2(30, 0), Vector2(6, -5), Vector2(-18, -13), Vector2(-13, -3),
+				Vector2(-20, 0), Vector2(-13, 3), Vector2(-18, 13), Vector2(6, 5)],
+				pos, ang, 1.0, 1.0, hi, lo, -13.0, 13.0, 2.6)
+			hp_rect(12, -1.8, 26, 3.6, pos, ang, 1.0, 1.0, Color(0.2, 0.24, 0.3), 1.8) # long barrel
+			hp_ellipse(Vector2(0, 0), 6.0, 3.0, 0.0, pos, ang, 1.0, 1.0, Color(0.55, 0.85, 1.0), 1.8)
+			hp_line(Vector2(-8, -5), Vector2(-8, 5), pos, ang, 1.0, 1.0, panel_col, 1.0)
+			hp_rivets(Vector2(-12, 3.6), Vector2(6, 3.6), 5, pos, ang, 1.0, 1.0)
+		"tug":
+			draw_exhaust(pos, ang, 1.0, 1.0, Vector2(-26, -9), 20.0, 3.8, Color(0.4, 0.9, 0.85))
+			draw_exhaust(pos, ang, 1.0, 1.0, Vector2(-26, 9), 20.0, 3.8, Color(0.4, 0.9, 0.85))
+			hp_grad([Vector2(24, 0), Vector2(12, -16), Vector2(-20, -18), Vector2(-27, 0),
+				Vector2(-20, 18), Vector2(12, 16)], pos, ang, 1.0, 1.0, hi, lo, -19.0, 19.0, 2.8)
+			hp_rect(-16, -12, 16, 24, pos, ang, 1.0, 1.0, rust, 2.0)
+			hp_ellipse(Vector2(8, 0), 6.4, 3.6, 0.0, pos, ang, 1.0, 1.0, Color(1.0, 0.75, 0.4), 1.8)
+			hp_hatch(Vector2(-14, 9), 22.0, 5.0, pos, ang, 1.0, 1.0)
+			hp_rivets(Vector2(-18, -13), Vector2(10, -13), 7, pos, ang, 1.0, 1.0)
+			if float(e.get("shield_hp", 0.0)) > 0.0:
+				# debris shield plate held in front, cracks as it weakens
+				var sh_frac = clampf(float(e["shield_hp"]) / 14.0, 0.0, 1.0)
+				var plate = PackedVector2Array()
+				for lp in [Vector2(30, -24), Vector2(40, -14), Vector2(40, 14), Vector2(30, 24), Vector2(26, 0)]:
+					plate.append(hp_pt(lp, pos, ang, 1.0, 1.0))
+				ink_poly(self, plate, Color(rust, 0.55 + 0.45 * sh_frac), 2.4, Color(0.35, 0.95, 0.85, 0.8))
+				if sh_frac < 0.55:
+					draw_line(hp_pt(Vector2(32, -18), pos, ang, 1.0, 1.0),
+						hp_pt(Vector2(38, 6), pos, ang, 1.0, 1.0), Color(0, 0, 0, 0.6), 1.6, true)
+			if e.hp < e.max_hp:
+				draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), Color(0, 0, 0, 0.6))
+				draw_rect(Rect2(pos.x - 25, pos.y - r - 15, 50.0 * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), Color(0.35, 0.95, 0.85))
+				draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), INK, false, 1.0)
+		"minelayer":
+			draw_exhaust(pos, ang, 1.0, 1.0, Vector2(-22, 0), 17.0, 4.0, Color(0.4, 0.9, 0.85))
+			hp_grad([Vector2(20, 0), Vector2(10, -13), Vector2(-18, -14), Vector2(-23, 0),
+				Vector2(-18, 14), Vector2(10, 13)], pos, ang, 1.0, 1.0, hi, lo, -15.0, 15.0, 2.6)
+			for mi in 3:
+				var mp = hp_pt(Vector2(-14 + mi * 4, -8 + mi * 8), pos, ang, 1.0, 1.0)
+				draw_circle(mp, 5.4, Color(0.3, 0.34, 0.36))
+				outline_pts(self, ellipse_pts(mp, 5.4, 5.4), INK, 1.6)
+				draw_circle(mp, 2.0, RED if int(time * 2.0 + mi) % 2 == 0 else Color(0.4, 0.1, 0.12))
+			hp_ellipse(Vector2(10, 0), 5.4, 3.0, 0.0, pos, ang, 1.0, 1.0, Color(0.6, 0.9, 0.45), 1.8)
+			hp_hatch(Vector2(-16, 7), 18.0, 4.5, pos, ang, 1.0, 1.0)
+		"scrapmine":
+			var armed = float(e.get("arm_t", 0.0)) <= 0.0
+			for i in 7:
+				var a = e.t * 0.8 + TAU * float(i) / 7.0
+				var spike = [pos + Vector2.from_angle(a) * 7.0,
+					pos + Vector2.from_angle(a + 0.3) * 7.0,
+					pos + Vector2.from_angle(a + 0.15) * 18.0]
+				ink_poly(self, PackedVector2Array(spike), mid, 2.0)
+			grad_poly(self, ellipse_pts(pos, 11.5, 11.5, 0, 28), hi, lo, pos.y - 11.5, pos.y + 11.5, 2.4)
+			draw_arc(pos, 8.6, 0, TAU, 32, rust, 2.4, true)
+			var blink = armed and int(time * 1000.0 / 260.0) % 2 == 0
+			draw_circle(pos, 4.6, RED if blink else Color(0.45, 0.12, 0.14))
+			if blink:
+				glow_disc(self, pos, 17.0, RED, 0.4)
+				draw_arc(pos, 74.0, 0, TAU, 40, Color(1.0, 0.3, 0.3, 0.22), 1.6, true)
+		"magnet":
+			# horseshoe magnet rig: pull field rings contract inward
+			for ri in 2:
+				var rr = 30.0 + fmod(time * 46.0 + float(ri) * 23.0, 46.0)
+				draw_arc(pos, rr, 0, TAU, 36, Color(0.75, 0.45, 1.0, 0.4 * (1.0 - (rr - 30.0) / 46.0)), 2.2, true)
+			draw_exhaust(pos, ang, 1.0, 1.0, Vector2(-24, 0), 19.0, 4.2, Color(0.75, 0.45, 1.0))
+			hp_grad([Vector2(20, 0), Vector2(10, -17), Vector2(-19, -18), Vector2(-25, 0),
+				Vector2(-19, 18), Vector2(10, 17)], pos, ang, 1.0, 1.0, hi, lo, -19.0, 19.0, 2.8)
+			for side in [-1.0, 1.0]:
+				hp_rect(8, side * 13 - 5, 17, 10, pos, ang, 1.0, 1.0,
+					Color(0.85, 0.2, 0.25) if side < 0.0 else Color(0.9, 0.92, 0.95), 2.0)
+			hp_ellipse(Vector2(-4, 0), 7.0, 4.0, 0.0, pos, ang, 1.0, 1.0, Color(0.75, 0.45, 1.0), 1.8)
+			glow_disc(self, pos, 26.0, Color(0.75, 0.45, 1.0), 0.4)
+			hp_rivets(Vector2(-16, -13), Vector2(8, -13), 6, pos, ang, 1.0, 1.0)
+			if e.hp < e.max_hp:
+				draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), Color(0, 0, 0, 0.6))
+				draw_rect(Rect2(pos.x - 25, pos.y - r - 15, 50.0 * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), Color(0.75, 0.45, 1.0))
+				draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), INK, false, 1.0)
+		"fuelpod":
+			var pulse = 1.0 + sin(time * 9.0 + e.seed * 20.0) * 0.08
+			glow_disc(self, pos, 30.0 * pulse, Color(1.0, 0.5, 0.18), 0.5)
+			hp_grad([Vector2(17, 0), Vector2(8, -11), Vector2(-14, -11), Vector2(-18, 0),
+				Vector2(-14, 11), Vector2(8, 11)], pos, ang, pulse, pulse, rust, lo, -12.0, 12.0, 2.6)
+			hp_rect(-10, -7, 16, 14, pos, ang, pulse, pulse, Color(1.0, 0.55, 0.18), 2.0)
+			hp_line(Vector2(-2, -7), Vector2(-2, 7), pos, ang, pulse, pulse, panel_col, 1.4)
+			var fp = hp_pt(Vector2(-2, 0), pos, ang, pulse, pulse)
+			text("FUEL", fp + Vector2(-16, 3), 8, Color(0.1, 0.05, 0.02), HORIZONTAL_ALIGNMENT_CENTER, 32.0)
+	if e.flash > 0.0:
+		draw_circle(pos, r, Color(1, 1, 1, e.flash * 0.28))
+		var ring = PackedVector2Array()
+		for i in 12:
+			ring.append(pos + Vector2.from_angle(e.t * 4.0 + TAU * float(i) / 12.0) * (r + 3.0))
+		outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
+
+
 # Boss defense readability: frontal armor plates (gold arc = armored
 # side), invulnerable shell hex bubble, charge telegraph lane, radial
 # burst warning ring, exposed flash during charge recovery.
 func draw_boss_defenses() -> void:
 	if boss.is_empty():
+		return
+	if boss.get("def_id", "") == "salvage_baron":
+		draw_baron_defenses()
 		return
 	var c: Vector2 = boss.pos
 	var face = float(boss.get("face", PI / 2.0))
@@ -8831,6 +9587,9 @@ func draw_boss_defenses() -> void:
 
 
 func draw_boss() -> void:
+	if boss.get("def_id", "") == "salvage_baron":
+		draw_baron()
+		return
 	if sprites.has("boss"):
 		var c: Vector2 = boss.pos
 		var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
@@ -8995,6 +9754,175 @@ func draw_boss_procedural() -> void:
 			c + Vector2(side * 12, -26), c + Vector2(side * 30, -34)])
 		grad_poly(self, brow, plate_top, plate_bot, c.y - 36, c.y - 12, 2.6, INK_BOSS)
 	# damage smoke spawns in update_boss, not _draw
+
+
+
+func draw_baron_defenses() -> void:
+	# Baron telegraphs: debris shield ring, harpoon aim line, welder sweep,
+	# fuel vent zones, vortex pull rings. No armor plates, no shell.
+	var c: Vector2 = boss.pos
+	for hz in hazard_zones:
+		var fade = clampf(float(hz.life) / float(hz.max), 0.0, 1.0)
+		draw_circle(hz.pos, float(hz.r), Color(1.0, 0.42, 0.12, 0.16 * fade + 0.05))
+		draw_arc(hz.pos, float(hz.r), 0, TAU, 44, Color(1.0, 0.55, 0.2, 0.75 * fade), 3.0, true)
+		for fi in 5:
+			var fa = time * 2.4 + TAU * float(fi) / 5.0
+			var fp2 = hz.pos + Vector2.from_angle(fa) * float(hz.r) * 0.55
+			draw_circle(fp2, 7.0 + sin(time * 11.0 + fi * 2.0) * 2.5, Color(1.0, 0.6, 0.2, 0.5 * fade))
+	if float(boss.get("shield_hp", 0.0)) > 0.0:
+		var sh_frac = clampf(float(boss.shield_hp) / 170.0, 0.0, 1.0)
+		for si in 9:
+			var sa = time * 0.7 + TAU * float(si) / 9.0
+			var sp = c + Vector2.from_angle(sa) * (boss.r + 34.0)
+			var spts = PackedVector2Array()
+			for dk in 4:
+				spts.append(sp + Vector2.from_angle(sa + TAU * float(dk) / 4.0) * (13.0 + 7.0 * sh_frac))
+			ink_poly(self, spts, Color(0.5, 0.38, 0.28, 0.65 + 0.35 * sh_frac), 2.0,
+				Color(0.35, 0.95, 0.85, 0.75))
+	if boss.get("crane_state", "") == "grab":
+		draw_arc(c, boss.r + 52.0, -time * 2.0, -time * 2.0 + TAU * 0.7, 40,
+			Color(0.35, 0.95, 0.85, 0.85), 3.0, true)
+	if boss.get("harpoon_state", "") == "aim":
+		var hd: Vector2 = boss.harpoon_dir
+		draw_line(c, c + hd * 600.0, Color(1.0, 0.4, 0.25, 0.45 + 0.3 * sin(time * 20.0)), 2.4, true)
+		draw_circle(c + hd * 600.0, 5.0, Color(1.0, 0.4, 0.25, 0.85))
+	if float(boss.get("tether_t", 0.0)) > 0.0:
+		var links = 14
+		for li in links:
+			var lp = c.lerp(player.pos, float(li) / float(links))
+			draw_circle(lp, 3.0, Color(0.85, 0.8, 0.7))
+		draw_line(c, player.pos, Color(0.85, 0.8, 0.7, 0.6), 2.0, true)
+	if boss.get("beam_state", "") == "sweep":
+		var bd = Vector2.from_angle(float(boss.beam_a))
+		draw_line(c, c + bd * 620.0, Color(1.0, 0.7, 0.2, 0.32), 15.0, true)
+		draw_line(c, c + bd * 620.0, Color(1.0, 0.95, 0.75), 4.0, true)
+		glow_disc(self, c + bd * 70.0, 30.0, Color(1.0, 0.85, 0.3), 0.8)
+	if float(boss.get("vortex_on", 0.0)) > 0.0:
+		for ri in 3:
+			var rr = 60.0 + fmod(time * 90.0 + float(ri) * 55.0, 165.0)
+			draw_arc(c, rr, 0, TAU, 44, Color(0.75, 0.45, 1.0, 0.55 * (1.0 - (rr - 60.0) / 165.0)), 3.0, true)
+	if float(boss.get("flash", 0.0)) > 0.0:
+		draw_circle(c, boss.r + 10.0, Color(1, 1, 1, float(boss.flash) * 0.18))
+
+
+func draw_baron() -> void:
+	# Salvage Baron silhouette: wide anchored salvage mech — wreck-spine
+	# gantry behind, magnet crane arm (shears off at phase 2), reactor pods
+	# as glowing weak points, harpoon launcher, welder arm, price-tag stencil.
+	var c: Vector2 = boss.pos
+	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
+	var phase = int(boss.phase)
+	var hi = Color(0.4, 0.58, 0.58)
+	var lo = Color(0.09, 0.16, 0.18)
+	var rust = Color(0.58, 0.36, 0.22)
+	# wreck spine gantry he is anchored to
+	for gx in [-150.0, 150.0]:
+		draw_line(c + Vector2(gx, -190), c + Vector2(gx, 120), Color(0.3, 0.42, 0.44, 0.8), 9.0, true)
+		for gy in 6:
+			draw_line(c + Vector2(gx - 16, -170 + gy * 52), c + Vector2(gx + 16, -140 + gy * 52),
+				Color(0.3, 0.42, 0.44, 0.55), 3.4, true)
+	draw_line(c + Vector2(-150, -120), c + Vector2(150, -120), Color(0.3, 0.42, 0.44, 0.8), 8.0, true)
+	for side in [-1.0, 1.0]:
+		draw_line(c + Vector2(side * 150, -120), c + Vector2(side * 60, -40),
+			Color(0.7, 0.72, 0.7, 0.7), 3.0, true) # anchor cables
+	# reactor pods (weak points) — bright teal cores in rust housings
+	for side in [-1.0, 1.0]:
+		var pod = c + Vector2(side * 98, 18)
+		grad_poly(self, ellipse_pts(pod, 30, 36, side * 0.2, 28), rust, lo, pod.y - 36, pod.y + 36, 3.0, INK_BOSS)
+		var ppulse = 13.0 + sin(time * 7.0 + side) * 2.4 + (1.0 - frac) * 4.0
+		glow_disc(self, pod, 34.0, Color(0.35, 0.95, 0.85), 0.65)
+		draw_circle(pod, ppulse, Color(0.2, 0.95, 0.85))
+		draw_circle(pod, ppulse * 0.55, Color(0.85, 1.0, 0.97))
+		outline_pts(self, ellipse_pts(pod, ppulse, ppulse, 0, 28), INK_BOSS, 2.4)
+		for bi in 6:
+			draw_circle(pod + Vector2.from_angle(TAU * float(bi) / 6.0) * 26.0, 2.4, Color(0.85, 0.87, 0.91))
+	# main hull: broad salvage barge-mech, not a rock
+	var hull_local = [Vector2(0, 78), Vector2(52, 52), Vector2(84, 6), Vector2(70, -44),
+		Vector2(30, -66), Vector2(-30, -66), Vector2(-70, -44), Vector2(-84, 6), Vector2(-52, 52)]
+	var hull = PackedVector2Array()
+	for lp in hull_local:
+		hull.append(c + lp)
+	grad_poly(self, hull, hi, lo, c.y - 66, c.y + 78, 3.6, INK_BOSS)
+	for f in 12:
+		var fx = float((f * 53) % 140 - 70)
+		var fy = float((f * 67) % 110 - 50)
+		var ctr = c + Vector2(fx * 0.85, fy * 0.85)
+		draw_colored_polygon(PackedVector2Array([ctr, ctr + Vector2(24, 5), ctr + Vector2(5, 22)]),
+			Color(0.7, 1.0, 0.95, 0.08) if f % 2 == 0 else Color(0, 0, 0, 0.3))
+	# bolted plates + hazard band + stencil
+	for pl in [[-64.0, -52.0, 46.0, 30.0, -0.1], [22.0, -54.0, 44.0, 28.0, 0.08],
+			[-70.0, 16.0, 38.0, 30.0, 0.06], [36.0, 14.0, 38.0, 30.0, -0.05]]:
+		var rect = Rect2(pl[0], pl[1], pl[2], pl[3])
+		var pts = PackedVector2Array()
+		for pp in rounded_pts(rect, 5.0):
+			pts.append(c + pp.rotated(pl[4]))
+		grad_poly(self, pts, Color(0.36, 0.46, 0.47), Color(0.1, 0.16, 0.18),
+			c.y + pl[1], c.y + pl[1] + pl[3], 2.6, INK_BOSS)
+		for bolt in [Vector2(pl[0] + 6, pl[1] + 6), Vector2(pl[0] + pl[2] - 6, pl[1] + 6),
+				Vector2(pl[0] + 6, pl[1] + pl[3] - 6), Vector2(pl[0] + pl[2] - 6, pl[1] + pl[3] - 6)]:
+			draw_circle(c + bolt.rotated(pl[4]), 2.6, Color(0.82, 0.88, 0.9))
+	var hz = PackedVector2Array()
+	for pp2 in [Vector2(-44, 56), Vector2(20, 56), Vector2(20, 67), Vector2(-44, 67)]:
+		hz.append(c + pp2)
+	ink_poly(self, hz, Color(0.91, 0.71, 0.0), 2.0, INK_BOSS)
+	for i in 7:
+		draw_line(c + Vector2(-40 + i * 9, 67), c + Vector2(-34 + i * 9, 56), INK_BOSS, 3.4, true)
+	text("LOT 07 — AS IS", c + Vector2(24, -38), 14, Color(0.9, 0.97, 0.95, 0.9), HORIZONTAL_ALIGNMENT_LEFT, 110.0)
+	# magnet crane arm (gone from phase 2 — sheared stub + sparks)
+	if phase < 2:
+		var shoulder = c + Vector2(58, -58)
+		var elbow = c + Vector2(138, -118) + Vector2(sin(time * 0.9) * 8.0, cos(time * 0.7) * 6.0)
+		var magnet_p = elbow + Vector2(26, 54)
+		draw_line(shoulder, elbow, Color(0.45, 0.55, 0.56), 13.0, true)
+		draw_line(elbow, magnet_p, Color(0.45, 0.55, 0.56), 10.0, true)
+		draw_line(elbow, magnet_p + Vector2(0, 34), Color(0.7, 0.72, 0.7), 2.6, true)
+		draw_circle(shoulder, 13.0, Color(0.25, 0.34, 0.36))
+		outline_pts(self, ellipse_pts(shoulder, 13, 13, 0, 24), INK_BOSS, 2.6)
+		draw_circle(elbow, 10.0, Color(0.25, 0.34, 0.36))
+		outline_pts(self, ellipse_pts(elbow, 10, 10, 0, 24), INK_BOSS, 2.4)
+		# horseshoe magnet head
+		draw_arc(magnet_p + Vector2(0, 34), 20.0, PI * 0.95, PI * 2.05, 28, Color(0.85, 0.2, 0.25), 11.0, true)
+		glow_disc(self, magnet_p + Vector2(0, 40), 30.0, Color(0.75, 0.45, 1.0), 0.45)
+	else:
+		var stub = c + Vector2(58, -58)
+		draw_line(stub, stub + Vector2(34, -26), Color(0.4, 0.48, 0.49), 12.0, true)
+		if randf() < 0.5:
+			burst(stub + Vector2(38, -30), Color(1.0, 0.85, 0.4), 2, 190.0)
+	# harpoon launcher (left) tracking the player
+	var hp_pos = c + Vector2(-72, 34)
+	var haim = (player.pos - hp_pos).angle()
+	var hbarrel = PackedVector2Array()
+	for bp in [Vector2(4, -6), Vector2(48, -6), Vector2(48, 6), Vector2(4, 6)]:
+		hbarrel.append(hp_pos + bp.rotated(haim))
+	grad_poly(self, hbarrel, Color(0.5, 0.56, 0.58), Color(0.14, 0.2, 0.22), hp_pos.y - 8, hp_pos.y + 8, 2.4, INK_BOSS)
+	draw_circle(hp_pos, 15.0, Color(0.22, 0.32, 0.34))
+	outline_pts(self, ellipse_pts(hp_pos, 15, 15, 0, 28), INK_BOSS, 2.6)
+	var htip = hp_pos + Vector2.from_angle(haim) * 52.0
+	ink_poly(self, PackedVector2Array([htip, htip + Vector2.from_angle(haim + 2.6) * 13.0,
+		htip + Vector2.from_angle(haim - 2.6) * 13.0]), Color(0.88, 0.9, 0.92), 2.0, INK_BOSS)
+	# welder arm (right) + cockpit eye
+	var wp_pos = c + Vector2(72, 38)
+	draw_line(c + Vector2(44, 20), wp_pos, Color(0.45, 0.55, 0.56), 10.0, true)
+	draw_circle(wp_pos, 11.0, Color(0.25, 0.34, 0.36))
+	outline_pts(self, ellipse_pts(wp_pos, 11, 11, 0, 24), INK_BOSS, 2.4)
+	glow_disc(self, wp_pos + Vector2(14, 6), 16.0, Color(1.0, 0.85, 0.3), 0.55)
+	draw_circle(wp_pos + Vector2(14, 6), 3.6, Color(1.0, 0.95, 0.75))
+	var eye_c = c + Vector2(0, -6)
+	var epulse = 15.0 + sin(time * 6.0) * 2.0 + (1.0 - frac) * 4.0
+	draw_circle(eye_c, epulse + 7.0, Color(0.12, 0.2, 0.22))
+	outline_pts(self, ellipse_pts(eye_c, epulse + 7.0, epulse + 7.0, 0, 32), INK_BOSS, 3.0)
+	draw_circle(eye_c, epulse, Color(0.1, 0.5, 0.48))
+	draw_circle(eye_c, epulse * 0.62, Color(0.35, 0.95, 0.85))
+	var look = (player.pos - eye_c).normalized()
+	draw_circle(eye_c + look * 5.0, epulse * 0.3, Color(0.03, 0.08, 0.09))
+	draw_circle(eye_c + Vector2(-5, -6), 2.6, Color(1, 1, 1, 0.95))
+	# antennae + alternating beacons
+	for side in [-1.0, 1.0]:
+		draw_line(c + Vector2(side * 40, -62), c + Vector2(side * 58, -98), Color(0.75, 0.82, 0.84), 3.0, true)
+		var on = int(time * 1000.0 / 300.0) % 2 == 0
+		var bcol = RED if (on == (side > 0)) else Color(0.35, 0.95, 0.85)
+		glow_disc(self, c + Vector2(side * 58, -100), 14.0, bcol, 0.55)
+		draw_circle(c + Vector2(side * 58, -100), 4.6, bcol)
 
 
 func _draw_additive() -> void:
@@ -9405,6 +10333,15 @@ func draw_fx_layer(ci) -> void:
 
 
 func draw_ebullet(b: Dictionary) -> void:
+	if b.get("wreck", false):
+		var rot = time * 2.6 + b.pos.x * 0.01
+		var wpts = PackedVector2Array()
+		for wk in 6:
+			var wa = rot + TAU * float(wk) / 6.0
+			wpts.append(b.pos + Vector2.from_angle(wa) * b.r * (0.8 + 0.35 * float(wk % 2)))
+		ink_poly(self, wpts, Color(0.55, 0.4, 0.3), 2.4, Color(0.35, 0.95, 0.85, 0.8))
+		draw_circle(b.pos, 4.0, Color(1.0, 0.6, 0.3))
+		return
 	var pulse = 1.0 + sin(time * 20.0 + b.pos.x) * 0.18
 	draw_circle(b.pos, b.r * pulse, PINK)
 	outline_pts(self, ellipse_pts(b.pos, b.r * pulse, b.r * pulse, 0, 20), Color(INK, 0.7), 1.4)
@@ -9570,10 +10507,17 @@ func draw_sector_card() -> void:
 	draw_rect(Rect2(0, H / 2 - 92, W, 184), Color(0.02, 0.0, 0.08, 0.62 * a))
 	draw_line(Vector2(0, H / 2 - 92), Vector2(W, H / 2 - 92), Color(GOLD, 0.7 * a), 2.0)
 	draw_line(Vector2(0, H / 2 + 92), Vector2(W, H / 2 + 92), Color(GOLD, 0.7 * a), 2.0)
-	text("ZONE 1 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 48), 15, Color(CYAN, a))
-	text_ink("ASTEROID BELT", Vector2(0, H / 2 + 4), 54, Color(GOLD, a), 8)
-	text("Target: BOULDER KING  ·  Fragment: EMBERHEART", Vector2(0, H / 2 + 38), 19, Color(1, 1, 1, a))
-	text("Recover the fragment. Bring Vespera a sunrise.", Vector2(0, H / 2 + 66), 16, Color(0.85, 0.9, 1.0, a))
+	if selected_stage == 1:
+		text("ZONE 2 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 58), 15, Color(CYAN, a))
+		text_ink("DERELICT FLEET", Vector2(0, H / 2 - 6), 54, Color(0.55, 0.98, 0.88, a), 8)
+		text("Target: SALVAGE BARON  ·  Fragment: KEELSTAR", Vector2(0, H / 2 + 28), 19, Color(1, 1, 1, a))
+		text("JUNE PARK: \"Helion filed a claim. Wakeborn families live in those hulls. Get Keelstar first.\"", Vector2(0, H / 2 + 56), 14, Color(0.85, 0.95, 0.92, a))
+		text("BARON: \"Every wreck here has a price. So do you.\"", Vector2(0, H / 2 + 80), 14, Color(1.0, 0.82, 0.55, a))
+	else:
+		text("ZONE 1 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 48), 15, Color(CYAN, a))
+		text_ink("ASTEROID BELT", Vector2(0, H / 2 + 4), 54, Color(GOLD, a), 8)
+		text("Target: BOULDER KING  ·  Fragment: EMBERHEART", Vector2(0, H / 2 + 38), 19, Color(1, 1, 1, a))
+		text("Recover the fragment. Bring Vespera a sunrise.", Vector2(0, H / 2 + 66), 16, Color(0.85, 0.9, 1.0, a))
 
 
 func draw_hud() -> void:
@@ -9643,17 +10587,17 @@ func draw_hud() -> void:
 	if state == "playing":
 		ink_poly(self, rounded_pts(Rect2(W / 2 - 196, 10, 392, 64), 8.0), Color(0.02, 0.0, 0.08, 0.55), 1.2, Color(MAGENTA, 0.4))
 		draw_rect(Rect2(W / 2 - 190, 16, 380, 13), Color(1, 1, 1, 0.14))
-		grad_poly(self, PackedVector2Array([Vector2(W / 2 - 188, 18), Vector2(W / 2 - 188 + 376.0 * float(kills) / float(GOAL), 18),
-			Vector2(W / 2 - 188 + 376.0 * float(kills) / float(GOAL), 27), Vector2(W / 2 - 188, 27)]),
+		grad_poly(self, PackedVector2Array([Vector2(W / 2 - 188, 18), Vector2(W / 2 - 188 + 376.0 * float(kills) / float(zone_goal()), 18),
+			Vector2(W / 2 - 188 + 376.0 * float(kills) / float(zone_goal()), 27), Vector2(W / 2 - 188, 27)]),
 			Color(1.0, 0.45, 0.75), MAGENTA, 18, 27, 0.0)
 		draw_rect(Rect2(W / 2 - 190, 16, 380, 13), INK, false, 1.2)
-		text("ASTEROID BELT  %d / %d" % [kills, GOAL], Vector2(W / 2 - 190, 50), 15, Color(0.87, 0.96, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
-		var remain = maxi(0, int(BOSS_TIME - run_time))
-		text("Boulder King by %d:%02d" % [remain / 60, remain % 60], Vector2(W / 2 - 190, 68), 13, Color(0.8, 0.8, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
+		text("%s  %d / %d" % [str(STAGES[selected_stage].name), kills, zone_goal()], Vector2(W / 2 - 190, 50), 15, Color(0.87, 0.96, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
+		var remain = maxi(0, int(zone_boss_time() - run_time))
+		text("%s by %d:%02d" % [str(STAGES[selected_stage].boss), remain / 60, remain % 60], Vector2(W / 2 - 190, 68), 13, Color(0.8, 0.8, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
 	if state == "boss" and not boss.is_empty():
 		var bw = 560.0
 		var bx = W / 2 - bw / 2
-		text_ink("BOULDER KING", Vector2(bx, 34), 20, GOLD, 5, HORIZONTAL_ALIGNMENT_CENTER, bw)
+		text_ink(str(boss_def().name), Vector2(bx, 34), 20, GOLD if selected_stage == 0 else Color(0.55, 0.98, 0.88), 5, HORIZONTAL_ALIGNMENT_CENTER, bw)
 		var segs = 20
 		var filled = int(ceil(clampf(boss.hp / boss.max_hp, 0.0, 1.0) * segs))
 		for i in segs:
@@ -10102,8 +11046,12 @@ func draw_warning() -> void:
 	draw_rect(Rect2(0, H / 2 - 92, W, 184), band)
 	draw_rect(Rect2(8, H / 2 - 84, W - 16, 168), RED, false, 4.0)
 	text_ink("警 告", Vector2(0, H / 2 + 8), 76, Color.WHITE, 10)
-	text_ink("WARNING — BOULDER KING APPROACHING", Vector2(0, H / 2 + 52), 30, GOLD, 7)
-	text("BOULDER KING: \"MY ROCK. MY SUN. COME AND FREEZE.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
+	if selected_stage == 1:
+		text_ink("WARNING — SALVAGE BARON APPROACHING", Vector2(0, H / 2 + 52), 30, Color(0.55, 0.98, 0.88), 7)
+		text("SALVAGE BARON: \"That fragment is claimed. Walk away, or be salvaged.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
+	else:
+		text_ink("WARNING — BOULDER KING APPROACHING", Vector2(0, H / 2 + 52), 30, GOLD, 7)
+		text("BOULDER KING: \"MY ROCK. MY SUN. COME AND FREEZE.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
 
 
 func icon_poly(center: Vector2, sc: float, pts: Array, fill: Color, w: float = 2.4) -> void:
@@ -11007,8 +11955,13 @@ func draw_pause() -> void:
 func draw_end(won: bool) -> void:
 	draw_menu_backdrop(0.62)
 	text_ink("FRAGMENT RECOVERED" if won else "SHIP DESTROYED", Vector2(0, 64), 44, GREEN if won else RED, 9)
-	if won:
-		text("EMBERHEART secured. PLANETFALL COMMAND: \"Vespera felt that. Bring her home, runner.\"",
+	if won and selected_stage == 1:
+		text("KEELSTAR secured. Heat ration cut again at home — core output fell this month.",
+			Vector2(60, 84), 14, CYAN, HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
+		text("HELION BID: \"Name your price for Keelstar. We will lease Vespera its mornings.\" — June Park: \"Your call, runner.\"",
+			Vector2(60, 104), 13, Color(1.0, 0.82, 0.55), HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
+	elif won:
+		text("EMBERHEART secured. PLANETFALL COMMAND: \"Vespera felt that. Bring her home, runner.\" Zone 2 unlocked.",
 			Vector2(60, 92), 14, CYAN, HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
 	else:
 		text("Contract insurance recovered your core. Vespera is still freezing. Fly again.",
@@ -11024,7 +11977,7 @@ func draw_end(won: bool) -> void:
 		detail_derelict(panel.position + Vector2(panel.size.x - 86, 54), 0.5, -1.0, 0.75)
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.65), 20.0, 2.2)
 	var ship_name = str(ship_def(str(player.get("ship_id", selected_ship))).name)
-	text("RUN SUMMARY — %s · ASTEROID BELT" % ship_name, panel.position + Vector2(22, 32), 16, ICE,
+	text("RUN SUMMARY — %s · %s" % [ship_name, str(STAGES[selected_stage].name)], panel.position + Vector2(22, 32), 16, ICE,
 		HORIZONTAL_ALIGNMENT_LEFT, 520.0)
 	var stats = [
 		["KILLS", str(run_kills)], ["TIME", fmt_time(run_time)],

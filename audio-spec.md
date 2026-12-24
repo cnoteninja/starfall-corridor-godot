@@ -653,3 +653,56 @@ Per-voice bake parameters = §4.2 tables verbatim, with:
 - `supersaw` is dead code in HTML; do not port.
 - Enemy/boss gunfire, ion, tesla, seekers, gravity, drones, chain, nova: silent in both —
   adding sounds (§3.14) is new design, not parity.
+
+---
+
+## 7. Zone 2 — DERELICT FLEET audio (Dec 24, 2026)
+
+Rendered by `tools/render_zone2_audio.py` (assets only; `main.gd` wiring is
+separate). Same synthesis family / mastering chain as `render_music.py`
+(124 BPM, Dm–Bb–Gm–A, wrap-rendered tails/delay/reverb, FFT EQ + bus
+compression + tanh, sidechain pump, mid/side widening) re-voiced industrial:
+hull-plate clank percussion (inharmonic partials 1/1.48/2.09/2.94/4.21/5.83
+with pitch sag + noise bite + low thump), chain rattles, sonar pings,
+detuned strings (±14/11 cents), dark octave-down pads/choir with a low
+semitone tension rub, hull groans, and a **derelict motif** — descending
+detuned-piano A–F–E–D figure (+9-cent ghost string), deliberately distinct
+from Zone 1's rising fragment motif. All loops are exactly 682,839 frames
+(15.483878 s decoded, 44.1 kHz stereo OGG q7) so they phase-lock with the
+Zone 1 loops for bar-boundary crossfades. RMS targets measured from the
+Zone 1 loops (intro 0.085 / groove 0.155 / full 0.175 / boss 0.190).
+
+### Music loops
+
+| File | Role | Design | RMS | Peak | Seam / p99.9 slope |
+|---|---|---|---|---|---|
+| `music_fleet_sparse.ogg` | calm / run start | sonar, hull groans, derelict motif prominent, low drone pads, sparse clanks | 0.0850 | 0.409 | 0.0075 / 0.0363 (0.21) |
+| `music_fleet_groove.ogg` | combat groove | four-on-floor kick, plate clanks on 2 & 4 + ghost ticks, detuned string ostinato [0,2,0,1,0,2,3,2], low pulse bass with holes, sonar, motif at half level | 0.1552 | 0.553 | 0.0092 / 0.0625 (0.15) |
+| `music_fleet_surge.ogg` | full / surge | + 8th metallic hats, claps, offbeat plate hits, 16th bass, brass stabs (syncopated 2nd pass), choir tension rub up, arp subdivision, ratchet fill bar 8 | 0.1752 | 0.616 | 0.0272 / 0.0850 (0.32) |
+| `music_fleet_boss.ogg` | Salvage Baron | magnet-crane rhythm (offbeat double-kick, crane-grab clanks + chain on the 'and' of 2 & 4, hull-boom toms), Eb5/A4 tritone alarm motif on offbeats, dissonant tritone brass bars 4/8, driving 16ths | 0.1902 | 0.690 | 0.0402 / 0.0861 (0.47) |
+
+Spectral balance tracks Zone 1 (sub/low/mid/high): sparse .12/.25/.61/.02
+≈ intro .12/.24/.60/.03; groove .13/.63/.23/.01 vs groove .12/.61/.25/.02;
+surge .12/.59/.28/.01 vs full .12/.57/.29/.02; boss .13/.66/.20/.01
+(heavier low end than Zone 1 boss .18/.58/.22/.02). Seam jump is well
+under the p99.9 sample slope in every loop (no loop click); peaks ≤ 0.69.
+
+### SFX one-shots (OGG q6, shared hall, peaks ≤ 0.93)
+
+| File | Dur | RMS | Peak | Design |
+|---|---|---|---|---|
+| `sfx_z2_latch.ogg` | 1.05 s | 0.127 | 0.732 | scrap drone latch: servo approach → magnetic plate clank + chain → lock whir → confirm clank |
+| `sfx_z2_welder.ogg` | 1.15 s | 0.170 | 0.760 | cutting beam: ignition zap, 91 Hz-AM arc buzz, HP sizzle, 42 crackle pops, cut-off sweep |
+| `sfx_z2_magnet.ogg` | 1.40 s | 0.145 | 0.819 | magnet hauler: 50/100/150 Hz hum swell + strain groan → capture clunk + chain |
+| `sfx_z2_mine_arm.ogg` | 0.97 s | 0.120 | 0.566 | mine arming: clamp clunk + two low 740/988 Hz chirps + servo + arm tick (distinct from `sfx_mine_beep`'s bare 2093/2637 sines) |
+| `sfx_z2_board.ogg` | 1.30 s | 0.154 | 0.886 | boarding pod: approach whoosh → hull thud → clamp bite → pressure hiss → servo |
+| `sfx_z2_sniper.ogg` | 1.05 s | 0.209 | 0.870 | sniper skiff: targeting tick, thin supersonic crack (5200→880), small body, metallic echo pings (distinct from `sfx_rail_fire`'s big sweep + sub boom) |
+| `sfx_z2_fuel.ogg` | 2.15 s | 0.180 | 0.931 | fuel pod: ignition whoosh, tank-rupture clank over big boom, secondary detonation at +0.38 s, burning crackle tail |
+| `sfx_z2_baron_clank.ogg` | 1.60 s | 0.150 | 0.904 | Baron crane grab: chain drop → giant 73 Hz grab clank + sub → second bite → servo strain |
+| `sfx_z2_baron_throw.ogg` | 1.40 s | 0.095 | 0.735 | debris throw: rotating band-swept whoosh, tumbling scrap clanks panning with it, distant landing clank |
+| `sfx_z2_hull_groan.ogg` | 3.00 s | 0.068 | 0.342 | ambient derelict groan (quiet): pitch-sagging hull stress, creak AM, stress pings, faint chain |
+| `sfx_z2_tug.ogg` | 1.00 s | 0.157 | 0.735 | tug drone shield: bright plate clank + Dm shield shimmer + servo blip + confirm clank |
+
+Verification is built into the renderer: it decodes every OGG with ffmpeg
+and asserts exact loop frame count, peak ≤ 0.95, and seam ratio < 1.
+Re-render: `python3 tools/render_zone2_audio.py` (~25 s, deterministic seed).
