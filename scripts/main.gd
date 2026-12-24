@@ -380,6 +380,19 @@ var music_fade = 0.0
 var music_active = 0
 var music_vol_db = -2.5 # , / . keys adjust
 var music_duck = 0.0 # sidechain-style duck from huge SFX, recovers in update_music
+var music_duck_hold = 0.0 # seconds the duck holds before release (specials/stings)
+var music_intensity = 0.0 # smoothed 0..1 threat level driving variant choice
+var music_pressure = 0.0 # raw threat from enemy density/elites/mini/hull
+var music_pressure_t = 0.0 # resample timer (4x/sec, not per frame)
+var snd_specials = {} # ship id -> special-weapon sound (audio pack)
+var snd_sting_boss_intro = null
+var snd_sting_boss_death = null
+var snd_sting_armor_break = null
+var sfx_prio: Array = [] # voice priority per positional player
+var ui_prio: Array = []
+var sfx_seq: Array = [] # voice start order (steal oldest of lowest prio)
+var ui_seq: Array = []
+var voice_seq = 0
 var music_loop_dur = 15.483871
 var ui_players: Array = []
 var ui_idx = 0
@@ -862,6 +875,7 @@ func start_run() -> void:
 			break
 	update_camera(0.0, true)
 	state = "playing"
+	music_intensity = 0.0; music_pressure = 0.0; music_duck = 0.0; music_duck_hold = 0.0
 	music_loops = 0; music_bar = 0; music_last_pos = 0.0
 	if music_on:
 		set_music_variant(0, 0.0)
@@ -2746,10 +2760,12 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		return
 	warning_t = 2.6
 	state = "warning"
-	play_sfx(snd_warn, -2.5)
-	if snd_boss_roar != null:
-		play_sfx(snd_boss_roar, -2.0)
-	duck_music(4.0)
+	play_sfx(snd_warn, -2.5, 1.0, 3)
+	if snd_sting_boss_intro != null:
+		play_sfx(snd_sting_boss_intro, -1.5, 1.0, 4)
+	elif snd_boss_roar != null:
+		play_sfx(snd_boss_roar, -2.0, 1.0, 3)
+	duck_music(5.0, 0.9)
 	if music_on:
 		set_music_variant(4, music_loop_pos())
 	var def = BOSS_DEFS[def_id]
@@ -2803,8 +2819,11 @@ func boss_enter_phase(new_phase: int) -> void:
 	add_shake(12.0)
 	add_hitstop(0.09, 0.6) # armor-break beat (visual only, never announced)
 	rumble(0.6, 0.9, 0.45)
+	if snd_sting_armor_break != null:
+		play_sfx(snd_sting_armor_break, -2.0, 0.94 + float(new_phase) * 0.04, 4)
 	if snd_boss_roar != null:
-		play_sfx(snd_boss_roar, -2.5, 0.85 + float(new_phase) * 0.08)
+		play_sfx(snd_boss_roar, -3.5, 0.85 + float(new_phase) * 0.08, 3)
+	duck_music(4.0, 0.45)
 	# No phase announcement (Christopher Dec 23): explosion/roar/shell tell it
 	boss.shell_t = 6.0
 	boss.charge_state = ""
@@ -2997,11 +3016,15 @@ func use_special() -> void:
 	var ship = ship_def(str(player.get("ship_id", selected_ship)))
 	banner_text = str(ship.get("special", "SPECIAL"))
 	banner_t = 1.4
-	play_sfx(snd_evolution, -3.0, 0.9)
-	play_sfx(snd_nova, -2.0, 0.62)
-	duck_music(3.0)
-	rumble(0.7, 1.0, 0.5)
 	var id = str(ship.id)
+	var special_snd = snd_specials.get(id, null)
+	if special_snd != null:
+		play_sfx(special_snd, -1.5, 1.0, 4) # identifiable blind, per ship
+	else:
+		play_sfx(snd_evolution, -3.0, 0.9, 4)
+		play_sfx(snd_nova, -2.0, 0.62, 4)
+	duck_music(5.5, 0.55) # music dips under the special, ~0.8s total
+	rumble(0.7, 1.0, 0.5)
 	var special_shake = {"standard07": 12.0, "lancer": 9.0, "bastion": 8.0,
 		"wraith": 7.0, "carrier": 8.0, "pyre": 11.0, "scavenger_ship": 9.0,
 		"glasswing": 10.0}
@@ -3034,7 +3057,7 @@ func use_special() -> void:
 						"rail": true, "rail_level": 1, "lance": true, "boss_hit": false,
 						"delay": float(wave) * 0.18 + float(li) * 0.022,
 					})
-			play_sfx(snd_rail_fire, -3.0, 1.25)
+			play_sfx(snd_rail_fire, -6.0, 1.25, 3) # accent under Lancefall streaks
 		"bastion": # CATHEDRAL BELL: shockwave, shield, repair
 			special_flash(Color(1.0, 0.92, 0.65))
 			special_ring(player.pos, GOLD)
@@ -3228,8 +3251,11 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		rings.append({"pos": boss.pos, "r": 16.0, "grow": 620.0, "life": 0.8, "max": 0.8, "color": Color(1.0, 0.47, 0.28)})
 		shake = maxf(shake, 12.0 if shake_on else 0.0)
 		hitstop = maxf(hitstop, 0.09)
-		play_sfx(snd_boss_down, -2.0)
-		duck_music(5.0)
+		if snd_sting_boss_death != null:
+			play_sfx(snd_sting_boss_death, -1.5, 1.0, 4)
+		else:
+			play_sfx(snd_boss_down, -2.0, 1.0, 4)
+		duck_music(6.0, 1.1)
 		rumble(0.8, 1.0, 0.7)
 		score += 10000
 		boss = {}
@@ -3615,7 +3641,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 	if big or time - last_boom_sfx > 0.07:
 		last_boom_sfx = time
 		if big and snd_booms_big.size() > 0:
-			play_sfx_at(snd_booms_big[randi() % snd_booms_big.size()], -2.0, ladder * randf_range(0.82, 0.9), e.pos)
+			play_sfx_at(snd_booms_big[randi() % snd_booms_big.size()], -2.0, ladder * randf_range(0.82, 0.9), e.pos, 2)
 			duck_music(2.5)
 		elif snd_booms.size() > 0:
 			play_sfx_at(snd_booms[randi() % snd_booms.size()], -2.5, ladder * randf_range(0.98, 1.04), e.pos)
@@ -3775,7 +3801,7 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 				damage_boss(player.damage * 4.0) # mirror nova hits the boss too
 			play_sfx(snd_nova, -4.0, 1.1)
 		return
-	play_sfx(snd_hit, -1.4)
+	play_sfx(snd_hit, -1.4, 1.0, 3)
 	# Spite Armor: reflect contact damage to the attacker + knockback.
 	# Hull damage only — Aegis blocks and i-frames above return first,
 	# and enemy bullets pass no attacker, so they never reflect.
@@ -3866,12 +3892,16 @@ func update_pickups(delta: float) -> void:
 				play_sfx(snd_reactor, -2.5)
 				duck_music(2.0)
 			elif time - last_ping_sfx >= 0.125:
-				# Soft tick only, throttled — vacuum streams must not ring a bell.
+				# Soft tick only, throttled — vacuum streams must not ring a
+				# bell. Priority 0 (first dropped under load), slight pitch
+				# jitter, and quieter as the combo climbs: no fatigue.
 				last_ping_sfx = time
+				var ping_db = -12.0 - minf(float(pickup_combo), 5.0) * 0.7
 				if snd_pings.size() > 0:
-					play_sfx(snd_pings[mini(pickup_combo, snd_pings.size() - 1)], -12.0)
+					play_sfx(snd_pings[mini(pickup_combo, snd_pings.size() - 1)],
+						ping_db, randf_range(0.97, 1.03), 0)
 				else:
-					play_sfx(snd_ping, -12.0)
+					play_sfx(snd_ping, ping_db, randf_range(0.97, 1.03), 0)
 			burst(p.pos, GREEN if repair_amt > 0.0 else Color(1.0, 0.82, 0.4), 10 if repair_amt > 0.0 else 6, 140.0 if repair_amt > 0.0 else 120.0)
 			if repair_amt > 0.0:
 				heal_player(repair_amt)
@@ -5146,6 +5176,13 @@ func _setup_muffle_bus() -> void:
 		muffle_filter.cutoff_hz = 18000.0
 		AudioServer.add_bus_effect(idx, muffle_filter)
 		AudioServer.set_bus_effect_enabled(idx, 0, false)
+		# Limiter after the lowpass: dense kill booms stack without clipping.
+		var limiter = AudioEffectLimiter.new()
+		limiter.ceiling_db = -0.8
+		limiter.threshold_db = -6.0
+		limiter.soft_clip_db = 2.0
+		limiter.soft_clip_ratio = 12.0
+		AudioServer.add_bus_effect(idx, limiter)
 	muffle_bus = idx
 	if muffle_filter == null and AudioServer.get_bus_effect_count(idx) > 0:
 		muffle_filter = AudioServer.get_bus_effect(idx, 0)
@@ -5187,12 +5224,16 @@ func _make_audio() -> void:
 		p.panning_strength = 0.85
 		add_child(p)
 		sfx_players.append(p)
+		sfx_prio.append(0)
+		sfx_seq.append(0)
 	# UI/global SFX: plain pool, no position
 	for i in 8:
 		var up = AudioStreamPlayer.new()
 		up.bus = "Muffle"
 		add_child(up)
 		ui_players.append(up)
+		ui_prio.append(0)
+		ui_seq.append(0)
 	# Rendered SFX (tools/render_sfx.py) first; procedural bakes as fallback.
 	for i in 4:
 		var sh = _load_wav("res://assets/sfx_shoot%d.ogg" % (i + 1), false)
@@ -5273,6 +5314,20 @@ func _make_audio() -> void:
 	if snd_meteor == null: snd_meteor = _wav_mono(_boom_samples(true), false, true)
 	snd_spite = _load_wav("res://assets/sfx_spite.ogg", false)
 	if snd_spite == null: snd_spite = _bake_low_thock(260.0, 90.0, 0.2, 0.12)
+	# Audio pack: boss stingers + per-ship specials (tools/render_audio_pack.py).
+	# Fallbacks keep every ship identifiable even if a file goes missing.
+	snd_sting_boss_intro = _load_wav("res://assets/sfx_sting_boss_intro.ogg", false)
+	if snd_sting_boss_intro == null: snd_sting_boss_intro = snd_boss_roar
+	snd_sting_boss_death = _load_wav("res://assets/sfx_sting_boss_death.ogg", false)
+	if snd_sting_boss_death == null: snd_sting_boss_death = snd_boss_down
+	snd_sting_armor_break = _load_wav("res://assets/sfx_sting_armor_break.ogg", false)
+	if snd_sting_armor_break == null: snd_sting_armor_break = snd_nova
+	var special_files = {"standard07": "nova", "lancer": "lancefall",
+		"bastion": "cathedral", "wraith": "void", "carrier": "wingmate",
+		"pyre": "solar", "scavenger_ship": "scrap", "glasswing": "scream"}
+	for ship_id in special_files:
+		var sp = _load_wav("res://assets/sfx_special_%s.ogg" % special_files[ship_id], false)
+		snd_specials[ship_id] = sp if sp != null else snd_nova
 	var ion_wav = _load_wav("res://assets/sfx_ion_loop.wav", true)
 	ion_player.stream = ion_wav if ion_wav != null else _bake_ion_loop()
 	# Music: rendered 8-bar loops (tools/render_music.py) — intro / groove /
@@ -5303,42 +5358,77 @@ func _make_audio() -> void:
 		set_music_variant(0, 0.0)
 
 
-func pick_sfx_player(players: Array, idx: int) -> Array:
-	# Prefer a free voice; only steal (round-robin) when all are playing.
+func pick_sfx_player(players: Array, idx: int, prios: Array, seqs: Array, priority: int) -> Array:
+	# Prefer a free voice. When full, steal the OLDEST voice of the lowest
+	# priority — specials/boss/player-damage (3-4) always find a voice,
+	# pickups (0) never evict anything. Returns [player, next_idx, slot].
 	for k in players.size():
 		var j = (idx + k) % players.size()
 		if not players[j].playing:
-			return [players[j], (j + 1) % players.size()]
-	return [players[idx], (idx + 1) % players.size()]
+			return [players[j], (j + 1) % players.size(), j]
+	var worst = -1
+	var worst_prio = 99
+	var worst_seq = 1 << 62
+	for j in players.size():
+		var pj = int(prios[j]) if j < prios.size() else 0
+		var sj = int(seqs[j]) if j < seqs.size() else 0
+		if pj < worst_prio or (pj == worst_prio and sj < worst_seq):
+			worst = j
+			worst_prio = pj
+			worst_seq = sj
+	if worst >= 0 and priority > worst_prio:
+		return [players[worst], (worst + 1) % players.size(), worst]
+	if priority >= 3:
+		# Important sound, everything is important: steal oldest overall.
+		var oldest = 0
+		var oldest_seq = 1 << 62
+		for j in players.size():
+			var sj2 = int(seqs[j]) if j < seqs.size() else 0
+			if sj2 < oldest_seq:
+				oldest_seq = sj2
+				oldest = j
+		return [players[oldest], (oldest + 1) % players.size(), oldest]
+	return [null, idx, -1] # pool full of equals/betters: drop quietly
 
 
-func play_sfx(stream, vol_db: float, pitch = 1.0) -> void:
+func play_sfx(stream, vol_db: float, pitch = 1.0, priority: int = 1) -> void:
+	# priority: 0 pickup, 1 normal, 2 kill/big, 3 player-damage/boss, 4 special/sting
 	if not sfx_on or stream == null or ui_players.is_empty():
 		return
 	sfx_frame_count += 1
-	if sfx_frame_count > 14:
+	if sfx_frame_count > 14 and priority < 3:
 		return # per-frame voice budget: hectic screens stay clean, not spammy
-	var picked = pick_sfx_player(ui_players, ui_idx)
+	var picked = pick_sfx_player(ui_players, ui_idx, ui_prio, ui_seq, priority)
 	var p = picked[0]
+	if p == null:
+		return
 	ui_idx = picked[1]
+	ui_prio[picked[2]] = priority
+	voice_seq += 1
+	ui_seq[picked[2]] = voice_seq
 	p.stream = stream
 	p.volume_db = vol_db
 	p.pitch_scale = pitch
 	p.play()
 
 
-func play_sfx_at(stream, vol_db: float, pitch: float, pos: Vector2) -> void:
+func play_sfx_at(stream, vol_db: float, pitch: float, pos: Vector2, priority: int = 1) -> void:
 	# Positional: distance attenuation + stereo pan from world position.
 	if not sfx_on or stream == null or sfx_players.is_empty():
 		return
 	if pos.distance_squared_to(player.pos) > 1440000.0:
 		return # >1200px away: inaudible; checked before spending budget
 	sfx_frame_count += 1
-	if sfx_frame_count > 14:
+	if sfx_frame_count > 14 and priority < 3:
 		return
-	var picked2 = pick_sfx_player(sfx_players, sfx_idx)
+	var picked2 = pick_sfx_player(sfx_players, sfx_idx, sfx_prio, sfx_seq, priority)
 	var p = picked2[0]
+	if p == null:
+		return
 	sfx_idx = picked2[1]
+	sfx_prio[picked2[2]] = priority
+	voice_seq += 1
+	sfx_seq[picked2[2]] = voice_seq
 	p.stream = stream
 	p.volume_db = vol_db
 	p.pitch_scale = pitch
@@ -5346,8 +5436,12 @@ func play_sfx_at(stream, vol_db: float, pitch: float, pos: Vector2) -> void:
 	p.play()
 
 
-func duck_music(amount_db: float) -> void:
+func duck_music(amount_db: float, hold: float = 0.0) -> void:
+	# Sidechain duck: fast attack (instant set, smoothed in update_music
+	# volume ride), optional hold, then ~0.8s release. Repeated ducks take
+	# the deepest value instead of stacking — no pumping on rapid events.
 	music_duck = minf(music_duck, -absf(amount_db))
+	music_duck_hold = maxf(music_duck_hold, hold)
 
 
 func music_loop_pos() -> float:
@@ -5356,19 +5450,56 @@ func music_loop_pos() -> float:
 	return music_players[music_active].get_playback_position()
 
 
+func sample_music_pressure() -> float:
+	# Threat 0..1 from what's actually on screen: enemy density, elites,
+	# mini-boss/reactor presence, low hull. Elapsed time only floors it.
+	if state not in ["playing", "boss", "warning"] or player.is_empty():
+		return 0.0
+	var alive = 0
+	var elites = 0
+	var mini = false
+	for e in enemies:
+		if e.get("dead", false):
+			continue
+		alive += 1
+		if e.get("elite", false):
+			elites += 1
+		if e.get("mini", false) or e.get("reactor", false):
+			mini = true
+	var p = clampf(float(alive) / 70.0, 0.0, 0.72)
+	p += minf(float(elites) * 0.07, 0.21)
+	if mini:
+		p += 0.34
+	if player.hp > 0.0 and player.hp <= player.max_hp * 0.3:
+		p += 0.14
+	if run_time > 65.0:
+		p = maxf(p, 0.42) # late run never falls back to sparse
+	elif run_time > 16.0:
+		p = maxf(p, 0.22)
+	return clampf(p, 0.0, 1.0)
+
+
 func desired_music_variant() -> int:
-	# Intensity layers follow the run: sparse intro -> groove -> full by
-	# first mini-boss (1:20), motif/full alternating late, boss variant.
+	# Dynamic intensity (audio pack): variant follows smoothed threat,
+	# switched at bar boundaries with the existing crossfade. Hysteresis
+	# bands keep it from flapping when density hovers at a threshold.
 	if state in ["warning", "boss"]:
 		return 4
 	if state in ["intro", "title", "stages", "ships", "meta", "dead", "win"]:
 		return 0
-	if run_time < 16.0:
-		return 0
-	if run_time < 65.0:
+	if state == "upgrade":
+		return music_variant if music_variant in [0, 1, 2, 3, 4] else 1 # hold through drafts
+	var i = music_intensity
+	if music_variant == 3 and i > 0.52:
+		return 3 # motif holds while pressure stays high
+	if i >= 0.62:
+		var section = int(music_bar / 16) % 2
+		return 3 if section == 1 else 2
+	if i >= 0.30:
+		return 2 if music_variant == 2 and i > 0.24 else 1
+	if i >= 0.14:
 		return 1
-	var section = int(music_bar / 16) % 2
-	return 3 if section == 1 else 2
+	return 0
 
 
 func set_music_variant(v: int, offset: float) -> void:
@@ -5396,9 +5527,21 @@ func update_music(delta: float) -> void:
 	# listener rides the camera center so positional SFX pan/attenuate right
 	if audio_listener != null:
 		audio_listener.global_position = cam + Vector2(W, H) * 0.5
-	# sidechain duck recovers over ~0.8s
-	music_duck = minf(0.0, music_duck + delta * 5.0)
-	var base_db = music_vol_db + music_duck
+	# threat sampling 4x/sec; intensity chases it (fast up, slower down so
+	# brief lulls don't drop the arrangement, surges hit within a bar)
+	music_pressure_t -= delta
+	if music_pressure_t <= 0.0:
+		music_pressure_t = 0.25
+		music_pressure = sample_music_pressure()
+	var chase = 1.6 if music_pressure > music_intensity else 0.35
+	music_intensity = lerpf(music_intensity, music_pressure,
+		minf(1.0, delta * chase))
+	# sidechain duck: hold, then release over ~0.8s; pause ducks deeper
+	if music_duck_hold > 0.0:
+		music_duck_hold -= delta
+	else:
+		music_duck = minf(0.0, music_duck + delta * 5.0)
+	var base_db = music_vol_db + music_duck + (-7.0 if paused else 0.0)
 	if music_fade > 0.0:
 		music_fade -= delta
 		var prog = clampf(1.0 - music_fade / 0.7, 0.0, 1.0)
