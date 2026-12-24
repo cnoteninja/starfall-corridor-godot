@@ -537,6 +537,13 @@ var music_players: Array = []
 var music_streams: Array = []
 var music_variant = -1 # 0-4 Z1 loops, 5 intro, 6 title, 7-10 Derelict Fleet
 var music_fade_dur = 0.7
+var music_pending = -1 # variant queued for next bar boundary (smooth transitions)
+var music_riser_done = false # pre-bar riser played for the pending switch
+var music_fade_up = true # fade direction (filter sweep opens on the way up)
+var music_filter = null # lowpass on dedicated Music bus (transition sweeps)
+var music_bus = -1
+var music_cutoff = 18000.0
+var music_base_db = -2.5 # smoothed base volume (no step changes)
 var music_bar = 0
 var music_last_pos = 0.0
 var music_loops = 0
@@ -3791,7 +3798,10 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		play_sfx(snd_boss_roar, -2.0, 1.0, 3)
 	duck_music(5.0, 0.9)
 	if music_on:
-		set_music_variant(9 if def_id == "salvage_baron" else 4, music_loop_pos())
+		# Queue boss score for the next bar boundary (warning is 2.6s, so
+		# it lands inside the warning) — no mid-bar cut.
+		music_pending = 9 if def_id == "salvage_baron" else 4
+		music_riser_done = false
 	var def = BOSS_DEFS[def_id]
 	var bhp = float(def.hp)
 	boss = {"def_id": def_id,
@@ -6871,6 +6881,22 @@ func _setup_muffle_bus() -> void:
 	muffle_bus = idx
 	if muffle_filter == null and AudioServer.get_bus_effect_count(idx) > 0:
 		muffle_filter = AudioServer.get_bus_effect(idx, 0)
+	# Dedicated Music bus -> Muffle: transition filter sweeps touch music
+	# only, never SFX. Lowpass stays open except around variant switches.
+	var midx = AudioServer.get_bus_index("Music")
+	if midx < 0:
+		AudioServer.add_bus()
+		midx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(midx, "Music")
+		AudioServer.set_bus_send(midx, "Muffle")
+		music_filter = AudioEffectLowPassFilter.new()
+		music_filter.cutoff_hz = 18000.0
+		music_filter.resonance = 0.35
+		AudioServer.add_bus_effect(midx, music_filter)
+		AudioServer.set_bus_effect_enabled(midx, 0, false)
+	music_bus = midx
+	if music_filter == null and AudioServer.get_bus_effect_count(midx) > 0:
+		music_filter = AudioServer.get_bus_effect(midx, 0)
 
 
 func update_low_hull_muffle(delta: float) -> void:
@@ -6888,7 +6914,7 @@ func _make_audio() -> void:
 	_setup_muffle_bus()
 	for i in 2:
 		var mp = AudioStreamPlayer.new()
-		mp.bus = "Muffle"
+		mp.bus = "Music"
 		mp.volume_db = music_vol_db
 		add_child(mp)
 		music_players.append(mp)
@@ -7225,6 +7251,17 @@ func desired_music_variant() -> int:
 	return 0
 
 
+func music_rank(v: int) -> int:
+	# Intensity rank per variant for transition sizing/direction.
+	match v:
+		0, 7: return 0 # sparse
+		1, 8: return 1 # groove
+		2, 10: return 2 # full / surge
+		3: return 3 # motif
+		4, 9: return 4 # boss
+		_: return -1 # intro/title
+
+
 func set_music_variant(v: int, offset: float) -> void:
 	if not music_on or music_players.is_empty() or music_streams.is_empty():
 		return
@@ -7250,10 +7287,29 @@ func set_music_variant(v: int, offset: float) -> void:
 	music_active = nxt
 	music_player = p
 	music_last_pos = start_pos
+	music_pending = -1
+	music_riser_done = false
 	if nxt != old:
-		# Intro -> title gets a longer cinematic crossfade (also on skip);
-		# every other handoff keeps the snappy bar-boundary fade.
-		music_fade_dur = 1.2 if old_variant == 5 and v == 6 else 0.7
+		# Smooth transitions (Dec 24): equal-power crossfade sized to the
+		# jump — one bar for a step up, two bars for a big jump or any
+		# step down, long cinematic fades for menu handoffs. Switches are
+		# queued to bar boundaries in update_music, phase preserved.
+		var bar_dur = FLEET_BAR_DUR if v >= 7 or old_variant >= 7 else BAR_DUR
+		var ro = music_rank(old_variant)
+		var rn = music_rank(v)
+		music_fade_up = rn >= ro
+		if old_variant == 5 and v == 6:
+			music_fade_dur = 2.4 # intro -> title cinematic
+		elif rn < 0:
+			music_fade_dur = 2.8 # gameplay -> title (death/win/menu)
+		elif ro < 0:
+			music_fade_dur = 1.8 # title -> gameplay launch
+		elif rn > ro:
+			music_fade_dur = bar_dur * (2.0 if rn - ro >= 2 else 1.0)
+		elif rn < ro:
+			music_fade_dur = bar_dur * 2.0 # settle down gently
+		else:
+			music_fade_dur = bar_dur
 		music_fade = music_fade_dur
 
 
@@ -7277,7 +7333,11 @@ func update_music(delta: float) -> void:
 		music_duck_hold -= delta
 	else:
 		music_duck = minf(0.0, music_duck + delta * 5.0)
-	var base_db = music_vol_db + music_duck + (-7.0 if paused else 0.0)
+	var target_db = music_vol_db + music_duck + (-7.0 if paused else 0.0)
+	# Smooth volume automation: fast attack (duck/pause), slow release.
+	var vrate = 26.0 if target_db < music_base_db else 3.5
+	music_base_db = lerpf(music_base_db, target_db, minf(1.0, delta * vrate))
+	var base_db = music_base_db
 	if music_fade > 0.0:
 		music_fade -= delta
 		var prog = clampf(1.0 - music_fade / music_fade_dur, 0.0, 1.0)
@@ -7298,7 +7358,12 @@ func update_music(delta: float) -> void:
 		set_music_variant(6, 0.0)
 		return
 	if music_variant in [5, 6]:
-		return # intro score / title theme: no intensity or bar logic
+		# intro/title: no bar logic, but ease the transition filter open.
+		if music_filter != null and music_bus >= 0 and music_cutoff < 18000.0:
+			music_cutoff = lerpf(music_cutoff, 18000.0, minf(1.0, delta * 4.0))
+			music_filter.cutoff_hz = music_cutoff
+			AudioServer.set_bus_effect_enabled(music_bus, 0, music_cutoff < 17000.0)
+		return
 	var p = music_players[music_active]
 	if not p.playing:
 		return
@@ -7310,10 +7375,49 @@ func update_music(delta: float) -> void:
 	var bar_dur = FLEET_BAR_DUR if music_variant >= 7 else BAR_DUR
 	var total = float(music_loops) * loop_dur + pos
 	var bar = int(total / bar_dur)
+	var to_bar = bar_dur - fmod(total, bar_dur) # seconds to next downbeat
+	# Queue the desired variant; it executes on the bar boundary so the
+	# arrangement steps up/down on the beat, never mid-bar. Re-evaluated
+	# every frame: if pressure falls back before the bar, queue cancels.
+	var want_now = desired_music_variant()
+	if want_now != music_variant:
+		if music_pending != want_now:
+			music_pending = want_now
+			music_riser_done = false
+	elif music_pending >= 0 and state not in ["warning", "boss"]:
+		music_pending = -1
+	# Pre-bar riser + filter close in the last beat before an up-switch:
+	# the sweep telegraphs the step-up, then opens across the crossfade.
+	var cutoff_target = 18000.0
+	if music_pending >= 0 and music_rank(music_pending) > music_rank(music_variant):
+		var beat_dur = bar_dur * 0.25
+		if to_bar < beat_dur:
+			var k = 1.0 - to_bar / beat_dur
+			cutoff_target = lerpf(14000.0, 900.0, k * k)
+			if not music_riser_done and music_rank(music_pending) >= 2:
+				music_riser_done = true
+				if snd_rail_charge != null:
+					play_sfx(snd_rail_charge, -15.0, 0.92, 2)
+	elif music_fade > 0.0:
+		var prog2 = clampf(1.0 - music_fade / maxf(music_fade_dur, 0.01), 0.0, 1.0)
+		if music_fade_up:
+			cutoff_target = lerpf(900.0, 18000.0, prog2 * prog2)
+		else:
+			cutoff_target = lerpf(18000.0, 6500.0, sin(prog2 * PI))
+	if music_filter != null and music_bus >= 0:
+		var crate = 14.0 if cutoff_target < music_cutoff else 5.0
+		music_cutoff = lerpf(music_cutoff, cutoff_target, minf(1.0, delta * crate))
+		music_filter.cutoff_hz = music_cutoff
+		AudioServer.set_bus_effect_enabled(music_bus, 0, music_cutoff < 17000.0)
 	if bar != music_bar:
 		music_bar = bar
 		var want = desired_music_variant()
+		if music_pending >= 0 and state in ["warning", "boss"]:
+			want = music_pending
 		if want != music_variant:
+			# Surge/full entry lands with a soft impact stinger on the bar.
+			if want in [2, 10] and music_rank(want) > music_rank(music_variant) and snd_surge_warn != null:
+				play_sfx(snd_surge_warn, -13.0, 1.0, 2)
 			# Dead/win return to the title theme from its downbeat; gameplay
 			# variants keep phase with the running loop.
 			set_music_variant(want, 0.0 if want in [5, 6] else fmod(total, loop_dur))

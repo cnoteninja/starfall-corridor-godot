@@ -1,5 +1,24 @@
 # Starfall Corridor — Audio Spec: HTML (WebAudio) vs Godot (AudioStreamWAV)
 
+> **Update Dec 24, 2026 — smoother transitions + Zone 2 music v6 808 bass**
+> (Christopher: "the music transitions need to be smoother as they go
+> up tempo. and I think we need a lil more bass in zone 2. like 808s
+> level"): transitions queued to bar boundaries (pending variant,
+> re-evaluated per frame, cancels if pressure falls), equal-power
+> crossfades sized to jump (1 bar step-up, 2 bars big jump/step-down,
+> 1.8s title->gameplay, 2.8s gameplay->title, 2.4s intro->title),
+> dedicated Music bus lowpass sweep (closes 14k->900Hz in last beat
+> before an up-switch, opens across fade; gentle dip on step-down),
+> pre-bar riser (rail-charge, quiet) into surge/boss, surge impact
+> stinger on the bar, boss score queued into warning (no mid-bar
+> cut), smoothed volume automation (fast attack duck, slow release).
+> Zone 2 v6 (`tools/render_zone2_music_v6.py`): true 808 stem — long
+> pitch-enveloped sine hits tuned to bar roots, saturation harmonics,
+> trap/euro pattern (16ths 0/7/10/14 + phrase pickup), light
+> sidechain so tails sustain; plain sub/kick-deep trimmed, RMS
+> .094/.183/.204/.220, peaks <=.555, 641455-frame loops, <120Hz
+> absolute energy 1.31-1.35x v5 (groove/surge/boss), mids 0.84-0.87x.
+
 > **Update Dec 24, 2026 — Zone 2 music v5: fuller mix, more bass**
 > (Christopher on v4: "Music is getting closer needs the be fuller
 > more bass"): `tools/render_zone2_music_v5.py`. Same v4 composition/
