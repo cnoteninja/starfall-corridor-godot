@@ -101,27 +101,42 @@ def special_nova():
     return finish(np.tanh(x * 1.2), 0.95, wet=0.3, max_dur=2.1)
 
 
-def special_lancefall():
-    # Lancer: three crisscross volleys of energy lances — staggered
-    # descending streaks panning across, crackle on top. Matches the
-    # 0.18s wave spacing of the visual lances.
-    x = buf(1.6)
-    for wave in range(3):
-        base = wave * 0.18
-        for li in range(7):
-            at = base + li * 0.03
-            pan = -0.85 + 1.7 * li / 6.0
-            if wave == 1:
-                pan = -pan
-            add(x, at, sweep_saw(3200 - wave * 350, 420, 0.34, 8000, 900)
-                * np.exp(-tarr(0.34) / 0.09), pan=pan, gain=0.13)
-            add(x, at, microfade(bp(noise(0.2), 1800, 8000)
-                                 * np.exp(-tarr(0.2) / 0.05)),
-                pan=pan, gain=0.10)
-    sub(x, 0, 120, 40, 0.7, 0.4)
-    add(x, 0.54, sweep_saw(1800, 300, 0.5, 6000, 600)
-        * np.exp(-tarr(0.5) / 0.14), gain=0.14)
-    return finish(np.tanh(x * 1.25), 0.9, wet=0.24, max_dur=1.8)
+def special_cryobomb():
+    # Lancer CRYO BOMB (Dec 24, replaces Lancefall): deep freeze crack
+    # and sub drop on detonation, crystal shatter burst at the 0.55s
+    # shatter beat, glassy partials ringing out over the weaken window.
+    x = buf(2.2)
+    # Detonation: low crack + ice whoosh + sub
+    add(x, 0, microfade(bp(noise(0.22), 500, 5200) * np.exp(-tarr(0.22) / 0.045)),
+        gain=0.8)
+    add(x, 0, sweep_saw(2600, 320, 0.5, 7000, 700)
+        * np.exp(-tarr(0.5) / 0.16), gain=0.16)
+    sub(x, 0, 140, 32, 1.1, 0.8)
+    for f, g in ((1174.7, 0.10), (1567.98, 0.08), (2349.3, 0.05)):
+        add(x, 0.02, sine(f, 0.9, slide_to=f * 0.96) * np.exp(-tarr(0.9) / 0.2),
+            pan=float(rng.uniform(-0.5, 0.5)), gain=g)
+    # Freeze creep: crackling ticks while the dome holds
+    for _ in range(14):
+        at = float(rng.uniform(0.05, 0.52))
+        add(x, at, microfade(bp(noise(0.04), 2200, 8000)
+                             * np.exp(-tarr(0.04) / 0.01)),
+            pan=float(rng.uniform(-0.8, 0.8)),
+            gain=float(rng.uniform(0.05, 0.13)))
+    # Shatter beat at 0.55s: bright crystal burst + debris rain
+    add(x, 0.55, microfade(bp(noise(0.3), 1400, 9000)
+                           * np.exp(-tarr(0.3) / 0.07)), gain=0.85)
+    for f, g in ((1760.0, 0.14), (2349.3, 0.11), (3135.96, 0.08),
+                 (4186.0, 0.05), (1318.5, 0.09)):
+        add(x, 0.55, sine(f, 1.2, slide_to=f * 0.94) * np.exp(-tarr(1.2) / 0.3),
+            pan=float(rng.uniform(-0.7, 0.7)), gain=g)
+    for _ in range(22):
+        at = 0.55 + float(rng.uniform(0.0, 0.7))
+        add(x, at, microfade(bp(noise(0.05), 2400, 9000)
+                             * np.exp(-tarr(0.05) / 0.012)),
+            pan=float(rng.uniform(-0.9, 0.9)),
+            gain=float(rng.uniform(0.04, 0.15)))
+    sub(x, 0.55, 110, 36.7, 0.8, 0.5)
+    return finish(np.tanh(x * 1.2), 0.92, wet=0.3, max_dur=2.4)
 
 
 def special_cathedral():
@@ -266,7 +281,7 @@ def main():
         "sting_boss_death": sting_boss_death(),
         "sting_armor_break": sting_armor_break(),
         "special_nova": special_nova(),
-        "special_lancefall": special_lancefall(),
+        "special_cryobomb": special_cryobomb(),
         "special_cathedral": special_cathedral(),
         "special_void": special_void(),
         "special_wingmate": special_wingmate(),

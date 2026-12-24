@@ -136,7 +136,8 @@ procedural synthesis remains as fallback if a file is missing.
 - **Ship select (title, S / pad Y / click):** 8 hulls with distinct
   silhouettes/tints, starting loadouts, perks, weaknesses, and faction ties —
   **07 Standard** (free, Vespera), **Lancer** ◆600 (Iron Concord, fast/crit,
-  hull 75), **Scavenger** ◆700 (Merc Guild, +35% contract pay/magnet/kill
+  hull 75, CRYO BOMB special: aimed freeze/shatter blast, tough ships and
+  bosses weakened +50% for 6s), **Scavenger** ◆700 (Merc Guild, +35% contract pay/magnet/kill
   repair), **Bastion** ◆800 (Dawnbound, hull 150, Aegis + Spite start, slow),
   **Wraith** ◆900 (Wakeborn, cloak dash/backstab crit, hull 70), **Carrier**
   ◆1000 (Helion, Orbit Drone start/+45% drone damage, weak cannons), **Pyre**

@@ -287,6 +287,7 @@ var sing_mines: Array = []
 var black_holes: Array = [] # Black Hole rounds: {pos, vel, life, deletes, seed} # Singularity Mines: {pos, arm_t, fuse_t, life, scan_t}
 var hull_bugs: Array = [] # Hullborer drone bugs: {pos, vel, state, target, boss, part_id, latch_t, tick_t, seed}
 var pending_blasts: Array = [] # Cluster Cathedral bomblets: {pos, t, radius, dmg}
+var cryo_bombs: Array = [] # Lancer CRYO BOMB pending shatter: {pos, t, radius}
 var ascended_components: Array = [] # powers consumed by Ascensions (no re-draft stacking)
 var fusion_count = 0
 var rerolls = 1
@@ -348,7 +349,7 @@ const SHIPS := [
 		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall Command hired you. June Park signed it: gather the fragments, rebuild a true sun over Vespera before the core heat runs out.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
-		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Sable Rook's plan: forge the fragments into a controlled sun - foundry heart and deterrent in one.", "special": "LANCEFALL", "special_desc": "Lances streak through everything in their paths. Weak vs boss ships."},
+		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Sable Rook's plan: forge the fragments into a controlled sun - foundry heart and deterrent in one.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound Covenant", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
 		"loadout": "Dash Capacitor + Salvage Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": false, "story": "Mother Seraphine Vale blessed this hull. The Dawnbound plan: gather the holy remains and resurrect their god as the Returning God.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
@@ -1605,7 +1606,7 @@ func start_run(continued: bool = false) -> void:
 	flashes.clear(); beams.clear(); starbursts.clear(); ghosts.clear()
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0; hitstop_cd = 0.0
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
-	sing_mines.clear(); hull_bugs.clear(); pending_blasts.clear(); black_holes.clear()
+	sing_mines.clear(); hull_bugs.clear(); pending_blasts.clear(); black_holes.clear(); cryo_bombs.clear()
 	hazard_zones.clear(); latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
@@ -3284,6 +3285,142 @@ func apply_cryo_boss(hit_pos: Vector2) -> void:
 		burst(hit_pos, Color(0.68, 0.97, 1.0), 7, 210.0)
 
 
+# --- Lancer CRYO BOMB (Christopher, Dec 24: replaces Lancefall).
+# Aimed area blast, two beats: freeze/weaken now, shatter 0.55s later.
+# Weak ships (not elite/mini/reactor/carrier) freeze solid and shatter
+# dead (+1 bonus shard each). Tough ships are NOT frozen: max chill
+# stacks, +50% hull damage taken for 6s, overshield brittle (60%
+# stripped). Boss: max chill (attack cadence -28% cap), +50% weaken
+# on hull + every unbroken part for 6s, overshield halved, weak direct
+# chip only — the weaken window is the payoff, not the blast. Weaken
+# also makes boss armor brittle: budget refills faster (update_boss).
+# Sub-Zero synergy: bomb applies max chill, so shards keep the window
+# rolling and can tip a tough ship into a brief freeze.
+const CRYO_BOMB_R := 320.0
+const CRYO_BOMB_WEAKEN := 0.50
+const CRYO_BOMB_DUR := 6.0
+
+
+func cryo_bomb_tough(e: Dictionary) -> bool:
+	return e.get("elite", false) or e.get("mini", false) or e.get("reactor", false) or e.type == "carrier"
+
+
+func cryo_bomb_weaken_enemy(e: Dictionary) -> void:
+	e["cryo_t"] = maxf(float(e.get("cryo_t", 0.0)), CRYO_BOMB_DUR)
+	e["weaken_t"] = maxf(float(e.get("weaken_t", 0.0)), CRYO_BOMB_DUR)
+	e["weaken_pct"] = maxf(float(e.get("weaken_pct", 0.0)), CRYO_BOMB_WEAKEN)
+	e["cryo_stacks"] = cryo_freeze_threshold(e) # max chill: full slow
+	e.vel = Vector2.ZERO
+	burst(e.pos, Color(0.68, 0.97, 1.0), 14, 260.0)
+	spawn_debris(e.pos, Color(0.68, 0.97, 1.0), 8, 240.0)
+	if float(e.get("shield_hp", 0.0)) > 0.0:
+		e["shield_hp"] = float(e["shield_hp"]) * 0.4 # brittle overshield
+		e["shield_flash"] = 1.0
+		add_floater(e.pos + Vector2(0, -e.r - 30), "BRITTLE SHIELD!", Color(0.68, 0.97, 1.0), 15, 1.0)
+	add_floater(e.pos + Vector2(0, -e.r - 16), "WEAKENED +50%", Color(0.68, 0.97, 1.0), 16, 1.2)
+
+
+func cryo_bomb_detonate(center: Vector2) -> void:
+	# Beat 1: ice dome erupts, weak freeze solid, tough weaken.
+	special_flash(Color(0.68, 0.97, 1.0))
+	rings.append({"pos": center, "r": 30.0, "grow": CRYO_BOMB_R / 0.22, "life": 0.5, "max": 0.5, "color": Color(0.68, 0.97, 1.0)})
+	rings.append({"pos": center, "r": 12.0, "grow": CRYO_BOMB_R / 0.34, "life": 0.65, "max": 0.65, "color": Color.WHITE})
+	starbursts.append({"pos": center, "r": 26.0, "grow": 900.0, "life": 0.42, "max": 0.42, "color": Color(0.85, 0.98, 1.0)})
+	burst(center, Color(0.68, 0.97, 1.0), 70, 560.0)
+	burst(center, Color.WHITE, 36, 380.0)
+	spawn_debris(center, Color(0.68, 0.97, 1.0), 26, 460.0)
+	spawn_embers(center, 20, Color(0.68, 0.97, 1.0))
+	if snd_subzero != null:
+		play_sfx_at(snd_subzero, -2.0, 0.55, center, 4) # deep freeze crack
+	var frozen_n = 0
+	for e in enemies.duplicate():
+		if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+			continue
+		if e.pos.distance_to(center) > CRYO_BOMB_R + e.r:
+			continue
+		if cryo_bomb_tough(e):
+			cryo_bomb_weaken_enemy(e)
+			# Direct damage is the small part; weaken window is the payoff.
+			# Amounts are pre-weaken: damage_enemy applies the +50%.
+			if e.get("elite", false) and not e.get("mini", false) and not e.get("reactor", false):
+				damage_enemy(e, e.max_hp * 0.30, false, true)
+			else:
+				damage_enemy(e, e.max_hp * 0.055, false, true)
+		else:
+			e["frozen_t"] = maxf(float(e.get("frozen_t", 0.0)), 1.1)
+			e["cryo_immune_t"] = maxf(float(e.get("cryo_immune_t", 0.0)), 3.5)
+			e["cryo_stacks"] = 0
+			e["cryo_t"] = maxf(float(e.get("cryo_t", 0.0)), CRYO_BOMB_DUR)
+			e["weaken_t"] = maxf(float(e.get("weaken_t", 0.0)), CRYO_BOMB_DUR)
+			e["weaken_pct"] = maxf(float(e.get("weaken_pct", 0.0)), CRYO_BOMB_WEAKEN)
+			e.vel = Vector2.ZERO
+			frozen_n += 1
+			burst(e.pos, Color(0.85, 0.98, 1.0), 12, 240.0)
+			spawn_debris(e.pos, Color(0.68, 0.97, 1.0), 6, 200.0)
+	if frozen_n > 0:
+		add_floater(center + Vector2(0, -70), "FROZEN x%d" % frozen_n, Color(0.68, 0.97, 1.0), 18, 1.1)
+	if not boss.is_empty() and state == "boss" and boss.pos.distance_to(center) < CRYO_BOMB_R + boss.r:
+		boss["cryo_stacks"] = 8 # max chill: attack cadence at the -28% cap
+		boss["cryo_t"] = maxf(float(boss.get("cryo_t", 0.0)), CRYO_BOMB_DUR)
+		boss["weaken_t"] = maxf(float(boss.get("weaken_t", 0.0)), CRYO_BOMB_DUR)
+		boss["weaken_pct"] = maxf(float(boss.get("weaken_pct", 0.0)), CRYO_BOMB_WEAKEN)
+		for part in boss.get("parts", []):
+			if bool(part.broken):
+				continue
+			part["cryo_stacks"] = 8
+			part["cryo_t"] = maxf(float(part.get("cryo_t", 0.0)), CRYO_BOMB_DUR)
+			part["weaken_t"] = maxf(float(part.get("weaken_t", 0.0)), CRYO_BOMB_DUR)
+			part["weaken_pct"] = maxf(float(part.get("weaken_pct", 0.0)), CRYO_BOMB_WEAKEN)
+			burst(boss_part_pos(part), Color(0.68, 0.97, 1.0), 12, 260.0)
+		if float(boss.get("shield_hp", 0.0)) > 0.0:
+			boss.shield_hp = float(boss.shield_hp) * 0.5 # brittle overshield
+			boss.shield_flash = 1.0
+			spawn_debris(boss.pos, Color(0.68, 0.97, 1.0), 18, 340.0)
+		burst(boss.pos, Color(0.68, 0.97, 1.0), 40, 420.0)
+		add_floater(boss.pos + Vector2(0, -104), "CRYO WEAKENED +50% — HIT HIM NOW!", Color(0.68, 0.97, 1.0), 18, 1.6)
+		special_boss_chip(0.012) # weak direct damage by design
+	cryo_bombs.append({"pos": center, "t": 0.55, "radius": CRYO_BOMB_R})
+
+
+func cryo_bomb_shatter(center: Vector2) -> void:
+	# Beat 2: frozen weak ships shatter dead; brittle shields break first.
+	rings.append({"pos": center, "r": CRYO_BOMB_R * 0.55, "grow": CRYO_BOMB_R / 0.16, "life": 0.4, "max": 0.4, "color": Color(0.85, 0.98, 1.0)})
+	starbursts.append({"pos": center, "r": 20.0, "grow": 1100.0, "life": 0.36, "max": 0.36, "color": Color(0.85, 0.98, 1.0)})
+	burst(center, Color(0.85, 0.98, 1.0), 60, 640.0)
+	spawn_debris(center, Color(0.68, 0.97, 1.0), 30, 520.0)
+	add_shake(7.0)
+	add_hitstop(0.045, 0.45)
+	if snd_subzero != null:
+		play_sfx_at(snd_subzero, -1.5, 1.3, center, 4) # shatter crackle
+	var shattered = 0
+	for e in enemies.duplicate():
+		if e.get("dead", false) or cryo_bomb_tough(e):
+			continue
+		if float(e.get("frozen_t", 0.0)) <= 0.0:
+			continue
+		if e.pos.distance_to(center) > CRYO_BOMB_R + e.r:
+			continue
+		shattered += 1
+		if float(e.get("shield_hp", 0.0)) > 0.0:
+			# Brittle overshield shatters first; overflow is discarded by
+			# the shield rule, so the kill lands as its own hit.
+			damage_enemy(e, float(e["shield_hp"]), false, true)
+		if not e.get("dead", false):
+			damage_enemy(e, 99999.0, false) # frozen kill: neighbours shatter-chill
+	if shattered > 0:
+		shards += shattered # bonus salvage shard per shattered ship
+		add_floater(center + Vector2(0, -52), "SHATTERED x%d  +%d◆" % [shattered, shattered], Color(0.85, 0.98, 1.0), 18, 1.3)
+
+
+func update_cryo_bombs(delta: float) -> void:
+	for i in range(cryo_bombs.size() - 1, -1, -1):
+		var cb = cryo_bombs[i]
+		cb.t = float(cb.t) - delta
+		if float(cb.t) <= 0.0:
+			cryo_bombs.remove_at(i)
+			cryo_bomb_shatter(cb.pos)
+
+
 func boss_chill_factor() -> float:
 	if boss.is_empty() or float(boss.get("cryo_t", 0.0)) <= 0.0:
 		return 1.0
@@ -3890,6 +4027,7 @@ func update_new_weapons(delta: float) -> void:
 	# --- Sub-Zero periodic ice shards
 	update_subzero(delta)
 	update_black_holes(delta)
+	update_cryo_bombs(delta) # Lancer cryo bomb shatter beat
 	# --- Hullborer Hive drone bugs
 	update_hull_bugs(delta)
 	# --- pending bomblets
@@ -4905,7 +5043,10 @@ func update_boss(delta: float) -> void:
 	boss.flash = maxf(0.0, float(boss.flash) - delta * 5.0)
 	# armor budget refills: sustained DPS cap, burst allowance 1.6s worth
 	var dps_cap = float(def.armor_dps[phase - 1])
-	boss.armor_budget = minf(dps_cap * 1.6, float(boss.armor_budget) + dps_cap * delta)
+	# Brittle armor: cryo weaken lets the DPS budget refill faster,
+	# so the weaken window pays even against the armor cap.
+	var brittle = 1.0 + (float(boss.get("weaken_pct", 0.0)) if float(boss.get("weaken_t", 0.0)) > 0.0 else 0.0)
+	boss.armor_budget = minf(dps_cap * 1.6 * brittle, float(boss.armor_budget) + dps_cap * brittle * delta)
 	boss.armor_note_t = maxf(0.0, float(boss.armor_note_t) - delta)
 	boss.vuln_t = maxf(0.0, float(boss.get("vuln_t", 0.0)) - delta)
 	boss.shield_flash = maxf(0.0, float(boss.get("shield_flash", 0.0)) - delta * 6.0)
@@ -5066,7 +5207,10 @@ func update_baron(delta: float) -> void:
 	update_boss_parts(delta)
 	boss.flash = maxf(0.0, float(boss.flash) - delta * 5.0)
 	var dps_cap = float(def.armor_dps[phase - 1])
-	boss.armor_budget = minf(dps_cap * 1.6, float(boss.armor_budget) + dps_cap * delta)
+	# Brittle armor: cryo weaken lets the DPS budget refill faster,
+	# so the weaken window pays even against the armor cap.
+	var brittle = 1.0 + (float(boss.get("weaken_pct", 0.0)) if float(boss.get("weaken_t", 0.0)) > 0.0 else 0.0)
+	boss.armor_budget = minf(dps_cap * 1.6 * brittle, float(boss.armor_budget) + dps_cap * brittle * delta)
 	boss.armor_note_t = maxf(0.0, float(boss.armor_note_t) - delta)
 	boss.vuln_t = maxf(0.0, float(boss.get("vuln_t", 0.0)) - delta)
 	boss.shield_flash = maxf(0.0, float(boss.get("shield_flash", 0.0)) - delta * 6.0)
@@ -5287,19 +5431,14 @@ func use_special() -> void:
 				else:
 					damage_enemy(e, 99999.0, false)
 			special_boss_chip(0.015)
-		"lancer": # LANCEFALL: three crisscross volleys, screen-clearing lattice
-			special_flash(Color(0.6, 0.85, 1.0))
-			for wave in 3:
-				var ldir = [Vector2(0.5, 1.0), Vector2(-0.5, 1.0), Vector2(0.0, 1.0)][wave].normalized()
-				for li in 13:
-					var sx = cam.x - 380.0 + float(li) * (W + 760.0) / 12.0
-					bullets.append({
-						"pos": Vector2(sx, cam.y - 90.0), "vel": ldir * 2400.0, "r": 46.0,
-						"dmg": 99999.0, "pierce": 999, "ricochet": 0, "life": 1.1, "hit": [],
-						"rail": true, "rail_level": 1, "lance": true, "boss_hit": false,
-						"delay": float(wave) * 0.18 + float(li) * 0.022,
-					})
-			play_sfx(snd_rail_fire, -6.0, 1.25, 3) # accent under Lancefall streaks
+		"lancer": # CRYO BOMB: aimed blast ahead — freeze/shatter weak,
+			# greatly weaken tough + boss (see cryo_bomb_detonate)
+			var cryo_center = player.pos + Vector2.from_angle(player.angle) * 300.0
+			# Keep the blast on screen so the aim always pays off visibly.
+			cryo_center.x = clampf(cryo_center.x, cam.x + 70.0, cam.x + W - 70.0)
+			cryo_center.y = clampf(cryo_center.y, cam.y + 70.0, cam.y + H - 70.0)
+			beams.append({"from": player.pos, "to": cryo_center, "life": 0.22, "max": 0.22, "color": Color(0.68, 0.97, 1.0)})
+			cryo_bomb_detonate(cryo_center)
 		"bastion": # CATHEDRAL BELL: shockwave, shield, repair
 			special_flash(Color(1.0, 0.92, 0.65))
 			special_ring(player.pos, GOLD)
@@ -8141,7 +8280,7 @@ func _make_audio() -> void:
 	if snd_sting_boss_death == null: snd_sting_boss_death = snd_boss_down
 	snd_sting_armor_break = _load_wav("res://assets/sfx_sting_armor_break.ogg", false)
 	if snd_sting_armor_break == null: snd_sting_armor_break = snd_nova
-	var special_files = {"standard07": "nova", "lancer": "lancefall",
+	var special_files = {"standard07": "nova", "lancer": "cryobomb",
 		"bastion": "cathedral", "wraith": "void", "carrier": "wingmate",
 		"pyre": "solar", "scavenger_ship": "scrap", "glasswing": "scream"}
 	for ship_id in special_files:
@@ -13369,6 +13508,31 @@ func draw_fx_layer(ci) -> void:
 				pb.pos + Vector2.from_angle(fa + 0.4) * 15.0,
 				pb.pos + Vector2.from_angle(fa - 0.15) * 12.0]), Color(0.55, 0.32, 0.14))
 		ci.draw_circle(pb.pos, 3.6, Color.WHITE)
+	# Lancer cryo bomb: ice dome holding the freeze beat before shatter.
+	# Solid crystal spikes on the rim, frost facets, timer arc closing.
+	for cb in cryo_bombs:
+		var cfrac = clampf(float(cb.t) / 0.55, 0.0, 1.0)
+		var cr = float(cb.radius)
+		glow_disc(ci, cb.pos, cr * 0.72, Color(0.45, 0.85, 1.0), 0.35)
+		ci.draw_arc(cb.pos, cr, 0, TAU, 64, Color(0.68, 0.97, 1.0, 0.9), 3.4, true)
+		ci.draw_arc(cb.pos, cr * 0.82, time * 1.6, time * 1.6 + PI * 1.5, 48, Color(0.85, 0.98, 1.0, 0.65), 2.2, true)
+		ci.draw_arc(cb.pos, cr * (0.25 + 0.75 * cfrac), -PI / 2, -PI / 2 + TAU * cfrac, 48, Color.WHITE, 3.0, true)
+		var spikes = 18 if quality == 0 else 12
+		for sk in spikes:
+			var sa5 = TAU * float(sk) / float(spikes) + sin(time * 2.0 + float(sk)) * 0.03
+			var sbase = cb.pos + Vector2.from_angle(sa5) * cr * 0.96
+			var stip = cb.pos + Vector2.from_angle(sa5) * (cr + 30.0 + 14.0 * sin(float(sk) * 2.7))
+			var sside = Vector2.from_angle(sa5).orthogonal() * 9.0
+			ci.draw_colored_polygon(PackedVector2Array([sbase + sside, stip, sbase - sside]), Color(0.72, 0.97, 1.0, 0.95))
+			ci.draw_line(sbase, stip, Color.WHITE, 1.6, true)
+		for fk in 8:
+			var fa5 = TAU * float(fk) / 8.0 + time * 0.7
+			var fpos = cb.pos + Vector2.from_angle(fa5) * cr * 0.55
+			ci.draw_colored_polygon(PackedVector2Array([
+				fpos + Vector2.from_angle(fa5) * 22.0,
+				fpos + Vector2.from_angle(fa5 + 0.5) * 12.0,
+				fpos + Vector2.from_angle(fa5 + PI) * 16.0,
+				fpos + Vector2.from_angle(fa5 - 0.5) * 12.0]), Color(0.62, 0.93, 1.0, 0.5))
 	if alive and player.get("drones", 0) > 0 and quality < 2:
 		for di in player.drones:
 			var dp2 = drone_pos(di)
