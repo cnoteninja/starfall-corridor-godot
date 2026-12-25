@@ -56,7 +56,7 @@ const UPGRADES := [
 	{"id": "railgun", "cat": "WEAPON", "name": "Orbital Blaster", "desc": "Charge up a plasma orb that pierces everything in its path. Fully charged, nothing survives the line."},
 	{"id": "seeker", "cat": "WEAPON", "name": "Seeker Missiles", "desc": "Frequent homing missiles with splash damage. They hunt rogues down."},
 	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Shield", "desc": "Shield bubble shocks everything inside it. Personal space, enforced."},
-	{"id": "chain", "cat": "WEAPON", "name": "Chain Lightning", "desc": "Hits arc purple lightning to +1 nearby enemy, 80% damage."},
+	{"id": "chain", "cat": "WEAPON", "name": "Chain Lightning", "desc": "Hits arc blue lightning to +1 nearby enemy, 80% damage."},
 	{"id": "flak", "cat": "WEAPON", "name": "Flak Cannon", "desc": "Lobs explosive shells at rogue clusters. Bursts into a shrapnel cone."},
 	{"id": "saw", "cat": "WEAPON", "name": "Plasma Saw", "desc": "Plasma blades orbit your ship, shredding and burning anything they touch. Blades cut enemy bullets out of the air. Dash to spin them faster and hit harder."},
 	{"id": "singmines", "cat": "WEAPON", "name": "Singularity Mines", "desc": "Drops mines behind you. They pull rogues in, then explode."},
@@ -982,7 +982,7 @@ func _set_light(idx: int, world_pos: Vector2, radius: float, col: Color, energy:
 func update_graphics_nodes() -> void:
 	# Lights: player engine, Tesla bubble, ion beam, flashes, boss, warning.
 	var idx = 0
-	var alive = state in ["playing", "boss", "warning"]
+	var alive = state in ["playing", "boss", "warning"] and not paused
 	if alive and not player.is_empty():
 		var dir = Vector2.from_angle(player.angle)
 		idx = _set_light(idx, player.pos - dir * 30.0, 72.0, Color(0.45, 0.72, 1.0), 0.55)
@@ -990,7 +990,7 @@ func update_graphics_nodes() -> void:
 		if player.get("tesla", 0) > 0:
 			var oc_t = oc("tesla")
 			idx = _set_light(idx, player.pos, tesla_radius() * 1.15,
-				Color(1.0, 0.6, 0.25) if oc_t else Color(0.1, 0.85, 1.0), 0.6 if oc_t else 0.45)
+				Color(1.0, 0.6, 0.25) if oc_t else Color(0.72, 0.45, 1.0), 0.6 if oc_t else 0.45)
 		if ion_active():
 			var oc_i = oc("ion")
 			idx = _set_light(idx, player.pos + dir * 300.0, 260.0,
@@ -1022,16 +1022,16 @@ func update_graphics_nodes() -> void:
 				idx = _set_light(idx, b.pos, b_light_r, bcol, b_light_e)
 		if any_overclock():
 			idx = _set_light(idx, player.pos, 130.0, Color(1.0, 0.55, 0.2), randf_range(0.2, 0.4))
-	for f in flashes:
+	for f in (flashes if alive else []):
 		if idx >= max_lights - 3:
 			break
 		if on_screen(f.pos, 160.0):
 			var a = clampf(f.life / f.max, 0.0, 1.0)
 			idx = _set_light(idx, f.pos, f.r * 2.2, f.color, 0.85 * a)
-	for p in pickups:
+	for p in (pickups if alive else []):
 		if p.reactor and on_screen(p.pos, 120.0):
 			idx = _set_light(idx, p.pos, 110.0, Color(0.72, 0.5, 1.0), 0.55)
-	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
+	if alive and not boss.is_empty() and state in ["boss", "warning"]:
 		idx = _set_light(idx, boss.pos, 300.0, Color(1.0, 0.5, 0.22), 0.75)
 	if state == "warning":
 		idx = _set_light(idx, player.pos, 420.0, Color(1.0, 0.15, 0.25), 0.28 + 0.22 * sin(time * 9.0))
@@ -1040,7 +1040,7 @@ func update_graphics_nodes() -> void:
 	# Shader bubbles follow player (screen space = world - cam + shake).
 	_update_bubble(tesla_poly, alive and player.get("tesla", 0) > 0,
 		tesla_radius() if player.get("tesla", 0) > 0 else 0.0,
-		Color(1.0, 0.62, 0.25) if oc("tesla") else Color(0.0, 0.9, 1.0),
+		Color(1.0, 0.62, 0.25) if oc("tesla") else Color(0.72, 0.45, 1.0),
 		1.25 if oc("tesla") else 0.9)
 	_update_bubble(shield_poly, alive and player.get("shield", 0) > 0,
 		36.0, Color(0.3, 0.95, 1.0), 1.5) # Cathedral Bell shield charges
@@ -2565,10 +2565,16 @@ func _process(delta: float) -> void:
 		if ion_player.playing:
 			ion_player.volume_db = -24.0 + sfx_vol_db + float(player.ion) * 2.5 + (3.0 if oc("ion") else 0.0)
 			ion_player.pitch_scale = (0.88 + float(player.ion) * 0.09) * (1.22 if oc("ion") else 1.0)
-	update_fx(delta)
+	# Draft/pause readability (Christopher Dec 24): gameplay FX freeze
+	# behind the cards and the additive glow layer (z 5, above the
+	# cards) hides entirely — explosions must never obscure choices.
+	if state != "upgrade" and not paused:
+		update_fx(delta)
 	if additive != null:
+		additive.visible = state in ["playing", "boss", "warning"] and not paused
 		additive.position = shake_offset - cam
-		additive.queue_redraw()
+		if additive.visible:
+			additive.queue_redraw()
 	queue_redraw()
 
 func update_player(delta: float) -> void:
@@ -2962,14 +2968,14 @@ func update_weapons(delta: float) -> void:
 			var arc_count = 0
 			for e in targets:
 				if arc_count < 12:
-					add_arc(arc_from, e.pos, Color(1.0, 0.62, 0.25) if oc("tesla") else Color(0.0, 0.9, 1.0), 5.5 if oc("tesla") else 2.8)
+					add_arc(arc_from, e.pos, Color(1.0, 0.62, 0.25) if oc("tesla") else Color(0.72, 0.45, 1.0), 5.5 if oc("tesla") else 2.8)
 					burst(e.pos, Color(1.0, 0.82, 0.45) if oc("tesla") else Color(0.68, 0.97, 1.0), 3 if oc("tesla") else 2, 180.0)
 					arc_from = e.pos
 					arc_count += 1
 				damage_enemy(e, tick, false, false)
 			var boss_inside = state == "boss" and not boss.is_empty() and boss.pos.distance_to(player.pos) < radius + boss.r
 			if boss_inside:
-				add_arc(arc_from, boss.pos, Color(1.0, 0.62, 0.25) if oc("tesla") else Color(0.0, 0.9, 1.0), 6.0 if oc("tesla") else 3.2)
+				add_arc(arc_from, boss.pos, Color(1.0, 0.62, 0.25) if oc("tesla") else Color(0.72, 0.45, 1.0), 6.0 if oc("tesla") else 3.2)
 				burst(boss.pos, Color(0.68, 0.97, 1.0), 10, 220.0)
 				damage_boss(tick, player.pos, true)
 			if (targets.size() > 0 or boss_inside) and time - last_zap_sfx > 0.09:
@@ -3036,8 +3042,8 @@ func update_weapons(delta: float) -> void:
 					if snd_drone_shot != null:
 						play_sfx_at(snd_drone_shot, -7.0, randf_range(0.94, 1.08), dp)
 					var a: float = (target.pos - dp).angle()
-					beams.append({"from": dp, "to": dp + Vector2.from_angle(a) * 78.0, "life": 0.14, "max": 0.14, "color": Color(0.22, 1.0, 0.6)})
-					flashes.append({"pos": dp + Vector2.from_angle(a) * 16.0, "r": 13.0, "life": 0.07, "max": 0.07, "color": Color(0.22, 1.0, 0.6)})
+					beams.append({"from": dp, "to": dp + Vector2.from_angle(a) * 78.0, "life": 0.14, "max": 0.14, "color": Color(0.3, 0.85, 1.0)})
+					flashes.append({"pos": dp + Vector2.from_angle(a) * 16.0, "r": 13.0, "life": 0.07, "max": 0.07, "color": Color(0.3, 0.85, 1.0)})
 					bullets.append({
 						"pos": dp, "vel": Vector2.from_angle(a) * 680.0, "r": 4.8 if oc("drone") else 3.5,
 						"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0) * float(player.get("ship_drone_mult", 1.0)), "pierce": 0, "ricochet": player.ricochet if upgrades.get("swarmsovereign", 0) > 0 else 0, "life": 1.2, "hit": [],
@@ -5707,7 +5713,7 @@ func use_special() -> void:
 				if not on_screen(e.pos, 40.0):
 					continue
 				burst(e.pos, Color(0.55, 1.0, 0.65), 10, 260.0)
-				beams.append({"from": player.pos, "to": e.pos, "life": 0.22, "max": 0.22, "color": Color(0.22, 1.0, 0.6)})
+				beams.append({"from": player.pos, "to": e.pos, "life": 0.22, "max": 0.22, "color": Color(0.3, 0.85, 1.0)})
 				if e.get("mini", false) or e.get("reactor", false):
 					damage_enemy(e, e.max_hp * 0.07, false, true)
 				elif e.get("elite", false):
@@ -6306,7 +6312,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 						revisit = true
 			if best == null:
 				break
-			add_arc(from, best.pos, Color(0.88, 0.78, 1.0) if tempest else Color(0.78, 0.57, 1.0), 4.6 if tempest else (6.5 if oc("chain") else 3.5))
+			add_arc(from, best.pos, Color(0.88, 0.78, 1.0) if tempest else Color(0.35, 0.65, 1.0), 4.6 if tempest else (6.5 if oc("chain") else 3.5))
 			rings.append({"pos": best.pos, "r": 6.0, "grow": 190.0, "life": 0.25, "max": 0.25, "color": Color(0.78, 0.57, 1.0)})
 			burst(best.pos, Color(0.85, 0.72, 1.0) if tempest else Color(0.78, 0.57, 1.0), 10, 200.0)
 			starbursts.append({"pos": best.pos, "r": 7.0, "grow": 300.0, "life": 0.2, "max": 0.2, "color": Color(0.85, 0.72, 1.0)})
@@ -6332,7 +6338,7 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 			if other != e and not other.get("dead", false) and other.pos.distance_to(at) < radius + other.r:
 				damage_enemy(other, total * 0.6, true)
 				if player.storm_nova > 0 and randf() < 0.5:
-					add_arc(at, other.pos, Color(0.78, 0.57, 1.0), 2.5)
+					add_arc(at, other.pos, Color(0.35, 0.65, 1.0), 2.5)
 	damage_enemy(e, total, false)
 
 func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: bool = false, deton_depth: int = 0, from_pos: Vector2 = Vector2.INF) -> void:
@@ -6438,6 +6444,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 		death_ghosts.append({"pos": e.pos, "angle": (player.pos - e.pos).angle(), "type": e.type,
 			"r": e.r, "reactor": e.reactor, "life": 0.32, "max": 0.32})
 	burst(e.pos, Color(1.0, 0.95, 0.69), 26 if big else 14, 340.0 if big else 260.0)
+	spawn_crystal_shards(e.pos, 9 if big else 5, 300.0 if big else 230.0)
 	burst(e.pos, Color(1.0, 0.47, 0.28), 34 if big else 18, 300.0 if big else 230.0)
 	burst(e.pos, e.color, 44 if big else 24, 380.0 if big else 300.0)
 	burst(e.pos, Color.WHITE, 16 if big else 10, 200.0)
@@ -6539,7 +6546,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 				if other.get("dead", false) or not other.get("entered", true):
 					continue
 				if other.pos.distance_to(e.pos) > dr and other.pos.distance_to(e.pos) < 210.0:
-					add_arc(e.pos, other.pos, Color(0.78, 0.57, 1.0), 3.8)
+					add_arc(e.pos, other.pos, Color(0.35, 0.65, 1.0), 3.8)
 					burst(other.pos, Color(0.85, 0.72, 1.0), 8, 200.0)
 					damage_enemy(other, ddmg * 0.6, true, true, deton_depth + 1)
 					arc_n += 1
@@ -6733,6 +6740,8 @@ func update_pickups(delta: float) -> void:
 				else:
 					play_sfx(snd_ping, ping_db, randf_range(0.97, 1.03), 0)
 			burst(p.pos, GREEN if repair_amt > 0.0 else Color(1.0, 0.82, 0.4), 10 if repair_amt > 0.0 else 6, 140.0 if repair_amt > 0.0 else 120.0)
+			if repair_amt <= 0.0 and not p.reactor:
+				spawn_crystal_shards(p.pos, 4, 150.0)
 			rings.append({"pos": player.pos, "r": 8.0, "grow": 240.0, "life": 0.24, "max": 0.24, "color": GREEN if repair_amt > 0.0 else (PURPLE if p.reactor else GOLD)})
 			if repair_amt > 0.0:
 				var coll_lvl = effective_level("magnet")
@@ -8006,6 +8015,24 @@ func spawn_embers(pos: Vector2, n: int, col: Color) -> void:
 		add_particle(ep)
 
 
+func spawn_crystal_shards(pos: Vector2, n: int, speed: float) -> void:
+	# Salvage crystal shards spreading from a kill/collect (Dec 24:
+	# painted glowing crystals with trail/sparkle, never orange sticks).
+	n = maxi(1, int(float(n) * fx_scale()))
+	for i in n:
+		if particles.size() >= particle_cap():
+			break
+		var a = randf() * TAU
+		var cp = mk_particle(pos + Vector2(randf_range(-8, 8), randf_range(-8, 8)),
+			Vector2.from_angle(a) * speed * randf_range(0.35, 1.0),
+			Color(1.0, 0.82, 0.4), randf_range(0.55, 1.0))
+		cp.r = randf_range(5.0, 10.0)
+		cp.kind = "crystal"
+		cp["rot"] = randf() * TAU
+		cp["vr"] = randf_range(-6.0, 6.0)
+		add_particle(cp)
+
+
 func impact_detail(pos: Vector2, dir: Vector2, col: Color, power: float) -> void:
 	# Directional hit feedback: spark cone back toward the shooter,
 	# armor chips (debris), tiny impact ring. power ~0.5 tick .. 2 crit.
@@ -8094,6 +8121,9 @@ func update_fx(delta: float) -> void:
 		elif p.get("kind", "spark") == "fire":
 			p.vel.y -= delta * 130.0 # flame tongues lick upward and shrink
 			p.r = maxf(0.6, p.r - delta * 5.0)
+		elif p.get("kind", "spark") == "crystal":
+			p["rot"] = float(p.get("rot", 0.0)) + float(p.get("vr", 0.0)) * delta
+			p.vel.y += delta * 60.0 # crystals arc, then settle
 		elif p.get("kind", "spark") == "ember":
 			p.vel.y += delta * 150.0 # ember fallout sinks and drifts
 			p.vel.x += sin(time * 7.0 + p.pos.y * 0.05) * delta * 26.0
@@ -9817,6 +9847,8 @@ func ship_poly(pts: Array, pos: Vector2, angle: float, scale_f: float) -> Packed
 
 
 func _draw() -> void:
+	# Draft/pause: combat FX neither update nor draw (readability).
+	var fx_live = state != "upgrade" and not paused
 	draw_set_transform(shake_offset, 0.0, Vector2.ONE)
 	draw_background()
 	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
@@ -9824,7 +9856,7 @@ func _draw() -> void:
 	for p in pickups:
 		if on_screen(p.pos, 70.0):
 			draw_pickup(p)
-	for a in afterimages:
+	for a in (afterimages if fx_live else []):
 		draw_hero(a.pos, a.angle, Color(1, 1, 1, clampf(a.life * 1.6, 0.0, 0.55)), 0.8)
 	for e in enemies:
 		if not on_screen(e.pos, 90.0):
@@ -9841,7 +9873,7 @@ func _draw() -> void:
 		if not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 			# warp-in shimmer while spawn-protected
 			draw_arc(e.pos, e.r + 12.0, -time * 3.0, -time * 3.0 + TAU * 0.65, 24, Color(0.49, 0.98, 1.0, 0.55), 2.0, true)
-	for g in death_ghosts:
+	for g in (death_ghosts if fx_live else []):
 		if on_screen(g.pos, 100.0):
 			var ga = clampf(g.life / g.max, 0.0, 1.0)
 			if g.type in Z2_TYPES and not g.reactor and sprites.has("z2_" + g.type):
@@ -9872,7 +9904,7 @@ func _draw() -> void:
 		if on_screen(b.pos, 50.0):
 			draw_ebullet(b)
 	# smoke puffs (clustered shaded lobes) + debris plates (bent, faceted)
-	for p in particles:
+	for p in (particles if fx_live else []):
 		if p.get("kind", "spark") == "smoke" and on_screen(p.pos, 60.0):
 			var sa = clampf(p.life / p.max, 0.0, 1.0)
 			var scol = Color(p.color.r, p.color.g, p.color.b)
@@ -9883,7 +9915,7 @@ func _draw() -> void:
 					false, Color(scol.r, scol.g, scol.b, sa * 0.8))
 			else:
 				draw_circle(p.pos, p.r, Color(scol, sa * 0.55))
-	for d in debris:
+	for d in (debris if fx_live else []):
 		if not on_screen(d.pos, 40.0):
 			continue
 		var da2 = clampf(d.life / d.max, 0.0, 1.0)
@@ -9898,7 +9930,7 @@ func _draw() -> void:
 		if quality == 0:
 			draw_line(dpts[0], dpts[2], Color(0, 0, 0, da2 * 0.45), 1.4, true)
 			draw_circle(d.pos, 1.7, Color(0.08, 0.09, 0.11, da2))
-	for cs in casings:
+	for cs in (casings if fx_live else []):
 		if not on_screen(cs.pos, 30.0):
 			continue
 		var ca = clampf(cs.life / cs.max, 0.0, 1.0)
@@ -9910,14 +9942,14 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([cs.pos + cdir * 5.0 + cperp * 1.8, cs.pos + cdir * 5.0,
 			cs.pos - cdir * 5.0, cs.pos - cdir * 5.0 + cperp * 1.8]), Color(1.0, 0.82, 0.42, ca))
 		draw_line(cs.pos + cdir * 3.4 + cperp * 1.8, cs.pos + cdir * 3.4 - cperp * 1.8, Color(0.45, 0.3, 0.1, ca), 1.6, true)
-	if additive == null or not additive.has_signal("draw"):
+	if fx_live and (additive == null or not additive.has_signal("draw")):
 		draw_fx_layer(self)
-	for f in floaters:
+	for f in (floaters if fx_live else []):
 		var pop = 1.0 + 0.45 * clampf((f.life - (f.max - 0.12)) / 0.12, 0.0, 1.0)
 		var sz = int(f.get("size", 17) * pop)
 		text_ink(f.text, f.pos + Vector2(-70, 0), sz, Color(f.color, clampf(f.life * 2.0, 0.0, 1.0)), 4, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if hurt_flash > 0.0:
+	if hurt_flash > 0.0 and fx_live:
 		draw_hurt_flash()
 	if state in ["playing", "boss", "warning"] and not player.is_empty() and player.hp > 0.0 and player.hp / player.max_hp <= 0.25:
 		draw_low_hull_vignette()
@@ -10011,116 +10043,75 @@ func draw_sky_procedural() -> void:
 
 
 func draw_background_fx() -> void:
-	# haze bands
-	for i in 5:
-		var hy = 70.0 + i * 118.0
-		for b in 6:
-			var f = sin(PI * (float(b) + 0.5) / 6.0)
-			draw_rect(Rect2(0, hy + b * 44.0 / 6.0, W, 44.0 / 6.0 + 1.0),
-				Color(0.12, 0.05, 0.23, (0.16 + i * 0.03) * f))
+	# soft haze patches (Dec 24: full-width bands read as teal lines)
+	for i in 6:
+		var hp = Vector2(scatter01(i, 389) * W, scatter01(i, 397) * H)
+		glow_disc(self, hp, 120.0 + scatter01(i, 401) * 150.0,
+			Color(0.2, 0.5, 0.48) if selected_stage == 1 else Color(0.24, 0.16, 0.46), 0.1)
 	# zone tint: cold dark belt (artificial pools) vs teal/rust graveyard
 	draw_rect(Rect2(0, 0, W, H),
 		Color(0.04, 0.34, 0.32, 0.21) if selected_stage == 1 else Color(0.04, 0.1, 0.26, 0.2))
-	# far parallax star layer (deterministic, slow)
+	# far parallax star layer (hash scatter, slow; clustered density)
 	for i in [90, 40, 18][quality]:
-		var fx = fmod(float(i * 197) + time * 9.0, W)
-		var fy = fmod(float(i * 149) + time * 22.0, H)
-		draw_circle(Vector2(fx, fy), 0.8, Color(0.75, 0.85, 1.0, 0.35))
-	# anime speed lines
-	for i in [36, 18, 0][quality]:
-		var sx = fmod(float(i * 173) + fmod(time * 550.0, 173.0), W)
-		var sy = fmod(float(i * 97) + time * 900.0, H + 120.0) - 60.0
-		draw_line(Vector2(sx, sy), Vector2(sx, sy + 34.0 + float(i % 4) * 14.0), Color(1, 1, 1, 0.16), 2.0)
+		var fx = fmod(scatter01(i, 11) * W + time * (5.0 + scatter01(i, 13) * 8.0), W)
+		var fy = fmod(scatter01(i, 17) * H + time * (14.0 + scatter01(i, 19) * 16.0), H)
+		var fa = 0.14 + scatter01(i, 23) * 0.34
+		var fcol = Color(1.0, 0.9, 0.78, fa) if scatter01(i, 29) > 0.82 else Color(0.75, 0.85, 1.0, fa)
+		draw_circle(Vector2(fx, fy), 0.6 + scatter01(i, 31) * 0.9, fcol)
+	# anime speed lines (sparse, hash-scattered, varied length/alpha)
+	for i in [10, 6, 0][quality]:
+		var sx = scatter01(i, 37) * W
+		var sy = fmod(scatter01(i, 41) * (H + 160.0) + time * (620.0 + scatter01(i, 43) * 480.0), H + 160.0) - 80.0
+		var sl = 14.0 + scatter01(i, 47) * 34.0
+		draw_line(Vector2(sx, sy), Vector2(sx, sy + sl), Color(1, 1, 1, 0.03 + scatter01(i, 53) * 0.06), 1.4, true)
 	# stars as depth streaks with sparkle glints
 	for st in stars:
 		var dep = st.s / 2.6
 		var stx = fmod(st.x - cam.x * (0.15 + dep * 0.35) + W * 4.0, W)
 		var sty = fmod(st.y - cam.y * (0.15 + dep * 0.35) + H * 4.0, H)
-		var col = Color(0.75, 0.92, 1.0, 0.8 * (0.25 + dep * 0.75))
-		draw_rect(Rect2(stx, sty, st.s, st.s * (2.0 + dep * 5.0)), col)
-		if dep > 0.75:
-			draw_rect(Rect2(stx - 2, sty + st.s * 2.0, st.s + 4.0, 1.0), Color(col, col.a * 0.5))
+		var col = Color(0.75, 0.92, 1.0, 0.55 * (0.2 + dep * 0.8))
+		# pinpoint stars; only the nearest layer streaks, briefly
+		if dep > 0.72:
+			draw_line(Vector2(stx, sty), Vector2(stx, sty + 3.0 + dep * 6.0), col, st.s * 0.8, true)
+		else:
+			draw_circle(Vector2(stx, sty), 0.5 + dep * 0.9, col)
 	# foreground embers / dust
 	for i in [36, 16, 6][quality]:
-		var ex = fmod(float(i * 271) + time * 30.0 * float(1 + i % 3), W)
-		var ey = fmod(float(i * 173) + time * 110.0 * (1.0 + float(i % 4) * 0.4), H + 30.0) - 15.0
-		draw_circle(Vector2(ex, ey), 1.0 + float(i % 3) * 0.7,
+		var ex = fmod(scatter01(i, 59) * W + time * (16.0 + scatter01(i, 61) * 44.0), W)
+		var ey = fmod(scatter01(i, 67) * (H + 30.0) + time * (70.0 + scatter01(i, 71) * 90.0), H + 30.0) - 15.0
+		draw_circle(Vector2(ex, ey), 0.7 + scatter01(i, 73) * 1.7,
 			Color(0.4, 0.95, 0.85, 0.4) if selected_stage == 1 and i % 3 != 0 else (Color(0.0, 0.9, 1.0, 0.4) if i % 5 == 0 else Color(0.72, 0.82, 1.0, 0.3)))
 
 
 func draw_gas_giant() -> void:
+	# Painted planet (Dec 24 art SOP): Vespera art warm-tinted, dimmed.
 	var gp = Vector2(786, 98)
-	var pts = ellipse_pts(gp, 50, 50, 0, 40)
-	var cols = PackedColorArray()
-	var ramp = [Color(0.96, 0.84, 0.63), Color(0.88, 0.54, 0.35), Color(0.56, 0.23, 0.39), Color(0.17, 0.07, 0.27)]
-	for p in pts:
-		var t = clampf(((p - gp) + Vector2(52, 52)).length() / 147.0, 0.0, 1.0)
-		var c = ramp[3]
-		if t < 0.4:
-			c = ramp[0].lerp(ramp[1], t / 0.4)
-		elif t < 0.72:
-			c = ramp[1].lerp(ramp[2], (t - 0.4) / 0.32)
-		else:
-			c = ramp[2].lerp(ramp[3], (t - 0.72) / 0.28)
-		cols.append(c)
-	draw_polygon(pts, cols)
-	for i in 7:
-		var y = gp.y - 44.0 + i * 13.0
-		var half = sqrt(maxf(0.0, 2500.0 - (y - gp.y) * (y - gp.y)))
-		draw_rect(Rect2(gp.x - half, y, half * 2.0, 5.0 + float(i % 3) * 2.0),
-			Color(float(40 + i * 14) / 255.0, 0.04, 0.2, 0.10 + float(i % 3) * 0.05))
-	ink_poly(self, ellipse_pts(gp + Vector2(-14, 12), 20, 8, -0.3), Color(1.0, 0.94, 0.82, 0.20), 0.0)
-	# eclipse shadow lower-right, layered
-	for k in 5:
-		draw_circle(gp + Vector2(26, 14), 72.0 - k * 13.0, Color(0.016, 0.0, 0.07, 0.20))
-	draw_arc(gp, 50, 0, TAU, 48, Color(0, 0, 0, 0.3), 1.5, true)
-	# tilted ring system over disc (HTML style) + faint outer ring (beyond)
-	var rings_def = [[110.0, 27.0, Color(0.78, 0.57, 1.0, 0.16), 1.2], [84.0, 19.0, Color(1.0, 0.82, 0.55, 0.75), 4.0],
-		[98.0, 23.0, Color(0.0, 0.9, 1.0, 0.35), 1.6], [72.0, 15.0, Color(1, 1, 1, 0.28), 1.0]]
-	for ring in rings_def:
-		var rp = ellipse_pts(gp + Vector2(0, 5), ring[0], ring[1], -0.30, 64)
-		rp.append(rp[0])
-		draw_polyline(rp, ring[2], ring[3], true)
+	glow_disc(self, gp, 86.0, Color(0.95, 0.7, 0.45), 0.3)
+	if sprites.has("vespera"):
+		draw_sprite("vespera", gp, -PI / 2.0, 118.0, Color(0.82, 0.72, 0.66, 0.92), Vector2.ZERO)
+	else:
+		draw_circle(gp, 50, Color(0.42, 0.3, 0.3))
 
 
 func draw_moon() -> void:
+	# Painted moon: cratered asteroid art, pale tint (no flat disc).
 	var mp = Vector2(96, 150)
-	draw_circle(mp, 30, Color(0.17, 0.19, 0.25))
-	draw_circle(mp + Vector2(-6, -7), 24, Color(0.49, 0.53, 0.6, 0.9))
-	draw_circle(mp + Vector2(-11, -13), 15, Color(0.81, 0.84, 0.89, 0.85))
-	var craters = [[-9.0, -6.0, 6.0], [8.0, 9.0, 4.5], [13.0, -13.0, 3.4], [-16.0, 12.0, 3.0]]
-	for cr in craters:
-		var c = mp + Vector2(cr[0], cr[1])
-		draw_circle(c, cr[2], Color(0.08, 0.09, 0.13, 0.5))
-		draw_arc(c, cr[2], PI * 0.9, PI * 1.7, 16, Color(0.9, 0.93, 1.0, 0.35), 1.0, true)
-	draw_circle(mp + Vector2(17, 5), 28, Color(0.024, 0.008, 0.08, 0.55))
-	draw_arc(mp, 30, PI * 0.6, PI * 1.65, 32, Color(0.85, 0.9, 1.0, 0.4), 1.4, true)
+	glow_disc(self, mp, 46.0, Color(0.75, 0.85, 1.0), 0.28)
+	if sprites.has("asteroid2"):
+		draw_sprite("asteroid2", mp, -PI / 2.0 + 0.4, 68.0, Color(0.78, 0.84, 0.96, 0.95), Vector2.ZERO)
+	else:
+		draw_circle(mp, 30, Color(0.4, 0.44, 0.52))
 
 
 func draw_station_ring() -> void:
+	# Painted derelict station wreck (no procedural ring glyph).
 	var c = Vector2(150, 470)
-	# solid broken ring: shaded arc body, module blocks, spokes, windows
-	draw_arc(c, 86, -0.1, 3.9, 56, Color(0.13, 0.17, 0.24), 17.0, true)
-	draw_arc(c, 86, -0.1, 3.9, 56, Color(0.34, 0.42, 0.55), 11.0, true)
-	draw_arc(c, 81, -0.1, 3.9, 56, Color(0.52, 0.62, 0.76), 3.0, true)
-	draw_arc(c, 93, -0.1, 3.9, 56, Color(0.05, 0.07, 0.12), 2.4, true)
-	for i in 9:
-		var a = 0.05 + float(i) * 0.44
-		var mp = c + Vector2.from_angle(a) * 86.0
-		solid_poly(sc_rect(mp, Vector2(13, 9), a + PI * 0.5), Color(0.3, 0.38, 0.5),
-			Color(0.6, 0.85, 0.95), i * 3)
-		draw_circle(mp, 2.4, Color(1.0, 0.78, 0.45, 0.9) if i % 3 != 0 else Color(0.15, 0.2, 0.28))
-	for i in 4:
-		var a2 = 0.4 + float(i) * 0.95
-		draw_line(c + Vector2.from_angle(a2) * 30.0, c + Vector2.from_angle(a2) * 78.0,
-			Color(0.28, 0.36, 0.48), 5.0, true)
-	solid_poly(sc_rect(c, Vector2(17, 13), 0.3), Color(0.36, 0.44, 0.56), Color(0.65, 0.9, 1.0), 5)
-	sc_windows(c, 0.3, 0.0, -13.0, 13.0, 2, Color(1.0, 0.78, 0.45))
-	var beacon = c + Vector2.from_angle(3.9) * 86.0
-	if int(time * 1.4) % 2 == 0:
-		glow_disc(self, beacon, 12.0, RED, 0.6)
-	draw_circle(beacon, 3.4, Color(1.0, 0.22, 0.38))
-	draw_circle(beacon + Vector2(-1, -1), 1.4, Color(1, 1, 1, 0.9))
+	if sprites.has("prop_derelict"):
+		draw_sprite("prop_derelict", c, -PI / 2.0 + 0.35, 230.0, Color(0.66, 0.74, 0.92, 0.9), Vector2.ZERO)
+		var beacon = c + Vector2(58, -30)
+		if int(time * 1.4) % 2 == 0:
+			glow_disc(self, beacon, 14.0, RED, 0.6)
+		draw_circle(beacon, 3.2, Color(1.0, 0.3, 0.38))
 
 
 func draw_corridor() -> void:
@@ -10169,8 +10160,8 @@ func draw_corridor() -> void:
 	var rib = floorf(y0 / 108.0) * 108.0
 	while rib < y1:
 		var half = corridor_half(rib)
-		draw_line(Vector2(cam.x - 10.0, rib), Vector2(WORLD_CX - half, rib + 14), Color(0.35, 0.45, 0.75, 0.16), 1.4, true)
-		draw_line(Vector2(cam.x + W + 10.0, rib), Vector2(WORLD_CX + half, rib + 14), Color(0.35, 0.45, 0.75, 0.16), 1.4, true)
+		draw_line(Vector2(WORLD_CX - half - 64.0, rib + 10), Vector2(WORLD_CX - half - 6.0, rib + 14), Color(0.35, 0.45, 0.75, 0.1), 1.4, true)
+		draw_line(Vector2(WORLD_CX + half + 64.0, rib + 10), Vector2(WORLD_CX + half + 6.0, rib + 14), Color(0.35, 0.45, 0.75, 0.1), 1.4, true)
 		draw_line(Vector2(WORLD_CX - half, rib + 54.0), Vector2(WORLD_CX - half + 26, rib + 74.0), Color(0.24, 0.47, 1.0, 0.55), 2.0, true)
 		draw_line(Vector2(WORLD_CX + half, rib + 54.0), Vector2(WORLD_CX + half - 26, rib + 74.0), Color(0.24, 0.47, 1.0, 0.55), 2.0, true)
 		# solid margin wall plates: plated trench walls with seams and bolts
@@ -10209,8 +10200,8 @@ func draw_corridor() -> void:
 	while row < int(floorf(y1 / 150.0)) + 2:
 		for side in [-1.0, 1.0]:
 			var hsh = absi(row * 37 + (11 if side > 0.0 else 5))
-			var y = float(row) * 150.0 + float(hsh % 90)
-			var x = WORLD_CX + side * (corridor_half(y) + 58.0 + float(hsh % 120))
+			var y = float(row) * 150.0 + scatter01(row * 2 + (1 if side > 0.0 else 0), 179) * 170.0 - 25.0
+			var x = WORLD_CX + side * (corridor_half(y) + 48.0 + scatter01(row * 2 + (1 if side > 0.0 else 0), 181) * 130.0)
 			if selected_stage == 1:
 				if sprites.has("prop_derelict"):
 					draw_sprite("prop_derelict", Vector2(x, y), -PI / 2.0 + float(hsh % 7 - 3) * 0.09, 215.0, Color(0.9, 0.95, 1.02), shake_offset - cam)
@@ -10591,6 +10582,18 @@ func lvl_hash(i: int) -> float:
 	return absf(detail_hash(i))
 
 
+# Uncorrelated deterministic scatter (Dec 24 linear-debris fix).
+# Arithmetic progressions (i * 197 mod W, i * 149 mod H) put every
+# background speck on diagonal lattice lines -- the weird linear
+# debris squares. Integer hash: x/y/size salts are independent, so
+# fields read as natural scatter/clusters, never rows.
+func scatter01(i: int, salt: int) -> float:
+	var h: int = (i + 1) * 374761393 + (salt + 1) * 668265263
+	h = (h ^ (h >> 13)) * 1274126177
+	h = h ^ (h >> 16)
+	return float(h & 0xffffff) / float(0x1000000)
+
+
 func draw_light_cone_ci(ci, from_p: Vector2, to_p: Vector2, half_w: float, col: Color, alpha: float) -> void:
 	# Artificial floodlight cone from a visible fixture to its pool.
 	var dir = (to_p - from_p).normalized()
@@ -10626,37 +10629,23 @@ func draw_far_scenery() -> void:
 			var on = int(time * 1.1 + float(li)) % 3 != 0
 			draw_circle(lp, 2.8, Color(0.55, 0.98, 0.92) if on else Color(0.16, 0.28, 0.3))
 			draw_rect(Rect2(lp + Vector2(-7, 4), Vector2(14, 3)), Color(0.5, 0.32, 0.2))
-		glow_disc(self, Vector2(120.0 + px, 74.0), 54.0, Color(0.65, 0.9, 0.95), 0.35)
-		draw_circle(Vector2(120.0 + px, 74.0), 4.5, Color(0.92, 1.0, 1.0))
-		for fi in [4, 3, 2][quality]:
-			var fy = fmod(float(fi) * 173.0 + time * 14.0, H + 160.0) - 80.0
-			draw_rect(Rect2(-30, fy, W + 60, 46.0), Color(0.35, 0.65, 0.62, 0.04))
-			draw_rect(Rect2(-30, fy + 12.0, W + 60, 20.0), Color(0.5, 0.8, 0.76, 0.03))
+		glow_disc(self, Vector2(120.0 + px, 74.0), 54.0, Color(0.65, 0.9, 0.95), 0.3)
+		if sprites.has("fragment"):
+			draw_sprite("fragment", Vector2(120.0 + px, 74.0), -PI / 2.0, 30.0,
+				Color(0.8, 0.92, 1.0, 0.8), Vector2.ZERO)
+		for fi in [5, 4, 2][quality]:
+			var fp2 = Vector2(scatter01(fi, 409) * W,
+				fmod(scatter01(fi, 419) * (H + 200.0) + time * 12.0, H + 200.0) - 100.0)
+			glow_disc(self, fp2, 130.0 + scatter01(fi, 421) * 130.0, Color(0.35, 0.65, 0.62), 0.09)
 	else:
-		# Vespera limb: dim greenhouse-canopy glow (artificial heat), dark side cold.
+		# Vespera limb: painted frozen planet, dimmed, corner-cropped;
+		# canopy city lights are in the art (no flat disc/bands).
 		var pc = Vector2(892.0 + px, -58.0)
-		draw_circle(pc, 172.0, Color(0.05, 0.07, 0.13))
-		draw_circle(pc, 168.0, Color(0.16, 0.17, 0.24))
-		draw_circle(pc + Vector2(-30, 22), 146.0, Color(0.3, 0.26, 0.24))
-		draw_circle(pc + Vector2(-58, 44), 118.0, Color(0.42, 0.34, 0.26))
-		for bi in 7:
-			var by = pc.y + 6.0 + float(bi) * 27.0
-			var half = sqrt(maxf(0.0, 168.0 * 168.0 - (by - pc.y) * (by - pc.y)))
-			var bcol = Color(0.55, 0.44, 0.32) if bi % 2 == 0 else Color(0.3, 0.27, 0.3)
-			draw_line(Vector2(pc.x - half, by), Vector2(pc.x + half * 0.5, by),
-				Color(bcol, 0.7), 9.0, true)
-		var storm = ellipse_pts(pc + Vector2(-72, 96), 34, 13, -0.15, 28)
-		draw_colored_polygon(storm, Color(0.52, 0.38, 0.28))
-		draw_colored_polygon(sc_scaled(storm, 0.6, Vector2(-3, -2)), Color(0.66, 0.52, 0.38))
-		draw_circle(pc + Vector2(96, 66), 150.0, Color(0.02, 0.03, 0.08, 0.62))
-		draw_arc(pc, 168.0, PI * 0.45, PI * 1.25, 44, Color(0.95, 0.68, 0.38, 0.55), 2.2, true)
-		draw_arc(pc, 188.0, PI * 0.55, PI * 1.15, 40, Color(0.9, 0.6, 0.34, 0.22), 1.6, true)
-		for ci in 26:
-			var ca = PI * (0.55 + lvl_hash(ci * 7 + 3) * 0.62)
-			var cr2 = 128.0 + lvl_hash(ci * 11 + 5) * 34.0
-			var cp2 = pc + Vector2.from_angle(ca) * cr2
-			if cp2.x < W + 10.0 and cp2.y > -10.0:
-				draw_circle(cp2, 1.3, Color(1.0, 0.78, 0.45, 0.75))
+		glow_disc(self, pc + Vector2(-70, 60), 190.0, Color(0.45, 0.65, 0.95), 0.22)
+		if sprites.has("vespera"):
+			draw_sprite("vespera", pc, -PI / 2.0, 340.0, Color(0.52, 0.58, 0.74, 0.94), Vector2.ZERO)
+		else:
+			draw_circle(pc, 168.0, Color(0.16, 0.17, 0.24))
 		# Emberheart fragment: distant burning sun-shard, subtle until boss.
 		var frag_f = clampf(run_time / maxf(1.0, zone_boss_time()), 0.0, 1.0)
 		if state == "boss":
@@ -10665,12 +10654,9 @@ func draw_far_scenery() -> void:
 		var pulse = 0.75 + 0.25 * sin(time * 1.8)
 		glow_disc(self, sc2, (30.0 + 52.0 * frag_f) * pulse, GOLD, 0.16 + 0.34 * frag_f)
 		glow_disc(self, sc2, (16.0 + 24.0 * frag_f) * pulse, Color(1.0, 0.9, 0.6), 0.28 + 0.36 * frag_f)
-		solid_poly(PackedVector2Array([sc2 + Vector2(0, -28), sc2 + Vector2(14, 0),
-			sc2 + Vector2(0, 32), sc2 + Vector2(-14, 0)]), Color(0.98, 0.76, 0.34),
-			Color(1.0, 0.96, 0.82), 3)
-		draw_colored_polygon(PackedVector2Array([sc2 + Vector2(0, -28), sc2 + Vector2(0, 32),
-			sc2 + Vector2(-14, 0)]), Color(1.0, 0.9, 0.55))
-		draw_line(sc2 + Vector2(0, -28), sc2 + Vector2(0, 32), Color(1, 1, 1, 0.9), 2.0, true)
+		if sprites.has("fragment"):
+			draw_sprite("fragment", sc2, -PI / 2.0 + sin(time * 0.7) * 0.08,
+				44.0 + 30.0 * frag_f, Color(1, 1, 1, 0.55 + 0.45 * frag_f), Vector2.ZERO)
 	draw_ambient_motes()
 
 
@@ -10678,8 +10664,8 @@ func draw_ambient_motes() -> void:
 	# Zone 1 cold dust in starlight; Zone 2 ice motes sinking.
 	var n = [64, 32, 12][quality]
 	for i in n:
-		var h1 = lvl_hash(i * 7 + 3)
-		var h2 = lvl_hash(i * 13 + 5)
+		var h1 = scatter01(i, 79)
+		var h2 = scatter01(i, 83)
 		var mx = fmod(h1 * W + time * (6.0 + h2 * 14.0), W)
 		var my = 0.0
 		var col = Color(0.72, 0.82, 1.0, 0.3)
@@ -10704,8 +10690,8 @@ func draw_mid_scenery(y0: float, y1: float) -> void:
 			var hsh = absi(row * 53 + (17 if side > 0.0 else 7) + sector * 101)
 			if hsh % 4 == 0:
 				continue
-			var y = float(row) * 260.0 + lvl_hash(hsh) * 110.0
-			var x = WORLD_CX + side * (corridor_half(y) + 54.0 + lvl_hash(hsh + 9) * 40.0)
+			var y = float(row) * 260.0 + scatter01(row * 2 + (1 if side > 0.0 else 0), 89) * 230.0 - 40.0
+			var x = WORLD_CX + side * (corridor_half(y) + 44.0 + scatter01(row * 2 + (1 if side > 0.0 else 0), 97) * 72.0)
 			var kind = (hsh + sector) % 3
 			var pc = Vector2(x, y)
 			var prop_name = ["prop_deck", "prop_containers", "prop_shuttle"][kind] if selected_stage == 1 else ["prop_rig", "prop_buoy", "prop_crystal"][kind]
@@ -10987,40 +10973,48 @@ func draw_frozen_shuttle_ci(ci, c: Vector2, side: float, hsh: int) -> void:
 
 
 func draw_near_debris(y0: float, y1: float) -> void:
-	# Solid tumbling shards just outside the rails: near parallax layer.
-	var row = int(floorf(y0 / 92.0)) - 1
-	while row < int(floorf(y1 / 92.0)) + 2:
+	# Painted tumbling rocks just outside the rails: near parallax layer.
+	# Natural clustered scatter (Dec 24 linear-debris fix): each world
+	# band holds 0-3 rocks at hash-jittered spots with wide size spread
+	# and real gaps -- never one-per-row linear spacing.
+	var row = int(floorf(y0 / 150.0)) - 1
+	while row < int(floorf(y1 / 150.0)) + 2:
 		for side in [-1.0, 1.0]:
-			var hsh = absi(row * 41 + (13 if side > 0.0 else 3))
-			if hsh % 3 == 0:
-				continue
-			var y = float(row) * 92.0 + lvl_hash(hsh) * 56.0
-			var x = WORLD_CX + side * (corridor_half(y) + 20.0 + lvl_hash(hsh + 4) * 30.0)
-			var r = 5.0 + lvl_hash(hsh + 8) * 9.0
-			var rot = float(hsh) + time * (0.15 + lvl_hash(hsh + 2) * 0.3)
-			var pts = PackedVector2Array()
-			for k in 6:
-				var a = rot + TAU * float(k) / 6.0
-				pts.append(Vector2(x, y) + Vector2.from_angle(a) * r * (0.72 + lvl_hash(hsh + k) * 0.5))
-			if sprites.has("asteroid" + str(hsh % 3 + 1)):
-				draw_sprite("asteroid" + str(hsh % 3 + 1), Vector2(x, y), rot - PI / 2.0, r * 2.9, Color(0.6, 0.68, 0.85), shake_offset - cam)
-			else:
-				var fill = Color(0.42, 0.56, 0.58) if selected_stage == 1 else Color(0.4, 0.42, 0.46)
-				var rim = Color(0.6, 0.96, 0.92) if selected_stage == 1 else Color(0.78, 0.87, 1.0)
-				solid_poly(pts, fill, rim, hsh)
-				draw_circle(Vector2(x, y), 1.8, Color(0.07, 0.09, 0.11))
+			var band = row * 2 + (1 if side > 0.0 else 0)
+			var count = int(scatter01(band, 101) * 3.6) # 0..3, gaps included
+			for j in count:
+				var seed_i = band * 4 + j
+				var y = float(row) * 150.0 + scatter01(seed_i, 103) * 190.0 - 20.0
+				var x = WORLD_CX + side * (corridor_half(y) + 16.0 + scatter01(seed_i, 107) * 64.0)
+				var r = 4.0 + pow(scatter01(seed_i, 109), 1.6) * 15.0
+				var rot = scatter01(seed_i, 113) * TAU + time * (0.1 + scatter01(seed_i, 127) * 0.35) * (1.0 if scatter01(seed_i, 131) > 0.5 else -1.0)
+				var rock = "asteroid" + str(1 + int(scatter01(seed_i, 137) * 2.99))
+				if sprites.has(rock):
+					var tint = Color(0.55, 0.66, 0.72) if selected_stage == 1 else Color(0.58, 0.64, 0.82)
+					tint = tint.lerp(Color.WHITE, scatter01(seed_i, 139) * 0.25)
+					draw_sprite(rock, Vector2(x, y), rot - PI / 2.0, r * 2.9, tint, shake_offset - cam)
+				else:
+					var pts = PackedVector2Array()
+					for k in 7:
+						var a = rot + TAU * float(k) / 7.0
+						pts.append(Vector2(x, y) + Vector2.from_angle(a) * r * (0.62 + scatter01(seed_i * 8 + k, 149) * 0.6))
+					var fill = Color(0.42, 0.56, 0.58) if selected_stage == 1 else Color(0.4, 0.42, 0.46)
+					var rim = Color(0.6, 0.96, 0.92) if selected_stage == 1 else Color(0.78, 0.87, 1.0)
+					solid_poly(pts, fill, rim, seed_i)
 		row += 1
-	# dust-lane speckles hugging the margins (grain, not ghost blobs)
+	# dust-lane speckles hugging the margins (hash scatter, varied count)
 	if quality < 2:
-		var lane = int(floorf(y0 / 70.0)) - 1
-		while lane < int(floorf(y1 / 70.0)) + 2:
+		var lane = int(floorf(y0 / 110.0)) - 1
+		while lane < int(floorf(y1 / 110.0)) + 2:
 			for side2 in [-1.0, 1.0]:
-				var hsh2 = absi(lane * 29 + (7 if side2 > 0.0 else 3))
-				for sp in 5:
-					var sy = float(lane) * 70.0 + lvl_hash(hsh2 + sp * 13) * 66.0
-					var sx = WORLD_CX + side2 * (corridor_half(sy) + 14.0 + lvl_hash(hsh2 + sp * 17) * 52.0)
-					var scol = Color(0.55, 0.85, 0.82, 0.5) if selected_stage == 1 else Color(0.72, 0.82, 1.0, 0.45)
-					draw_circle(Vector2(sx, sy), 1.1 + lvl_hash(hsh2 + sp) * 1.8, scol)
+				var band2 = lane * 2 + (1 if side2 > 0.0 else 0)
+				var speckles = 2 + int(scatter01(band2, 151) * 5.0)
+				for sp in speckles:
+					var seed2 = band2 * 8 + sp
+					var sy = float(lane) * 110.0 + scatter01(seed2, 157) * 130.0 - 10.0
+					var sx = WORLD_CX + side2 * (corridor_half(sy) + 10.0 + scatter01(seed2, 163) * 72.0)
+					var scol = Color(0.55, 0.85, 0.82, 0.28 + scatter01(seed2, 167) * 0.3) if selected_stage == 1 else Color(0.72, 0.82, 1.0, 0.24 + scatter01(seed2, 167) * 0.28)
+					draw_circle(Vector2(sx, sy), 0.7 + scatter01(seed2, 173) * 1.9, scol)
 			lane += 1
 
 
@@ -11291,20 +11285,29 @@ func detail_nebula_dust() -> void:
 
 
 func detail_debris() -> void:
-	# floating ice/rock shards with rim light, margins + sparse field
-	for i in 18:
-		var px = fmod(detail_hash(i * 5 + 21) * (W + 80.0) + time * (5.0 + float(i % 4) * 3.0), W + 80.0) - 40.0
-		var py = detail_hash(i * 5 + 22) * H + sin(time * 0.7 + float(i) * 1.9) * 6.0
-		var sc = 3.0 + detail_hash(i * 5 + 23) * 8.0
-		var rot = time * (0.12 + float(i % 3) * 0.07) + float(i)
-		var pts = PackedVector2Array()
-		for k in 6:
-			var a = rot + TAU * float(k) / 6.0
-			var rr = sc * (0.62 + detail_hash(i * 31 + k) * 0.55)
-			pts.append(Vector2(px, py) + Vector2.from_angle(a) * rr)
-		solid_poly(pts, Color(0.3, 0.38, 0.5), Color(0.75, 0.92, 1.0), i * 3)
-		draw_line(pts[4], pts[5], Color(ICE, 0.75), 1.6, true)
-		draw_line(pts[5], pts[0], Color(ICE, 0.5), 1.3, true)
+	# Painted rock clusters drifting through menu margins (Dec 24 art
+	# SOP + linear-debris fix): clustered hash scatter, wide size
+	# spread, dimmed by value -- no flat shards, no even spacing.
+	for cluster in 7:
+		var cx = fmod(scatter01(cluster, 191) * (W + 240.0) + time * (4.0 + scatter01(cluster, 193) * 7.0), W + 240.0) - 120.0
+		var cy = scatter01(cluster, 197) * H + sin(time * 0.5 + float(cluster) * 2.3) * 7.0
+		var members = 2 + int(scatter01(cluster, 199) * 3.0)
+		for j in members:
+			var seed_i = cluster * 5 + j
+			var off = Vector2((scatter01(seed_i, 211) + scatter01(seed_i, 223) - 1.0) * 74.0,
+				(scatter01(seed_i, 227) + scatter01(seed_i, 229) - 1.0) * 46.0)
+			var sc = 9.0 + pow(scatter01(seed_i, 233), 1.7) * 34.0
+			var rot = scatter01(seed_i, 239) * TAU + time * (0.05 + scatter01(seed_i, 241) * 0.12)
+			var rock = "asteroid" + str(1 + int(scatter01(seed_i, 251) * 2.99))
+			if sprites.has(rock):
+				draw_sprite(rock, Vector2(cx, cy) + off, rot - PI / 2.0, sc,
+					Color(0.5, 0.56, 0.72, 0.85), Vector2.ZERO)
+			else:
+				var pts = PackedVector2Array()
+				for k in 7:
+					var a = rot + TAU * float(k) / 7.0
+					pts.append(Vector2(cx, cy) + off + Vector2.from_angle(a) * sc * 0.5 * (0.62 + scatter01(seed_i * 8 + k, 257) * 0.6))
+				solid_poly(pts, Color(0.3, 0.38, 0.5), Color(0.75, 0.92, 1.0), seed_i)
 
 
 func detail_derelict(c: Vector2, sc: float, flip: float, alpha: float) -> void:
@@ -11500,10 +11503,12 @@ func detail_vespera(c: Vector2) -> void:
 		draw_circle(c, 14.0, Color(0.16, 0.34, 0.72))
 		draw_circle(c + Vector2(-4, -4), 10.5, Color(0.35, 0.58, 0.95))
 		draw_arc(c, 19.0, time * 0.5, time * 0.5 + TAU * 0.72, 36, Color(GOLD, 0.8), 2.0, true)
-	# tiny moon
+	# tiny moon: painted cratered rock on orbit
 	var mp = c + Vector2.from_angle(time * 0.35) * 27.0
-	draw_circle(mp, 3.2, Color(0.75, 0.82, 0.95))
-	draw_circle(mp + Vector2(-1, -1), 1.4, Color.WHITE)
+	if sprites.has("asteroid3"):
+		draw_sprite("asteroid3", mp, time * 0.35, 11.0, Color(0.82, 0.88, 1.0), Vector2.ZERO)
+	else:
+		draw_circle(mp, 3.2, Color(0.75, 0.82, 0.95))
 
 
 func detail_compass(c: Vector2) -> void:
@@ -11576,7 +11581,7 @@ func detail_grain() -> void:
 	# film grain specks (seeded, reshuffled by frame bucket) + edge vignette
 	var bucket = int(time * 9.0)
 	for i in 90:
-		var p = Vector2(detail_hash(i * 3 + bucket) * W, detail_hash(i * 5 + bucket * 7) * H)
+		var p = Vector2(scatter01(i + bucket * 131, 263) * W, scatter01(i + bucket * 131, 269) * H)
 		draw_circle(p, 0.9, Color(1, 1, 1, 0.05))
 	for i in 6:
 		var a = 0.16 - float(i) * 0.024
@@ -11597,13 +11602,8 @@ func draw_menu_backdrop(veil: float = 0.62) -> void:
 			Color(0.85, 0.88, 0.95))
 	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.045, veil))
 	detail_debris()
-	# diagonal speed-lines, slow drift
-	for i in 14:
-		var sx = fmod(float(i) * 173.0 + time * (14.0 + float(i % 4) * 7.0), W + 320.0) - 160.0
-		var sy = fmod(float(i) * 97.0, H)
-		var ln = 60.0 + float(i % 5) * 26.0
-		draw_line(Vector2(sx, sy), Vector2(sx + ln, sy - ln * 0.22),
-			Color(CYAN, 0.05 + 0.03 * float(i % 3)), 1.4, true)
+	# (Dec 24: diagonal teal speed-lines removed -- read as scratches
+	# across the key art; painted debris clusters carry the motion)
 	# letterbox hairlines + frame brackets
 	draw_line(Vector2(0, 26), Vector2(W, 26), Color(GOLD, 0.35), 1.6)
 	draw_line(Vector2(0, H - 26), Vector2(W, H - 26), Color(GOLD, 0.35), 1.6)
@@ -11689,11 +11689,11 @@ func draw_stages() -> void:
 	for gy in range(148, 540, 52):
 		draw_line(Vector2(36, gy), Vector2(648, gy), Color(CYAN, 0.055), 1.0)
 	for i in 90:
-		var sp = Vector2(42.0 + fmod(float(i) * 73.0 + time * 1.6, 600.0), 118.0 + fmod(float(i) * 47.0, 414.0))
+		var sp = Vector2(42.0 + fmod(scatter01(i, 293) * 600.0 + time * (0.8 + scatter01(i, 307) * 2.2), 600.0), 118.0 + scatter01(i, 311) * 414.0)
 		var tw = 0.25 + 0.75 * absf(sin(time * (1.1 + float(i % 5) * 0.23) + float(i) * 1.7))
 		draw_circle(sp, 1.1 + float(i % 3) * 0.45, Color(0.85, 0.93, 1.0, 0.5 * tw))
 	for i in 46:
-		var sp2 = Vector2(42.0 + fmod(float(i) * 131.0 - time * 3.4, 600.0), 118.0 + fmod(float(i) * 89.0, 414.0))
+		var sp2 = Vector2(42.0 + fmod(scatter01(i, 313) * 600.0 - time * (2.0 + scatter01(i, 317) * 3.4) + 600.0, 600.0), 118.0 + scatter01(i, 331) * 414.0)
 		var tw2 = 0.3 + 0.7 * absf(sin(time * 1.9 + float(i) * 2.9))
 		draw_circle(sp2, 1.7, Color(1.0, 0.94, 0.82, 0.55 * tw2))
 		if i % 9 == 0:
@@ -14200,7 +14200,7 @@ func draw_fx_layer(ci) -> void:
 		var sp = saw_params()
 		var dash_slash = player.dash_time > 0.0
 		ci.draw_arc(player.pos, float(sp.orbit_r), 0, TAU, 64, Color(0.3, 0.95, 1.0, 0.20 if dash_slash else 0.12), 2.5, true)
-		ci.draw_arc(player.pos, float(sp.orbit_r), time * 1.7, time * 1.7 + 1.9, 28, Color(1.0, 0.35, 0.9, 0.35), 3.5, true)
+		ci.draw_arc(player.pos, float(sp.orbit_r), time * 1.7, time * 1.7 + 1.9, 28, Color(0.55, 0.98, 1.0, 0.4), 3.5, true)
 		if upgrades.get("razorstorm", 0) > 0 or upgrades.get("grinderfield", 0) > 0:
 			ci.draw_arc(player.pos, float(sp.orbit_r) + 9.0, -time * 2.3, -time * 2.3 + 2.4, 30, Color(GOLD, 0.55), 3.0, true)
 		for g in saw_trail:
@@ -14211,14 +14211,14 @@ func draw_fx_layer(ci) -> void:
 			var br = float(sp.blade_r) * (1.18 if dash_slash else 1.0)
 			var spin = time * (34.0 if dash_slash else 22.0) + float(i) * 1.7
 			glow_disc(ci, bp, br * 2.3, Color(0.25, 0.9, 1.0), 0.75 if dash_slash else 0.55)
-			glow_disc(ci, bp, br * 1.45, Color(1.0, 0.35, 0.9), 0.40)
+			glow_disc(ci, bp, br * 1.45, Color(0.3, 0.85, 1.0), 0.40)
 			for tooth in 12:
 				var ta2 = spin + TAU * float(tooth) / 12.0
 				ci.draw_colored_polygon(PackedVector2Array([
 					bp + Vector2.from_angle(ta2) * br * 1.14,
 					bp + Vector2.from_angle(ta2 + 0.3) * br * 0.86,
 					bp + Vector2.from_angle(ta2 - 0.18) * br * 0.86]),
-					Color(0.55, 0.98, 1.0, 0.95))
+					Color(0.16, 0.2, 0.24, 0.98))
 			ci.draw_circle(bp, br * 0.92, Color(0.3, 0.72, 0.82, 0.98))
 			ci.draw_circle(bp + Vector2(-br * 0.2, -br * 0.24), br * 0.72, Color(0.72, 0.97, 1.0, 0.98))
 			ci.draw_circle(bp, br * 0.52, Color(0.22, 0.62, 0.72, 0.98))
@@ -14312,10 +14312,10 @@ func draw_fx_layer(ci) -> void:
 	if alive and player.get("drones", 0) > 0 and quality < 2:
 		for di in player.drones:
 			var dp2 = drone_pos(di)
-			glow_disc(ci, dp2, 20.0, Color(0.22, 1.0, 0.6), 0.4)
+			glow_disc(ci, dp2, 20.0, Color(0.3, 0.85, 1.0), 0.4)
 			for tk in 4:
 				var ta4 = time * 3.0 - float(tk) * 0.16 + TAU * float(di) / float(maxi(1, player.drones))
-				ci.draw_circle(player.pos + Vector2.from_angle(ta4) * 44.0, 2.4 - float(tk) * 0.4, Color(0.22, 1.0, 0.6, 0.55 - float(tk) * 0.12))
+				ci.draw_circle(player.pos + Vector2.from_angle(ta4) * 44.0, 2.4 - float(tk) * 0.4, Color(0.3, 0.85, 1.0, 0.55 - float(tk) * 0.12))
 	# player bullets: long additive comets, heavy-gold variant
 	var oc_bullets = oc("rapid") or oc("split") or oc("ricochet") or oc("damage") or oc("explosive") or oc("pierce") or oc("torpedo") or oc("reactor")
 	for b in bullets:
@@ -14519,7 +14519,7 @@ func draw_fx_layer(ci) -> void:
 			var base = a.from.lerp(a.to, bt)
 			var endp = base + Vector2(randf_range(-55, 55), randf_range(-55, 55))
 			var midp = base.lerp(endp, 0.5) + Vector2(randf_range(-10, 10), randf_range(-10, 10))
-			ci.draw_polyline(PackedVector2Array([base, midp, endp]), Color(a.color, 0.8 * alpha), 2.0, true)
+			ci.draw_polyline(PackedVector2Array([base, midp, endp]), Color(1.0, 0.85, 0.3, 0.8 * alpha) if a.color.b > 0.9 and a.color.r < 0.5 else Color(a.color, 0.8 * alpha), 2.0, true)
 			if quality == 0:
 				var sub_end = midp + Vector2(randf_range(-34, 34), randf_range(-34, 34))
 				ci.draw_polyline(PackedVector2Array([midp, midp.lerp(sub_end, 0.5) + Vector2(randf_range(-7, 7), randf_range(-7, 7)), sub_end]), Color(a.color, 0.55 * alpha), 1.4, true)
@@ -14591,6 +14591,25 @@ func draw_fx_layer(ci) -> void:
 			continue
 		var alpha = clampf(p.life / p.max, 0.0, 1.0)
 		var pkind = p.get("kind", "spark")
+		if pkind == "crystal":
+			# painted crystal + glow + tapered sparkle trail
+			var cdir = p.vel.normalized() if p.vel.length_squared() > 1.0 else Vector2.UP
+			for ti in 3:
+				glow_disc(ci, p.pos - cdir * float(ti + 1) * p.r * 0.9,
+					p.r * (1.5 - float(ti) * 0.38), GOLD, alpha * (0.34 - float(ti) * 0.09))
+			glow_disc(ci, p.pos, p.r * 1.9, GOLD, alpha * 0.65)
+			if sprites.has("pickup_shard"):
+				var tex = sprites["pickup_shard"]
+				var ts = tex.get_size()
+				var k = p.r * 2.4 / ts.y
+				ci.draw_set_transform(p.pos, float(p.get("rot", 0.0)), Vector2(k, k))
+				ci.draw_texture(tex, -ts * 0.5, Color(1, 1, 1, alpha))
+				ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				ci.draw_colored_polygon(star_pts(p.pos, p.r, p.r * 0.42, 4, float(p.get("rot", 0.0))), Color(1.0, 0.82, 0.4, alpha))
+			var tw = 0.5 + 0.5 * sin(time * 11.0 + p.pos.x * 0.2)
+			ci.draw_line(p.pos + Vector2(-p.r, 0), p.pos + Vector2(p.r, 0), Color(1, 1, 1, alpha * tw * 0.8), 1.2, true)
+			continue
 		if pkind == "ember":
 			alpha *= 0.55 + 0.45 * sin(time * 13.0 + p.pos.x * 0.11 + p.pos.y * 0.07)
 			glow_disc(ci, p.pos, p.r * 2.4, p.color, alpha * 0.9)
@@ -14610,7 +14629,7 @@ func draw_fx_layer(ci) -> void:
 			var sang = p.vel.angle() if p.vel.length_squared() > 1.0 else 0.0
 			ci.draw_set_transform(p.pos, sang, Vector2.ONE)
 			ci.draw_texture_rect(sptex,
-				Rect2(Vector2(-p.r * 2.6, -p.r * 1.3), Vector2(p.r * 5.2, p.r * 2.6)),
+				Rect2(Vector2(-p.r * 1.8, -p.r * 1.1), Vector2(p.r * 3.6, p.r * 2.2)),
 				false, Color(p.color.r, p.color.g, p.color.b, alpha))
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
@@ -14654,10 +14673,15 @@ func draw_junk_chunk(pos: Vector2, r: float, kind: String, rot: float) -> void:
 			draw_circle(pos - dir * r * 0.25, r * 0.34, Color(0.2, 0.95, 0.85))
 			draw_circle(pos - dir * r * 0.25, r * 0.17, Color(0.9, 1.0, 0.98))
 		"shard":
-			var pts2 = PackedVector2Array([pos + dir * r * 1.7, pos + perp * r * 0.75,
-				pos - dir * r * 1.2, pos - perp * r * 0.75])
-			solid_poly(pts2, Color(0.6, 0.44, 0.3), Color(1.0, 0.7, 0.35), int(pos.x) % 11)
-			draw_circle(pos, r * 0.3, Color(1.0, 0.72, 0.35))
+			var pts2 = PackedVector2Array([pos + dir * r * 1.9, pos + dir * r * 0.5 + perp * r * 0.72,
+				pos - dir * r * 0.7 + perp * r * 0.5, pos - dir * r * 1.35,
+				pos - dir * r * 0.7 - perp * r * 0.5, pos + dir * r * 0.5 - perp * r * 0.72])
+			solid_poly(pts2, Color(0.62, 0.46, 0.3), Color(1.0, 0.72, 0.36), int(pos.x) % 11)
+			draw_colored_polygon(PackedVector2Array([pos + dir * r * 1.9,
+				pos + dir * r * 0.5 - perp * r * 0.72, pos - dir * r * 1.35]),
+				Color(0.78, 0.58, 0.38))
+			draw_line(pos + dir * r * 1.9, pos - dir * r * 1.35, Color(1.0, 0.85, 0.5), 2.0, true)
+			glow_disc(self, pos + dir * r * 0.9, r * 0.9, Color(1.0, 0.62, 0.28), 0.55)
 		_: # wreck plate
 			var pts3 = PackedVector2Array()
 			for lp in [Vector2(-1.3, -0.55), Vector2(-0.4, -0.95), Vector2(0.9, -0.8),
@@ -14760,7 +14784,7 @@ func draw_drone(pos: Vector2) -> void:
 				var sp = dpos + Vector2(randf_range(-18, 18), randf_range(-14, 14))
 				draw_line(sp, sp + Vector2(randf_range(-13, 13), randf_range(-13, 13)), Color(0.55, 1.0, 0.65, 0.9), 2.0, true)
 		var back = dpos - Vector2.from_angle(player.angle) * 16.0
-		draw_circle(back, 7.0, Color(ORANGE, 0.4) if oc_d else Color(0.35, 0.9, 0.6, 0.35))
+		draw_circle(back, 7.0, Color(ORANGE, 0.4) if oc_d else Color(0.3, 0.85, 1.0, 0.35))
 		draw_sprite("drone", dpos, player.angle, 46.0 if oc_d else 36.0,
 			Color(1.15, 0.95, 0.8) if oc_d else Color.WHITE, shake_offset - cam)
 		return
@@ -14804,8 +14828,21 @@ func draw_pickup(p: Dictionary) -> void:
 			glow_disc(self, cp, 30.0 * pulsep, PURPLE, 0.7)
 		elif float(p.get("repair", 0.0)) <= 0.0:
 			glow_disc(self, cp, 20.0 * pulsep, GOLD, 0.45)
-		var plen = (44.0 if p.reactor else (40.0 if float(p.get("repair", 0.0)) > 0.0 else 30.0)) * pulsep
+		var plen = (44.0 if p.reactor else (40.0 if float(p.get("repair", 0.0)) > 0.0 else 38.0)) * pulsep
+		if pk == "pickup_shard":
+			# crystal cluster: main shard + two satellites spreading/
+			# orbiting, sparkle glint -- reads as salvage at a glance
+			for si in 2:
+				var sa = time * 2.6 + float(si) * PI + p.pos.x * 0.05
+				var sp2 = cp + Vector2(cos(sa) * 17.0, sin(sa) * 10.0)
+				glow_disc(self, sp2, 11.0, GOLD, 0.5)
+				draw_sprite(pk, sp2, sa, 17.0 * pulsep, Color(1, 1, 1, 0.92), shake_offset - cam)
 		draw_sprite(pk, cp, -PI / 2.0 + sin(time * 2.2 + p.pos.x) * 0.12, plen, Color.WHITE, shake_offset - cam)
+		if pk == "pickup_shard":
+			var glint = 0.5 + 0.5 * sin(time * 7.0 + p.pos.x * 0.13)
+			var gl = 10.0 + glint * 12.0
+			draw_line(cp + Vector2(-gl, -8), cp + Vector2(gl, -8), Color(1, 1, 1, 0.25 + glint * 0.6), 1.4, true)
+			draw_line(cp + Vector2(0, -8 - gl * 0.7), cp + Vector2(0, -8 + gl * 0.7), Color(1, 1, 1, 0.25 + glint * 0.6), 1.4, true)
 		if float(p.get("repair", 0.0)) > 0.0:
 			text_ink("+" + str(int(p.repair)), cp + Vector2(-30, 36), 11, GREEN, 4, HORIZONTAL_ALIGNMENT_CENTER, 60.0)
 		elif p.reactor:
@@ -15204,13 +15241,20 @@ func draw_intro_visual() -> void:
 			text("VESPERA", Vector2(192, 356), 11, Color(ICE, 0.8),
 				HORIZONTAL_ALIGNMENT_CENTER, 120.0)
 		1: # freezing Vespera, shard streaks, heat ration draining
-			for k in 14: # burning shards streaking down-corridor
-				var sx = fmod(detail_hash(k * 3) * 900.0 + bt * (260.0 + float(k % 4) * 70.0), 1060.0) - 60.0
-				var sy = 70.0 + detail_hash(k * 5) * 250.0
-				var ln = 34.0 + float(k % 3) * 18.0
-				draw_line(Vector2(sx, sy), Vector2(sx - ln, sy + ln * 0.3),
-					Color(1.0, 0.66, 0.3, 0.75), 2.4, true)
-				intro_diamond(Vector2(sx, sy), 5.0, Color(1.0, 0.72, 0.32, 0.95), true)
+			for k in 14: # burning crystal shards spreading down-corridor
+				var sx = fmod(scatter01(k, 367) * 900.0 + bt * (220.0 + scatter01(k, 373) * 260.0), 1060.0) - 60.0
+				var sy = 60.0 + scatter01(k, 379) * 270.0
+				var sdir = Vector2(1.0, -0.3).normalized()
+				for ti in 4: # tapered ember-glow trail, no stick line
+					glow_disc(self, Vector2(sx, sy) - sdir * float(ti + 1) * 13.0,
+						15.0 - float(ti) * 3.2, Color(1.0, 0.62, 0.26), 0.4 - float(ti) * 0.09)
+				glow_disc(self, Vector2(sx, sy), 24.0, Color(1.0, 0.72, 0.32), 0.65)
+				if sprites.has("pickup_shard"):
+					draw_sprite("pickup_shard", Vector2(sx, sy),
+						sdir.angle() + sin(time * 3.0 + float(k)) * 0.3,
+						30.0 + scatter01(k, 383) * 22.0, Color.WHITE, Vector2.ZERO)
+				else:
+					intro_diamond(Vector2(sx, sy), 9.0, Color(1.0, 0.72, 0.32, 0.95), true)
 			draw_set_transform(Vector2(392, 218), 0.0, Vector2(4.4, 4.4))
 			detail_vespera(Vector2.ZERO)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -15390,8 +15434,8 @@ func draw_title() -> void:
 		HORIZONTAL_ALIGNMENT_CENTER, 300.0)
 	# Parallax field stars over the nebula.
 	for i in 110:
-		var px = fmod(float(i) * 89.0 + time * (3.0 + float(i % 4) * 2.0), W)
-		var py = fmod(float(i) * 61.0, H)
+		var px = fmod(scatter01(i, 337) * W + time * (2.0 + scatter01(i, 347) * 7.0), W)
+		var py = scatter01(i, 349) * H
 		var tw = 0.3 + 0.7 * absf(sin(time * 1.6 + float(i) * 2.1))
 		draw_circle(Vector2(px, py), 0.8 + float(i % 3) * 0.55, Color(0.86, 0.93, 1.0, 0.55 * tw))
 	# Selected-ship flyby behind the menu.
@@ -15519,8 +15563,8 @@ func draw_bug_body(ci, pos: Vector2, ang: float, sc: float, freeze: bool, gold: 
 	# Latched pose: legs splayed flat, mandibles gnawing, abdomen
 	# pulsing. Flying pose: wing cases open, translucent wings blur.
 	# Sized up so the insect reads clearly at play speed.
-	var shell = Color(0.68, 0.97, 1.0) if freeze else (Color(1.0, 0.8, 0.38) if gold else Color(0.45, 0.92, 0.38))
-	var dark = Color(0.1, 0.3, 0.34) if freeze else (Color(0.42, 0.28, 0.08) if gold else Color(0.09, 0.32, 0.13))
+	var shell = Color(0.68, 0.97, 1.0) if freeze else (Color(1.0, 0.8, 0.38) if gold else Color(0.42, 0.26, 0.18))
+	var dark = Color(0.1, 0.3, 0.34) if freeze else (Color(0.42, 0.28, 0.08) if gold else Color(0.13, 0.08, 0.06))
 	var steel = Color(0.62, 0.7, 0.74)
 	var fwd = Vector2.from_angle(ang)
 	var side = fwd.orthogonal()
@@ -15614,6 +15658,8 @@ func draw_bug_body(ci, pos: Vector2, ang: float, sc: float, freeze: bool, gold: 
 
 
 func draw_hull_bugs(ci) -> void:
+	# Painted icon sprite IS the bug (Christopher Dec 24: "should look
+	# like the icon we have") — dark rust beetle, orange eyes, claw arms.
 	for b in hull_bugs:
 		if not on_screen(b.pos, 60.0):
 			continue
@@ -15621,8 +15667,26 @@ func draw_hull_bugs(ci) -> void:
 		if str(b.state) == "fly" and b.vel.length() > 10.0:
 			ang = b.vel.angle()
 		var sc = 1.5 if bool(b.get("boss", false)) else 1.3
-		draw_bug_body(ci, b.pos, ang, sc, bool(b.get("freeze", false)), bool(b.get("judge", false)),
-			str(b.state) != "fly")
+		var latched = str(b.state) != "fly"
+		if sprites.has("icon_hullborer"):
+			var tex = sprites["icon_hullborer"]
+			var ts = tex.get_size()
+			var chew = 1.0 + (0.06 * sin(time * 22.0 + b.pos.x * 0.05) if latched else 0.0)
+			var size = 40.0 * sc / 1.3 * chew
+			var tint = Color(0.65, 0.9, 1.1) if bool(b.get("freeze", false)) else (Color(1.25, 1.05, 0.7) if bool(b.get("judge", false)) else Color.WHITE)
+			glow_disc(ci, b.pos, size * 0.62, Color(1.0, 0.45, 0.15), 0.4)
+			# icon head faces lower-left (~2.21 rad); rotate to heading
+			ci.draw_set_transform(b.pos, ang - 2.21, Vector2(size / ts.x, size / ts.x))
+			ci.draw_texture(tex, -ts * 0.5, tint)
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if latched and quality == 0:
+				var bite = b.pos + Vector2.from_angle(ang) * size * 0.42
+				for spi in 3:
+					var sa = ang + sin(time * 31.0 + float(spi) * 2.4) * 0.9
+					ci.draw_line(bite, bite + Vector2.from_angle(sa) * (4.0 + float(spi) * 2.0),
+						Color(1.0, 0.85, 0.4, 0.9), 1.4, true)
+		else:
+			draw_bug_body(ci, b.pos, ang, sc, bool(b.get("freeze", false)), bool(b.get("judge", false)), latched)
 
 
 func icon_poly(center: Vector2, sc: float, pts: Array, fill: Color, w: float = 2.4) -> void:
@@ -16029,7 +16093,7 @@ func upgrade_deal(i: int) -> float:
 
 
 func draw_upgrade() -> void:
-	draw_menu_backdrop(0.8)
+	draw_menu_backdrop(0.9) # deep veil: frozen battle barely shows
 	card_sel_visual = lerpf(card_sel_visual, float(card_sel), 0.32)
 	if overclock_step > 0:
 		draw_overclock_list()
@@ -16062,7 +16126,7 @@ func draw_upgrade() -> void:
 			lvl = int(upgrades.get(u.id.trim_prefix("asc:"), 0))
 		var rar = upgrade_rarity(u, lvl)
 		var cat_color: Color = rar[1]
-		var fill = Color(0.04, 0.1, 0.22, 0.95)
+		var fill = Color(0.04, 0.1, 0.22, 0.985)
 		if u.cat == "PASSIVE":
 			fill = Color(0.055, 0.18, 0.13, 0.95)
 		elif u.cat == "TRIPLE":
@@ -16606,8 +16670,8 @@ func draw_meta() -> void:
 	detail_vertical_jp(912, 190, "欠片回収", GOLD)
 	# twinkling field stars behind the constellation
 	for i in 90:
-		var sx = fmod(float(i) * 137.31 + 41.0, W)
-		var sy = fmod(float(i) * 89.17 + 23.0, H - 170.0) + 8.0
+		var sx = scatter01(i, 353) * W
+		var sy = scatter01(i, 359) * (H - 170.0) + 8.0
 		var tw = 0.25 + 0.75 * absf(sin(time * (0.7 + float(i % 5) * 0.23) + float(i) * 1.71))
 		draw_circle(Vector2(sx, sy), 1.0 + float(i % 3) * 0.55, Color(0.82, 0.92, 1.0, 0.5 * tw))
 	# header
@@ -16812,8 +16876,7 @@ func draw_meta() -> void:
 
 
 func draw_pause() -> void:
-	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.055, 0.78))
-	draw_menu_backdrop(0.25)
+	draw_menu_backdrop(0.88) # same deep veil as the draft
 	text_ink("PAUSED", Vector2(0, 62), 40, GOLD, 8)
 	text("Start / A resume    Back restart" if pad_active else "P / ESC resume    R restart", Vector2(0, 90), 16, Color(0.87, 0.96, 1.0))
 	text("Music (M): %s    SFX (V): %s    Autofire (F): %s    Shake (X): %s" % [
