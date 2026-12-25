@@ -31,7 +31,7 @@ extends Node2D
 ## or Surge.
 ## Ascension ceiling raised Dec 24, 2026 (Christopher): Ascended LV1 is a
 ## prestige tier ~= base LV3+ (it consumed two/three LV3s); Ascensions draft
-## to LV6, Triples to LV7, Overclock pushes one tier beyond, Ascended+Ascended
+## to LV3 (I/II/III), Triples to LV3, Overclock pushes one tier beyond to IV, Ascended+Ascended
 ## Fuse into LV5 hybrids. Each Ascended level is a full tier, never a reset.
 ## Graphics pass Dec 23: painted sprites (assets/, procedural fallback kept),
 ## Mobile renderer (GPU pass), pooled 2D lights, bloom, shield shader, parallax nebula.
@@ -158,8 +158,8 @@ const OVERCLOCK_DESC := {
 	"repulser": "LV4: 3s cooldown, huge shockwave that launches ships and clears a wide bullet ring.",
 }
 
-const ASC_MAX_LEVEL := 6 # Ascension draft cap (LV1 already ~= base LV3+)
-const TRIPLE_MAX_LEVEL := 7 # Triple draft cap (LV1 ~= three base LV3s)
+const ASC_MAX_LEVEL := 3 # Ascension draft cap I/II/III (Christopher Dec 24: max 3; LV1 ~= base LV3+)
+const TRIPLE_MAX_LEVEL := 3 # Triple draft cap I/II/III (LV1 ~= three base LV3s)
 const HYBRID_MAX_LEVEL := 5 # generic/Ascended hybrids draft cap
 const AUTO_SALVAGE_AMOUNT := 50 # maxed draft/reactor auto-converts to this ◆ (old Salvage card value)
 const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
@@ -183,11 +183,11 @@ func asc_power_note(id: String, lvl: int) -> String:
 
 func asc_next_gain(id: String, lvl: int) -> String:
 	var triple = is_triple_ascension(id)
-	var gain = "+25% damage, +8% fire rate, +1 chain jump, nova proc grows" if triple else "+18% damage, +6% fire rate, bigger shots, +2% crit"
-	if lvl + 1 >= 4:
-		gain += ", ASCENSION NOVA unlocks/grows"
-	if lvl + 1 >= 6:
-		gain += ", chain nova arcs"
+	var gain = "+85% damage, +22% fire rate, +1 chain jump, bigger shots, +8% crit" if triple else "+50% damage, +14% fire rate, bigger shots, +5% crit"
+	if lvl + 1 == 2:
+		gain += ", ASCENSION NOVA unlocks"
+	if lvl + 1 >= 3:
+		gain += ", chain nova arcs, +1 projectile, +1 chain"
 	return gain
 
 
@@ -2751,7 +2751,7 @@ func vent_heat(auto: bool) -> void:
 
 
 func update_triples(delta: float) -> void:
-	# Ascension Nova (tier IV+): periodic gold nova + chain arcs (VI+).
+	# Ascension Nova (tier II+): periodic gold nova + chain arcs (III+).
 	if int(player.get("asc_nova", 0)) > 0:
 		player.asc_nova_t = float(player.get("asc_nova_t", 0.0)) - delta
 		if player.asc_nova_t <= 0.0:
@@ -6965,7 +6965,7 @@ func overclock_eligible() -> Array:
 			out.append(u)
 	for ae in owned_ascensions():
 		var alvl2: int = upgrades.get(ae.id, 0)
-		if alvl2 >= 3 and alvl2 <= asc_max_level(ae.id):
+		if alvl2 == asc_max_level(ae.id): # at cap III; Overclock once to IV
 			out.append({"id": "asc:" + ae.id, "cat": ae.cat, "name": ae.name,
 				"desc": asc_tier_label(ae.id, alvl2) + " — Overclock to " + asc_tier_label(ae.id, alvl2 + 1) + ", or sacrifice it."})
 	return out
@@ -7693,22 +7693,23 @@ func apply_hybrid_surge(f: Dictionary) -> void:
 
 
 func apply_ascension_surge(id: String) -> void:
-	# Each Ascended tier beyond I is a full tier: strong scaling plus
-	# threshold behavior (nova proc at IV+, chain nova at VI+).
+	# Cap is III (Christopher Dec 24), so each tier is a huge jump:
+	# II unlocks Ascension Nova, III adds chain nova + projectile,
+	# Overclock IV (sacrifice) is bigger still. LV3 peak ~= old LV6/7.
 	var lvl: int = upgrades.get(id, 1)
 	if lvl <= 1:
 		return
 	var triple = is_triple_ascension(id)
-	player.damage *= 1.25 if triple else 1.18
-	player.fire_rate *= 1.08 if triple else 1.06
-	player.bullet_r += 0.6 if triple else 0.4
-	player.crit += 0.03 if triple else 0.02
+	var oc = 1.35 if lvl >= 4 else 1.0 # Overclock IV multiplier on the surge
+	player.damage *= (1.85 if triple else 1.5) * oc
+	player.fire_rate *= (1.22 if triple else 1.14) * (1.1 if lvl >= 4 else 1.0)
+	player.bullet_r += (1.2 if triple else 0.8) * oc
+	player.crit += (0.08 if triple else 0.05) * oc
 	if triple:
 		player.chain += 1
-	if lvl >= 4:
-		player.asc_nova = maxi(int(player.get("asc_nova", 0)), lvl - 3 + (1 if triple else 0))
-		player.asc_nova_t = minf(float(player.get("asc_nova_t", 0.0)), 1.0)
-	if lvl >= 6:
+	player.asc_nova = maxi(int(player.get("asc_nova", 0)), lvl + (1 if triple else 0))
+	player.asc_nova_t = minf(float(player.get("asc_nova_t", 0.0)), 1.0)
+	if lvl >= 3:
 		player.chain += 1
 		player.projectiles += 1
 
@@ -10491,6 +10492,20 @@ func draw_derelict_margin_ci(ci, c: Vector2, side: float, hsh: int) -> void:
 			glow_disc(ci, c, 16.0, RED, 0.5)
 		ci.draw_circle(c, 4.4, Color(0.12, 0.14, 0.17))
 		ci.draw_circle(c, 3.2, RED if on else Color(0.45, 0.13, 0.16))
+	# parity detail: claim stencil, nav lights, hanging cable hook
+	if quality < 2:
+		var stp = c + Vector2(-52, 34).rotated(rot)
+		ci.draw_set_transform(stp, rot, Vector2.ONE)
+		text_ci(ci, "HELION CLAIM" if hsh % 2 == 0 else "LOT " + str(3 + hsh % 40),
+			Vector2(-60, 4), 11, Color(0.9, 0.96, 0.93, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 120.0)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		for nli in 3:
+			var nlp = c + Vector2(-64.0 + nli * 58.0, -30.0).rotated(rot)
+			var non = int(time * 1.3 + float(nli + hsh)) % 3 != 0
+			ci.draw_circle(nlp, 3.4, Color(0.08, 0.12, 0.14))
+			ci.draw_circle(nlp, 2.2, Color(0.55, 0.98, 0.92) if non else Color(0.18, 0.32, 0.34))
+		sc_marks_ci(ci, c, rot, hsh + 77, Vector2(62, 26), Color(0.46, 0.28, 0.16),
+			Color(0.66, 0.78, 0.76), 8)
 	if hsh % 4 == 1 and not prop_capture:
 		var sweep_a = -side * PI * 0.5 + sin(time * 0.45 + float(hsh)) * 0.55
 		var cone = PackedVector2Array([c,
@@ -12549,6 +12564,188 @@ func draw_enemy_procedural(e: Dictionary) -> void:
 
 
 
+
+func draw_z2_detail(e: Dictionary, ang: float) -> void:
+	# Zone 2 parity pass (Dec 24): Zone 1 enemies are painted sprites
+	# plus a procedural detail pass (variants, panels, rivets, vents,
+	# hull numbers, warning stripes, specular). Zone 2 hulls were
+	# single-palette procedural — this overlay gives every derelict
+	# craft the same finish: variant fittings, rust streaks, lit
+	# windows, faction stencil, damage cracks. Quality-gated.
+	if quality == 2:
+		return
+	var pos: Vector2 = e.pos
+	var r: float = e.r
+	var variant: int = int(e.get("variant", 0)) % 4
+	var seed_i = int(float(e.get("seed", 0.0)) * 997.0)
+	var frac = clampf(float(e.hp) / maxf(1.0, float(e.max_hp)), 0.0, 1.0)
+	var panel_col = Color(0.03, 0.06, 0.07, 0.55)
+	var rust = Color(0.58, 0.36, 0.2)
+	var accent = [Color(0.35, 0.95, 0.85), Color(1.0, 0.62, 0.25),
+		Color(0.55, 0.85, 1.0), Color(0.95, 0.45, 0.55)][variant]
+	if e.type in ["scrap", "scrapmine"]:
+		# teeth ring + core housing bolts + warning chevrons
+		for ti in 8:
+			var ta = e.t * 2.0 + TAU * float(ti) / 8.0
+			var tp = pos + Vector2.from_angle(ta) * (r * 0.78)
+			draw_colored_polygon(PackedVector2Array([tp,
+				tp + Vector2.from_angle(ta + 2.7) * 6.0,
+				tp + Vector2.from_angle(ta - 2.7) * 6.0]), Color(0.72, 0.78, 0.8))
+		for bi in 6:
+			var bp = pos + Vector2.from_angle(TAU * float(bi) / 6.0 + 0.3) * (r * 0.6)
+			draw_circle(bp, 1.7, Color(0.1, 0.14, 0.16))
+			draw_circle(bp + Vector2(-0.5, -0.5), 0.8, Color(0.9, 0.95, 0.96, 0.9))
+		if quality == 0:
+			hp_rivets(Vector2(-r * 0.7, r * 0.55), Vector2(r * 0.7, r * 0.55), 5, pos, ang, 1.0, 1.0)
+	else:
+		# panel seams, rivet rows, vent, specular — mirrors Z1 detail pass 2
+		hp_line(Vector2(r * 0.72, -r * 0.36), Vector2(-r * 0.85, -r * 0.44), pos, ang, 1.0, 1.0, panel_col, 1.0)
+		hp_line(Vector2(r * 0.72, r * 0.36), Vector2(-r * 0.85, r * 0.44), pos, ang, 1.0, 1.0, panel_col, 1.0)
+		hp_line(Vector2(r * 0.22, -r * 0.58), Vector2(r * 0.22, r * 0.58), pos, ang, 1.0, 1.0, panel_col, 1.0)
+		hp_line(Vector2(-r * 0.38, -r * 0.6), Vector2(-r * 0.38, r * 0.6), pos, ang, 1.0, 1.0, panel_col, 1.0)
+		hp_rivets(Vector2(r * 0.66, -r * 0.3), Vector2(-r * 0.72, -r * 0.36), 7, pos, ang, 1.0, 1.0)
+		hp_rivets(Vector2(r * 0.66, r * 0.3), Vector2(-r * 0.72, r * 0.36), 7, pos, ang, 1.0, 1.0)
+		hp_rect(-0.66 * r, -0.22 * r, 0.36 * r, 0.44 * r, pos, ang, 1.0, 1.0, Color(0.05, 0.08, 0.1), 1.2)
+		for vi in 3:
+			hp_line(Vector2(-0.6 * r + vi * 0.12 * r, -0.15 * r), Vector2(-0.6 * r + vi * 0.12 * r, 0.15 * r),
+				pos, ang, 1.0, 1.0, Color(0.45, 0.9, 0.85, 0.6), 1.0)
+		hp_line(Vector2(r * 0.58, -r * 0.14), Vector2(r * 0.3, -r * 0.24), pos, ang, 1.0, 1.0,
+			Color(0.92, 1.0, 0.98, 0.85), 1.4)
+		# rust streaks bleeding aft + chipped paint speckle (seeded)
+		for m in (6 if quality == 0 else 3):
+			var lx = (lvl_hash(seed_i + m * 29) * 1.5 - 0.85) * r
+			var ly = (lvl_hash(seed_i + m * 41) * 1.1 - 0.55) * r
+			hp_line(Vector2(lx, ly), Vector2(lx - r * (0.22 + lvl_hash(seed_i + m) * 0.3), ly + 1.5),
+				pos, ang, 1.0, 1.0, Color(rust, 0.55), 2.2)
+			var cp = hp_pt(Vector2(lx + 3.0, ly - 2.0), pos, ang, 1.0, 1.0)
+			draw_circle(cp, 1.6, Color(0.78, 0.84, 0.84, 0.7))
+		# lit portholes + faction stripe in variant accent
+		for wi in 3:
+			var wp = hp_pt(Vector2(-0.1 * r + wi * 0.3 * r, -0.48 * r), pos, ang, 1.0, 1.0)
+			draw_circle(wp, 2.3, Color(0.04, 0.07, 0.08))
+			draw_circle(wp, 1.5, Color(1.0, 0.8, 0.45) if (wi + variant) % 3 != 0 else Color(0.2, 0.34, 0.36))
+		hp_rect(0.38 * r, 0.42 * r, 0.34 * r, 2.6, pos, ang, 1.0, 1.0, accent, 0.0)
+		for ti in 3:
+			hp_line(Vector2(0.43 * r + ti * 0.11 * r, 0.42 * r), Vector2(0.4 * r + ti * 0.11 * r, 0.42 * r + 2.6),
+				pos, ang, 1.0, 1.0, INK, 1.2)
+		# variant fittings, like Z1: ram prow / gold rails / light bar / antenna
+		if variant == 1:
+			hp_poly([Vector2(r + 14, 0), Vector2(r + 1, -4.5), Vector2(r + 1, 4.5)], pos, ang, 1.0, 1.0, rust, 2.0)
+		elif variant == 2:
+			for side in [-1.0, 1.0]:
+				hp_line(Vector2(-r * 0.95, side * r * 0.62), Vector2(r * 0.75, side * r * 0.62), pos, ang, 1.0, 1.0, accent, 2.6)
+		elif variant == 3:
+			hp_rect(-0.72 * r, -0.85 * r, 0.92 * r, 5, pos, ang, 1.0, 1.0, Color(0.06, 0.09, 0.11), 1.6)
+			for li in 3:
+				hp_rect(-0.64 * r + li * 0.3 * r, -0.85 * r + 1.2, 3.6, 2.6, pos, ang, 1.0, 1.0, accent, 0.0)
+		else:
+			draw_antenna(pos, ang, 1.0, 1.0, Vector2(-r * 0.55, -r * 0.5), Vector2(-r * 0.95, -r * 0.95), variant)
+		# hull stencil number, readable at play size on big hulls
+		if r >= 15.0 and quality == 0:
+			var np = hp_pt(Vector2(-0.02 * r, 0.52 * r), pos, ang, 1.0, 1.0)
+			draw_set_transform(np + shake_offset - cam, ang + PI / 2, Vector2.ONE)
+			var nsize = maxi(7, int(r * 0.4))
+			draw_string(font, Vector2(-14, nsize * 0.36), "S" + str(7 + variant * 13 + seed_i % 40),
+				HORIZONTAL_ALIGNMENT_CENTER, 28.0, nsize, Color(0.88, 0.97, 0.94, 0.8))
+			draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
+	# per-type fittings
+	match e.type:
+		"boarder":
+			# harpoon cable spool + grapple teeth on the claws
+			hp_ellipse(Vector2(-12, 0), 6.0, 6.0, 0.0, pos, ang, 1.0, 1.0, Color(0.16, 0.2, 0.22), 1.8)
+			hp_ellipse(Vector2(-12, 0), 3.2, 3.2, 0.0, pos, ang, 1.0, 1.0, rust, 0.0)
+			for side in [-1.0, 1.0]:
+				for gi in 3:
+					hp_line(Vector2(18 + gi * 3, side * (8 + gi * 1.6)), Vector2(24 + gi * 3, side * (11 + gi * 1.6)),
+						pos, ang, 1.0, 1.0, Color(0.85, 0.9, 0.9), 1.6)
+		"welder":
+			# gas tanks + pressure gauges + cable to the cutting arm
+			for side in [-1.0, 1.0]:
+				hp_rect(-17, side * 7 - 3.4, 15, 6.8, pos, ang, 1.0, 1.0,
+					Color(0.3, 0.62, 0.6) if side < 0.0 else rust, 1.8)
+				var gp = hp_pt(Vector2(-4, side * 7), pos, ang, 1.0, 1.0)
+				draw_circle(gp, 2.8, Color(0.92, 0.95, 0.9))
+				draw_line(gp, gp + Vector2.from_angle(time * 3.0 + side) * 2.2, RED, 1.2, true)
+			hp_line(Vector2(-8, 5), Vector2(10, 2), pos, ang, 1.0, 1.0, Color(0.12, 0.14, 0.16), 2.4)
+		"sniper":
+			# scope, muzzle brake, stabilizer fins, rangefinder blink
+			hp_rect(2, -6.5, 13, 4.4, pos, ang, 1.0, 1.0, Color(0.14, 0.18, 0.24), 1.6)
+			var sp = hp_pt(Vector2(16, -4.3), pos, ang, 1.0, 1.0)
+			draw_circle(sp, 2.6, Color(0.55, 0.85, 1.0))
+			draw_circle(sp + Vector2(-0.8, -0.8), 1.0, Color.WHITE)
+			for bi in 3:
+				hp_rect(28 + bi * 4, -3.2, 2.2, 6.4, pos, ang, 1.0, 1.0, Color(0.36, 0.42, 0.48), 1.2)
+			for side in [-1.0, 1.0]:
+				hp_poly([Vector2(-14, side * 9), Vector2(-24, side * 19), Vector2(-6, side * 13)],
+					pos, ang, 1.0, 1.0, Color(0.3, 0.46, 0.48), 1.8)
+		"tug":
+			# tow hook, hanging chains, container clamps, beacon
+			var hook = hp_pt(Vector2(-30, 0), pos, ang, 1.0, 1.0)
+			draw_arc(hook, 6.0, ang + 2.4, ang + 5.6, 14, Color(0.8, 0.84, 0.86), 3.0, true)
+			for side in [-1.0, 1.0]:
+				var chain = PackedVector2Array()
+				for cseg in 7:
+					var ct = float(cseg) / 6.0
+					chain.append(hp_pt(Vector2(-24 - ct * 14.0, side * (12.0 - ct * 5.0) + sin(ct * PI) * 4.0),
+						pos, ang, 1.0, 1.0))
+				draw_polyline(chain, Color(0.14, 0.17, 0.19), 3.2, true)
+				draw_polyline(chain, Color(0.66, 0.74, 0.74), 1.5, true)
+				hp_rect(-2, side * 15 - 3, 12, 6, pos, ang, 1.0, 1.0, rust, 1.6)
+			var bc = hp_pt(Vector2(-6, -15), pos, ang, 1.0, 1.0)
+			var bon = int(time * 1000.0 / 420.0) % 2 == 0
+			glow_disc(self, bc, 11.0, Color(1.0, 0.62, 0.25), 0.6 if bon else 0.12)
+			draw_circle(bc, 2.8, Color(1.0, 0.72, 0.35) if bon else Color(0.45, 0.28, 0.14))
+		"minelayer":
+			# mine rack rails + loading crane + hazard chevrons aft
+			for side in [-1.0, 1.0]:
+				hp_line(Vector2(-20, side * 11), Vector2(8, side * 11), pos, ang, 1.0, 1.0,
+					Color(0.7, 0.76, 0.76), 2.4)
+			hp_line(Vector2(4, -12), Vector2(-14, -18), pos, ang, 1.0, 1.0, rust, 4.0)
+			hp_line(Vector2(-14, -18), Vector2(-14, -10), pos, ang, 1.0, 1.0, Color(0.7, 0.72, 0.7), 1.8)
+			for hi in 4:
+				hp_line(Vector2(-21 + hi * 2.0, -8 + hi * 5.0), Vector2(-16 + hi * 2.0, -12 + hi * 5.0),
+					pos, ang, 1.0, 1.0, Color(0.95, 0.76, 0.2), 2.6)
+		"magnet":
+			# copper coil windings on the poles + capacitor bank + cables
+			for side in [-1.0, 1.0]:
+				for wi in 4:
+					hp_line(Vector2(10 + wi * 4.2, side * 8), Vector2(10 + wi * 4.2, side * 18),
+						pos, ang, 1.0, 1.0, Color(0.85, 0.52, 0.25), 2.4)
+				hp_line(Vector2(6, side * 10), Vector2(-14, side * 6), pos, ang, 1.0, 1.0,
+					Color(0.12, 0.14, 0.18), 2.6)
+			for ci2 in 3:
+				hp_rect(-20, -9 + ci2 * 7, 8, 5.4, pos, ang, 1.0, 1.0, Color(0.42, 0.3, 0.62), 1.4)
+				var lp = hp_pt(Vector2(-16, -6.3 + ci2 * 7), pos, ang, 1.0, 1.0)
+				draw_circle(lp, 1.6, Color(0.85, 0.65, 1.0) if int(time * 3.0 + ci2) % 3 != 0 else Color(0.3, 0.2, 0.45))
+		"fuelpod":
+			# pressure gauge, valve wheel, feed pipes, flame stencil
+			var gp2 = hp_pt(Vector2(10, -8), pos, ang, 1.0, 1.0)
+			draw_circle(gp2, 4.2, Color(0.92, 0.94, 0.9))
+			outline_pts(self, ellipse_pts(gp2, 4.2, 4.2), INK, 1.4)
+			draw_line(gp2, gp2 + Vector2.from_angle(-2.2 + frac * 2.6) * 3.2, RED, 1.4, true)
+			var vw = hp_pt(Vector2(-14, 9), pos, ang, 1.0, 1.0)
+			draw_arc(vw, 5.0, 0, TAU, 18, Color(0.85, 0.25, 0.2), 2.4, true)
+			for spi in 3:
+				draw_line(vw, vw + Vector2.from_angle(TAU * float(spi) / 3.0 + time * 0.4) * 5.0,
+					Color(0.85, 0.25, 0.2), 1.8, true)
+			hp_line(Vector2(-12, -9), Vector2(12, -9), pos, ang, 1.0, 1.0, Color(0.35, 0.4, 0.42), 3.0)
+			hp_line(Vector2(-12, 9), Vector2(12, 9), pos, ang, 1.0, 1.0, Color(0.35, 0.4, 0.42), 3.0)
+	# damage state: scorch + cracks as hull falls (Z1 bosses crack too)
+	if frac < 0.62:
+		var cracks = 2 if frac > 0.34 else 4
+		for k in cracks:
+			var ca2 = lvl_hash(seed_i + k * 53) * TAU
+			var cp3 = pos + Vector2.from_angle(ca2) * r * 0.4
+			draw_polyline(PackedVector2Array([cp3,
+				cp3 + Vector2.from_angle(ca2 + 0.6) * r * 0.34,
+				cp3 + Vector2.from_angle(ca2 + 0.1) * r * 0.62]),
+				Color(0.05, 0.05, 0.07, 0.8), 1.8, true)
+			draw_circle(cp3, r * 0.2, Color(0.08, 0.07, 0.07, 0.4))
+		if frac < 0.34 and quality == 0:
+			var ember = pos + Vector2.from_angle(lvl_hash(seed_i + 7) * TAU) * r * 0.45
+			glow_disc(self, ember, 12.0, Color(1.0, 0.5, 0.18), 0.5 + 0.3 * sin(time * 13.0 + seed_i))
+
+
 func draw_enemy_z2(e: Dictionary) -> void:
 	# Derelict Fleet procedural hulls: teal/rust salvage craft, ink outlines,
 	# panel lines, rivets, hazard stripes — same art language as the ships.
@@ -12702,6 +12899,7 @@ func draw_enemy_z2(e: Dictionary) -> void:
 			hp_line(Vector2(-2, -7), Vector2(-2, 7), pos, ang, pulse, pulse, panel_col, 1.4)
 			var fp = hp_pt(Vector2(-2, 0), pos, ang, pulse, pulse)
 			text("FUEL", fp + Vector2(-16, 3), 8, Color(0.1, 0.05, 0.02), HORIZONTAL_ALIGNMENT_CENTER, 32.0)
+	draw_z2_detail(e, ang)
 	if e.flash > 0.0:
 		draw_circle(pos, r, Color(1, 1, 1, e.flash * 0.28))
 		var ring = PackedVector2Array()
@@ -13237,6 +13435,84 @@ func draw_baron_defenses() -> void:
 		draw_circle(c, boss.r + 10.0, Color(1, 1, 1, float(boss.flash) * 0.18))
 
 
+
+func draw_baron_detail(c: Vector2, frac: float) -> void:
+	# Baron parity pass (Dec 24): Boulder King is a painted sprite with
+	# turrets/beacons/core pulse; the Baron was flatter procedural.
+	# Same finish here: rust streaks, panel seams, lit windows, faction
+	# stencil, hanging chains/hooks, exhaust stacks, damage cracks.
+	# Called inside draw_baron's 1.38x transform (local coords).
+	if quality == 2:
+		return
+	var rust = Color(0.58, 0.36, 0.22)
+	var panel_col = Color(0.03, 0.07, 0.08, 0.55)
+	for lx in [-52.0, -18.0, 18.0, 52.0]:
+		draw_line(c + Vector2(lx, -62), c + Vector2(lx * 1.12, 58), panel_col, 1.6, true)
+	draw_line(c + Vector2(-78, -18), c + Vector2(78, -18), panel_col, 1.6, true)
+	draw_line(c + Vector2(-72, 34), c + Vector2(72, 34), panel_col, 1.6, true)
+	for m in (14 if quality == 0 else 7):
+		var sx = (lvl_hash(m * 37 + 5) * 2.0 - 1.0) * 68.0
+		var sy = (lvl_hash(m * 53 + 9) * 2.0 - 1.0) * 52.0
+		draw_line(c + Vector2(sx, sy), c + Vector2(sx + 3.0, sy + 16.0 + lvl_hash(m) * 22.0),
+			Color(rust, 0.5), 3.0, true)
+		draw_circle(c + Vector2(sx + 6.0, sy - 4.0), 2.0, Color(0.8, 0.86, 0.86, 0.65))
+	for wi in 7:
+		var wp = c + Vector2(-57.0 + wi * 19.0, -30.0)
+		draw_rect(Rect2(wp - Vector2(5.5, 4), Vector2(11, 8)), Color(0.03, 0.06, 0.07))
+		var lit = (wi * 2 + int(time * 0.7)) % 5 != 0
+		draw_rect(Rect2(wp - Vector2(4, 2.6), Vector2(8, 5.2)),
+			Color(1.0, 0.8, 0.45, 0.92) if lit else Color(0.14, 0.26, 0.28))
+	text("HELION CLAIM 07", c + Vector2(-96, 22), 13, Color(0.92, 0.97, 0.94, 0.85),
+		HORIZONTAL_ALIGNMENT_LEFT, 150.0)
+	text("NO REFUNDS", c + Vector2(30, 50), 11, Color(0.95, 0.76, 0.3, 0.85),
+		HORIZONTAL_ALIGNMENT_LEFT, 90.0)
+	# hanging chains + hooks off the gantry beam, swaying
+	for hx in [-118.0, -84.0, 96.0, 128.0]:
+		var sway = sin(time * 0.9 + hx) * 5.0
+		var chain = PackedVector2Array()
+		for cseg in 8:
+			var ct = float(cseg) / 7.0
+			chain.append(c + Vector2(hx + sway * ct, -112.0 + ct * 62.0))
+		draw_polyline(chain, Color(0.13, 0.16, 0.18), 4.2, true)
+		draw_polyline(chain, Color(0.68, 0.76, 0.76), 2.0, true)
+		var hook_p = chain[7]
+		draw_arc(hook_p + Vector2(0, 7), 8.0, 2.6, 6.0, 16, Color(0.82, 0.86, 0.88), 3.6, true)
+	# exhaust stacks with heat shimmer caps + warning beacons
+	for side in [-1.0, 1.0]:
+		var stack = c + Vector2(side * 34, -78)
+		solid_poly(sc_rect(stack, Vector2(9, 16), side * 0.06), Color(0.32, 0.42, 0.44),
+			Color(0.55, 0.92, 0.88), int(side * 7.0))
+		draw_rect(Rect2(stack + Vector2(-9, -19), Vector2(18, 5)), Color(0.1, 0.13, 0.15))
+		glow_disc(self, stack + Vector2(0, -20), 15.0, Color(1.0, 0.55, 0.22),
+			0.32 + 0.14 * sin(time * 9.0 + side * 2.0))
+		var bon = int(time * 1000.0 / 380.0) % 2 == 0
+		var bp2 = c + Vector2(side * 86, -52)
+		glow_disc(self, bp2, 15.0, Color(1.0, 0.62, 0.25), 0.65 if bon == (side > 0) else 0.12)
+		draw_circle(bp2, 3.6, Color(1.0, 0.72, 0.35) if bon == (side > 0) else Color(0.45, 0.28, 0.14))
+	# rivet rows along hull edges
+	for ri in 11:
+		var rx = -66.0 + ri * 13.2
+		draw_circle(c + Vector2(rx, -58), 1.9, Color(0.08, 0.12, 0.14))
+		draw_circle(c + Vector2(rx - 0.6, -58.6), 0.9, Color(0.9, 0.95, 0.96, 0.85))
+		draw_circle(c + Vector2(rx, 62), 1.9, Color(0.08, 0.12, 0.14))
+	# damage cracks + scorch as HP falls, ember glow late
+	if frac < 0.66:
+		var cracks = 3 if frac > 0.36 else 6
+		for k in cracks:
+			var ca = lvl_hash(k * 61 + 3) * TAU
+			var cp = c + Vector2.from_angle(ca) * 42.0
+			draw_polyline(PackedVector2Array([cp,
+				cp + Vector2.from_angle(ca + 0.7) * 30.0,
+				cp + Vector2.from_angle(ca + 0.15) * 54.0]),
+				Color(0.04, 0.05, 0.06, 0.85), 2.6, true)
+			draw_circle(cp, 15.0, Color(0.07, 0.06, 0.06, 0.38))
+		if frac < 0.36 and quality == 0:
+			glow_disc(self, c + Vector2(-30, 18), 26.0, Color(1.0, 0.5, 0.18),
+				0.45 + 0.25 * sin(time * 12.0))
+			glow_disc(self, c + Vector2(38, -24), 20.0, Color(1.0, 0.5, 0.18),
+				0.4 + 0.25 * sin(time * 10.0 + 2.0))
+
+
 func draw_baron() -> void:
 	# Salvage Baron silhouette: wide anchored salvage mech — wreck-spine
 	# gantry behind, magnet crane arm (shears off at phase 2), reactor pods
@@ -13369,6 +13645,7 @@ func draw_baron() -> void:
 		var bcol = RED if (on == (side > 0)) else Color(0.35, 0.95, 0.85)
 		glow_disc(self, c + Vector2(side * 58, -100), 14.0, bcol, 0.55)
 		draw_circle(c + Vector2(side * 58, -100), 4.6, bcol)
+	draw_baron_detail(c, frac)
 	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
 
 
@@ -14988,32 +15265,105 @@ func draw_warning() -> void:
 
 
 
-func draw_bug_body(ci, pos: Vector2, ang: float, sc: float, freeze: bool, gold: bool) -> void:
-	# Finished little drone bug: legs, segmented shell, mandibles, eyes.
-	var body = Color(0.68, 0.97, 1.0) if freeze else (Color(1.0, 0.82, 0.4) if gold else Color(0.42, 0.9, 0.36))
-	var dark = Color(0.1, 0.32, 0.3) if freeze else Color(0.1, 0.34, 0.12)
+func draw_bug_body(ci, pos: Vector2, ang: float, sc: float, freeze: bool, gold: bool, latched: bool = false) -> void:
+	# Robotic insect (Christopher Dec 24): segmented armored abdomen,
+	# thorax with wing cases, head with glowing compound eyes, curved
+	# antennae, chewing mandibles, six jointed legs gripping the hull.
+	# Latched pose: legs splayed flat, mandibles gnawing, abdomen
+	# pulsing. Flying pose: wing cases open, translucent wings blur.
+	# Sized up so the insect reads clearly at play speed.
+	var shell = Color(0.68, 0.97, 1.0) if freeze else (Color(1.0, 0.8, 0.38) if gold else Color(0.45, 0.92, 0.38))
+	var dark = Color(0.1, 0.3, 0.34) if freeze else (Color(0.42, 0.28, 0.08) if gold else Color(0.09, 0.32, 0.13))
+	var steel = Color(0.62, 0.7, 0.74)
 	var fwd = Vector2.from_angle(ang)
 	var side = fwd.orthogonal()
-	glow_disc(ci, pos, 20.0 * sc, body, 0.5)
+	var chew = sin(time * 22.0 + pos.x * 0.05) if latched else 0.0
+	var bob = chew * 0.9 * sc
+	glow_disc(ci, pos, 24.0 * sc, shell, 0.45)
+	# six jointed legs: hip -> raised knee -> claw foot gripping hull
 	for sd in [-1.0, 1.0]:
 		for lk in 3:
-			var root = pos + fwd * (float(lk) - 1.0) * 6.0 * sc + side * sd * 5.0 * sc
-			var knee = root + side * sd * 9.0 * sc + fwd * sin(time * 26.0 + float(lk) * 2.1 + sd) * 3.0 * sc
-			var foot = knee + side * sd * 6.0 * sc - fwd * 4.0 * sc
-			ci.draw_polyline(PackedVector2Array([root, knee, foot]), dark, 2.2 * sc, true)
-	ci.draw_colored_polygon(ellipse_pts(pos, 11.0 * sc, 7.0 * sc, ang, 20), body)
-	ci.draw_colored_polygon(ellipse_pts(pos - fwd * 2.0 * sc - side * 2.0 * sc, 7.0 * sc, 4.2 * sc, ang, 16), body.lightened(0.35))
-	for seg in [-4.0, 0.0, 4.0]:
-		var c0 = pos + fwd * seg * sc
-		ci.draw_line(c0 - side * 6.0 * sc, c0 + side * 6.0 * sc, dark, 1.8 * sc, true)
-	var head = pos + fwd * 10.0 * sc
-	ci.draw_circle(head, 5.0 * sc, dark.lightened(0.25))
+			var gait = sin(time * (10.0 if latched else 26.0) + float(lk) * 2.1 + sd * 1.7)
+			var hip = pos + fwd * (float(lk) - 1.0) * 7.0 * sc + side * sd * 5.0 * sc
+			var knee = hip + side * sd * (11.0 if latched else 9.0) * sc + fwd * gait * 2.6 * sc - Vector2(0, 2.5 * sc)
+			var foot = knee + side * sd * (7.0 if latched else 5.0) * sc - fwd * (5.0 - gait * 2.0) * sc
+			ci.draw_polyline(PackedVector2Array([hip, knee, foot]), dark, 3.0 * sc, true)
+			ci.draw_polyline(PackedVector2Array([hip, knee, foot]), steel, 1.4 * sc, true)
+			ci.draw_circle(knee, 2.2 * sc, dark)
+			ci.draw_circle(knee, 1.1 * sc, shell)
+			# claw toes splayed on the hull when latched
+			for toe in [-0.5, 0.0, 0.5]:
+				ci.draw_line(foot, foot + (side * sd + fwd * toe).normalized() * 4.0 * sc, steel, 1.4 * sc, true)
+	# wings: open + blurred in flight, folded cases when latched
+	if not latched:
+		for sd in [-1.0, 1.0]:
+			var flap = sin(time * 60.0 + sd) * 0.35
+			var wing = PackedVector2Array([pos + fwd * 2.0 * sc,
+				pos - fwd * 12.0 * sc + side * sd * (15.0 + flap * 6.0) * sc,
+				pos - fwd * 16.0 * sc + side * sd * 6.0 * sc])
+			ci.draw_colored_polygon(wing, Color(0.85, 0.98, 1.0, 0.4))
+			ci.draw_polyline(PackedVector2Array([wing[0], wing[1], wing[2]]), Color(0.9, 1.0, 1.0, 0.65), 1.2 * sc, true)
+	# segmented abdomen: three armored plates, pulsing while chewing
+	var abd = pos - fwd * (6.0 - bob * 0.4) * sc
+	for seg in 3:
+		var seg_c = abd - fwd * float(seg) * 6.5 * sc
+		var seg_r = (8.5 - float(seg) * 1.7) * sc * (1.0 + chew * 0.05)
+		ci.draw_colored_polygon(ellipse_pts(seg_c, seg_r, seg_r * 0.78, ang, 20),
+			shell.darkened(0.14 * float(seg)))
+		outline_pts(ci, ellipse_pts(seg_c, seg_r, seg_r * 0.78, ang, 20), dark, 1.8 * sc)
+		ci.draw_arc(seg_c, seg_r * 0.72, ang - 1.1, ang + 1.1, 14, Color(1, 1, 1, 0.55), 1.6 * sc, true)
+	# stinger / exhaust tip
+	ci.draw_colored_polygon(PackedVector2Array([abd - fwd * 19.0 * sc,
+		abd - fwd * 12.0 * sc + side * 3.4 * sc, abd - fwd * 12.0 * sc - side * 3.4 * sc]), dark)
+	ci.draw_circle(abd - fwd * 18.0 * sc, 1.8 * sc, shell)
+	# thorax + wing cases (elytra) with center seam and rivets
+	var thorax = pos + fwd * (3.0 + bob) * sc
+	ci.draw_colored_polygon(ellipse_pts(thorax, 9.5 * sc, 7.6 * sc, ang, 22), shell)
+	outline_pts(ci, ellipse_pts(thorax, 9.5 * sc, 7.6 * sc, ang, 22), dark, 2.0 * sc)
 	for sd in [-1.0, 1.0]:
-		ci.draw_line(head + side * sd * 3.0 * sc, head + fwd * 8.0 * sc + side * sd * 6.0 * sc, GOLD, 2.0 * sc, true)
-		ci.draw_circle(head + fwd * 2.0 * sc + side * sd * 2.6 * sc, 1.7 * sc, Color(1.0, 0.85, 0.3))
-	# wing blur arcs
-	ci.draw_arc(pos - fwd * 3.0 * sc, 12.0 * sc, ang + 2.2, ang + 3.4, 12, Color(body, 0.5), 2.0 * sc, true)
-	ci.draw_arc(pos - fwd * 3.0 * sc, 12.0 * sc, ang - 3.4, ang - 2.2, 12, Color(body, 0.5), 2.0 * sc, true)
+		var case_c = thorax - fwd * 2.0 * sc + side * sd * 3.6 * sc
+		ci.draw_colored_polygon(ellipse_pts(case_c, 8.0 * sc, 3.8 * sc, ang + sd * (0.12 if latched else 0.42), 18),
+			shell.lightened(0.22))
+		outline_pts(ci, ellipse_pts(case_c, 8.0 * sc, 3.8 * sc, ang + sd * (0.12 if latched else 0.42), 18), dark, 1.5 * sc)
+		for rv in 3:
+			ci.draw_circle(case_c + fwd * (float(rv) - 1.0) * 4.4 * sc, 1.0 * sc, dark)
+	ci.draw_line(thorax - fwd * 8.0 * sc, thorax + fwd * 7.0 * sc, dark, 1.8 * sc, true)
+	ci.draw_circle(thorax + fwd * 4.0 * sc - side * 3.0 * sc, 1.8 * sc, Color(1, 1, 1, 0.85))
+	# head: armored dome, glowing compound eyes, antennae, mandibles
+	var head = pos + fwd * (13.0 + bob) * sc
+	ci.draw_colored_polygon(ellipse_pts(head, 6.4 * sc, 5.6 * sc, ang, 20), dark.lightened(0.3))
+	outline_pts(ci, ellipse_pts(head, 6.4 * sc, 5.6 * sc, ang, 20), dark, 2.0 * sc)
+	for sd in [-1.0, 1.0]:
+		var eye = head + fwd * 3.2 * sc + side * sd * 3.4 * sc
+		glow_disc(ci, eye, 6.5 * sc, Color(1.0, 0.35, 0.25), 0.7)
+		ci.draw_circle(eye, 2.5 * sc, Color(1.0, 0.3, 0.22))
+		ci.draw_circle(eye + Vector2(-0.8, -0.8) * sc, 1.0 * sc, Color.WHITE)
+		ci.draw_circle(eye + fwd * 1.4 * sc + side * sd * 1.2 * sc, 0.9 * sc, Color(1.0, 0.75, 0.6))
+		# curved antenna with sensor tip, waving
+		var wave = sin(time * 9.0 + sd * 2.0 + pos.y * 0.04) * 2.4 * sc
+		var a_base = head + fwd * 4.0 * sc + side * sd * 2.6 * sc
+		var a_mid = a_base + fwd * 6.0 * sc + side * sd * (5.0 * sc + wave)
+		var a_tip = a_mid + fwd * 4.0 * sc + side * sd * (3.0 * sc - wave)
+		ci.draw_polyline(PackedVector2Array([a_base, a_mid, a_tip]), dark, 1.8 * sc, true)
+		ci.draw_circle(a_tip, 1.9 * sc, shell)
+		ci.draw_circle(a_tip, 0.9 * sc, Color.WHITE)
+		# mandible: curved pincer that opens/closes chewing
+		var open_amt = (0.55 + chew * 0.4) if latched else 0.8
+		var m_base = head + fwd * 5.0 * sc + side * sd * 3.0 * sc
+		var m_mid = m_base + fwd * 6.0 * sc + side * sd * 5.0 * sc * open_amt
+		var m_tip = m_mid + fwd * 6.0 * sc - side * sd * 3.4 * sc * open_amt
+		ci.draw_polyline(PackedVector2Array([m_base, m_mid, m_tip]), steel, 2.8 * sc, true)
+		ci.draw_polyline(PackedVector2Array([m_base, m_mid, m_tip]), dark, 1.2 * sc, true)
+		ci.draw_colored_polygon(PackedVector2Array([m_tip,
+			m_tip - fwd * 4.0 * sc + side * sd * 2.0 * sc,
+			m_tip - fwd * 4.0 * sc - side * sd * 1.0 * sc]), steel)
+	if latched and quality == 0:
+		# chew sparks at the mandible bite point
+		var bite = head + fwd * 15.0 * sc
+		for spi in 3:
+			var sa = ang + sin(time * 31.0 + float(spi) * 2.4) * 0.9
+			ci.draw_line(bite, bite + Vector2.from_angle(sa) * (4.0 + float(spi) * 2.0) * sc,
+				Color(1.0, 0.85, 0.4, 0.9), 1.4 * sc, true)
 
 
 func draw_hull_bugs(ci) -> void:
@@ -15023,8 +15373,9 @@ func draw_hull_bugs(ci) -> void:
 		var ang = float(b.angle) + PI / 2.0
 		if str(b.state) == "fly" and b.vel.length() > 10.0:
 			ang = b.vel.angle()
-		var sc = 1.15 if bool(b.get("boss", false)) else 1.0
-		draw_bug_body(ci, b.pos, ang, sc, bool(b.get("freeze", false)), bool(b.get("judge", false)))
+		var sc = 1.5 if bool(b.get("boss", false)) else 1.3
+		draw_bug_body(ci, b.pos, ang, sc, bool(b.get("freeze", false)), bool(b.get("judge", false)),
+			str(b.state) != "fly")
 
 
 func icon_poly(center: Vector2, sc: float, pts: Array, fill: Color, w: float = 2.4) -> void:
@@ -15410,7 +15761,7 @@ func draw_upgrade() -> void:
 		return
 	var accent = PURPLE if reactor_mode else CYAN
 	draw_upgrade_header("FUSION REACTOR" if reactor_mode else "CHOOSE AN UPGRADE",
-		("Triple / Weapon Ascend / Accessory Ascend / Fuse / Overclock / Surge." if reactor_mode else "Base powers cap LV3. Ascended I already beats LV3 — tiers climb to VI/VII."), accent)
+		("Triple / Weapon Ascend / Accessory Ascend / Fuse / Overclock / Surge." if reactor_mode else "Base powers cap LV3. Ascended I already beats LV3 — Ascended tiers cap at III, each a huge jump."), accent)
 	text(("D-pad + A to pick." if pad_active else ("Pick 1-6 or click." if reactor_mode else "Pick 1-3 or click.")), Vector2(0, 116), 13, Color(0.6, 0.78, 0.92))
 	if not reactor_mode:
 		for btn in [[reroll_rect(), "↻ REROLL ×" + str(rerolls) + (" (X)" if pad_active else " (R)"), rerolls > 0],
