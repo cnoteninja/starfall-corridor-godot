@@ -16985,9 +16985,6 @@ func draw_meta() -> void:
 	if sprites.has("shattered_sun"):
 		draw_sprite("shattered_sun", META_CORE, -PI / 2.0 + sin(time * 0.8) * 0.06,
 			104.0 + sin(time * 2.4) * 4.0, Color.WHITE, Vector2.ZERO)
-	text("CAPTAIN — IMPLANTS", Vector2(80, 146), 12, Color(CYAN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 160.0)
-	text("SHIP — MODS", Vector2(720, 146), 12, Color(ORANGE, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 160.0)
-	text("CREW — CONTRACTS", Vector2(395, 350), 12, Color(GREEN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 170.0)
 	# energy links: core spokes, then branch chains
 	for idx in META_CORE_LINKS:
 		var spoke_node: Dictionary = META_NODES[idx]
@@ -17088,6 +17085,11 @@ func draw_meta() -> void:
 			text("EQUIPPED", Vector2(pos.x - 40, ly + 13.0), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
 		elif owned:
 			text("OWNED", Vector2(pos.x - 40, ly + 13.0), 10, GREEN, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
+	# branch labels on top: dark backing plates so they read over the constellation
+	for bl in [["CAPTAIN — IMPLANTS", Vector2(148, 146), CYAN], ["SHIP — MODS", Vector2(812, 146), ORANGE], ["CREW — CONTRACTS", Vector2(480, 350), GREEN]]:
+		var bl_rect = Rect2(bl[1] - Vector2(88, 20), Vector2(176, 28))
+		ink_poly(self, rounded_pts(bl_rect, 8.0), Color(0.02, 0.02, 0.07, 0.92), 1.6, Color(bl[2], 0.9))
+		text_ink(bl[0], bl[1] - Vector2(88, 0), 14, Color(bl[2]).lightened(0.25), 4, HORIZONTAL_ALIGNMENT_CENTER, 176.0)
 	# purchase ceremony: shockwave ring + shard burst
 	if meta_buy_t > 0.0 and meta_buy_idx >= 0:
 		var bp = meta_node_pos(meta_buy_idx)
