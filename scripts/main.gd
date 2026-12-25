@@ -524,6 +524,7 @@ var muffle_filter = null
 var muffle_cutoff = 18000.0
 var sector_t = 0.0
 var hazard_zones: Array = [] # Baron fuel-vent fire zones {pos,r,life,max}
+var rock_slams: Array = [] # Boulder King seismic slam telegraphs {pos,r,life,max}
 var latch_count = 0 # scrap drones latched (chew damage only; NEVER slows player — Dec 24)
 var hull_groan_t = 9.0 # Zone 2 ambient derelict groans
 var shake_offset = Vector2.ZERO
@@ -1607,7 +1608,7 @@ func start_run(continued: bool = false) -> void:
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0; hitstop_cd = 0.0
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
 	sing_mines.clear(); hull_bugs.clear(); pending_blasts.clear(); black_holes.clear(); cryo_bombs.clear()
-	hazard_zones.clear(); latch_count = 0; hull_groan_t = 7.0
+	hazard_zones.clear(); rock_slams.clear(); latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
 	special_charges = 3; special_flash_t = 0.0
@@ -4718,7 +4719,7 @@ func update_enemies(delta: float) -> void:
 # stays beatable: telegraphs are fair, phase transitions clear bullets,
 # charge recovery drops frontal armor entirely (dodge = damage window).
 const BOSS_DEFS := {
-	"boulder_king": {"name": "BOULDER KING", "hp": 1400.0, "r": 58.0,
+	"boulder_king": {"name": "BOULDER KING", "hp": 1400.0, "r": 80.0, # scaled up Dec 24: parts easier to notice/hit
 		"contact": 10.0, "charge_contact": 14.0, "bullet_dmg": 7.0,
 		"hit_cap_frac": 0.06, # no single hit > 6% max HP (sun orb included)
 		"armor_dps": [30.0, 36.0, 42.0, 50.0], # sustained-DPS budget by phase
@@ -4729,7 +4730,7 @@ const BOSS_DEFS := {
 	# Anchored to a wreck spine; magnet crane debris shield + wreck throws,
 	# weld repair, welder sweep, fuel vents, debris rain. Weak points:
 	# the two reactor pods. Defense is the debris shield pool, not armor.
-	"salvage_baron": {"name": "SALVAGE BARON", "hp": 1650.0, "r": 54.0,
+	"salvage_baron": {"name": "SALVAGE BARON", "hp": 1650.0, "r": 74.0, # scaled up Dec 24: parts easier to notice/hit
 		"contact": 12.0, "charge_contact": 12.0, "bullet_dmg": 8.0,
 		"hit_cap_frac": 0.055,
 		"armor_dps": [34.0, 40.0, 47.0, 56.0],
@@ -4749,20 +4750,20 @@ func boss_def() -> Dictionary:
 func boss_make_parts(def_id: String) -> Array:
 	if def_id == "salvage_baron":
 		return [
-			{"id": "pod_l", "name": "LEFT REACTOR POD", "short": "POD", "off": Vector2(-98, 18), "r": 34.0, "hp": 120.0, "max_hp": 120.0, "broken": false, "flash": 0.0},
-			{"id": "pod_r", "name": "RIGHT REACTOR POD", "short": "POD", "off": Vector2(98, 18), "r": 34.0, "hp": 120.0, "max_hp": 120.0, "broken": false, "flash": 0.0},
-			{"id": "crane", "name": "MAGNET CRANE", "short": "CRANE", "off": Vector2(164, -64), "r": 34.0, "hp": 110.0, "max_hp": 110.0, "broken": false, "flash": 0.0},
-			{"id": "weld_arm", "name": "WELD ARM", "short": "WELD", "off": Vector2(-72, 34), "r": 28.0, "hp": 95.0, "max_hp": 95.0, "broken": false, "flash": 0.0},
-			{"id": "welder", "name": "WELDER ARM", "short": "SWEEP", "off": Vector2(72, 38), "r": 28.0, "hp": 95.0, "max_hp": 95.0, "broken": false, "flash": 0.0},
-			{"id": "tank", "name": "FUEL TANK", "short": "TANK", "off": Vector2(0, 62), "r": 30.0, "hp": 105.0, "max_hp": 105.0, "broken": false, "flash": 0.0},
-			{"id": "antenna", "name": "ANTENNA ARRAY", "short": "ANT", "off": Vector2(0, -98), "r": 30.0, "hp": 80.0, "max_hp": 80.0, "broken": false, "flash": 0.0},
+			{"id": "pod_l", "name": "LEFT REACTOR POD", "short": "POD", "off": Vector2(-135, 25), "r": 46.0, "hp": 120.0, "max_hp": 120.0, "broken": false, "flash": 0.0},
+			{"id": "pod_r", "name": "RIGHT REACTOR POD", "short": "POD", "off": Vector2(135, 25), "r": 46.0, "hp": 120.0, "max_hp": 120.0, "broken": false, "flash": 0.0},
+			{"id": "crane", "name": "MAGNET CRANE", "short": "CRANE", "off": Vector2(226, -42), "r": 46.0, "hp": 110.0, "max_hp": 110.0, "broken": false, "flash": 0.0},
+			{"id": "weld_arm", "name": "WELD ARM", "short": "WELD", "off": Vector2(-99, 47), "r": 39.0, "hp": 95.0, "max_hp": 95.0, "broken": false, "flash": 0.0},
+			{"id": "welder", "name": "WELDER ARM", "short": "SWEEP", "off": Vector2(99, 52), "r": 39.0, "hp": 95.0, "max_hp": 95.0, "broken": false, "flash": 0.0},
+			{"id": "tank", "name": "FUEL TANK", "short": "TANK", "off": Vector2(0, 86), "r": 41.0, "hp": 105.0, "max_hp": 105.0, "broken": false, "flash": 0.0},
+			{"id": "antenna", "name": "ANTENNA ARRAY", "short": "ANT", "off": Vector2(0, -135), "r": 41.0, "hp": 80.0, "max_hp": 80.0, "broken": false, "flash": 0.0},
 		]
 	return [
-		{"id": "turret_l", "name": "LEFT TURRET", "short": "TUR", "off": Vector2(-82, 32), "r": 30.0, "hp": 100.0, "max_hp": 100.0, "broken": false, "flash": 0.0},
-		{"id": "turret_r", "name": "RIGHT TURRET", "short": "TUR", "off": Vector2(82, 32), "r": 30.0, "hp": 100.0, "max_hp": 100.0, "broken": false, "flash": 0.0},
-		{"id": "spire_l", "name": "LEFT CRYSTAL SPIRE", "short": "SPIRE", "off": Vector2(-96, -92), "r": 30.0, "hp": 90.0, "max_hp": 90.0, "broken": false, "flash": 0.0},
-		{"id": "spire_r", "name": "RIGHT CRYSTAL SPIRE", "short": "SPIRE", "off": Vector2(96, -92), "r": 30.0, "hp": 90.0, "max_hp": 90.0, "broken": false, "flash": 0.0},
-		{"id": "crown", "name": "CROWN PLATE", "short": "CROWN", "off": Vector2(0, -80), "r": 34.0, "hp": 130.0, "max_hp": 130.0, "broken": false, "flash": 0.0},
+		{"id": "turret_l", "name": "LEFT TURRET", "short": "TUR", "off": Vector2(-113, 44), "r": 41.0, "hp": 100.0, "max_hp": 100.0, "broken": false, "flash": 0.0},
+		{"id": "turret_r", "name": "RIGHT TURRET", "short": "TUR", "off": Vector2(113, 44), "r": 41.0, "hp": 100.0, "max_hp": 100.0, "broken": false, "flash": 0.0},
+		{"id": "spire_l", "name": "LEFT CRYSTAL SPIRE", "short": "SPIRE", "off": Vector2(-132, -127), "r": 41.0, "hp": 90.0, "max_hp": 90.0, "broken": false, "flash": 0.0},
+		{"id": "spire_r", "name": "RIGHT CRYSTAL SPIRE", "short": "SPIRE", "off": Vector2(132, -127), "r": 41.0, "hp": 90.0, "max_hp": 90.0, "broken": false, "flash": 0.0},
+		{"id": "crown", "name": "CROWN PLATE", "short": "CROWN", "off": Vector2(0, -110), "r": 47.0, "hp": 130.0, "max_hp": 130.0, "broken": false, "flash": 0.0},
 	]
 
 
@@ -4780,8 +4781,8 @@ func boss_part_broken(part_id: String) -> bool:
 
 func boss_part_pos(part: Dictionary) -> Vector2:
 	if str(part.id) == "crane" and int(boss.get("phase", 1)) < 2 and not bool(part.broken):
-		var elbow = boss.pos + Vector2(138, -118) + Vector2(sin(time * 0.9) * 8.0, cos(time * 0.7) * 6.0)
-		return elbow + Vector2(26, 88)
+		var elbow = boss.pos + Vector2(190, -163) + Vector2(sin(time * 0.9) * 11.0, cos(time * 0.7) * 8.0)
+		return elbow + Vector2(36, 121)
 	return boss.pos + part.off
 
 
@@ -4863,7 +4864,12 @@ func break_boss_part(part: Dictionary) -> float:
 		play_sfx(snd_sting_armor_break, -2.5, 1.12, 4)
 	if str(part.id) == "crane":
 		boss.crane_state = ""
+		boss.crane_shot_off = true # player broke it: junk throws stay weak
+		boss.throw_state = ""
+		add_floater(pp + Vector2(0, -78), "JUNK THROWS WEAKENED!", Color(0.45, 0.98, 0.88), 16, 1.3)
 		boss.vuln_t = maxf(float(boss.get("vuln_t", 0.0)), 3.0)
+	if str(part.id) == "crown":
+		add_floater(pp + Vector2(0, -82), "ROCK SLAMS WEAKENED!", Color(0.49, 0.98, 1.0), 16, 1.3)
 	if str(part.id) in ["pod_l", "pod_r"]:
 		boss.shield_hp = maxf(0.0, float(boss.shield_hp) - 18.0)
 	return boss.max_hp * 0.025
@@ -4912,11 +4918,14 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		# Baron-only state (inert for Boulder King)
 		"shield_hp": float(def.get("shield_pool", [0.0])[0]) if def_id == "boulder_king" else 0.0,
 		"shield_max": float(def.get("shield_pool", [0.0])[0]) if def_id == "boulder_king" else 0.0,
-		"shield_flash": 0.0, "vuln_t": 0.0, "shield_note_t": 0.0, "crane_t": 2.2, "crane_state": "", "throw_t": 4.0,
+		"shield_flash": 0.0, "vuln_t": 0.0, "shield_note_t": 0.0, "crane_t": 2.2, "crane_state": "", "throw_t": 2.4,
+		"throw_state": "", "throw_windup": 0.0, "throw_windup_max": 0.65, "throw_kind": "volley",
+		"throw_n": 1, "throw_count": 0, "throw_target": Vector2.ZERO, "crane_shot_off": false,
 		"weld_t": 11.0, "weld_on": 0.0, "weld_hp0": 0.0,
 		"beam_t": 6.0, "beam_state": "", "beam_a": 0.0,
 		"pod_t": 8.0, "vent_t": 5.0, "rain_t": 8.0, "rain_left": 0, "rain_tick": 0.0,
 		"anchor_y": 0.0, "pod_note_t": 0.0,
+		"slam_t": 5.0, "slam_left": 0, "slam_tick": 0.0,
 		"parts": boss_make_parts(def_id), "weak_t": 0.0, "weak_cd": 6.0,
 		"weak_id": "", "weak_pool": 0.0, "weak_idx": 0, "seep_boost": 0.0}
 
@@ -4954,6 +4963,7 @@ func boss_enter_phase(new_phase: int) -> void:
 		# P3 reactor overcharge (welder sweep + fuel vents),
 		# P4 debris rain. Bullet clear keeps every break fair.
 		ebullets.clear()
+		rock_slams.clear()
 		burst(boss.pos, Color(0.4, 0.95, 0.85), 50, 420.0)
 		burst(boss.pos, Color(1.0, 0.6, 0.3), 40, 360.0)
 		spawn_debris(boss.pos, Color(0.55, 0.45, 0.38), 20, 340.0)
@@ -4971,6 +4981,8 @@ func boss_enter_phase(new_phase: int) -> void:
 		boss.shield_hp = 0.0 # the break strips his debris shield
 		boss.vuln_t = 3.0 # stripped = vulnerable window
 		boss.crane_state = ""
+		boss.throw_state = ""
+		boss.throw_t = maxf(float(boss.get("throw_t", 0.0)), 1.4)
 		boss.weld_on = 0.0
 		boss.rain_left = 0
 		boss.beam_state = ""
@@ -4983,6 +4995,7 @@ func boss_enter_phase(new_phase: int) -> void:
 	# Armor break: plate explosion, bullet clear (fair reset), then the
 	# invulnerable shell goes up while he summons — kill adds to break it.
 	ebullets.clear()
+	rock_slams.clear()
 	burst(boss.pos, Color(1.0, 0.82, 0.4), 55, 420.0)
 	burst(boss.pos, Color(0.85, 0.87, 0.91), 34, 360.0)
 	spawn_debris(boss.pos, Color(0.62, 0.66, 0.74), 18, 340.0)
@@ -5019,11 +5032,53 @@ func boss_radial_burst() -> void:
 		var a = start_a + TAU * float(i) / float(n)
 		if absf(angle_difference(a, gap_a)) < 0.38:
 			continue
-		ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 52.0,
+		ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 74.0,
 			"vel": Vector2.from_angle(a) * 185.0, "r": 6.0, "life": 5.0,
 			"dmg": float(boss_def().bullet_dmg) + (2.0 if boss.enraged else 0.0)})
 	burst(boss.pos, Color(1.0, 0.47, 0.28), 22, 300.0)
 	play_sfx_at(snd_nova, -5.0, 0.72, boss.pos)
+
+
+# --- Boulder King SEISMIC ROCK SLAM (Christopher, Dec 24): new
+#     dodgeable terrain attack. Telegraph circles land on the player's
+#     lead-predicted position, rocks fall, big impact damage + stone
+#     splinters. Count escalates by phase (1/2/3/4); breaking the
+#     CROWN PLATE cuts one slam and slows the cadence. Clear tell:
+#     orange ring + shrinking inner ring + growing rock shadow.
+func update_rock_slams(delta: float) -> void:
+	if int(boss.get("slam_left", 0)) > 0 and float(boss.get("shell_t", 0.0)) <= 0.0:
+		boss.slam_tick = float(boss.get("slam_tick", 0.0)) - delta
+		if float(boss.slam_tick) <= 0.0:
+			boss.slam_tick = 0.42
+			boss.slam_left = int(boss.slam_left) - 1
+			var lead = player.pos + player.vel * 0.55
+			var offs = [Vector2.ZERO, Vector2(-150, 40), Vector2(150, 40), Vector2(0, 150)]
+			var at = lead + offs[int(boss.slam_left) % offs.size()] + Vector2(randf_range(-36, 36), randf_range(-28, 28))
+			at.x = clampf(at.x, 80.0, W - 80.0)
+			at.y = clampf(at.y, 80.0, WORLD_H - 80.0)
+			rock_slams.append({"pos": at, "r": 108.0, "life": 0.9, "max": 0.9})
+			play_sfx_at(snd_warn, -8.0, 0.9, at)
+	for si in range(rock_slams.size() - 1, -1, -1):
+		var hz = rock_slams[si]
+		hz.life -= delta
+		if hz.life > 0.0:
+			continue
+		rock_slams.remove_at(si)
+		explosion_detail(hz.pos, 120.0, Color(1.0, 0.58, 0.25), 1.7)
+		burst(hz.pos, Color(0.85, 0.62, 0.4), 30, 400.0)
+		spawn_debris(hz.pos, Color(0.55, 0.46, 0.38), 16, 380.0)
+		spawn_smoke(hz.pos, 8, 80.0)
+		rings.append({"pos": hz.pos, "r": 22.0, "grow": 640.0, "life": 0.4, "max": 0.4, "color": Color(1.0, 0.62, 0.3)})
+		add_shake(9.0)
+		if snd_booms_big.size() > 0:
+			play_sfx_at(snd_booms_big[0], -4.0, 0.78, hz.pos)
+		if player.pos.distance_to(hz.pos) < float(hz.r):
+			damage_player(22.0, boss, hz.pos)
+		for sh in 5:
+			var sa = TAU * float(sh) / 5.0 + randf_range(-0.25, 0.25)
+			ebullets.append({"pos": hz.pos, "vel": Vector2.from_angle(sa) * randf_range(230.0, 300.0),
+				"r": 6.5, "life": 0.6, "dmg": 7.0, "junk_shard": true,
+				"kind": "shard", "rot": randf() * TAU, "spin": randf_range(-9.0, 9.0)})
 
 
 func update_boss(delta: float) -> void:
@@ -5040,6 +5095,7 @@ func update_boss(delta: float) -> void:
 	boss.t += delta
 	boss.fight_t += delta
 	update_boss_parts(delta)
+	update_rock_slams(delta)
 	boss.flash = maxf(0.0, float(boss.flash) - delta * 5.0)
 	# armor budget refills: sustained DPS cap, burst allowance 1.6s worth
 	var dps_cap = float(def.armor_dps[phase - 1])
@@ -5103,9 +5159,9 @@ func update_boss(delta: float) -> void:
 				-boss.charge_dir * 120.0, Color(1.0, 0.62, 0.25), 0.4)
 			tp.r = randf_range(4.0, 8.0)
 			add_particle(tp)
-		var hit_wall = boss.pos.x < 90.0 or boss.pos.x > W - 90.0 or boss.pos.y < 90.0 or boss.pos.y > WORLD_H - 90.0
-		boss.pos.x = clampf(boss.pos.x, 80.0, W - 80.0)
-		boss.pos.y = clampf(boss.pos.y, 80.0, WORLD_H - 80.0)
+		var hit_wall = boss.pos.x < 120.0 or boss.pos.x > W - 120.0 or boss.pos.y < 120.0 or boss.pos.y > WORLD_H - 120.0
+		boss.pos.x = clampf(boss.pos.x, 110.0, W - 110.0)
+		boss.pos.y = clampf(boss.pos.y, 110.0, WORLD_H - 110.0)
 		if float(boss.charge_t) <= 0.0 or hit_wall:
 			boss.charge_state = "recover"
 			boss.charge_t = 1.15
@@ -5121,9 +5177,9 @@ func update_boss(delta: float) -> void:
 			boss.charge_state = ""
 			boss.charge_cd = (5.5 if phase >= 4 else 7.0) + (2.5 if boss_part_broken("crown") else 0.0)
 	else:
-		var hover = player.pos + Vector2(sin(boss.t * 0.45) * 200.0, -295.0 + sin(boss.t * 0.9) * 24.0)
-		hover.x = clampf(hover.x, WORLD_CX - 330.0, WORLD_CX + 330.0)
-		hover.y = clampf(hover.y, 110.0, WORLD_H - 110.0)
+		var hover = player.pos + Vector2(sin(boss.t * 0.45) * 185.0, -345.0 + sin(boss.t * 0.9) * 24.0)
+		hover.x = clampf(hover.x, WORLD_CX - 285.0, WORLD_CX + 285.0)
+		hover.y = clampf(hover.y, 165.0, WORLD_H - 165.0)
 		var track = [0.72, 0.8, 0.9, 1.05][phase - 1]
 		if float(boss.shell_t) > 0.0:
 			track *= 0.45
@@ -5144,7 +5200,7 @@ func update_boss(delta: float) -> void:
 			if boss_part_broken("turret_r") and spread.size() > 3:
 				spread.pop_back()
 			for a in spread:
-				ebullets.append({"pos": boss.pos + Vector2.from_angle(float(boss.face)) * 46.0,
+				ebullets.append({"pos": boss.pos + Vector2.from_angle(float(boss.face)) * 66.0,
 					"vel": Vector2.from_angle(base + a) * 200.0, "r": 6.0, "life": 5.0,
 					"dmg": float(def.bullet_dmg) + (2.0 if boss.enraged else 0.0)})
 		if phase >= 2:
@@ -5152,6 +5208,18 @@ func update_boss(delta: float) -> void:
 			if float(boss.radial_t) <= 0.0:
 				boss.radial_t = [0.0, 4.6, 4.0, 3.4][phase - 1] * rate_mult
 				boss_radial_burst()
+		# SEISMIC ROCK SLAM (new Dec 24): telegraphed terrain impacts
+		boss.slam_t = float(boss.get("slam_t", 5.0)) - delta
+		if float(boss.slam_t) <= 0.0 and int(boss.get("slam_left", 0)) <= 0:
+			var slam_n = [1, 2, 3, 4][phase - 1]
+			if boss_part_broken("crown"):
+				slam_n = maxi(1, slam_n - 1)
+			boss.slam_left = slam_n
+			boss.slam_tick = 0.0
+			boss.slam_t = ([6.5, 5.8, 5.2, 4.6][phase - 1] + (2.2 if boss_part_broken("crown") else 0.0)) * rate_mult
+			add_floater(boss.pos + Vector2(0, -132), "ROCK SLAM!", Color(1.0, 0.62, 0.3), 19, 1.0)
+			if snd_boss_roar != null:
+				play_sfx_at(snd_boss_roar, -4.5, 0.82, boss.pos)
 		if phase >= 3:
 			boss.spiral_t = float(boss.spiral_t) - delta
 			if float(boss.spiral_t) <= 0.0:
@@ -5160,7 +5228,7 @@ func update_boss(delta: float) -> void:
 				var arms = 3 if phase >= 4 else 2
 				for arm in arms:
 					var a = float(boss.spiral_a) + TAU * float(arm) / float(arms)
-					ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 52.0,
+					ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 74.0,
 						"vel": Vector2.from_angle(a) * 185.0, "r": 6.0, "life": 5.0,
 						"dmg": float(def.bullet_dmg)})
 			boss.charge_cd = float(boss.charge_cd) - delta
@@ -5193,6 +5261,141 @@ func update_boss(delta: float) -> void:
 #  shell (invulnerable) > crit resistance > tick resistance > per-hit
 #  cap > VISIBLE SHIELD (blocks hull until broken; flank/pods bypass) >
 #  vulnerable +25% window > armor DPS budget. from_pos = hit origin.
+
+
+# --- Salvage Baron junk hurling (Christopher, Dec 24): "aggressively
+#     throwing space junk at you for big damage". Frequent windup ->
+#     hurl cycles: wreck plates / engine blocks in volleys, overhead
+#     container slam from phase 3. Lead-predicted but telegraphed
+#     (arc + target ring, target locks late in the windup) so a late
+#     dodge always works. Chunks splinter on impact. Throws spend
+#     debris-shield pool when he has it, but are never gated by it.
+#     Shooting the magnet crane off permanently weakens the throws
+#     (single slow chunk, no slam); the phase-2 shear alone does not —
+#     the gantry magnet takes over. No player-movement interference.
+func baron_junk_origin() -> Vector2:
+	if bool(boss.get("crane_shot_off", false)):
+		return boss.pos + Vector2(-99, 20) # hurls by weld arm: weaker
+	if int(boss.phase) < 2 and not boss_part_broken("crane"):
+		return boss_part_pos(boss_part("crane"))
+	return boss.pos + Vector2(150, -150) # gantry magnet after the shear
+
+
+func baron_junk_target(speed: float) -> Vector2:
+	var origin = baron_junk_origin()
+	var lead = clampf(origin.distance_to(player.pos) / maxf(speed, 1.0), 0.0, 1.15) * 0.62
+	var tgt = player.pos + player.vel * lead
+	tgt.x = clampf(tgt.x, 60.0, W - 60.0)
+	tgt.y = clampf(tgt.y, 60.0, WORLD_H - 60.0)
+	return tgt
+
+
+func update_baron_junk(delta: float, phase: int, rate: float) -> void:
+	var weakened = bool(boss.get("crane_shot_off", false))
+	if str(boss.get("throw_state", "")) == "windup":
+		boss.throw_windup = float(boss.throw_windup) - delta
+		# target tracks the lead early, locks for the last 0.28s:
+		# move after the lock and the junk lands where you were
+		if float(boss.throw_windup) > 0.28:
+			boss.throw_target = baron_junk_target(300.0 if str(boss.throw_kind) == "slam" else 390.0)
+		if float(boss.throw_windup) <= 0.0:
+			baron_launch_junk(phase, weakened)
+			boss.throw_state = ""
+			var cd = [2.7, 2.35, 2.05, 1.8][phase - 1]
+			if weakened:
+				cd *= 1.8
+			boss.throw_t = cd * rate
+		return
+	boss.throw_t = float(boss.get("throw_t", 2.4)) - delta
+	if float(boss.throw_t) > 0.0 or float(boss.get("weld_on", 0.0)) > 0.0:
+		return # never hurls mid-weld: the interrupt race stays readable
+	boss.throw_count = int(boss.get("throw_count", 0)) + 1
+	var count = int(boss.throw_count)
+	boss.throw_kind = "slam" if phase >= 3 and not weakened and count % 3 == 0 else "volley"
+	if weakened:
+		boss.throw_n = 1
+	elif phase == 1:
+		boss.throw_n = 1
+	elif phase == 2:
+		boss.throw_n = 2 if count % 3 == 0 else 3
+	elif phase == 3:
+		boss.throw_n = 3
+	else:
+		boss.throw_n = 5
+	boss.throw_windup_max = 0.8 if str(boss.throw_kind) == "slam" else 0.62
+	boss.throw_windup = float(boss.throw_windup_max)
+	boss.throw_target = baron_junk_target(300.0 if str(boss.throw_kind) == "slam" else 390.0)
+	boss.throw_state = "windup"
+	if snd_z2.has("magnet"):
+		play_sfx_at(snd_z2["magnet"], -4.0, 1.15, boss.pos)
+	if str(boss.throw_kind) == "slam":
+		add_floater(boss.pos + Vector2(0, -150), "OVERHEAD SLAM!", Color(1.0, 0.55, 0.3), 18, 1.0)
+
+
+func baron_launch_junk(phase: int, weakened: bool) -> void:
+	var origin = baron_junk_origin()
+	var target: Vector2 = boss.throw_target
+	var slam = str(boss.throw_kind) == "slam"
+	# junk comes out of his debris shield when he has one
+	var spend = 20.0 if slam else 12.0
+	boss.shield_hp = maxf(0.0, float(boss.shield_hp) - minf(spend, float(boss.shield_hp)))
+	burst(origin, Color(0.85, 0.6, 0.4), 18, 300.0)
+	spawn_debris(origin, Color(0.6, 0.48, 0.38), 8, 260.0)
+	if snd_z2.has("baron_throw"):
+		play_sfx_at(snd_z2["baron_throw"], -2.5, 0.82 if slam else 1.0, boss.pos, 2)
+	add_shake(5.0 if slam else 3.0)
+	if slam:
+		var sdir = (target - origin).normalized()
+		var dist = origin.distance_to(target)
+		ebullets.append({"pos": origin, "vel": sdir * 305.0, "r": 30.0,
+			"life": dist / 305.0, "dmg": 26.0, "junk": true, "slam": true,
+			"kind": "container", "target": target, "rot": randf() * TAU,
+			"spin": randf_range(-1.6, 1.6)})
+		return
+	var n = int(boss.throw_n)
+	var base_a = (target - origin).angle()
+	var kinds = ["plate", "engine", "plate", "engine", "container"]
+	for ti in n:
+		var kind = kinds[(ti + int(boss.throw_count)) % kinds.size()]
+		if weakened:
+			kind = "plate"
+		var speed = 330.0 if weakened else (375.0 + float(phase) * 18.0)
+		if kind == "engine":
+			speed *= 0.92
+		if kind == "container":
+			speed *= 0.85
+		var ta = base_a + (float(ti) - float(n - 1) * 0.5) * 0.17
+		var vel = Vector2.from_angle(ta) * speed * randf_range(0.95, 1.05)
+		var dmg = 14.0 if weakened else (19.0 if kind == "engine" else (22.0 if kind == "container" else 16.0))
+		var jr = 17.0 if kind == "plate" else (20.0 if kind == "engine" else 24.0)
+		ebullets.append({"pos": origin, "vel": vel, "r": jr,
+			"life": origin.distance_to(target) / speed + 0.5, "dmg": dmg,
+			"junk": true, "slam": false, "kind": kind, "target": target,
+			"rot": randf() * TAU, "spin": randf_range(-4.2, 4.2)})
+
+
+func junk_splinter(b: Dictionary, n: int, spread: float) -> void:
+	# impact splinters: fast shards in a cone (volley) or ring (slam)
+	burst(b.pos, Color(0.9, 0.62, 0.35), 20, 340.0)
+	spawn_debris(b.pos, Color(0.62, 0.48, 0.36), 10, 320.0)
+	spawn_smoke(b.pos, 4, 60.0)
+	var base_a = b.vel.angle() if b.vel.length_squared() > 1.0 else 0.0
+	for si in n:
+		var sa = base_a + (TAU * float(si) / float(n) if spread >= TAU else randf_range(-spread, spread))
+		ebullets.append({"pos": b.pos, "vel": Vector2.from_angle(sa) * randf_range(240.0, 320.0),
+			"r": 6.5, "life": 0.6, "dmg": 7.0, "junk_shard": true,
+			"kind": "shard", "rot": randf() * TAU, "spin": randf_range(-9.0, 9.0)})
+
+
+func junk_slam_impact(b: Dictionary) -> void:
+	explosion_detail(b.pos, 125.0, Color(1.0, 0.58, 0.25), 1.8)
+	rings.append({"pos": b.pos, "r": 24.0, "grow": 680.0, "life": 0.42, "max": 0.42, "color": Color(1.0, 0.62, 0.3)})
+	add_shake(10.0)
+	if snd_z2.has("baron_clank"):
+		play_sfx_at(snd_z2["baron_clank"], -2.0, 0.62, b.pos, 3)
+	if player.pos.distance_to(b.pos) < 118.0:
+		damage_player(26.0, boss, b.pos)
+	junk_splinter(b, 6, TAU)
 
 
 func update_baron(delta: float) -> void:
@@ -5229,8 +5432,8 @@ func update_baron(delta: float) -> void:
 			play_sfx(snd_z2["baron_clank"], -2.0, 0.7, 3)
 	var rate = 0.75 if boss.enraged else 1.0
 	# anchored movement: slides along the wreck spine, keeps his distance
-	var anchor = Vector2(WORLD_CX + sin(boss.t * 0.32) * 210.0,
-		clampf(player.pos.y - 330.0, 130.0, WORLD_H - 130.0))
+	var anchor = Vector2(WORLD_CX + sin(boss.t * 0.32) * 165.0,
+		clampf(player.pos.y - 360.0, 185.0, WORLD_H - 155.0))
 	boss.pos = boss.pos.lerp(anchor, minf(1.0, delta * 0.85))
 	boss.face = (player.pos - boss.pos).angle()
 	# --- magnet crane: grabs debris into a shield pool
@@ -5250,21 +5453,9 @@ func update_baron(delta: float) -> void:
 		spawn_debris(boss.pos, Color(0.6, 0.48, 0.38), 12, 260.0)
 		if snd_z2.has("baron_clank"):
 			play_sfx_at(snd_z2["baron_clank"], -3.0, 1.0, boss.pos, 2)
-	# --- wreck throw: spends shield to hurl a splitting hull chunk
-	boss.throw_t = float(boss.throw_t) - delta
-	if float(boss.throw_t) <= 0.0:
-		boss.throw_t = (5.2 if phase >= 2 else 4.4) * rate
-		if float(boss.shield_hp) >= 20.0:
-			boss.shield_hp = float(boss.shield_hp) - 20.0
-			var tdir = (player.pos - boss.pos).normalized()
-			var throws = 1 if boss_part_broken("crane") else (3 if phase >= 2 else 1) # broken crane scatters
-			for ti in throws:
-				var ta = tdir.angle() + (float(ti) - float(throws - 1) * 0.5) * 0.24
-				ebullets.append({"pos": boss.pos + Vector2.from_angle(ta) * 60.0,
-					"vel": Vector2.from_angle(ta) * 238.0, "r": 15.0, "life": 4.5,
-					"dmg": 12.0, "wreck": true, "split_t": 1.15})
-			if snd_z2.has("baron_throw"):
-				play_sfx_at(snd_z2["baron_throw"], -4.0, 1.0, boss.pos, 2)
+	# --- aggressive junk hurling (Christopher, Dec 24): his signature
+	#     attack now — frequent telegraphed wreckage, big damage.
+	update_baron_junk(delta, phase, rate)
 	# --- WELD REPAIR (new Dec 24, replaces harpoon): Baron welds himself
 	#     back together. Telegraphed channel; interrupt by dealing 70
 	#     damage during it (reactor pods count extra via weak-point bonus).
@@ -6005,6 +6196,16 @@ func update_bullets(delta: float) -> void:
 		var b = ebullets[bi]
 		b.life -= delta
 		b.pos += b.vel * delta
+		if b.get("junk", false) or b.get("junk_shard", false):
+			b["rot"] = float(b.get("rot", 0.0)) + float(b.get("spin", 3.0)) * delta
+		if b.get("junk", false) and b.get("slam", false) and (b.life <= 0.05 or b.pos.distance_to(b.get("target", b.pos)) < 30.0):
+			junk_slam_impact(b)
+			ebullets.remove_at(bi)
+			continue
+		if b.get("junk", false) and not b.get("slam", false) and b.life <= 0.0:
+			junk_splinter(b, 4, 0.55)
+			ebullets.remove_at(bi)
+			continue
 		if b.get("wreck", false):
 			b["split_t"] = float(b.get("split_t", 1.15)) - delta
 			if float(b["split_t"]) <= 0.0:
@@ -6020,6 +6221,10 @@ func update_bullets(delta: float) -> void:
 			ebullets.remove_at(bi)
 		elif b.pos.distance_squared_to(player.pos) < (b.r + player.r * 0.8) * (b.r + player.r * 0.8):
 			ebullets.remove_at(bi)
+			if b.get("junk", false):
+				burst(b.pos, Color(0.95, 0.62, 0.32), 26, 380.0)
+				spawn_debris(b.pos, Color(0.62, 0.48, 0.36), 12, 340.0)
+				add_shake(7.0)
 			damage_player(float(b.get("dmg", 5.0)), null, b.pos - b.vel * 0.18)
 
 
@@ -12532,27 +12737,27 @@ func draw_boss_parts() -> void:
 		match pid:
 			"spire_l", "spire_r":
 				var sdir = -1.0 if pid == "spire_l" else 1.0
-				var spire = PackedVector2Array([pp + Vector2(-13, 20), pp + Vector2(sdir * 4, -34),
-					pp + Vector2(13, 20), pp + Vector2(0, 10)])
+				var spire = PackedVector2Array([pp + Vector2(-18, 28), pp + Vector2(sdir * 6, -47),
+					pp + Vector2(18, 28), pp + Vector2(0, 14)])
 				solid_poly(spire, Color(0.55, 0.85, 0.95), Color(0.9, 1.0, 1.0), int(pp.x))
-				draw_line(pp + Vector2(0, 12), pp + Vector2(sdir * 4, -30), Color(1, 1, 1, 0.85), 2.2, true)
-				glow_disc(self, pp + Vector2(sdir * 4, -30), 20.0, Color(0.55, 0.9, 1.0), 0.5)
+				draw_line(pp + Vector2(0, 16), pp + Vector2(sdir * 6, -41), Color(1, 1, 1, 0.85), 3.0, true)
+				glow_disc(self, pp + Vector2(sdir * 6, -41), 27.0, Color(0.55, 0.9, 1.0), 0.5)
 			"crown":
 				var crown_pts = PackedVector2Array()
 				for ck in 7:
 					var ca = PI + PI * float(ck) / 6.0
-					crown_pts.append(pp + Vector2(cos(ca) * 38.0, sin(ca) * 24.0 + (10.0 if ck % 2 == 0 else -4.0)))
+					crown_pts.append(pp + Vector2(cos(ca) * 52.0, sin(ca) * 33.0 + (14.0 if ck % 2 == 0 else -6.0)))
 				solid_poly(crown_pts, Color(0.62, 0.5, 0.34), Color(1.0, 0.82, 0.4), 7)
 				for ck in 5:
-					draw_circle(pp + Vector2(-28 + ck * 14, 2), 3.0, Color(0.9, 0.92, 0.96))
+					draw_circle(pp + Vector2(-38 + ck * 19, 3), 4.2, Color(0.9, 0.92, 0.96))
 			"tank":
-				solid_poly(sc_rect(pp, Vector2(34, 17), 0.0), Color(0.62, 0.34, 0.18), Color(1.0, 0.62, 0.25), 11)
+				solid_poly(sc_rect(pp, Vector2(46, 23), 0.0), Color(0.62, 0.34, 0.18), Color(1.0, 0.62, 0.25), 11)
 				for tk in 4:
-					draw_line(pp + Vector2(-26 + tk * 17, -15), pp + Vector2(-26 + tk * 17, 15), Color(0.12, 0.08, 0.06, 0.7), 2.4, true)
-				text("FUEL", pp + Vector2(-20, 5), 11, Color(0.1, 0.05, 0.02), HORIZONTAL_ALIGNMENT_CENTER, 40.0)
+					draw_line(pp + Vector2(-35 + tk * 23, -20), pp + Vector2(-35 + tk * 23, 20), Color(0.12, 0.08, 0.06, 0.7), 3.0, true)
+				text("FUEL", pp + Vector2(-27, 6), 15, Color(0.1, 0.05, 0.02), HORIZONTAL_ALIGNMENT_CENTER, 54.0)
 			"antenna":
 				if not boss_part_broken("antenna"):
-					draw_arc(pp + Vector2(0, -6), 24.0, PI * 1.08, PI * 1.92, 24, Color(0.75, 0.82, 0.84), 4.0, true)
+					draw_arc(pp + Vector2(0, -8), 33.0, PI * 1.08, PI * 1.92, 24, Color(0.75, 0.82, 0.84), 5.0, true)
 					draw_line(pp + Vector2(0, -6), pp + Vector2(0, 14), Color(0.6, 0.68, 0.7), 3.4, true)
 					glow_disc(self, pp + Vector2(0, -16), 16.0, RED, 0.55)
 					draw_circle(pp + Vector2(0, -16), 4.2, RED)
@@ -12568,8 +12773,8 @@ func draw_boss_parts() -> void:
 		draw_cryo_overlay(pp, float(part.r) * 0.82, int(part.get("cryo_stacks", 0)), false, pp.x * 0.01)
 		if pfrac < 0.999:
 			var hp_y = pp.y - float(part.r) - 12.0
-			draw_rect(Rect2(pp.x - 22, hp_y, 44, 5), Color(0, 0, 0, 0.65))
-			draw_rect(Rect2(pp.x - 21, hp_y + 1, 42.0 * pfrac, 3), Color(1.0, 0.62, 0.25) if pfrac > 0.35 else RED)
+			draw_rect(Rect2(pp.x - 31, hp_y, 62, 6), Color(0, 0, 0, 0.65))
+			draw_rect(Rect2(pp.x - 30, hp_y + 1, 60.0 * pfrac, 4), Color(1.0, 0.62, 0.25) if pfrac > 0.35 else RED)
 
 
 func draw_weak_point() -> void:
@@ -12577,15 +12782,16 @@ func draw_weak_point() -> void:
 		return
 	var wp = boss_weak_pos()
 	var pulse = 1.0 + sin(time * 11.0) * 0.14
-	glow_disc(self, wp, 58.0 * pulse, Color(1.0, 0.72, 0.25), 0.75)
-	draw_arc(wp, 40.0 * pulse, -time * 3.2, -time * 3.2 + TAU * 0.82, 36, Color(1.0, 0.82, 0.4), 4.2, true)
-	draw_arc(wp, 30.0 * pulse, time * 4.4, time * 4.4 + TAU * 0.7, 30, Color(1, 1, 1, 0.9), 2.6, true)
+	var wr = maxf(42.0, float(boss.r) * 0.66)
+	glow_disc(self, wp, wr * 1.45 * pulse, Color(1.0, 0.72, 0.25), 0.75)
+	draw_arc(wp, wr * pulse, -time * 3.2, -time * 3.2 + TAU * 0.82, 36, Color(1.0, 0.82, 0.4), 4.2, true)
+	draw_arc(wp, wr * 0.75 * pulse, time * 4.4, time * 4.4 + TAU * 0.7, 30, Color(1, 1, 1, 0.9), 2.6, true)
 	for tk in 4:
 		var ta = time * 2.0 + TAU * float(tk) / 4.0
-		draw_line(wp + Vector2.from_angle(ta) * 46.0, wp + Vector2.from_angle(ta) * 58.0, Color(1.0, 0.82, 0.4), 3.4, true)
+		draw_line(wp + Vector2.from_angle(ta) * (wr + 7.0), wp + Vector2.from_angle(ta) * (wr + 20.0), Color(1.0, 0.82, 0.4), 3.4, true)
 	var remain = clampf(float(boss.weak_t) / 4.5, 0.0, 1.0)
-	draw_arc(wp, 48.0, -PI / 2.0, -PI / 2.0 + TAU * remain, 36, Color(1.0, 0.5, 0.2), 3.0, true)
-	text_ink("WEAK POINT", wp + Vector2(-55, -58), 14, Color(1.0, 0.85, 0.45), 4, HORIZONTAL_ALIGNMENT_CENTER, 110.0)
+	draw_arc(wp, wr + 9.0, -PI / 2.0, -PI / 2.0 + TAU * remain, 36, Color(1.0, 0.5, 0.2), 3.0, true)
+	text_ink("WEAK POINT", wp + Vector2(-55, -wr - 20.0), 15, Color(1.0, 0.85, 0.45), 4, HORIZONTAL_ALIGNMENT_CENTER, 110.0)
 
 
 
@@ -12602,15 +12808,33 @@ func draw_boss_defenses() -> void:
 	if boss.get("charge_state", "") == "windup":
 		var dir: Vector2 = boss.charge_dir
 		var perp = dir.orthogonal()
-		var lane = PackedVector2Array([c + perp * 62.0, c + dir * 720.0 + perp * 62.0,
-			c + dir * 720.0 - perp * 62.0, c - perp * 62.0])
+		var lane = PackedVector2Array([c + perp * 86.0, c + dir * 720.0 + perp * 86.0,
+			c + dir * 720.0 - perp * 86.0, c - perp * 86.0])
 		var blink = 0.16 + 0.14 * sin(time * 22.0)
 		draw_colored_polygon(lane, Color(1.0, 0.15, 0.2, blink))
 		draw_line(c, c + dir * 720.0, Color(1.0, 0.3, 0.3, 0.75), 3.0, true)
 		for k in 7:
 			var d0 = 110.0 + float(k) * 88.0
-			draw_line(c + dir * d0 - perp * 62.0, c + dir * d0 + perp * 62.0,
+			draw_line(c + dir * d0 - perp * 86.0, c + dir * d0 + perp * 86.0,
 				Color(1.0, 0.3, 0.3, 0.4), 2.4, true)
+	# seismic rock slam telegraphs: ring + shrinking inner + falling rock
+	for hz in rock_slams:
+		var sfrac = 1.0 - clampf(float(hz.life) / float(hz.max), 0.0, 1.0)
+		draw_circle(hz.pos, float(hz.r), Color(0.12, 0.07, 0.04, 0.35 + 0.3 * sfrac))
+		draw_arc(hz.pos, float(hz.r), 0, TAU, 44, Color(1.0, 0.45, 0.22, 0.95), 4.0, true)
+		draw_arc(hz.pos, float(hz.r) * (1.0 - sfrac * 0.72), 0, TAU, 44, Color(1.0, 0.8, 0.45, 0.95), 3.0, true)
+		for tk in 4:
+			var ta4 = TAU * float(tk) / 4.0 + PI / 4.0
+			draw_line(hz.pos + Vector2.from_angle(ta4) * (float(hz.r) - 14.0),
+				hz.pos + Vector2.from_angle(ta4) * (float(hz.r) + 8.0), Color(1.0, 0.5, 0.25, 0.95), 3.6, true)
+		var rock_p = hz.pos + Vector2(0, -190.0 * (1.0 - sfrac))
+		var rock_r = lerpf(16.0, 44.0, sfrac)
+		var rock_pts = PackedVector2Array()
+		for rk in 7:
+			var ra = time * 2.2 + TAU * float(rk) / 7.0
+			rock_pts.append(rock_p + Vector2.from_angle(ra) * rock_r * (0.82 + 0.3 * float(rk % 2)))
+		solid_poly(rock_pts, Color(0.52, 0.42, 0.34), Color(1.0, 0.62, 0.28), int(hz.pos.x) % 13)
+		draw_circle(rock_p, rock_r * 0.28, Color(1.0, 0.62, 0.28))
 	# frontal armor plates: segmented gold arc on the facing side.
 	# Segments crack away as phases break (4 -> 1 plate groups).
 	if float(boss.get("vuln_t", 0.0)) > 0.0 and float(boss.get("shield_hp", 0.0)) <= 0.0:
@@ -12741,36 +12965,40 @@ func draw_boss() -> void:
 		var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 		var sway = sin(time * 0.7) * 0.045
 		var btint = Color.WHITE.lerp(Color(1.2, 0.75, 0.6), (1.0 - frac) * 0.45)
-		draw_sprite("boss", c, -PI / 2.0 + sway, 310.0, btint, shake_offset - cam)
+		draw_sprite("boss", c, -PI / 2.0 + sway, 428.0, btint, shake_offset - cam) # 1.38x scale-up Dec 24
 		# furnace core pulse over painted core
-		var pulse = 20.0 + sin(time * 8.0) * 3.0 + (1.0 - frac) * 6.0
+		var pulse = 28.0 + sin(time * 8.0) * 4.0 + (1.0 - frac) * 8.0
 		draw_circle(c + Vector2(0, 2), pulse, Color(1.0, 0.45, 0.12, 0.30))
 		draw_circle(c + Vector2(0, 2), pulse * 0.55, Color(1.0, 0.8, 0.4, 0.5))
 		# tracking turret barrels + beacons (gameplay readability)
 		for side in [-1.0, 1.0]:
 			if boss_part_broken("turret_l" if side < 0.0 else "turret_r"):
 				continue
-			var tp = c + Vector2(side * 88, 34)
+			var tp = c + Vector2(side * 121, 47)
 			var aim = (player.pos - tp).angle()
 			var barrel = PackedVector2Array()
-			for bp in [Vector2(4, -5.4), Vector2(42, -5.4), Vector2(42, 5.4), Vector2(4, 5.4)]:
+			for bp in [Vector2(6, -7.5), Vector2(58, -7.5), Vector2(58, 7.5), Vector2(6, 7.5)]:
 				barrel.append(tp + bp.rotated(aim))
 			grad_poly(self, barrel, Color(0.54, 0.58, 0.67), Color(0.16, 0.19, 0.27), tp.y - 8, tp.y + 8, 2.2, INK_BOSS)
-			draw_circle(tp, 14.0, Color(0.22, 0.25, 0.35))
-			outline_pts(self, ellipse_pts(tp, 14, 14, 0, 28), INK_BOSS, 2.6)
-			var mdot = tp + Vector2.from_angle(aim) * 42.0
+			draw_circle(tp, 19.0, Color(0.22, 0.25, 0.35))
+			outline_pts(self, ellipse_pts(tp, 19, 19, 0, 28), INK_BOSS, 3.2)
+			var mdot = tp + Vector2.from_angle(aim) * 58.0
 			glow_disc(self, mdot, 11.0, RED, 0.5)
 			draw_circle(mdot, 4.4, RED)
 			var on = int(time * 1000.0 / 300.0) % 2 == 0
 			var bcol = RED if (on == (side > 0)) else GOLD
-			glow_disc(self, c + Vector2(side * 96, -96), 14.0, bcol, 0.55)
-			draw_circle(c + Vector2(side * 96, -96), 4.6, bcol)
+			glow_disc(self, c + Vector2(side * 132, -132), 19.0, bcol, 0.55)
+			draw_circle(c + Vector2(side * 132, -132), 6.4, bcol)
 		return # damage smoke spawns in update_boss, not _draw
 	draw_boss_procedural()
 
 
 func draw_boss_procedural() -> void:
+	# 1.38x scale-up (Dec 24) via transform about his center, matching
+	# the painted sprite path and scaled part positions/radii.
 	var c: Vector2 = boss.pos
+	var bs = 1.38
+	draw_set_transform(shake_offset - cam + c * (1.0 - bs), 0.0, Vector2(bs, bs))
 	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 	var plate_top = Color(0.49, 0.42, 0.35)
 	var plate_bot = Color(0.11, 0.09, 0.13)
@@ -12904,6 +13132,7 @@ func draw_boss_procedural() -> void:
 			c + Vector2(side * 12, -26), c + Vector2(side * 30, -34)])
 		grad_poly(self, brow, plate_top, plate_bot, c.y - 36, c.y - 12, 2.6, INK_BOSS)
 	# damage smoke spawns in update_boss, not _draw
+	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
 
 
 
@@ -12950,15 +13179,44 @@ func draw_baron_defenses() -> void:
 			float(boss.get("shield_hit_a", 999.0)))
 		for si in 9:
 			var sa = time * 0.7 + TAU * float(si) / 9.0
-			var sp = c + Vector2.from_angle(sa) * (boss.r + 18.0) # debris inside the bubble, clear of the skin
+			var sp = c + Vector2.from_angle(sa) * (boss.r + 24.0) # debris inside the bubble, clear of the skin
 			var spts = PackedVector2Array()
 			for dk in 4:
-				spts.append(sp + Vector2.from_angle(sa + TAU * float(dk) / 4.0) * (10.0 + 5.0 * sh_frac))
+				spts.append(sp + Vector2.from_angle(sa + TAU * float(dk) / 4.0) * (14.0 + 7.0 * sh_frac))
 			solid_poly(spts, Color(0.56, 0.42, 0.3), Color(0.4, 0.96, 0.88), si * 3)
 			draw_circle(sp, 2.2, Color(0.1, 0.12, 0.14))
 	if boss.get("crane_state", "") == "grab":
 		draw_arc(c, boss.r + 52.0, -time * 2.0, -time * 2.0 + TAU * 0.7, 40,
 			Color(0.35, 0.95, 0.85, 0.85), 3.0, true)
+	if str(boss.get("throw_state", "")) == "windup":
+		# junk telegraph: dashed arc to the locked target + shrinking
+		# ring + the chunk shaking in the magnet. Dodge after the lock.
+		var origin = baron_junk_origin()
+		var tgt: Vector2 = boss.throw_target
+		var wfrac = 1.0 - clampf(float(boss.throw_windup) / maxf(0.01, float(boss.throw_windup_max)), 0.0, 1.0)
+		var locked = float(boss.throw_windup) <= 0.28
+		var tcol = Color(1.0, 0.32, 0.2) if locked else Color(1.0, 0.62, 0.25)
+		var ctrl = origin.lerp(tgt, 0.5) + Vector2(0, -90.0)
+		for seg in 16:
+			if seg % 2 == 1:
+				continue
+			var t0 = float(seg) / 16.0
+			var t1 = float(seg + 1) / 16.0
+			var p0 = origin.lerp(ctrl, t0).lerp(ctrl.lerp(tgt, t0), t0)
+			var p1 = origin.lerp(ctrl, t1).lerp(ctrl.lerp(tgt, t1), t1)
+			draw_line(p0, p1, Color(tcol, 0.35 + 0.45 * wfrac), 3.0, true)
+		var ring_r = lerpf(96.0, 118.0 if str(boss.throw_kind) == "slam" else 52.0, wfrac)
+		draw_arc(tgt, ring_r, 0, TAU, 44, Color(tcol, 0.9), 3.6, true)
+		draw_arc(tgt, ring_r * (1.0 - wfrac * 0.55), 0, TAU, 44, Color(1, 1, 1, 0.75), 2.2, true)
+		for tk in 4:
+			var ta2 = TAU * float(tk) / 4.0 + PI / 4.0
+			draw_line(tgt + Vector2.from_angle(ta2) * (ring_r - 12.0),
+				tgt + Vector2.from_angle(ta2) * (ring_r + 6.0), Color(tcol, 0.95), 3.4, true)
+		draw_circle(tgt, 5.0 + wfrac * 4.0, Color(tcol, 0.95))
+		var held_r = lerpf(14.0, 30.0 if str(boss.throw_kind) == "slam" else 21.0, wfrac)
+		var shake_p = origin + Vector2(randf_range(-3, 3), randf_range(-3, 3)) * wfrac
+		glow_disc(self, shake_p, held_r * 2.0, Color(0.75, 0.45, 1.0), 0.5)
+		draw_junk_chunk(shake_p, held_r, "container" if str(boss.throw_kind) == "slam" else "engine", time * 3.0)
 	if float(boss.get("weld_on", 0.0)) > 0.0:
 		# welding arcs + shrinking channel ring
 		draw_arc(c, boss.r + 26.0, -PI / 2.0,
@@ -12983,7 +13241,12 @@ func draw_baron() -> void:
 	# Salvage Baron silhouette: wide anchored salvage mech — wreck-spine
 	# gantry behind, magnet crane arm (shears off at phase 2), reactor pods
 	# as glowing weak points, welder arms, price-tag stencil.
+	# Scaled up 1.38x (Christopher, Dec 24) so parts read and hit easier:
+	# whole body drawn through a transform about his center; part
+	# positions/radii in boss_make_parts are scaled to match.
 	var c: Vector2 = boss.pos
+	var bs = 1.38
+	draw_set_transform(shake_offset - cam + c * (1.0 - bs), 0.0, Vector2(bs, bs))
 	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 	var phase = int(boss.phase)
 	var hi = Color(0.4, 0.58, 0.58)
@@ -13070,7 +13333,7 @@ func draw_baron() -> void:
 		var stub = c + Vector2(58, -58)
 		draw_line(stub, stub + Vector2(34, -26), Color(0.4, 0.48, 0.49), 12.0, true)
 		if randf() < 0.5:
-			burst(stub + Vector2(38, -30), Color(1.0, 0.85, 0.4), 2, 190.0)
+			burst(c + (stub + Vector2(38, -30) - c) * 1.38, Color(1.0, 0.85, 0.4), 2, 190.0)
 	# weld arm (left)
 	var hp_pos = c + Vector2(-72, 34)
 	var haim = (player.pos - hp_pos).angle()
@@ -13106,6 +13369,7 @@ func draw_baron() -> void:
 		var bcol = RED if (on == (side > 0)) else Color(0.35, 0.95, 0.85)
 		glow_disc(self, c + Vector2(side * 58, -100), 14.0, bcol, 0.55)
 		draw_circle(c + Vector2(side * 58, -100), 4.6, bcol)
+	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
 
 
 func _draw_additive() -> void:
@@ -13705,8 +13969,8 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_colored_polygon(star_pts(bpos, r * 2.3, r * 0.8, 4, time * 9.0), Color(1.0, 0.95, 0.8, 0.55))
 	# enemy bullet halos
 	for b in ebullets:
-		glow_disc(ci, b.pos, b.r * 2.4, PINK, 0.4)
-		if not b.get("wreck", false):
+		glow_disc(ci, b.pos, b.r * 2.4, Color(1.0, 0.55, 0.25) if b.get("junk", false) else PINK, 0.4)
+		if not b.get("wreck", false) and not b.get("junk", false) and not b.get("junk_shard", false):
 			var edir = b.vel.normalized()
 			ci.draw_line(b.pos - edir * b.r * 3.2, b.pos, Color(1.0, 0.3, 0.55, 0.35), b.r * 0.9, true)
 			ci.draw_arc(b.pos, b.r * 1.45, time * 7.0 + b.pos.x * 0.02, time * 7.0 + b.pos.x * 0.02 + PI * 1.2, 18, Color(1.0, 0.55, 0.75, 0.55), 1.8, true)
@@ -13826,7 +14090,73 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_circle(p.pos, p.r, Color(p.color, alpha))
 
 
+func draw_junk_chunk(pos: Vector2, r: float, kind: String, rot: float) -> void:
+	# Finished space junk: wreck plate / engine block / cargo container /
+	# splinter shard — solid shaded hardware, hazard marks, hot core.
+	var dir = Vector2.from_angle(rot)
+	var perp = dir.orthogonal()
+	match kind:
+		"container":
+			var pts = PackedVector2Array()
+			for lp in [Vector2(-1.25, -0.72), Vector2(1.25, -0.72), Vector2(1.25, 0.72), Vector2(-1.25, 0.72)]:
+				pts.append(pos + (dir * lp.x + perp * lp.y) * r)
+			solid_poly(pts, Color(0.55, 0.36, 0.2), Color(1.0, 0.62, 0.25), int(pos.x) % 17)
+			for rib in 5:
+				var rx = -0.95 + float(rib) * 0.475
+				draw_line(pos + (dir * rx + perp * -0.66) * r, pos + (dir * rx + perp * 0.66) * r,
+					Color(0.16, 0.1, 0.06, 0.75), 2.6, true)
+			draw_line(pos - perp * r * 0.72, pos + perp * r * 0.72, Color(0.12, 0.08, 0.05, 0.8), 3.0, true)
+			for corner in [Vector2(-1.25, -0.72), Vector2(1.25, -0.72), Vector2(1.25, 0.72), Vector2(-1.25, 0.72)]:
+				draw_circle(pos + (dir * corner.x + perp * corner.y) * r, r * 0.16, Color(0.91, 0.71, 0.0))
+			text("07", pos + Vector2(-14, 6), 15, Color(0.95, 0.9, 0.8, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 28.0)
+		"engine":
+			var block = PackedVector2Array()
+			for lp in [Vector2(-0.85, -0.7), Vector2(0.55, -0.7), Vector2(0.85, -0.3), Vector2(0.85, 0.3), Vector2(0.55, 0.7), Vector2(-0.85, 0.7)]:
+				block.append(pos + (dir * lp.x + perp * lp.y) * r)
+			solid_poly(block, Color(0.42, 0.46, 0.5), Color(0.55, 0.95, 0.9), int(pos.y) % 13)
+			var nozzle = PackedVector2Array([pos + (dir * 0.8 + perp * -0.34) * r,
+				pos + (dir * 1.35 + perp * -0.58) * r, pos + (dir * 1.35 + perp * 0.58) * r,
+				pos + (dir * 0.8 + perp * 0.34) * r])
+			solid_poly(nozzle, Color(0.3, 0.26, 0.24), Color(1.0, 0.62, 0.28), 7)
+			glow_disc(self, pos + dir * r * 1.3, r * 0.85, Color(1.0, 0.55, 0.2), 0.75)
+			draw_circle(pos + dir * r * 1.32, r * 0.3, Color(1.0, 0.85, 0.45))
+			for pipe in 3:
+				var py = -0.42 + float(pipe) * 0.42
+				draw_line(pos + (dir * -0.8 + perp * py) * r, pos + (dir * 0.5 + perp * py) * r,
+					Color(0.14, 0.16, 0.18, 0.8), 3.0, true)
+			draw_circle(pos - dir * r * 0.25, r * 0.34, Color(0.2, 0.95, 0.85))
+			draw_circle(pos - dir * r * 0.25, r * 0.17, Color(0.9, 1.0, 0.98))
+		"shard":
+			var pts2 = PackedVector2Array([pos + dir * r * 1.7, pos + perp * r * 0.75,
+				pos - dir * r * 1.2, pos - perp * r * 0.75])
+			solid_poly(pts2, Color(0.6, 0.44, 0.3), Color(1.0, 0.7, 0.35), int(pos.x) % 11)
+			draw_circle(pos, r * 0.3, Color(1.0, 0.72, 0.35))
+		_: # wreck plate
+			var pts3 = PackedVector2Array()
+			for lp in [Vector2(-1.3, -0.55), Vector2(-0.4, -0.95), Vector2(0.9, -0.8),
+					Vector2(1.35, 0.1), Vector2(0.6, 0.85), Vector2(-0.8, 0.75)]:
+				pts3.append(pos + (dir * lp.x + perp * lp.y) * r)
+			solid_poly(pts3, Color(0.58, 0.42, 0.3), Color(0.4, 0.96, 0.88), int(pos.x) % 13)
+			draw_line(pos + (dir * -1.0 + perp * -0.4) * r, pos + (dir * 0.9 + perp * 0.45) * r,
+				Color(0.2, 0.13, 0.09, 0.7), 2.2, true)
+			for bolt in [Vector2(-0.85, -0.35), Vector2(0.75, -0.45), Vector2(0.3, 0.55), Vector2(-0.5, 0.45)]:
+				draw_circle(pos + (dir * bolt.x + perp * bolt.y) * r, r * 0.13, Color(0.85, 0.88, 0.9))
+			draw_line(pos + (dir * -0.2 + perp * 0.7) * r, pos + (dir * 0.45 + perp * -0.65) * r,
+				Color(0.91, 0.71, 0.0, 0.9), 4.0, true)
+			draw_circle(pos, r * 0.26, Color(0.3, 0.16, 0.08))
+			draw_circle(pos, r * 0.18, Color(1.0, 0.62, 0.28))
+
+
 func draw_ebullet(b: Dictionary) -> void:
+	if b.get("junk", false) or b.get("junk_shard", false):
+		if b.get("slam", false):
+			# falling shadow on the locked impact point
+			var tgt: Vector2 = b.get("target", b.pos)
+			draw_circle(tgt, 118.0, Color(0.1, 0.05, 0.03, 0.4))
+			draw_arc(tgt, 118.0, 0, TAU, 44, Color(1.0, 0.4, 0.22, 0.9), 3.6, true)
+			draw_line(b.pos, tgt, Color(1.0, 0.55, 0.3, 0.4), 2.4, true)
+		draw_junk_chunk(b.pos, float(b.r), str(b.get("kind", "plate")), float(b.get("rot", 0.0)))
+		return
 	if b.get("wreck", false):
 		# solid faceted wreck chunk: shaded plates, rust, glowing core
 		var rot = time * 2.6 + b.pos.x * 0.01
