@@ -681,12 +681,29 @@ func _ready() -> void:
 func _setup_graphics() -> void:
 	# Painted sprites; missing asset -> procedural fallback draws instead.
 	for n in ["hero", "drifter", "dart", "weaver", "bulwark", "mine", "drone",
-			"miniboss", "boss", "asteroid1", "asteroid2", "asteroid3", "gate", "wreck"]:
+			"miniboss", "boss", "asteroid1", "asteroid2", "asteroid3", "gate", "wreck",
+			"z2_scrap", "z2_boarder", "z2_welder", "z2_sniper", "z2_tug",
+			"z2_minelayer", "z2_magnet", "z2_fuelpod", "z2_scrapmine",
+			"z2_baron", "z2_pod", "z2_cranehead", "z2_weldarm", "z2_tank",
+			"ship_standard07", "ship_lancer", "ship_bastion", "ship_wraith",
+			"ship_carrier", "ship_pyre", "ship_scavenger_ship", "ship_glasswing",
+			"icon_ion", "icon_railgun", "icon_seeker", "icon_tesla", "icon_chain",
+			"icon_flak", "icon_saw", "icon_singmines", "icon_hullborer",
+			"icon_blackhole", "icon_subzero", "icon_rapid", "icon_split",
+			"icon_ricochet", "icon_drone", "icon_reactor", "icon_crit",
+			"icon_scavenger", "icon_detonator", "icon_magnet", "icon_dash",
+			"icon_repulser",
+			"zone0", "zone1", "zone2", "zone3", "zone4", "zone5", "zone6", "zone7",
+			"pickup_shard", "pickup_medkit", "pickup_reactor", "fragment",
+			"emblem_agency", "emblem_trails", "emblem_weapons",
+			"emblem_accessories", "emblem_protocols"]:
 		var path = "res://assets/" + n + ".png"
 		if ResourceLoader.exists(path):
 			sprites[n] = load(path)
 	if ResourceLoader.exists("res://assets/nebula.jpg"):
 		sprites["nebula"] = load("res://assets/nebula.jpg")
+	if ResourceLoader.exists("res://assets/menu_keyart.jpg"):
+		sprites["menu_keyart"] = load("res://assets/menu_keyart.jpg")
 	# Slight ambient darkening so pooled point lights pop (HUD included, mild).
 	var cm = CanvasModulate.new()
 	cm.color = Color(0.9, 0.91, 0.99)
@@ -9821,15 +9838,11 @@ func _draw() -> void:
 	for g in death_ghosts:
 		if on_screen(g.pos, 100.0):
 			var ga = clampf(g.life / g.max, 0.0, 1.0)
-			if g.type in Z2_TYPES and not g.reactor:
-				var gpts = PackedVector2Array()
-				for gk in 9:
-					var ga2 = TAU * float(gk) / 9.0 + g.angle
-					gpts.append(g.pos + Vector2.from_angle(ga2) * g.r * (1.15 - ga * 0.3) * (0.78 + 0.34 * float(gk % 2)))
-				draw_colored_polygon(gpts, Color(0.85, 1.0, 0.96, ga * 0.85))
-				draw_colored_polygon(sc_scaled(gpts, 0.6, Vector2.ZERO), Color(1, 1, 1, ga * 0.9))
-				draw_arc(g.pos, g.r * (1.0 + (1.0 - ga) * 0.5), 0, TAU, 24,
-					Color(0.6, 1.0, 0.92, ga * 0.7), 2.4, true)
+			if g.type in Z2_TYPES and not g.reactor and sprites.has("z2_" + g.type):
+				# painted death ghost, same as Zone 1 (art SOP Dec 24)
+				draw_sprite("z2_" + g.type, g.pos, g.angle,
+					enemy_sprite_len(g.type, g.r, false) * (1.0 + (1.0 - ga) * 0.35),
+					Color(2.2, 2.0, 1.8, ga * 0.75), shake_offset - cam)
 			else:
 				var gname = "miniboss" if g.reactor else g.type
 				var glen = enemy_sprite_len(g.type, g.r, g.reactor) * (1.0 + (1.0 - ga) * 0.35)
@@ -11069,6 +11082,21 @@ func draw_hero(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8, sh
 	var vtint = Color(tint.r * ship_tint.r, tint.g * ship_tint.g, tint.b * ship_tint.b, tint.a)
 	if ship.id == "wraith" and state in ["playing", "boss", "warning"] and float(player.get("cloak_t", 0.0)) > 0.0:
 		vtint.a *= 0.45
+	if sprites.has("ship_" + str(ship.id)):
+		# Painted hull per ship (Dec 24 art SOP) — no tinted-clone + flat
+		# overlay polygons. Exhaust + nav glow stay as FX.
+		for side in [-1.0, 1.0]:
+			draw_exhaust(pos, angle, scale_f, scale_f, Vector2(-33, side * 13), 30.0, 3.4,
+				Color(0.55, 0.78, 1.0), tint)
+		var hpos2 = pos
+		var htint2 = tint
+		if state not in ["title", "options", "stages", "ships", "meta", "records"] and any_overclock():
+			hpos2 += Vector2(randf_range(-1.6, 1.6), randf_range(-1.6, 1.6))
+			htint2 = tint.lerp(Color(1.25, 0.85, 0.6, tint.a), randf_range(0.1, 0.4))
+		var len_f = {"bastion": 1.18, "carrier": 1.12, "lancer": 1.08,
+			"glasswing": 1.06, "pyre": 1.08, "wraith": 1.1}.get(str(ship.id), 1.0)
+		draw_sprite("ship_" + str(ship.id), hpos2, angle, 80.0 * scale_f / 0.8 * len_f, htint2, base)
+		return
 	if sprites.has("hero"):
 		# exhaust plumes behind booms (sprite has no flame)
 		for side in [-1.0, 1.0]:
@@ -11543,6 +11571,13 @@ func detail_grain() -> void:
 
 
 func draw_menu_backdrop(veil: float = 0.62) -> void:
+	# Painted key art (Dec 24 art SOP) under the veil on every menu screen.
+	if sprites.has("menu_keyart"):
+		var ka = sprites["menu_keyart"]
+		var ks = maxf(W / ka.get_size().x, H / ka.get_size().y) * 1.04
+		var kpos = Vector2(W, H) * 0.5 + Vector2(sin(time * 0.05) * 8.0, cos(time * 0.04) * 6.0)
+		draw_texture_rect(ka, Rect2(kpos - ka.get_size() * ks * 0.5, ka.get_size() * ks), false,
+			Color(0.85, 0.88, 0.95))
 	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.045, veil))
 	detail_nebula_dust()
 	detail_debris()
@@ -11724,7 +11759,13 @@ func draw_stages() -> void:
 		var selected = i == stage_sel
 		var node_col = GOLD if unlocked else Color(0.58, 0.64, 0.78)
 		var nscale = 1.0 + (0.22 * sel_ease if selected else 0.0)
-		detail_zone_vignette(i, c, unlocked)
+		if sprites.has("zone" + str(i)):
+			var ztint = Color.WHITE if unlocked else Color(0.55, 0.6, 0.72)
+			if selected:
+				ztint = Color(1.15, 1.1, 1.0)
+			draw_sprite("zone" + str(i), c, -PI / 2.0, 62.0 * nscale, ztint, Vector2.ZERO)
+		else:
+			detail_zone_vignette(i, c, unlocked)
 		if selected:
 			glow_disc(self, c, 48.0 * nscale, GOLD if unlocked else CYAN, 0.72)
 			draw_arc(c, 34.0 * nscale + sin(time * 5.0) * 2.0, time * 1.8, time * 1.8 + TAU * 0.82, 40, Color(GOLD, 0.95), 2.6, true)
@@ -11736,15 +11777,16 @@ func draw_stages() -> void:
 			var tr = (27.0 if unlocked else 23.0) * nscale
 			draw_line(c + Vector2.from_angle(ta) * tr, c + Vector2.from_angle(ta) * (tr + 4.0), Color(node_col, 0.75 if selected else 0.4), 1.6, true)
 		var nr = (21.0 if unlocked else 17.0) * nscale
-		draw_circle(c, nr, Color(0.05, 0.05, 0.12, 0.96))
-		draw_arc(c, nr, 0, TAU, 36, node_col, 2.4, true)
-		# Fragment diamond core + sparkle.
-		var fr = (10.0 if unlocked else 7.5) * nscale
-		ink_poly(self, PackedVector2Array([c + Vector2(0, -fr * 1.5), c + Vector2(fr, 0), c + Vector2(0, fr * 1.5), c + Vector2(-fr, 0)]), Color(1.0, 0.72, 0.3, 1.0) if unlocked else Color(0.42, 0.46, 0.58, 0.9), 1.4, INK)
-		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -fr * 1.5), c + Vector2(0, fr * 1.5), c + Vector2(-fr, 0)]),
-			Color(1.0, 0.88, 0.55, 1.0) if unlocked else Color(0.58, 0.62, 0.72, 0.9))
-		draw_line(c + Vector2(0, -fr * 1.5), c + Vector2(0, fr * 1.5), Color(1, 1, 1, 0.85 if unlocked else 0.4), 1.4, true)
-		draw_circle(c, 3.0, Color(1, 1, 1, 0.95 if unlocked else 0.45))
+		if not sprites.has("zone" + str(i)):
+			draw_circle(c, nr, Color(0.05, 0.05, 0.12, 0.96))
+			draw_arc(c, nr, 0, TAU, 36, node_col, 2.4, true)
+			# Fragment diamond core + sparkle (fallback only).
+			var fr = (10.0 if unlocked else 7.5) * nscale
+			ink_poly(self, PackedVector2Array([c + Vector2(0, -fr * 1.5), c + Vector2(fr, 0), c + Vector2(0, fr * 1.5), c + Vector2(-fr, 0)]), Color(1.0, 0.72, 0.3, 1.0) if unlocked else Color(0.42, 0.46, 0.58, 0.9), 1.4, INK)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -fr * 1.5), c + Vector2(0, fr * 1.5), c + Vector2(-fr, 0)]),
+				Color(1.0, 0.88, 0.55, 1.0) if unlocked else Color(0.58, 0.62, 0.72, 0.9))
+			draw_line(c + Vector2(0, -fr * 1.5), c + Vector2(0, fr * 1.5), Color(1, 1, 1, 0.85 if unlocked else 0.4), 1.4, true)
+			draw_circle(c, 3.0, Color(1, 1, 1, 0.95 if unlocked else 0.45))
 		var spark = 0.5 + 0.5 * sin(time * 3.4 + float(i) * 2.1)
 		if unlocked or selected:
 			var sl = (7.0 + 6.0 * spark) * nscale
@@ -11778,6 +11820,10 @@ func draw_stages() -> void:
 	ink_poly(self, rounded_pts(panel, 14.0), Color(0.02, 0.03, 0.1, 0.95), 1.8, Color(GOLD, 0.6))
 	detail_panel_chrome(panel, GOLD, "CONTRACT DOSSIER")
 	detail_scanlines(panel, 0.028)
+	# painted zone medallion, top-right of dossier
+	if sprites.has("zone" + str(stage_sel)):
+		draw_sprite("zone" + str(stage_sel), panel.position + Vector2(208, 52), -PI / 2.0, 84.0,
+			Color.WHITE if sel_unlocked else Color(0.6, 0.65, 0.78), Vector2.ZERO)
 	# fragment watermark diamond, top-right of dossier
 	var wm = panel.position + Vector2(222, 44)
 	ink_poly(self, PackedVector2Array([wm + Vector2(0, -26), wm + Vector2(16, 0),
@@ -12026,6 +12072,15 @@ func enemy_sprite_len(type: String, r: float, reactor: bool) -> float:
 		"weaver": return 58.0 * r / 15.0
 		"bulwark": return 88.0 * r / 27.0
 		"mine": return 48.0 * r / 13.0
+		"scrap": return 46.0 * r / 10.0
+		"boarder": return 56.0 * r / 13.0
+		"welder": return 58.0 * r / 15.0
+		"sniper": return 70.0 * r / 13.0
+		"tug": return 64.0 * r / 24.0
+		"minelayer": return 56.0 * r / 18.0
+		"magnet": return 58.0 * r / 22.0
+		"fuelpod": return 48.0 * r / 15.0
+		"scrapmine": return 46.0 * r / 12.0
 	return r * 3.4
 
 
@@ -12746,12 +12801,103 @@ func draw_z2_detail(e: Dictionary, ang: float) -> void:
 			glow_disc(self, ember, 12.0, Color(1.0, 0.5, 0.18), 0.5 + 0.3 * sin(time * 13.0 + seed_i))
 
 
+func draw_enemy_z2_sprite(e: Dictionary, pos: Vector2, r: float, ang: float) -> void:
+	# Painted hull + gameplay overlays only (telegraphs, exhaust, hp bar,
+	# shield plate, blink rings, damage cracks). No flat body shapes.
+	var dashing = e.type == "boarder" and float(e.get("dash_t", 0.0)) > 0.0
+	if dashing:
+		ang = e.get("dash_dir", Vector2.DOWN).angle()
+	# --- telegraphs under hull ---
+	match e.type:
+		"welder":
+			if e.get("beam_state", "") == "charge":
+				var bd: Vector2 = e.get("beam_dir", Vector2.DOWN)
+				draw_line(pos, pos + bd * 400.0, Color(1.0, 0.85, 0.3, 0.35 + 0.3 * sin(time * 24.0)), 2.0, true)
+			elif e.get("beam_state", "") == "fire":
+				var bd2: Vector2 = e.get("beam_dir", Vector2.DOWN)
+				draw_line(pos, pos + bd2 * 400.0, Color(1.0, 0.7, 0.2, 0.35), 11.0, true)
+				draw_line(pos, pos + bd2 * 400.0, Color(1.0, 0.95, 0.75), 3.4, true)
+				glow_disc(self, pos + bd2 * 26.0, 22.0, Color(1.0, 0.85, 0.3), 0.8)
+		"sniper":
+			if e.get("aim_state", "") == "aim":
+				var ad: Vector2 = e.get("aim_dir", Vector2.DOWN)
+				draw_line(pos, pos + ad * 640.0, Color(1.0, 0.25, 0.3, 0.4 + 0.3 * sin(time * 18.0)), 1.6, true)
+				draw_circle(pos + ad * 640.0, 4.0, Color(1.0, 0.25, 0.3, 0.8))
+		"magnet":
+			for ri in 2:
+				var rr = 30.0 + fmod(time * 46.0 + float(ri) * 23.0, 46.0)
+				draw_arc(pos, rr, 0, TAU, 36, Color(0.75, 0.45, 1.0, 0.4 * (1.0 - (rr - 30.0) / 46.0)), 2.2, true)
+		"fuelpod":
+			var pulse = 1.0 + sin(time * 9.0 + e.seed * 20.0) * 0.08
+			glow_disc(self, pos, 30.0 * pulse, Color(1.0, 0.5, 0.18), 0.5)
+		"scrapmine":
+			var armed = float(e.get("arm_t", 0.0)) <= 0.0
+			if armed and int(time * 1000.0 / 260.0) % 2 == 0:
+				glow_disc(self, pos, 17.0, RED, 0.4)
+				draw_arc(pos, 74.0, 0, TAU, 40, Color(1.0, 0.3, 0.3, 0.22), 1.6, true)
+	# engine glow + exhaust behind hull (not for mine/pod)
+	if e.type not in ["scrapmine", "fuelpod", "scrap"]:
+		var back = pos - Vector2.from_angle(ang) * r * 1.25
+		draw_circle(back, r * 0.42, Color(0.4, 0.85, 0.8, 0.30))
+		draw_circle(back, r * 0.22, Color(0.85, 1.0, 0.95, 0.55))
+	# --- painted hull ---
+	var variant_tints = [Color.WHITE, Color(1.08, 0.96, 0.85), Color(0.9, 1.05, 0.95), Color(1.05, 0.88, 0.95)]
+	var etint = variant_tints[int(e.get("variant", 0)) % 4]
+	if e.flash > 0.0:
+		etint = etint.lerp(Color(2.4, 2.4, 2.4), clampf(e.flash, 0.0, 1.0) * 0.85)
+	var sang = e.t * 0.8 if e.type == "scrapmine" else ang
+	if e.type == "scrap":
+		sang = ang + sin(e.t * 3.0) * 0.25
+	draw_sprite("z2_" + e.type, pos, sang, enemy_sprite_len(e.type, r, false),
+		etint, shake_offset - cam)
+	# --- overlays over hull ---
+	if e.type == "scrap" and e.get("latched", false):
+		draw_arc(pos, r + 6.0, 0, TAU, 28, Color(0.35, 0.95, 0.85, 0.8), 2.4, true)
+	if e.type == "tug" and float(e.get("shield_hp", 0.0)) > 0.0:
+		var sh_frac = clampf(float(e["shield_hp"]) / maxf(1.0, float(e.get("shield_max", 12.0))), 0.0, 1.0)
+		var plate = PackedVector2Array()
+		for lp in [Vector2(30, -24), Vector2(40, -14), Vector2(40, 14), Vector2(30, 24), Vector2(26, 0)]:
+			plate.append(hp_pt(lp, pos, ang, 1.0, 1.0))
+		solid_poly(plate, Color(0.55, 0.34, 0.2).darkened(0.25 * (1.0 - sh_frac)), Color(0.4, 0.96, 0.88), 43)
+		if sh_frac < 0.55:
+			draw_line(hp_pt(Vector2(32, -18), pos, ang, 1.0, 1.0),
+				hp_pt(Vector2(38, 6), pos, ang, 1.0, 1.0), Color(0, 0, 0, 0.6), 1.6, true)
+	if e.type in ["tug", "magnet"] and e.hp < e.max_hp:
+		var bar_col = Color(0.35, 0.95, 0.85) if e.type == "tug" else Color(0.75, 0.45, 1.0)
+		draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(pos.x - 25, pos.y - r - 15, 50.0 * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), bar_col)
+		draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), INK, false, 1.0)
+	# subtle damage cracks only (painted hull carries the detail now)
+	var frac = clampf(float(e.hp) / maxf(1.0, float(e.max_hp)), 0.0, 1.0)
+	if frac < 0.62 and quality != 2:
+		var seed_i = int(float(e.get("seed", 0.0)) * 997.0)
+		var cracks = 2 if frac > 0.34 else 4
+		for k in cracks:
+			var ca2 = lvl_hash(seed_i + k * 53) * TAU
+			var cp3 = pos + Vector2.from_angle(ca2) * r * 0.4
+			draw_polyline(PackedVector2Array([cp3,
+				cp3 + Vector2.from_angle(ca2 + 0.6) * r * 0.34,
+				cp3 + Vector2.from_angle(ca2 + 0.1) * r * 0.62]),
+				Color(0.05, 0.05, 0.07, 0.8), 1.8, true)
+			draw_circle(cp3, r * 0.2, Color(0.08, 0.07, 0.07, 0.4))
+	if e.flash > 0.0:
+		var ring = PackedVector2Array()
+		for i in 12:
+			ring.append(pos + Vector2.from_angle(e.t * 4.0 + TAU * float(i) / 12.0) * (r + 3.0))
+		outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
+
+
 func draw_enemy_z2(e: Dictionary) -> void:
-	# Derelict Fleet procedural hulls: teal/rust salvage craft, ink outlines,
-	# panel lines, rivets, hazard stripes — same art language as the ships.
+	# Derelict Fleet PAINTED sprites (Dec 24 art SOP: same pipeline/style
+	# as Zone 1 — Christopher: procedural hulls "look like a whole
+	# different art style"). Telegraphs/FX/hp bars stay as overlays;
+	# procedural hulls below are fallback only if a texture is missing.
 	var pos: Vector2 = e.pos
 	var r: float = e.r
 	var ang = (player.pos - pos).angle()
+	if sprites.has("z2_" + e.type):
+		draw_enemy_z2_sprite(e, pos, r, ang)
+		return
 	var hi = Color(0.42, 0.62, 0.62)
 	var mid = Color(0.24, 0.4, 0.42)
 	var lo = Color(0.1, 0.18, 0.2)
@@ -13142,6 +13288,10 @@ func draw_fragment_reveal(center: Vector2) -> void:
 	var pulse = 0.85 + 0.15 * sin(time * 2.6)
 	glow_disc(self, center, 74.0 * pulse, col, 0.55)
 	glow_disc(self, center, 36.0 * pulse, Color(1.0, 0.9, 0.62), 0.7)
+	if sprites.has("fragment"):
+		draw_sprite("fragment", center, -PI / 2.0 + sin(time * 1.6) * 0.08, 92.0 * pulse,
+			Color(1.15, 1.05, 0.9), Vector2.ZERO)
+		return
 	solid_poly(PackedVector2Array([center + Vector2(0, -26), center + Vector2(13, 0),
 		center + Vector2(0, 30), center + Vector2(-13, 0)]), Color(0.98, 0.76, 0.34),
 		Color(1.0, 0.96, 0.82), 3)
@@ -13513,6 +13663,84 @@ func draw_baron_detail(c: Vector2, frac: float) -> void:
 				0.4 + 0.25 * sin(time * 10.0 + 2.0))
 
 
+func draw_baron_painted() -> void:
+	# Painted Baron (Dec 24 art SOP): hull+gantry sprite, painted part
+	# sprites at the breakable-part positions; procedural draw_baron is
+	# fallback only. Eye pulse / beacons / damage cracks stay overlays.
+	var c: Vector2 = boss.pos
+	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
+	var phase = int(boss.phase)
+	var btint = Color.WHITE.lerp(Color(1.2, 0.75, 0.6), (1.0 - frac) * 0.45)
+	draw_sprite("z2_baron", c + Vector2(0, -14), -PI / 2.0, 470.0, btint, shake_offset - cam)
+	# eye pulse over painted cyclops eye
+	var eye_c = c + Vector2(0, 12)
+	var epulse = 30.0 + sin(time * 6.0) * 3.0 + (1.0 - frac) * 8.0
+	glow_disc(self, eye_c, epulse * 1.7, Color(0.35, 0.95, 0.85), 0.5)
+	draw_circle(eye_c, epulse * 0.42, Color(0.85, 1.0, 0.97, 0.55))
+	# painted parts (skip broken — draw_boss_parts draws scorched stubs)
+	for part in boss.get("parts", []):
+		if bool(part.broken):
+			continue
+		var pp = boss_part_pos(part)
+		var ptint = Color.WHITE
+		if float(part.flash) > 0.0:
+			ptint = ptint.lerp(Color(2.4, 2.4, 2.4), clampf(float(part.flash), 0.0, 1.0) * 0.85)
+		match str(part.id):
+			"pod_l", "pod_r":
+				draw_sprite("z2_pod", pp, -PI / 2.0, 98.0, ptint, shake_offset - cam)
+				glow_disc(self, pp, 40.0, Color(0.35, 0.95, 0.85), 0.45 + 0.15 * sin(time * 7.0))
+			"crane":
+				if phase < 2:
+					# crane boom from hull shoulder to painted magnet head
+					var shoulder = c + Vector2(80, -80)
+					var elbow = c + Vector2(190, -163) + Vector2(sin(time * 0.9) * 11.0, cos(time * 0.7) * 8.0)
+					draw_line(shoulder, elbow, Color(0.16, 0.2, 0.22), 17.0, true)
+					draw_line(shoulder, elbow, Color(0.45, 0.55, 0.56), 11.0, true)
+					draw_line(elbow, pp + Vector2(0, -30), Color(0.16, 0.2, 0.22), 13.0, true)
+					draw_line(elbow, pp + Vector2(0, -30), Color(0.45, 0.55, 0.56), 8.0, true)
+					draw_circle(elbow, 13.0, Color(0.25, 0.34, 0.36))
+					outline_pts(self, ellipse_pts(elbow, 13, 13, 0, 24), INK_BOSS, 2.6)
+					draw_sprite("z2_cranehead", pp, -PI / 2.0 + sin(time * 0.9) * 0.08, 96.0, ptint, shake_offset - cam)
+					glow_disc(self, pp + Vector2(0, 34), 34.0, Color(0.75, 0.45, 1.0), 0.45)
+			"weld_arm":
+				var haim = (player.pos - pp).angle()
+				draw_sprite("z2_weldarm", pp, haim + 2.25, 92.0, ptint, shake_offset - cam)
+			"welder":
+				var waim = (player.pos - pp).angle()
+				draw_sprite("z2_weldarm", pp, waim + 2.25, 92.0, ptint, shake_offset - cam)
+				glow_disc(self, pp + Vector2.from_angle(waim) * 44.0, 17.0, Color(1.0, 0.85, 0.3), 0.55)
+			"tank":
+				draw_sprite("z2_tank", pp, -PI / 2.0, 92.0, ptint, shake_offset - cam)
+			"antenna":
+				pass # painted gantry masts carry it; part ring/HUD marks it
+	# crane shear stub + sparks once gone (phase 2+ or broken)
+	if phase >= 2 or boss_part_broken("crane"):
+		var stub = c + Vector2(80, -80)
+		draw_line(stub, stub + Vector2(46, -34), Color(0.16, 0.2, 0.22), 16.0, true)
+		draw_line(stub, stub + Vector2(46, -34), Color(0.4, 0.48, 0.49), 10.0, true)
+		if randf() < 0.5:
+			burst(stub + Vector2(52, -40), Color(1.0, 0.85, 0.4), 2, 190.0)
+	# alternating beacons + stencil (identity, subtle over paint)
+	for side in [-1.0, 1.0]:
+		var on = int(time * 1000.0 / 300.0) % 2 == 0
+		var bcol = RED if (on == (side > 0)) else Color(0.35, 0.95, 0.85)
+		var bp = c + Vector2(side * 150, -196)
+		glow_disc(self, bp, 16.0, bcol, 0.55)
+		draw_circle(bp, 4.6, bcol)
+	text("LOT 07 — AS IS", c + Vector2(-150, 118), 14, Color(0.9, 0.97, 0.95, 0.75), HORIZONTAL_ALIGNMENT_LEFT, 130.0)
+	# damage cracks as HP falls
+	if frac < 0.66 and quality != 2:
+		var cracks = 3 if frac > 0.36 else 6
+		for k in cracks:
+			var ca = lvl_hash(k * 61 + 3) * TAU
+			var cp = c + Vector2.from_angle(ca) * 58.0
+			draw_polyline(PackedVector2Array([cp,
+				cp + Vector2.from_angle(ca + 0.7) * 40.0,
+				cp + Vector2.from_angle(ca + 0.15) * 72.0]),
+				Color(0.04, 0.05, 0.06, 0.85), 2.6, true)
+			draw_circle(cp, 19.0, Color(0.07, 0.06, 0.06, 0.38))
+
+
 func draw_baron() -> void:
 	# Salvage Baron silhouette: wide anchored salvage mech — wreck-spine
 	# gantry behind, magnet crane arm (shears off at phase 2), reactor pods
@@ -13520,6 +13748,9 @@ func draw_baron() -> void:
 	# Scaled up 1.38x (Christopher, Dec 24) so parts read and hit easier:
 	# whole body drawn through a transform about his center; part
 	# positions/radii in boss_make_parts are scaled to match.
+	if sprites.has("z2_baron"):
+		draw_baron_painted()
+		return
 	var c: Vector2 = boss.pos
 	var bs = 1.38
 	draw_set_transform(shake_offset - cam + c * (1.0 - bs), 0.0, Vector2(bs, bs))
@@ -14543,6 +14774,24 @@ func draw_drone_procedural(pos: Vector2) -> void:
 
 
 func draw_pickup(p: Dictionary) -> void:
+	# Painted pickups (Dec 24 art SOP); procedural below is fallback.
+	var pk = "pickup_medkit" if float(p.get("repair", 0.0)) > 0.0 else ("pickup_reactor" if p.reactor else "pickup_shard")
+	if sprites.has(pk):
+		var bobp = Vector2(0, sin(time * 3.6 + p.pos.x * 0.05) * 3.0)
+		var cp = p.pos + bobp
+		var pulsep = 1.0 + sin(time * 6.0 + p.pos.x * 0.1) * 0.07
+		draw_circle(cp + Vector2(3, 6), 16.0 * pulsep, Color(0, 0, 0, 0.35))
+		if p.reactor:
+			glow_disc(self, cp, 30.0 * pulsep, PURPLE, 0.7)
+		elif float(p.get("repair", 0.0)) <= 0.0:
+			glow_disc(self, cp, 20.0 * pulsep, GOLD, 0.45)
+		var plen = (44.0 if p.reactor else (40.0 if float(p.get("repair", 0.0)) > 0.0 else 30.0)) * pulsep
+		draw_sprite(pk, cp, -PI / 2.0 + sin(time * 2.2 + p.pos.x) * 0.12, plen, Color.WHITE, shake_offset - cam)
+		if float(p.get("repair", 0.0)) > 0.0:
+			text_ink("+" + str(int(p.repair)), cp + Vector2(-30, 36), 11, GREEN, 4, HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+		elif p.reactor:
+			text_ink("FUSION REACTOR", cp + Vector2(-60, 44), 11, Color(0.91, 0.84, 1.0), 4, HORIZONTAL_ALIGNMENT_CENTER, 120.0)
+		return
 	if float(p.get("repair", 0.0)) > 0.0:
 		# solid medkit case: shaded body, lid seam, handle, latches, cross
 		var pulse = 1.0 + sin(time * 6.0) * 0.08
@@ -14929,7 +15178,11 @@ func draw_intro_visual() -> void:
 	var bt = intro_beat_t
 	match intro_beat:
 		0: # the sun, cracking; Vespera small and dim below-left
-			draw_sun_orb(self, c + Vector2(60, -14), 52.0, 0.0, 1)
+			if sprites.has("fragment"):
+				glow_disc(self, c + Vector2(60, -14), 110.0, Color(1.0, 0.66, 0.26), 0.7)
+				draw_sprite("fragment", c + Vector2(60, -14), -PI / 2.0, 150.0, Color.WHITE, Vector2.ZERO)
+			else:
+				draw_sun_orb(self, c + Vector2(60, -14), 52.0, 0.0, 1)
 			for k in 5: # jagged crack lines across the disc
 				var a0 = -2.4 + float(k) * 0.85
 				var p0 = c + Vector2(60, -14) + Vector2.from_angle(a0) * 50.0
@@ -15068,7 +15321,7 @@ func draw_intro_visual() -> void:
 
 func draw_intro() -> void:
 	# Cinematic beats over the signature backdrop; transmission panel below.
-	draw_menu_backdrop(0.78)
+	draw_menu_backdrop(0.55)
 	# near-black opening that lifts as the story warms up
 	var dark = [0.5, 0.38, 0.3, 0.22, 0.18, 0.18, 0.26, 0.1][intro_beat]
 	draw_rect(Rect2(0, 0, W, H), Color(0.0, 0.0, 0.02, dark))
@@ -15406,6 +15659,18 @@ func icon_line(center: Vector2, sc: float, a: Vector2, b: Vector2, col: Color, w
 
 
 func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
+	# Painted icon (Dec 24 art SOP); procedural glyphs below are fallback
+	# for Ascension/Triple/hybrid ids without a painted emblem.
+	var alias = {"fuse": "pickup_reactor", "overclock": "icon_rapid",
+		"ascend_weapon": "emblem_weapons", "ascend_accessory": "emblem_accessories",
+		"ascend_triple": "fragment", "surge": "fragment",
+		"salvage": "pickup_shard", "repair": "pickup_medkit"}.get(id, "icon_" + id)
+	if sprites.has(alias):
+		var tex = sprites[alias]
+		var ts = tex.get_size()
+		var k = 74.0 * sc / maxf(ts.x, ts.y)
+		draw_texture_rect(tex, Rect2(center - ts * k * 0.5, ts * k), false)
+		return
 	match id:
 		"rapid":
 			for i in 3:
@@ -16359,7 +16624,15 @@ func draw_meta() -> void:
 		var ring = ellipse_pts(META_CORE, ring_r * 1.66, ring_r * 0.78, 0.0, 72)
 		ring.append(ring[0])
 		draw_polyline(ring, Color(CYAN, 0.07), 1.2, true)
-	# branch sector labels
+	# branch sector labels + painted emblems (Dec 24 art SOP)
+	for emb in [["emblem_agency", Vector2(166, 122)], ["emblem_trails", Vector2(480, 106)],
+			["emblem_weapons", Vector2(830, 122)], ["emblem_accessories", Vector2(141, 402)],
+			["emblem_protocols", Vector2(500, 472)]]:
+		if sprites.has(emb[0]):
+			draw_sprite(emb[0], emb[1], -PI / 2.0, 44.0, Color(1, 1, 1, 0.92), Vector2.ZERO)
+	if sprites.has("fragment"):
+		draw_sprite("fragment", META_CORE, -PI / 2.0 + sin(time * 0.8) * 0.06,
+			76.0 + sin(time * 2.4) * 4.0, Color.WHITE, Vector2.ZERO)
 	text("AGENCY", Vector2(96, 128), 12, Color(CYAN, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	text("TRAILS", Vector2(410, 112), 12, Color(PURPLE, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	text("WEAPONS", Vector2(760, 128), 12, Color(ORANGE, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
