@@ -16947,6 +16947,7 @@ func draw_meta() -> void:
 	# header
 	text_ink("MERC LOADOUT", Vector2(0, 46), 34, GOLD, 7)
 	text("Captain · Ship · Crew — unlock all 15, equip only 5", Vector2(0, 70), 13, Color(0.62, 0.72, 0.88))
+	text("Trillions of power shards infused everything when the sun exploded.", Vector2(0, 89), 11, Color(1.0, 0.82, 0.45, 0.85))
 	var owned_count = 0
 	for node in META_NODES:
 		if meta_unlocks.has(node.id):
