@@ -50,6 +50,12 @@ const DRAFT_INTERVAL_BASE := 28
 const DRAFT_INTERVAL_GROWTH := 6
 const DRAFT_INTERVAL_MAX := 80
 const DRAFT_PAUSE_GAP := 14.0 # seconds of play between draft pauses
+# Seeker linger (Dec 25, 2026, Christopher: targetless seekers stack up
+# all over the screen): generous lock-search window, hard cap on how many
+# may wait at once, oldest boost off first. Locked seekers unchanged.
+const SEEKER_LOCK_WAIT := 4.5 # seconds searching before flying off
+const SEEKER_WAIT_MAX := 6 # max targetless seekers waiting on screen
+const SEEKER_FLYOFF_TIME := 0.7 # boosted exit, then despawn
 const ENEMY_CAP := 95 # level-1 peak cap (140 saved for later zones via ZONE_DIFFICULTY)
 const ZONE_DIFFICULTY := 0.68 # 1.0 = old 140-cap flood; level 1 runs thinner
 const WORLD_H := 2000.0 # corridor length (was one 640 screen)
@@ -3080,11 +3086,6 @@ func update_weapons(delta: float) -> void:
 		if player.seeker_timer <= 0.0:
 			var slvl = clampi(effective_level("seeker"), 1, 4)
 			player.seeker_timer = [0.9, 0.75, 0.6, 0.45][slvl - 1] * (0.55 if upgrades.get("solar", 0) > 0 else (0.7 if upgrades.get("homingsun", 0) > 0 or upgrades.get("skyfallswarm", 0) > 0 else 1.0))
-			play_sfx_at(snd_launch, -3.5 if oc("seeker") else -5.0, randf_range(0.72, 0.85) if oc("seeker") else randf_range(0.95, 1.05), player.pos)
-			flashes.append({"pos": player.pos + Vector2(0, -10), "r": 44.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.7, 0.28)})
-			burst(player.pos, Color(1.0, 0.7, 0.28), 18, 220.0)
-			spawn_smoke(player.pos - Vector2.from_angle(player.angle) * 22.0, 3, 18.0)
-			rings.append({"pos": player.pos, "r": 10.0, "grow": 260.0, "life": 0.24, "max": 0.24, "color": Color(1.0, 0.7, 0.28)})
 			# precompute distances once; comparator reads pair[0]
 			var foe_pairs: Array = []
 			for e in enemies:
@@ -3094,14 +3095,33 @@ func update_weapons(delta: float) -> void:
 			var sorted_foes: Array = []
 			for pr in foe_pairs:
 				sorted_foes.append(pr[1])
-			for i in player.seekers:
+			# Nothing to lock: only top up the waiting pool, never stack
+			# fresh volleys on top of it. Full volley the moment foes exist.
+			var launch_n: int = player.seekers
+			if sorted_foes.is_empty():
+				var waiting_n := 0
+				for ob in bullets:
+					if ob.get("seeker", false) and not ob.get("flyoff", false):
+						var ot = ob.get("target", null)
+						if ot == null or ot.get("dead", false):
+							waiting_n += 1
+				launch_n = mini(player.seekers, maxi(0, SEEKER_WAIT_MAX - waiting_n))
+				if launch_n <= 0:
+					player.seeker_timer = 0.25 # pool full: hold fire, recheck soon
+			if launch_n > 0:
+				play_sfx_at(snd_launch, -3.5 if oc("seeker") else -5.0, randf_range(0.72, 0.85) if oc("seeker") else randf_range(0.95, 1.05), player.pos)
+				flashes.append({"pos": player.pos + Vector2(0, -10), "r": 44.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.7, 0.28)})
+				burst(player.pos, Color(1.0, 0.7, 0.28), 18, 220.0)
+				spawn_smoke(player.pos - Vector2.from_angle(player.angle) * 22.0, 3, 18.0)
+				rings.append({"pos": player.pos, "r": 10.0, "grow": 260.0, "life": 0.24, "max": 0.24, "color": Color(1.0, 0.7, 0.28)})
+			for i in launch_n:
 				var tgt = null
 				if not sorted_foes.is_empty():
 					tgt = sorted_foes[i % sorted_foes.size()]
 				bullets.append({
 					"pos": player.pos, "vel": Vector2.from_angle(player.angle + randf_range(-0.7, 0.7)) * 260.0,
 					"r": 9.5 if oc("seeker") else 6.0, "dmg": player.damage * (3.4 if oc("seeker") else 2.6) * (1.5 if upgrades.get("solar", 0) > 0 else (1.3 if upgrades.get("homingsun", 0) > 0 else 1.0)), "pierce": 0, "ricochet": 0,
-					"life": 3.5, "hit": [], "seeker": true, "delay": float(i) * 0.07, "target": tgt,
+					"life": 3.5, "hit": [], "seeker": true, "delay": float(i) * 0.07, "target": tgt, "wait_t": 0.0, "flyoff": false,
 					"splash_r": [55.0, 70.0, 85.0, 120.0][slvl - 1] * (1.7 if upgrades.get("solar", 0) > 0 else 1.0), "splash_frac": 0.65,
 				})
 	if player.gravity > 0:
@@ -6121,7 +6141,35 @@ func seeker_explode(b: Dictionary, exclude, skip_boss: bool = false) -> void:
 			damage_boss(sdmg, b.pos)
 
 
+func start_seeker_flyoff(b: Dictionary) -> void:
+	if b.get("flyoff", false):
+		return
+	b["flyoff"] = true
+	b["target"] = null
+	b.life = SEEKER_FLYOFF_TIME
+	var dir: Vector2 = b.vel.normalized() if b.vel.length() > 1.0 else Vector2.UP
+	b.vel = dir * 820.0 # clear boosted exit; update lerps it to full burn
+	burst(b.pos, Color(1.0, 0.62, 0.25), 10, 240.0)
+	spawn_smoke(b.pos - dir * 16.0, 3, 14.0)
+	rings.append({"pos": b.pos, "r": 8.0, "grow": 220.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.7, 0.28)})
+
+
+func enforce_seeker_wait_cap() -> void:
+	# Cap targetless seekers: oldest (longest searching) fly off first.
+	var waiting: Array = []
+	for ob in bullets:
+		if ob.get("seeker", false) and not ob.get("flyoff", false) and float(ob.get("delay", 0.0)) <= 0.0:
+			var ot = ob.get("target", null)
+			if ot == null or ot.get("dead", false):
+				waiting.append(ob)
+	if waiting.size() > SEEKER_WAIT_MAX:
+		waiting.sort_custom(func(a, b): return float(a.get("wait_t", 0.0)) > float(b.get("wait_t", 0.0)))
+		for wi in range(waiting.size() - SEEKER_WAIT_MAX): # sorted oldest first
+			start_seeker_flyoff(waiting[wi])
+
+
 func update_bullets(delta: float) -> void:
+	enforce_seeker_wait_cap()
 	for bi in range(bullets.size() - 1, -1, -1):
 		if bi >= bullets.size():
 			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
@@ -6133,7 +6181,11 @@ func update_bullets(delta: float) -> void:
 		b.life -= delta
 		if b.get("seeker", false):
 			var target = b.get("target", null)
-			if target == null or target.get("dead", false):
+			if b.get("flyoff", false):
+				target = null
+				var fdir: Vector2 = b.vel.normalized() if b.vel.length() > 1.0 else Vector2.UP
+				b.vel = b.vel.lerp(fdir * 1150.0, minf(1.0, delta * 6.0))
+			elif target == null or target.get("dead", false):
 				target = null
 				var claimed = {}
 				for ob in bullets:
@@ -6151,8 +6203,20 @@ func update_bullets(delta: float) -> void:
 					target = nearest_enemy(b.pos)
 				b.target = target
 			if target != null:
+				if float(b.get("wait_t", 0.0)) > 0.1:
+					b.life = maxf(b.life, 3.5) # waited, then locked: full travel time, not a weak seeker
+				b["wait_t"] = 0.0
 				var want: Vector2 = (target.pos - b.pos).normalized() * 430.0
 				b.vel = b.vel.lerp(want, minf(1.0, delta * 5.0))
+			elif not b.get("flyoff", false):
+				b["wait_t"] = float(b.get("wait_t", 0.0)) + delta
+				b.life = maxf(b.life, 0.5) # search timer governs waiting, not bullet life
+				# Slow search weave instead of stacking across the screen.
+				var sdir: Vector2 = b.vel.normalized() if b.vel.length() > 1.0 else Vector2.UP
+				sdir = sdir.rotated(sin(time * 2.2 + b.pos.x * 0.01 + b.pos.y * 0.007) * delta * 0.9)
+				b.vel = b.vel.lerp(sdir * 150.0, minf(1.0, delta * 2.5))
+				if float(b["wait_t"]) >= SEEKER_LOCK_WAIT:
+					start_seeker_flyoff(b)
 			var oc_seeker = oc("seeker")
 			for tp in (3 if oc_seeker and quality == 0 else 1):
 				var fp = mk_particle(b.pos, -b.vel * 0.12 + Vector2(randf_range(-34, 34), randf_range(-34, 34)), Color(1.0, 0.7, 0.28) if randf() < 0.5 else Color(1.0, 0.4, 0.16), 0.55)
@@ -6394,6 +6458,7 @@ func update_bullets(delta: float) -> void:
 				run_graze_salvage += 2
 				if run_graze_salvage % 10 == 0:
 					add_floater(player.pos + Vector2(0, -44), "NEAR-MISS +◆%d" % run_graze_salvage, GOLD, 13, 0.9)
+	enforce_seeker_wait_cap() # delay-expired / target-died this frame
 
 
 func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false, from_cannon: bool = false) -> void:
@@ -14601,8 +14666,9 @@ func draw_fx_layer(ci) -> void:
 			var mlen = 30.0 if oc("seeker") else 23.0
 			var mwid = b.r * 0.95
 			# exhaust flame (layered) + glow
+			var flame_boost = 2.2 if b.get("flyoff", false) else 1.0
 			ci.draw_colored_polygon(PackedVector2Array([mpos - dir * mlen * 0.4 + mperp * mwid * 0.7,
-				mpos - dir * (mlen + randf_range(12.0, 26.0)), mpos - dir * mlen * 0.4 - mperp * mwid * 0.7]),
+				mpos - dir * (mlen + randf_range(12.0, 26.0) * flame_boost), mpos - dir * mlen * 0.4 - mperp * mwid * 0.7]),
 				Color(1.0, 0.5, 0.14, 0.75))
 			ci.draw_colored_polygon(PackedVector2Array([mpos - dir * mlen * 0.4 + mperp * mwid * 0.4,
 				mpos - dir * (mlen + randf_range(4.0, 12.0)), mpos - dir * mlen * 0.4 - mperp * mwid * 0.4]),
@@ -14614,6 +14680,9 @@ func draw_fx_layer(ci) -> void:
 			if int(time * 9.0 + mpos.x * 0.05) % 2 == 0:
 				ci.draw_circle(mpos + dir * mlen * 0.55, 2.6, Color.WHITE)
 			var mtgt = b.get("target", null)
+			if mtgt == null and not b.get("flyoff", false):
+				# searching: rotating amber arc, no lock line
+				ci.draw_arc(mpos, 17.0, time * 5.0, time * 5.0 + PI * 0.9, 16, Color(1.0, 0.7, 0.28, 0.55), 2.0, true)
 			if quality == 0 and mtgt != null and not mtgt.get("dead", false):
 				ci.draw_line(mpos + dir * mlen * 0.62, mtgt.pos, Color(1.0, 0.59, 0.27, 0.10), 1.6, true)
 				ci.draw_arc(mtgt.pos, 14.0, time * 4.0, time * 4.0 + PI * 1.3, 20, Color(1.0, 0.59, 0.27, 0.5), 2.0, true)
