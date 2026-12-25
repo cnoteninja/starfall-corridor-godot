@@ -3178,7 +3178,7 @@ func update_weapons(delta: float) -> void:
 						play_sfx_at(snd_drone_shot, -7.0, randf_range(0.94, 1.08), dp)
 					var a: float = (target.pos - dp).angle()
 					beams.append({"from": dp, "to": dp + Vector2.from_angle(a) * 78.0, "life": 0.14, "max": 0.14, "color": Color(0.3, 0.85, 1.0)})
-					flashes.append({"pos": dp + Vector2.from_angle(a) * 16.0, "r": 13.0, "life": 0.07, "max": 0.07, "color": Color(0.3, 0.85, 1.0)})
+					# Dec 25: no drone muzzle-flash disc (read as stray blue dot following drone)
 					bullets.append({
 						"pos": dp, "vel": Vector2.from_angle(a) * 680.0, "r": 4.8 if oc("drone") else 3.5,
 						"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0) * float(player.get("ship_drone_mult", 1.0)), "pierce": 0, "ricochet": player.ricochet if upgrades.get("swarmsovereign", 0) > 0 else 0, "life": 1.2, "hit": [],
@@ -3764,6 +3764,49 @@ func update_black_holes(delta: float) -> void:
 				blackhole_implode(h.pos) # fizzles out with a final collapse
 			black_holes.remove_at(hi)
 
+
+
+const BH_CHARGE_T = 1.1 # firing telegraph window before a Black Hole round
+func blackhole_charge_frac() -> float:
+	# 0 = not charging; >0 grows to 1 at the moment of firing.
+	if effective_level("blackhole") <= 0 or black_holes.size() >= 3:
+		return 0.0
+	if state not in ["playing", "boss", "warning"]:
+		return 0.0
+	var bt = float(player.get("blackhole_timer", 99.0))
+	if bt > BH_CHARGE_T or bt <= 0.0:
+		return 0.0
+	return clampf(1.0 - bt / BH_CHARGE_T, 0.02, 1.0)
+
+func draw_blackhole_charge(ci) -> void:
+	# Dec 25 (Christopher): Black Hole needs a firing indicator like
+	# Orbital Blaster — growing vortex at the nose, spiral matter
+	# streaking in, progress ring closing. Visual only; flight untouched.
+	var frac = blackhole_charge_frac()
+	if frac <= 0.0:
+		return
+	var bp = blackhole_params()
+	var cr = float(bp.core_r) * lerpf(0.3, 1.0, frac)
+	var dir = Vector2.from_angle(player.angle)
+	var nose = player.pos + dir * (34.0 + cr * 0.4)
+	var spin = time * lerpf(2.0, 7.0, frac)
+	glow_disc(ci, nose, cr * 3.2, PURPLE, lerpf(0.2, 0.6, frac))
+	if quality < 2:
+		for sk in 6:
+			var sa = spin + TAU * float(sk) / 6.0
+			var spts = PackedVector2Array()
+			for step in 5:
+				var st = float(step) / 4.0
+				spts.append(nose + Vector2.from_angle(sa + st * 1.2) * lerpf(cr * 3.4, cr * 1.05, st))
+			ci.draw_polyline(spts, Color(1.0, 0.82, 0.4, 0.35 + 0.4 * frac) if sk % 2 == 0 else Color(0.85, 0.72, 1.0, 0.4 + 0.4 * frac), 2.0, true)
+	for ring_i in 2:
+		var acc = ellipse_pts(nose, cr * (2.4 - ring_i * 0.5), cr * (0.9 - ring_i * 0.2), -0.35 + ring_i * 0.4, 40)
+		acc.append(acc[0])
+		ci.draw_polyline(acc, Color(GOLD, 0.35 + 0.55 * frac) if ring_i == 1 else Color(0.78, 0.57, 1.0, 0.35 + 0.55 * frac), 2.6, true)
+	# progress ring: closes exactly as the round fires
+	ci.draw_arc(nose, cr * 2.9, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, Color(0.91, 0.84, 1.0, 0.9), 3.2, true)
+	if frac > 0.85 and int(time * 18.0) % 2 == 0:
+		ci.draw_arc(nose, cr * 1.15, 0, TAU, 36, Color.WHITE, 2.6, true)
 
 func draw_black_holes(ci) -> void:
 	for h in black_holes:
@@ -12355,10 +12398,21 @@ const Z2_TYPES := ["scrap", "boarder", "welder", "sniper", "tug", "minelayer",
 
 
 func overshield_radius(body_r: float) -> float:
-	# Christopher Dec 24: "over shield needs to be off of the unit" /
-	# "it should look kinda like a bubble" — the shell floats clear of
-	# the hull with an air gap, sized from the BODY radius passed in.
-	return maxf(body_r + 30.0, body_r * 1.48 + 18.0)
+	# Christopher Dec 24/25: bubble off the unit, and Dec 25 the WHOLE
+	# ship/unit must fit inside with an air gap — body_r is the visual
+	# extent (sprite half-length / part extent), not the hit radius.
+	return body_r + 24.0
+
+func enemy_visual_radius(e: Dictionary) -> float:
+	# Painted sprite half-length (carrier barge sprite is 196 long,
+	# far beyond its r=30 hit radius — that was the too-small bubble).
+	if e.type == "carrier":
+		return 98.0
+	return enemy_sprite_len(e.type, e.r, e.get("reactor", false)) * 0.5
+
+func boss_visual_radius() -> float:
+	# Farthest part extent: Boulder spires 183+41, Baron crane 230+46.
+	return 276.0 if boss.get("def_id", "") == "salvage_baron" else 224.0
 
 
 func draw_visible_shield(pos: Vector2, r: float, frac: float, col: Color, flash: float, hit_a: float = 999.0) -> void:
@@ -12515,10 +12569,10 @@ func draw_shield_overlay(e: Dictionary) -> void:
 		var smax = maxf(1.0, float(e.get("shield_max", e.shield_hp)))
 		var frac = clampf(float(e.shield_hp) / smax, 0.0, 1.0)
 		var col = Color(0.35, 0.95, 0.85) if selected_stage == 1 else Color(0.45, 0.85, 1.0)
-		draw_visible_shield(pos, e.r, frac, col, clampf(float(e.get("shield_flash", 0.0)), 0.0, 1.0), float(e.get("shield_hit_a", 999.0)))
+		draw_visible_shield(pos, enemy_visual_radius(e), frac, col, clampf(float(e.get("shield_flash", 0.0)), 0.0, 1.0), float(e.get("shield_hit_a", 999.0)))
 		# shield pips above hull bar
 		var pw = 44.0
-		var pip_y = pos.y - overshield_radius(e.r) - 14.0
+		var pip_y = pos.y - overshield_radius(enemy_visual_radius(e)) - 14.0
 		draw_rect(Rect2(pos.x - pw / 2, pip_y, pw, 5), Color(0, 0, 0, 0.65))
 		draw_rect(Rect2(pos.x - pw / 2 + 1, pip_y + 1, (pw - 2) * frac, 3), col)
 	elif float(e.get("vuln_t", 0.0)) > 0.0:
@@ -12564,11 +12618,11 @@ func draw_carrier(e: Dictionary) -> void:
 					20, Color(1.0, 0.82, 0.4, 0.95), 3.4, true)
 				draw_circle(pos + Vector2.from_angle(ra0 + TAU * float(seg) / 3.0) * rr, 3.2,
 					Color(0.35, 0.95, 0.85) if selected_stage == 1 else Color(1.0, 0.62, 0.25))
-		text_ink("◆ REACTOR", pos + Vector2(-70, -118.0), 15,
+		text_ink("◆ REACTOR", pos + Vector2(-70, -overshield_radius(98.0) - 26.0), 15,
 			Color(GOLD, 0.95), 4, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 		if e.hp < e.max_hp:
 			var bw = 64.0
-			var by = pos.y - 112.0
+			var by = pos.y - overshield_radius(98.0) - 20.0
 			draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), Color(0, 0, 0, 0.65))
 			draw_rect(Rect2(pos.x - bw / 2 + 1, by + 1, (bw - 2) * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), GOLD)
 			draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), INK, false, 1.0)
@@ -12662,12 +12716,12 @@ func draw_carrier(e: Dictionary) -> void:
 				20, Color(1.0, 0.82, 0.4, 0.95), 3.4, true)
 			draw_circle(pos + Vector2.from_angle(ra0 + TAU * float(seg) / 3.0) * rr, 3.2, trim)
 	# plain label above the bubble
-	text_ink("◆ REACTOR", pos + Vector2(-70, -overshield_radius(e.r) - 26.0), 15,
+	text_ink("◆ REACTOR", pos + Vector2(-70, -overshield_radius(enemy_visual_radius(e)) - 26.0), 15,
 		Color(GOLD, 0.95), 4, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	# hull bar under label when damaged
 	if e.hp < e.max_hp:
 		var bw = 64.0
-		var by = pos.y - overshield_radius(e.r) - 20.0
+		var by = pos.y - overshield_radius(enemy_visual_radius(e)) - 20.0
 		draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), Color(0, 0, 0, 0.65))
 		draw_rect(Rect2(pos.x - bw / 2 + 1, by + 1, (bw - 2) * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), GOLD)
 		draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), INK, false, 1.0)
@@ -13507,8 +13561,9 @@ func draw_boss_defenses() -> void:
 				draw_line(c + Vector2.from_angle((a0 + a1) * 0.5) * (boss.r + 20.0), c + Vector2.from_angle((a0 + a1) * 0.5 + 0.12) * (boss.r + 40.0), Color(0, 0, 0, 0.65), 2.2, true)
 			var mid_a = (a0 + a1) * 0.5
 			draw_circle(c + Vector2.from_angle(mid_a) * (boss.r + 30.0), 3.4, Color(0.9, 0.92, 0.96))
-		draw_overshield_arc(c, boss.r, sh_frac_b, Color(0.45, 0.85, 1.0),
-			clampf(float(boss.get("shield_flash", 0.0)), 0.0, 1.0), face, 2.26,
+		# Dec 25: full bubble enclosing the whole boss (was frontal wedge)
+		draw_visible_shield(c, boss_visual_radius(), sh_frac_b, Color(0.45, 0.85, 1.0),
+			clampf(float(boss.get("shield_flash", 0.0)), 0.0, 1.0),
 			float(boss.get("shield_hit_a", 999.0)))
 	elif boss.get("charge_state", "") == "recover":
 		# exposed: pulsing cyan ring, plate shield down for recovery
@@ -13831,12 +13886,12 @@ func draw_baron_defenses() -> void:
 				Color(1.0, 0.82, 0.4, 0.85), 4.0, true)
 	if float(boss.get("shield_hp", 0.0)) > 0.0:
 		var sh_frac = clampf(float(boss.shield_hp) / maxf(1.0, float(boss.get("shield_max", 90.0))), 0.0, 1.0)
-		draw_visible_shield(c, boss.r, sh_frac, Color(0.35, 0.95, 0.85),
+		draw_visible_shield(c, boss_visual_radius(), sh_frac, Color(0.35, 0.95, 0.85),
 			clampf(float(boss.get("shield_flash", 0.0)), 0.0, 1.0),
 			float(boss.get("shield_hit_a", 999.0)))
 		for si in 9:
 			var sa = time * 0.7 + TAU * float(si) / 9.0
-			var sp = c + Vector2.from_angle(sa) * (boss.r + 24.0) # debris inside the bubble, clear of the skin
+			var sp = c + Vector2.from_angle(sa) * (overshield_radius(boss_visual_radius()) - 38.0) # debris inside the bubble, clear of the skin
 			var spts = PackedVector2Array()
 			for dk in 4:
 				spts.append(sp + Vector2.from_angle(sa + TAU * float(dk) / 4.0) * (14.0 + 7.0 * sh_frac))
@@ -14531,6 +14586,7 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_circle(m.pos, 6.0, Color.WHITE)
 	# Hullborer bugs draw solid in the normal layer (draw_weapon_bodies):
 	# additive washed the dark beetle out to a glow blob (Dec 25).
+	draw_blackhole_charge(ci)
 	draw_black_holes(ci)
 	# Cluster bomblets pending: solid bomblet body, fins, fuse ring
 	for pb in pending_blasts:
@@ -14571,13 +14627,7 @@ func draw_fx_layer(ci) -> void:
 				fpos + Vector2.from_angle(fa5 + 0.5) * 12.0,
 				fpos + Vector2.from_angle(fa5 + PI) * 16.0,
 				fpos + Vector2.from_angle(fa5 - 0.5) * 12.0]), Color(0.62, 0.93, 1.0, 0.5))
-	if alive and player.get("drones", 0) > 0 and quality < 2:
-		for di in player.drones:
-			var dp2 = drone_pos(di)
-			glow_disc(ci, dp2, 20.0, Color(0.3, 0.85, 1.0), 0.4)
-			for tk in 4:
-				var ta4 = time * 3.0 - float(tk) * 0.16 + TAU * float(di) / float(maxi(1, player.drones))
-				ci.draw_circle(player.pos + Vector2.from_angle(ta4) * 44.0, 2.4 - float(tk) * 0.4, Color(0.3, 0.85, 1.0, 0.55 - float(tk) * 0.12))
+	# Dec 25: drone glow/trail dots removed (stray blue dot); painted drone only
 	# player bullets: long additive comets, heavy-gold variant
 	var oc_bullets = oc("rapid") or oc("split") or oc("ricochet") or oc("damage") or oc("explosive") or oc("pierce") or oc("torpedo") or oc("reactor")
 	for b in bullets:
@@ -14820,7 +14870,6 @@ func draw_fx_layer(ci) -> void:
 				bpts.append(bm.from.lerp(bm.to, bt) + bperp * sin(bt * 12.0 + time * 30.0) * 4.5 * sin(bt * PI))
 			ci.draw_polyline(bpts, Color(bcol.lightened(0.5), alpha * 0.8), 1.8, true)
 		glow_disc(ci, bm.to, 20.0, bcol, 0.75 * alpha)
-		glow_disc(ci, bm.from, 13.0, bcol, 0.65 * alpha)
 		for sk in 4:
 			var sa = time * 5.0 + TAU * float(sk) / 4.0
 			ci.draw_line(bm.to, bm.to + Vector2.from_angle(sa) * 13.0, Color(1, 1, 1, alpha * 0.8), 1.8, true)
@@ -15031,8 +15080,6 @@ func draw_drone(pos: Vector2) -> void:
 			for k in 3:
 				var sp = dpos + Vector2(randf_range(-18, 18), randf_range(-14, 14))
 				draw_line(sp, sp + Vector2(randf_range(-13, 13), randf_range(-13, 13)), Color(0.55, 1.0, 0.65, 0.9), 2.0, true)
-		var back = dpos - Vector2.from_angle(player.angle) * 16.0
-		draw_circle(back, 7.0, Color(ORANGE, 0.4) if oc_d else Color(0.3, 0.85, 1.0, 0.35))
 		draw_sprite("drone", dpos, player.angle, 46.0 if oc_d else 36.0,
 			Color(1.15, 0.95, 0.8) if oc_d else Color.WHITE, shake_offset - cam)
 		return
@@ -15934,6 +15981,12 @@ func draw_weapon_bodies() -> void:
 		var pulse = 1.0 + (0.12 * sin(time * 26.0) if fusing else 0.04 * sin(time * 3.0 + m.pos.x * 0.05))
 		if not weapon_sprite(self, "weapon_singmine", m.pos, time * 1.6, 92.0 * pulse):
 			draw_circle(m.pos, 13.0, Color(0.05, 0.01, 0.1))
+	# Black Hole charge: painted vortex grows at the nose (Dec 25)
+	var bh_frac = blackhole_charge_frac()
+	if bh_frac > 0.0:
+		var bh_cr = float(blackhole_params().core_r)
+		var bh_nose = player.pos + Vector2.from_angle(player.angle) * (34.0 + bh_cr * lerpf(0.3, 1.0, bh_frac) * 0.4)
+		weapon_sprite(self, "weapon_blackhole", bh_nose, time * lerpf(2.0, 7.0, bh_frac), bh_cr * 5.4 * lerpf(0.3, 1.0, bh_frac), Color(1, 1, 1, lerpf(0.45, 1.0, bh_frac)))
 	# Black holes: violet spiral vortex, black center (icon match).
 	for h in black_holes:
 		if not on_screen(h.pos, 160.0):
@@ -15969,11 +16022,12 @@ func draw_hull_bugs() -> void:
 		else:
 			heading = float(b.angle)
 		var chew = 1.0 + (0.05 * sin(time * 22.0 + b.pos.x * 0.05) if latched else 0.0)
-		var size = (64.0 if bool(b.get("boss", false)) else 56.0) * chew
+		# Dec 25: beetles ~45% smaller (Christopher: too big), still readable
+		var size = (36.0 if bool(b.get("boss", false)) else 31.0) * chew
 		var tint = Color(0.65, 0.9, 1.1) if bool(b.get("freeze", false)) else (Color(1.25, 1.05, 0.7) if bool(b.get("judge", false)) else Color.WHITE)
 		if not weapon_sprite(self, "weapon_hullborer", b.pos,
 				heading + PI / 2.0, size, tint):
-			draw_bug_body(self, b.pos, heading, 1.3,
+			draw_bug_body(self, b.pos, heading, 0.72,
 				bool(b.get("freeze", false)), bool(b.get("judge", false)), latched)
 		if latched and quality == 0:
 			var bite = b.pos + Vector2.from_angle(heading) * size * 0.42
