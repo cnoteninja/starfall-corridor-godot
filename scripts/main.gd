@@ -685,6 +685,9 @@ func _setup_graphics() -> void:
 			"z2_scrap", "z2_boarder", "z2_welder", "z2_sniper", "z2_tug",
 			"z2_minelayer", "z2_magnet", "z2_fuelpod", "z2_scrapmine",
 			"z2_baron", "z2_pod", "z2_cranehead", "z2_weldarm", "z2_tank",
+			"reactor_barge", "reactor_barge_z2",
+			"prop_rig", "prop_buoy", "prop_crystal", "prop_deck",
+			"prop_containers", "prop_shuttle", "prop_derelict", "prop_sign",
 			"ship_standard07", "ship_lancer", "ship_bastion", "ship_wraith",
 			"ship_carrier", "ship_pyre", "ship_scavenger_ship", "ship_glasswing",
 			"icon_ion", "icon_railgun", "icon_seeker", "icon_tesla", "icon_chain",
@@ -10206,9 +10209,15 @@ func draw_corridor() -> void:
 			var y = float(row) * 150.0 + float(hsh % 90)
 			var x = WORLD_CX + side * (corridor_half(y) + 58.0 + float(hsh % 120))
 			if selected_stage == 1:
-				if not _blit_prop(_prop_key(["der", hsh % 3, int(side), (hsh / 3) % 3]), Vector2(x, y)):
+				if sprites.has("prop_derelict"):
+					draw_sprite("prop_derelict", Vector2(x, y), -PI / 2.0 + float(hsh % 7 - 3) * 0.09, 215.0, Color(0.9, 0.95, 1.02), shake_offset - cam)
+					if hsh % 2 == 0:
+						var on = int(time * 1.3 + float(hsh % 5)) % 2 == 0
+						if on:
+							glow_disc(self, Vector2(x, y), 16.0, RED, 0.5)
+						draw_circle(Vector2(x, y), 3.2, RED if on else Color(0.45, 0.13, 0.16))
+				elif not _blit_prop(_prop_key(["der", hsh % 3, int(side), (hsh / 3) % 3]), Vector2(x, y)):
 					draw_derelict_margin(Vector2(x, y), side, hsh)
-					draw_scenery_overlay(Vector2(x, y), side, hsh, 44.0)
 				else:
 					if hsh % 2 == 0:
 						var on = int(time * 1.3 + float(hsh % 5)) % 2 == 0
@@ -10226,8 +10235,6 @@ func draw_corridor() -> void:
 			else:
 				var ar = 17.0 + float(hsh % 20)
 				draw_asteroid(Vector2(x, y), ar, hsh % 14)
-				if not _blit_prop(_prop_key(["ovl", hsh % 6]), Vector2(x, y)):
-					draw_scenery_overlay(Vector2(x, y), side, hsh, ar)
 		if row % 6 == 3 and sprites.has("wreck"):
 			var wside = 1.0 if (row / 6) % 2 == 0 else -1.0
 			var wy = float(row) * 150.0 + 60.0
@@ -10698,7 +10705,24 @@ func draw_mid_scenery(y0: float, y1: float) -> void:
 			var x = WORLD_CX + side * (corridor_half(y) + 54.0 + lvl_hash(hsh + 9) * 40.0)
 			var kind = (hsh + sector) % 3
 			var pc = Vector2(x, y)
-			if _blit_prop(_prop_key(["mid", selected_stage, kind, int(side), hsh % 3]), pc):
+			var prop_name = ["prop_deck", "prop_containers", "prop_shuttle"][kind] if selected_stage == 1 else ["prop_rig", "prop_buoy", "prop_crystal"][kind]
+			if sprites.has(prop_name):
+				# Painted prop sprite (Dec 24 flat-scenery fix); hash varies
+				# rotation/tint, beacon overlay stays dynamic below.
+				var plen = [205.0, 185.0, 185.0][kind] if selected_stage == 1 else [200.0, 155.0, 180.0][kind]
+				var ptint = [Color(0.92, 0.96, 1.05), Color(1.05, 0.95, 0.88), Color(0.88, 1.0, 0.96)][hsh % 3]
+				draw_sprite(prop_name, pc, -PI / 2.0 + side * 0.06 + float(hsh % 5 - 2) * 0.035, plen, ptint, shake_offset - cam)
+				if selected_stage == 0 and kind == 1:
+					var blink = int(time * 1.8 + float(hsh % 3)) % 2 == 0
+					if blink:
+						glow_disc(self, pc + Vector2(0, -62), 18.0, RED, 0.6)
+					draw_circle(pc + Vector2(0, -62), 3.8, RED if blink else Color(0.48, 0.16, 0.18))
+				elif selected_stage == 0 and kind == 0:
+					var lamp_on = int(time * 1.6 + float(hsh % 4)) % 2 == 0
+					if lamp_on:
+						glow_disc(self, pc + Vector2(6, -58), 15.0, ORANGE, 0.55)
+					draw_circle(pc + Vector2(6, -58), 3.4, ORANGE if lamp_on else Color(0.5, 0.27, 0.15))
+			elif _blit_prop(_prop_key(["mid", selected_stage, kind, int(side), hsh % 3]), pc):
 				# dynamic beacon overlay (baked art is static)
 				if selected_stage == 0 and kind == 1:
 					var blink = int(time * 1.8 + float(hsh % 3)) % 2 == 0
@@ -10975,10 +10999,13 @@ func draw_near_debris(y0: float, y1: float) -> void:
 			for k in 6:
 				var a = rot + TAU * float(k) / 6.0
 				pts.append(Vector2(x, y) + Vector2.from_angle(a) * r * (0.72 + lvl_hash(hsh + k) * 0.5))
-			var fill = Color(0.42, 0.56, 0.58) if selected_stage == 1 else Color(0.4, 0.42, 0.46)
-			var rim = Color(0.6, 0.96, 0.92) if selected_stage == 1 else Color(0.78, 0.87, 1.0)
-			solid_poly(pts, fill, rim, hsh)
-			draw_circle(Vector2(x, y), 1.8, Color(0.07, 0.09, 0.11))
+			if sprites.has("asteroid" + str(hsh % 3 + 1)):
+				draw_sprite("asteroid" + str(hsh % 3 + 1), Vector2(x, y), rot - PI / 2.0, r * 2.9, Color(0.6, 0.68, 0.85), shake_offset - cam)
+			else:
+				var fill = Color(0.42, 0.56, 0.58) if selected_stage == 1 else Color(0.4, 0.42, 0.46)
+				var rim = Color(0.6, 0.96, 0.92) if selected_stage == 1 else Color(0.78, 0.87, 1.0)
+				solid_poly(pts, fill, rim, hsh)
+				draw_circle(Vector2(x, y), 1.8, Color(0.07, 0.09, 0.11))
 		row += 1
 	# dust-lane speckles hugging the margins (grain, not ghost blobs)
 	if quality < 2:
@@ -11027,9 +11054,13 @@ func draw_rail_detail(y0: float, y1: float) -> void:
 		if sy > -80.0 and sy < WORLD_H + 80.0:
 			var side3 = 1.0 if sec % 2 == 0 else -1.0
 			var sx = WORLD_CX + side3 * (corridor_half(sy) + 40.0)
-			solid_poly(sc_rect(Vector2(sx, sy), Vector2(38, 20), 0.0),
-				Color(0.16, 0.26, 0.28) if selected_stage == 1 else Color(0.2, 0.24, 0.32),
-				accent, sec * 3)
+			if sprites.has("prop_sign"):
+				draw_texture_rect(sprites["prop_sign"], Rect2(sx - 42, sy - 21, 84, 42), false, Color(0.75, 0.82, 0.95))
+			else:
+				solid_poly(sc_rect(Vector2(sx, sy), Vector2(38, 20), 0.0),
+					Color(0.16, 0.26, 0.28) if selected_stage == 1 else Color(0.2, 0.24, 0.32),
+					accent, sec * 3)
+			draw_rect(Rect2(sx - 38, sy - 18, 76, 36), Color(0, 0, 0, 0.45))
 			draw_rect(Rect2(sx - 34, sy - 16, 68, 32), Color(accent, 0.85), false, 1.8)
 			for bolt2 in [Vector2(-33, -15), Vector2(33, -15), Vector2(-33, 15), Vector2(33, 15)]:
 				draw_circle(Vector2(sx, sy) + bolt2, 2.0, Color(0.07, 0.09, 0.11))
@@ -11292,8 +11323,15 @@ func detail_debris() -> void:
 
 
 func detail_derelict(c: Vector2, sc: float, flip: float, alpha: float) -> void:
-	# distant wreck silhouette: broken twin-boom hull, greebles, dead engine,
-	# one blinking nav light — margin scenery in the ship-art form
+	# Painted derelict sprite (Dec 24: title outline ship replaced) —
+	# dimmed wreck art, blinking nav light stays dynamic.
+	if sprites.has("prop_derelict"):
+		var tint = Color(0.62, 0.7, 0.88, alpha)
+		draw_sprite("prop_derelict", c, (0.12 * flip) - PI / 2.0, 210.0 * sc, tint, Vector2.ZERO)
+		if fmod(time, 1.8) < 0.22:
+			glow_disc(self, c + Vector2(52.0 * flip, -18.0) * sc, 10.0 * sc, RED, 0.9)
+		draw_circle(c + Vector2(52.0 * flip, -18.0) * sc, 2.6 * sc, Color(1.0, 0.35, 0.3, alpha))
+		return
 	var hull = Color(0.045, 0.06, 0.11, alpha)
 	var edge = Color(0.45, 0.75, 1.0, alpha * 0.55)
 	var body = PackedVector2Array()
@@ -11301,31 +11339,6 @@ func detail_derelict(c: Vector2, sc: float, flip: float, alpha: float) -> void:
 			Vector2(52, 8), Vector2(-8, 14), Vector2(-58, 10)]:
 		body.append(c + Vector2(p.x * flip, p.y) * sc)
 	ink_poly(self, body, hull, 1.6, edge)
-	for sgn in [-1.0, 1.0]:
-		var boom = PackedVector2Array()
-		for p in [Vector2(-64, 20 * sgn), Vector2(6, 26 * sgn), Vector2(44, 20 * sgn),
-				Vector2(10, 13 * sgn), Vector2(-46, 12 * sgn)]:
-			boom.append(c + Vector2(p.x * flip, p.y) * sc)
-		ink_poly(self, boom, hull, 1.4, edge)
-	# snapped boom tip + exposed ribs
-	for i in 4:
-		var bx = c + Vector2((30.0 + float(i) * 9.0) * flip, 24.0) * sc
-		draw_line(bx, bx + Vector2(4.0 * flip, 9.0) * sc, edge, 1.4, true)
-	# panel lines + greeble blocks
-	for i in 6:
-		var gx = c + Vector2((-52.0 + float(i) * 19.0) * flip, -14.0) * sc
-		draw_line(gx, gx + Vector2(0, 24.0 * sc), Color(edge, alpha * 0.35), 1.0, true)
-	for i in 5:
-		var gp = c + Vector2((-44.0 + float(i) * 23.0) * flip, -22.0 - float(i % 2) * 5.0) * sc
-		draw_rect(Rect2(gp, Vector2(11, 6) * sc), hull)
-		draw_rect(Rect2(gp, Vector2(11, 6) * sc), edge, false, 1.0)
-	# antenna + blinking nav light
-	var mast = c + Vector2(-18.0 * flip, -20.0) * sc
-	draw_line(mast, mast + Vector2(-6.0 * flip, -26.0) * sc, edge, 1.4, true)
-	if fmod(time, 1.8) < 0.22:
-		glow_disc(self, mast + Vector2(-6.0 * flip, -26.0) * sc, 9.0 * sc, RED, 0.9)
-	draw_circle(c + Vector2(58.0 * flip, 0) * sc, 3.0 * sc, Color(1.0, 0.6, 0.3, alpha * 0.8))
-
 
 func detail_seal(c: Vector2, r: float) -> void:
 	# Planetfall contract stamp: double ring, shattered-sun star, orbit ticks
@@ -12265,6 +12278,48 @@ func draw_shield_overlay(e: Dictionary) -> void:
 
 
 func draw_carrier(e: Dictionary) -> void:
+	# Painted reactor barge sprite (Dec 24, Christopher: same treatment
+	# as Zone 2) — gold asteroid hauler Z1 / rust-teal tug-barge Z2,
+	# composited from painted parts (tools/make_reactor_sprites.py).
+	# Label, rotating containment rings, core pulse, engine flare and
+	# hull bar stay as code FX over the sprite. Procedural = fallback.
+	var sname = "reactor_barge_z2" if selected_stage == 1 else "reactor_barge"
+	if sprites.has(sname):
+		var pos: Vector2 = e.pos
+		var ang = float(e.get("face", 0.0))
+		var fwd = Vector2.from_angle(ang)
+		var side_v = fwd.orthogonal()
+		var flash = clampf(e.flash, 0.0, 1.0)
+		var boost = e.get("boosted", false)
+		var flare = (40.0 if boost else 24.0) * (0.85 + 0.3 * sin(time * 17.0 + e.seed * 9.0))
+		for sd in [-1.0, 1.0]:
+			var ep = pos - fwd * 88.0 + side_v * sd * 34.0
+			ink_poly(self, PackedVector2Array([ep + side_v * 9.0, ep - fwd * flare, ep - side_v * 9.0]),
+				Color(1.0, 0.62, 0.2, 0.7), 1.2)
+			ink_poly(self, PackedVector2Array([ep + side_v * 5.0, ep - fwd * flare * 0.62, ep - side_v * 5.0]),
+				Color(1.0, 0.92, 0.6, 0.9), 0.0)
+		var tint = Color.WHITE.lerp(Color(2.4, 2.4, 2.4), flash * 0.85)
+		draw_sprite(sname, pos, ang, 196.0, tint, shake_offset - cam)
+		var core_pulse = 0.5 + 0.5 * sin(time * 4.2 + e.seed * 8.0)
+		glow_disc(self, pos, 40.0 + core_pulse * 10.0, Color(0.78, 0.57, 1.0), 0.26)
+		draw_circle(pos, 6.0 + core_pulse * 1.5, Color(1.0, 0.95, 1.0, 0.7))
+		for ring_i in 2:
+			var rr = 30.0 + float(ring_i) * 10.0
+			var ra0 = time * (1.4 if ring_i == 0 else -1.0) + e.seed * 5.0
+			for seg in 3:
+				draw_arc(pos, rr, ra0 + TAU * float(seg) / 3.0, ra0 + TAU * float(seg) / 3.0 + 1.35,
+					20, Color(1.0, 0.82, 0.4, 0.95), 3.4, true)
+				draw_circle(pos + Vector2.from_angle(ra0 + TAU * float(seg) / 3.0) * rr, 3.2,
+					Color(0.35, 0.95, 0.85) if selected_stage == 1 else Color(1.0, 0.62, 0.25))
+		text_ink("◆ REACTOR", pos + Vector2(-70, -118.0), 15,
+			Color(GOLD, 0.95), 4, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
+		if e.hp < e.max_hp:
+			var bw = 64.0
+			var by = pos.y - 112.0
+			draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), Color(0, 0, 0, 0.65))
+			draw_rect(Rect2(pos.x - bw / 2 + 1, by + 1, (bw - 2) * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), GOLD)
+			draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), INK, false, 1.0)
+		return
 	# Gold reactor barge: elongated tanker hull, glowing core in
 	# rotating containment rings, warning stripes, side tanks.
 	# Zone 1 asteroid hauler (rock clamps) / Zone 2 derelict tug-barge
