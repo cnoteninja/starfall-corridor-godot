@@ -4528,10 +4528,8 @@ func update_spawning(delta: float) -> void:
 			pos.x = clampf(pos.x, WORLD_CX - half, WORLD_CX + half)
 			pos.y = clampf(pos.y, 30.0, WORLD_H - 30.0)
 			spawn_enemy(("boarder" if k % 3 == 0 else "scrap") if selected_stage == 1 else ("dart" if k % 3 == 0 else "drifter"), pos)
-		banner_text = "SURGE INCOMING"
-		banner_t = 1.4
-		# Dec 25, 2026 (Christopher): no audio alerts for spawns —
-		# banner only, no surge klaxon/sting.
+		# Dec 25, 2026 (Christopher): no spawn audio alerts and no
+		# spawn banners — only the big boss gets a banner.
 
 
 func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
@@ -7127,8 +7125,7 @@ func spawn_reactor_carrier(hp: float, repair_amt: float) -> void:
 		var esc = spawn_enemy("scrap" if selected_stage == 1 else "dart",
 			at + Vector2(side * (64.0 + 26.0 * float(k)), -30.0 + 60.0 * float(k)))
 		esc.entered = false
-	banner_text = "◆ REACTOR BARGE ◆"
-	banner_t = 1.8
+	# No spawn banner (Dec 25, 2026) — edge marker/floater only.
 	add_floater(at + Vector2(0, -70), "◆ FUSION REACTOR", GOLD, 17, 1.6)
 	# No spawn audio alert (Dec 25, 2026) — banner/floater/marker only.
 	rumble(0.3, 0.5, 0.25)
@@ -7157,8 +7154,7 @@ func spawn_miniboss_squadron() -> void:
 		mb.repair_drop = 35.0
 		mb["shield_hp"] = 20.0
 		mb["shield_max"] = 20.0
-	banner_text = "◆ REACTOR BARGE ESCORTED ◆"
-	banner_t = 1.6
+	# No spawn banner (Dec 25, 2026) — edge marker only.
 	# No spawn audio alert (Dec 25, 2026) — banner/marker only.
 	rumble(0.35, 0.55, 0.3)
 
