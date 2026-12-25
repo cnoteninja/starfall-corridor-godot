@@ -1,9 +1,10 @@
 extends Node2D
 ## Starfall Corridor — Godot 4 port of the HTML5 demo.
-## Story (STORY.md): the sun shattered; space merc / shard-runner hired by
-## freezing Vespera (Planetfall Command) to recover 8 core fragments. Rival
-## factions also race for them: Iron Concord, Dawnbound Covenant, Helion
-## Combine, Wakeborn Fleet. Player chooses a side later; Gatekeeper finale.
+## Story (STORY.md, Dec 25, 2026): Planetfall's solar reactors cracked
+## the sun; eight shards fell. Each ship is a different merc hired by a
+## different faction (8 ships = 8 factions) — choosing a ship chooses
+## the faction and its plan for a new sun. 9 endings: 8 faction endings
+## + secret living-sun ending for a zero-damage full run.
 ## Demo scope: ONE zone (Asteroid Belt), big scrolling corridor, Boulder King
 ## boss (guaranteed by 4:00). Arena rework Dec 23: longer/wider corridor,
 ## camera follow, dense converging enemies, spawn-entry protection.
@@ -342,32 +343,33 @@ const META_LINKS := [
 const META_CORE := Vector2(480, 258)
 const META_CORE_LINKS := [0, 2, 5, 7, 18] # one spoke per branch
 # Ship select (Christopher, Dec 23: "Do it all"): distinct silhouette/tint,
-# starting loadout, perk, weakness, faction tie, contract-pay unlock.
+# starting loadout, perk, weakness, contract-pay unlock. Dec 25, 2026:
+# ship = merc = faction; plan/ending are that faction's plain-line plan.
 const SHIPS := [
-	{"id": "standard07", "name": "EMBER RUNNER", "faction": "Vespera · Planetfall Command", "cost": 0,
+	{"id": "standard07", "name": "EMBER RUNNER", "faction": "Planetfall Command", "faction_id": "planetfall", "faction_short": "PLANETFALL", "cost": 0,
 		"tint": Color(1.0, 1.0, 1.0), "sx": 1.0, "sy": 1.0,
-		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall Command hired you. June Park signed it: gather the fragments, rebuild a true sun over Vespera before the core heat runs out.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
-	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "cost": 600,
+		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall built the reactors that cracked the sun. Ember Runner is their merc: collect the eight shards and restart the sunrise they broke.", "plan": "PLAN: Restart the reactors. Bring back the sunrise they broke.", "ending": "The reactors drink again, slower this time. Vespera gets its sunrise back - owned by the company that broke it.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
+	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "faction_id": "iron_concord", "faction_short": "IRON CONCORD", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
-		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord lent this duelist hull. Sable Rook's plan: forge the fragments into a controlled sun - foundry heart and deterrent in one.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
-	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound Covenant", "cost": 800,
+		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
+	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound", "faction_id": "dawnbound", "faction_short": "DAWNBOUND", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
-		"loadout": "Dash Capacitor + Salvage Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": false, "story": "Mother Seraphine Vale blessed this hull. The Dawnbound plan: gather the holy remains and resurrect their god as the Returning God.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
-	{"id": "wraith", "name": "WRAITH", "faction": "Wakeborn Fleet", "cost": 900,
+		"loadout": "Dash Capacitor + Salvage Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": false, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
+	{"id": "wraith", "name": "WRAITH", "faction": "The Listener", "faction_id": "listener", "faction_short": "LISTENER", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
-		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": false, "story": "Tamsin Arlo hired a ghost. The Wakeborn plan: a portable sun the nomad fleet can anchor around - a home in the dark, at last.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
-	{"id": "carrier", "name": "CARRIER", "faction": "Helion Combine", "cost": 1000,
+		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": false, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
+	{"id": "carrier", "name": "CARRIER", "faction": "Wakeborn Fleet", "faction_id": "wakeborn", "faction_short": "WAKEBORN", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
-		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": false, "story": "Niko Brandt bought this carrier outright. Helion's plan: own the sunrise, meter the daylight, and lease morning back to freezing worlds.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
-	{"id": "pyre", "name": "PYRE", "faction": "Dawnbound splinter", "cost": 1100,
+		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": false, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
+	{"id": "pyre", "name": "PYRE", "faction": "Helion Combine", "faction_id": "helion", "faction_short": "HELION", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
-		"loadout": "Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": false, "story": "A Dawnbound splinter sect stole this ship and set it burning. They hired a pilot who wants the sun angry.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
-	{"id": "scavenger_ship", "name": "JACKAL", "faction": "Merc Guild", "cost": 700,
+		"loadout": "Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": false, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
+	{"id": "scavenger_ship", "name": "JACKAL", "faction": "The Cartel", "faction_id": "cartel", "faction_short": "CARTEL", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
-		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Merc Guild hired you on percentage. Salvage rights, hazard pay, and no questions about the cargo.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
-	{"id": "glasswing", "name": "GLASSWING", "faction": "Independent · Listener-touched", "cost": 1200,
+		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
+	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
-		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": false, "story": "Nobody hired this pilot. The Listener touched the hull. Its plan for the fragments is the one nobody can read - and it is paying.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
+		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": false, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
 ]
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
@@ -381,20 +383,22 @@ var special_flash_col = Color.WHITE # where ship-select Back goes: title or stag
 # Stage select (Christopher, Dec 23): title -> stage select -> ship select.
 # Demo: Zone 1 playable, Zones 2-8 locked previews of the full campaign.
 const STAGES := [
-	{"name": "ASTEROID BELT", "boss": "Boulder King", "fragment": "EMBERHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall plan: rebuild Vespera's sun", "lore": "June Park signs the order. Core heat is rationed, the sky stays black, and every rival is listening.", "taunt": "MY ROCK. MY SUN. COME AND FREEZE."},
-	{"name": "DERELICT FLEET", "boss": "Salvage Baron", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Helion claim · Wakeborn wrecks", "lore": "Helion would meter this sunrise. Wakeborn families in the hulls would live under it. Both need Keelstar.", "taunt": "Every wreck here has a price. So do you."},
+	{"name": "ASTEROID BELT", "boss": "Boulder King", "fragment": "EMBERHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall reactors cracked the sun here", "lore": "Core heat is rationed and the sky stays black. Planetfall wants its sunrise back. Every faction is listening.", "taunt": "MY ROCK. MY SUN. COME AND FREEZE."},
+	{"name": "DERELICT FLEET", "boss": "Salvage Baron", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Cartel salvage claim · Wakeborn wrecks", "lore": "The Cartel claims every wreck here, Keelstar included. Wakeborn families in the hulls need that shard for a home.", "taunt": "Every wreck here has a price. So do you."},
 	{"name": "NEBULA SHALLOWS", "boss": "Nebula Witch", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false, "pos": Vector2(348, 388), "threat": 2, "faction": "Dawnbound sacred site", "lore": "To the Dawnbound, Veilfire is a piece of their dead god. Their plan is resurrection, not repair.", "taunt": "The god is scattered. Come and kneel in the pieces."},
 	{"name": "ICE RING", "boss": "Frost Admiral", "fragment": "PALE CROWN", "note": "What Vespera becomes, if you fail.", "unlocked": false, "pos": Vector2(428, 282), "threat": 3, "faction": "Iron Concord naval blockade", "lore": "The Concord rings cold fire with guns. Their plan: a forged sun no fleet would dare challenge.", "taunt": "Turn back, mercenary. Winter has a fleet now."},
 	{"name": "SOLAR FLARE RUN", "boss": "Forge Tyrant", "fragment": "FORGEHEART", "note": "The Iron Concord forge never cools.", "unlocked": false, "pos": Vector2(518, 338), "threat": 4, "faction": "Dravos foundry-ship", "lore": "Forgeheart is the Concord plan made metal: a sun with a throttle, a foundry, and a threat.", "taunt": "Bring me the heart. I will give it work."},
-	{"name": "BLACK MARKET PORT", "boss": "Dockmaster", "fragment": "GILDED SEED", "note": "Helion Combine prices everything. Even suns.", "unlocked": false, "pos": Vector2(586, 224), "threat": 4, "faction": "Helion auction · every faction present", "lore": "Helion will auction the Gilded Seed. Dawnbound protest, Wakeborn smuggle, Concord spies watch.", "taunt": "No credit. No mercy. Bidding starts at a sunrise."},
-	{"name": "DEAD STAR", "boss": "Void Reaper", "fragment": "WIDOW'S EYE", "note": "The Wakeborn buried their home here.", "unlocked": false, "pos": Vector2(498, 148), "threat": 5, "faction": "No faction controls this zone", "lore": "Every faction plan collides here: forge, god, monopoly, home, sunrise. Neutrality ends.", "taunt": "Choose a side, shard-runner. The dark already has."},
-	{"name": "GATEKEEPER DOOR", "boss": "The Listener", "fragment": "FIRST LIGHT", "note": "Something on the other side is listening.", "unlocked": false, "pos": Vector2(628, 112), "threat": 5, "faction": "Every surviving faction arrives", "lore": "First Light. Every plan arrives. The Listener's plan is still unread. Final choice.", "taunt": "I heard every sunrise you sold."},
+	{"name": "BLACK MARKET PORT", "boss": "Dockmaster", "fragment": "GILDED SEED", "note": "The Cartel prices everything. Even suns.", "unlocked": false, "pos": Vector2(586, 224), "threat": 4, "faction": "Cartel auction · every faction present", "lore": "The Cartel will auction the Gilded Seed to the highest bidder. Every faction sends a buyer. Nobody sends a fleet.", "taunt": "No credit. No mercy. Bidding starts at a sunrise."},
+	{"name": "DEAD STAR", "boss": "Void Reaper", "fragment": "WIDOW'S EYE", "note": "The machines buried their dead here.", "unlocked": false, "pos": Vector2(498, 148), "threat": 5, "faction": "Machine Collective graveyard", "lore": "Dead machines drift around the Widow's Eye. The Collective wants its power back, whatever it costs the living.", "taunt": "Your side was chosen for you, shard-runner. The dark already knows."},
+	{"name": "GATEKEEPER DOOR", "boss": "The Listener", "fragment": "FIRST LIGHT", "note": "Something on the other side is listening.", "unlocked": false, "pos": Vector2(628, 112), "threat": 5, "faction": "The Listener is waiting", "lore": "First Light. Every plan arrives here. The Listener plan is simple: take the sun away and doom every world in this system.", "taunt": "I heard every sunrise you carried."},
 ]
 var salvage = 0 # contract pay / recovered material, banked win or lose
 var last_salvage = 0
 var run_auto_salvage = 0 # ◆ from maxed auto-converts this run, banked with contract pay
 var fragments_recovered = {} # story progress: {"emberheart": true, ...}
-var side_choice = "" # future allegiance: vespera / iron_concord / dawnbound / helion / wakeborn / independent
+var endings_unlocked = {} # faction_id or "secret" -> true (9 endings)
+var run_damage_taken = 0.0 # hull+overheal damage this continuous run
+var run_hits_taken = 0 # connecting hits incl. shield blocks (secret = 0)
 # Intro rewrite (Dec 25, 2026, Christopher approved): seven plain
 # beats on the new story spine -- Planetfall's reactors cracked the
 # sun, living-or-not shards resist change, eight factions hire the
@@ -1141,6 +1145,27 @@ func ship_def(id: String = "") -> Dictionary:
 	return SHIPS[0]
 
 
+func ship_faction_id(id: String = "") -> String:
+	return str(ship_def(id).get("faction_id", "planetfall"))
+
+
+func campaign_complete() -> bool:
+	# Full completion = all eight shards recovered (zones 3-8 future).
+	return fragments_recovered.size() >= 8
+
+
+func check_ending_unlock() -> void:
+	# Called on a win from save_best. Faction ending for the flown
+	# ship's faction; secret living-sun ending only on a zero-damage,
+	# zero-hit full run (Christopher, Dec 25, 2026).
+	if not campaign_complete():
+		return
+	endings_unlocked[ship_faction_id(str(player.get("ship_id", selected_ship)))] = true
+	if run_damage_taken <= 0.0 and run_hits_taken == 0:
+		endings_unlocked["secret"] = true
+		new_records.append("SECRET ENDING — LIVING SUN")
+
+
 func ship_unlocked(id: String) -> bool:
 	return id == "standard07" or bool(ship_unlocks.get(id, false))
 
@@ -1225,12 +1250,13 @@ func stage_move(dir: Vector2) -> void:
 
 func ship_faction_color(id: String) -> Color:
 	match id:
-		"lancer": return Color(0.42, 0.68, 1.0)
-		"bastion", "pyre": return Color(1.0, 0.72, 0.3)
-		"wraith": return Color(0.68, 0.5, 1.0)
-		"carrier": return Color(0.3, 0.95, 0.82)
-		"scavenger_ship": return Color(0.58, 0.95, 0.42)
-		"glasswing": return Color(0.72, 0.96, 1.0)
+		"lancer": return Color(0.42, 0.68, 1.0) # Iron Concord
+		"bastion": return Color(1.0, 0.72, 0.3) # Dawnbound
+		"wraith": return Color(0.68, 0.5, 1.0) # Listener
+		"carrier": return Color(0.35, 0.9, 0.72) # Wakeborn
+		"pyre": return Color(0.3, 0.95, 0.95) # Helion
+		"scavenger_ship": return Color(0.95, 0.72, 0.3) # Cartel
+		"glasswing": return Color(0.72, 0.96, 1.0) # Machines
 		_: return GOLD
 
 
@@ -1627,9 +1653,11 @@ func start_run(continued: bool = false) -> void:
 			"best_chain": best_chain, "evo_count": evo_count,
 			"fusion_count": fusion_count, "oc_count": oc_count,
 			"run_specials_used": run_specials_used,
+			"run_damage_taken": run_damage_taken, "run_hits_taken": run_hits_taken,
 			"contract_active": contract_active, "contract_id": contract_id,
 			"contract_date": contract_date}
 	else:
+		run_damage_taken = 0.0; run_hits_taken = 0
 		run_zones_cleared = 0; total_run_time = 0.0
 		banked_run_kills = 0; banked_shards = 0; banked_auto_salvage = 0
 		run_record_counted = false
@@ -1674,6 +1702,8 @@ func start_run(continued: bool = false) -> void:
 		evo_count = int(keep.evo_count); fusion_count = int(keep.fusion_count)
 		oc_count = int(keep.oc_count)
 		run_specials_used = int(keep.run_specials_used)
+		run_damage_taken = float(keep.run_damage_taken)
+		run_hits_taken = int(keep.run_hits_taken)
 	else:
 		score = 0; shards = 0; best_chain = 0; evo_count = 0; oc_count = 0
 	streak = 0; spawn_timer = 1.2 if continued else 0.7 # brief breath before first trickle
@@ -6661,6 +6691,7 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 		src_pos = attacker.pos
 	note_damage_direction(src_pos, amount)
 	if player.shield > 0:
+		run_hits_taken += 1 # connected, even though shield ate it
 		player.shield -= 1
 		player.invuln = 1.2
 		burst(player.pos, Color(0.49, 0.98, 1.0), 40, 340.0)
@@ -6672,6 +6703,8 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 		play_sfx(snd_shield, -1.4)
 		return
 	play_sfx(snd_hit, -1.4, 1.0, 3)
+	run_hits_taken += 1
+	run_damage_taken += amount
 	if player.overheal > 0.0:
 		var absorbed = minf(player.overheal, amount)
 		player.overheal -= absorbed
@@ -8198,6 +8231,8 @@ func save_best() -> void:
 		# Salvage banks win or lose: kills + shards + boss bonus.
 		run_banked = true
 		finalize_run_records(state == "win") # before best_* update: NEW RECORD flags
+		if state == "win":
+			check_ending_unlock()
 		# Delta banking: a continued run banks each zone once, never twice.
 		var delta_kills = maxi(0, run_kills - banked_run_kills)
 		var delta_shards = maxi(0, shards - banked_shards)
@@ -8236,7 +8271,7 @@ func persist_save() -> void:
 	cfg.set_value("settings", "quality_auto", quality_auto)
 	cfg.set_value("settings", "quality", quality)
 	cfg.set_value("story", "fragments_recovered", fragments_recovered)
-	cfg.set_value("story", "side_choice", side_choice)
+	cfg.set_value("story", "endings_unlocked", endings_unlocked)
 	cfg.set_value("story", "intro_seen", intro_seen)
 	cfg.set_value("ships", "selected", selected_ship)
 	cfg.set_value("ships", "unlocks", ship_unlocks)
@@ -8300,9 +8335,12 @@ func _load_best() -> void:
 			for key in raw_fragments:
 				if bool(raw_fragments[key]):
 					fragments_recovered[str(key)] = true
-		side_choice = str(cfg.get_value("story", "side_choice", ""))
-		if side_choice not in ["", "vespera", "iron_concord", "dawnbound", "helion", "wakeborn", "independent"]:
-			side_choice = ""
+		var raw_endings = cfg.get_value("story", "endings_unlocked", {})
+		endings_unlocked = {}
+		if typeof(raw_endings) == TYPE_DICTIONARY:
+			for key in raw_endings:
+				if bool(raw_endings[key]):
+					endings_unlocked[str(key)] = true
 		var raw_ships = cfg.get_value("ships", "unlocks", {})
 		ship_unlocks = {"standard07": true}
 		if typeof(raw_ships) == TYPE_DICTIONARY:
@@ -11389,9 +11427,9 @@ func detail_vertical_jp(x: float, y: float, s: String, col: Color) -> void:
 func detail_faction_emblem(c: Vector2, id: String, col: Color, sc: float) -> void:
 	# Painted faction medallions (Dec 24 art SOP); glyphs below fallback.
 	var painted = {"lancer": "emblem_iron", "bastion": "emblem_dawn",
-		"pyre": "emblem_dawn", "wraith": "emblem_wakeborn",
-		"carrier": "emblem_helion", "scavenger_ship": "emblem_merc",
-		"glasswing": "emblem_listener"}.get(id, "emblem_planetfall")
+		"wraith": "emblem_listener", "carrier": "emblem_wakeborn",
+		"pyre": "emblem_helion", "scavenger_ship": "emblem_cartel",
+		"glasswing": "emblem_machine"}.get(id, "emblem_planetfall")
 	if sprites.has(painted):
 		var tex = sprites[painted]
 		var ts = tex.get_size()
@@ -11406,28 +11444,28 @@ func detail_faction_emblem(c: Vector2, id: String, col: Color, sc: float) -> voi
 				draw_polyline(PackedVector2Array([c + Vector2(-11, -4) * sc + Vector2(0, y - c.y),
 					c + Vector2(0, 4) * sc + Vector2(0, y - c.y),
 					c + Vector2(11, -4) * sc + Vector2(0, y - c.y)]), Color(col, 0.95), 2.6 * sc, true)
-		"bastion", "pyre": # Dawnbound: rising sun over horizon
+		"bastion": # Dawnbound: rising sun over horizon
 			draw_arc(c, 10.0 * sc, PI, TAU, 24, Color(col, 0.95), 2.6 * sc, true)
 			for i in 5:
 				var a = PI + PI * float(i) / 4.0
 				draw_line(c + Vector2.from_angle(a) * 13.0 * sc,
 					c + Vector2.from_angle(a) * 17.0 * sc, Color(col, 0.9), 2.2 * sc, true)
 			draw_line(c + Vector2(-15, 3) * sc, c + Vector2(15, 3) * sc, Color(col, 0.95), 2.6 * sc, true)
-		"wraith": # Wakeborn: ark sail crescent
+		"carrier": # Wakeborn: ark crescent
 			draw_arc(c, 12.0 * sc, -PI * 0.42, PI * 0.62, 28, Color(col, 0.95), 2.8 * sc, true)
 			draw_arc(c + Vector2(6, 0) * sc, 10.0 * sc, -PI * 0.4, PI * 0.6, 24,
 				Color(col, 0.55), 2.0 * sc, true)
 			draw_circle(c + Vector2(-9, -9) * sc, 2.2 * sc, Color(col, 0.95))
-		"carrier": # Helion: corporate ring + core
+		"pyre": # Helion: corporate ring + core
 			draw_arc(c, 12.0 * sc, 0, TAU, 32, Color(col, 0.95), 2.8 * sc, true)
 			draw_arc(c, 7.0 * sc, time * 0.8, time * 0.8 + TAU * 0.7, 24, Color(col, 0.7), 2.0 * sc, true)
 			draw_circle(c, 3.0 * sc, Color(col, 0.95))
-		"scavenger_ship": # Merc Guild: crossed wrenches as claw marks
+		"scavenger_ship": # Cartel: claw marks
 			for sgn in [-1.0, 1.0]:
 				draw_line(c + Vector2(-10 * sgn, -12) * sc, c + Vector2(8 * sgn, 12) * sc,
 					Color(col, 0.95), 3.0 * sc, true)
 				draw_circle(c + Vector2(-10 * sgn, -12) * sc, 3.4 * sc, Color(col, 0.9))
-		"glasswing": # Listener: eye / ear spiral
+		"wraith", "glasswing": # Listener eye / machine core spiral
 			draw_arc(c, 12.0 * sc, 0, TAU * 0.85, 32, Color(col, 0.95), 2.4 * sc, true)
 			draw_arc(c, 7.5 * sc, TAU * 0.3, TAU * 1.15, 28, Color(col, 0.75), 2.2 * sc, true)
 			draw_circle(c, 2.6 * sc, Color.WHITE)
@@ -11676,7 +11714,7 @@ func draw_card_frame(r: Rect2, selected: bool, border: Color, fill: Color) -> vo
 func draw_stages() -> void:
 	draw_menu_backdrop(0.58)
 	text_ink("STAR MAP — CONTRACT ROUTE", Vector2(0, 50), 36, GOLD, 7)
-	text("Eight fragments. Five factions. One sun.", Vector2(0, 78), 15, Color(0.87, 0.96, 1.0))
+	text("Eight shards. Eight factions. Eight mercs. One sun.", Vector2(0, 78), 15, Color(0.87, 0.96, 1.0))
 	text("D-pad/stick chart · A: choose zone · X: daily contract · B: back" if pad_active else "Arrows/WASD chart · Enter/click: choose zone · C: daily contract · ESC: back", Vector2(0, 98), 12, Color(0.55, 0.62, 0.75))
 	var map_r = Rect2(28, 108, 628, 438)
 	ink_poly(self, rounded_pts(map_r, 14.0), Color(0.01, 0.025, 0.09, 0.72), 1.8, Color(CYAN, 0.45))
@@ -11695,16 +11733,21 @@ func draw_stages() -> void:
 	text("1 FRAGMENT-LENGTH", Vector2(470, 522), 8, Color(CYAN, 0.6),
 		HORIZONTAL_ALIGNMENT_CENTER, 150.0)
 	# Faction influence regions (subtle chart washes + labels).
+	# Label positions only (flat region discs removed Dec 24); all eight
+	# factions named on the chart (Dec 25 ship=faction mapping).
 	var regions = [
-		[Vector2(150, 452), 118.0, 58.0, GOLD, "VESPERA · PLANETFALL"],
-		[Vector2(300, 330), 150.0, 88.0, Color(0.3, 0.95, 0.82), "HELION / WAKEBORN DRIFT"],
-		[Vector2(392, 405), 118.0, 66.0, Color(1.0, 0.72, 0.3), "DAWNBOUND SACRED REACH"],
-		[Vector2(500, 300), 142.0, 92.0, Color(0.42, 0.68, 1.0), "IRON CONCORD BLOCKADE"],
-		[Vector2(570, 160), 112.0, 72.0, Color(0.72, 0.5, 1.0), "LISTENER DARK"],
+		[Vector2(150, 506), 0.0, 0.0, GOLD, "VESPERA · PLANETFALL"],
+		[Vector2(252, 290), 0.0, 0.0, Color(0.35, 0.9, 0.72), "WAKEBORN DRIFT"],
+		[Vector2(348, 452), 0.0, 0.0, Color(1.0, 0.72, 0.3), "DAWNBOUND SACRED REACH"],
+		[Vector2(428, 240), 0.0, 0.0, Color(0.42, 0.68, 1.0), "IRON CONCORD BLOCKADE"],
+		[Vector2(540, 424), 0.0, 0.0, Color(0.3, 0.95, 0.95), "HELION CLAIM"],
+		[Vector2(586, 304), 0.0, 0.0, Color(0.95, 0.72, 0.3), "CARTEL MARKET"],
+		[Vector2(408, 128), 0.0, 0.0, Color(0.72, 0.96, 1.0), "MACHINE GRAVEYARD"],
+		[Vector2(352, 152), 0.0, 0.0, Color(0.72, 0.5, 1.0), "LISTENER DARK"],
 	]
 	for rgi in regions.size():
 		var rg = regions[rgi]
-		text(str(rg[4]), rg[0] + Vector2(-120, rg[2] - 4), 9, Color(rg[3], 0.58), HORIZONTAL_ALIGNMENT_CENTER, 240.0)
+		text(str(rg[4]), rg[0] + Vector2(-120, rg[2]), 9, Color(rg[3], 0.62), HORIZONTAL_ALIGNMENT_CENTER, 240.0)
 	# Chart grid + twinkling field stars.
 	for gx in range(88, 650, 56):
 		draw_line(Vector2(gx, 116), Vector2(gx, 538), Color(CYAN, 0.055), 1.0)
@@ -11872,7 +11915,7 @@ func draw_ships() -> void:
 	draw_menu_backdrop(0.6)
 	var browse = ships_return != "stages"
 	text_ink("SHIP SELECT", Vector2(0, 42), 36, GOLD, 7)
-	text("Contract pay ◆ %d · flying: %s · %s" % [salvage, str(ship_def().name), "browse / buy / select" if browse else "Zone %d contract — choose your hull" % (selected_stage + 1)], Vector2(0, 66), 14, Color(0.87, 0.96, 1.0))
+	text("Contract pay ◆ %d · flying: %s (%s) · %s" % [salvage, str(ship_def().name), str(ship_def().faction), "browse / buy / select your merc" if browse else "Zone %d — choose your merc" % (selected_stage + 1)], Vector2(0, 66), 14, Color(0.87, 0.96, 1.0))
 	text("D-pad/stick choose · A: %s · B/Y: back" % ("select / unlock" if browse else "launch / unlock") if pad_active else "Arrows/WASD choose · Enter/click: %s · ESC: back" % ("select / unlock" if browse else "launch / unlock"), Vector2(0, 86), 12, Color(0.55, 0.62, 0.75))
 	var sel: Dictionary = SHIPS[ship_sel]
 	var sel_owned = ship_unlocked(sel.id)
@@ -11885,7 +11928,7 @@ func draw_ships() -> void:
 	detail_hangar(show, fcol)
 	draw_corner_brackets(show.grow(3.0), Color(GOLD, 0.7), 22.0, 2.4)
 	ink_poly(self, PackedVector2Array([show.position + Vector2(18, 16), show.position + Vector2(300, 16), show.position + Vector2(272, 48), show.position + Vector2(18, 48)]), Color(fcol, 0.82), 1.4, INK)
-	text("???" if sel_locked else str(sel.faction), show.position + Vector2(30, 38), 13, Color(0.02, 0.03, 0.08), HORIZONTAL_ALIGNMENT_LEFT, 250.0)
+	text(str(sel.faction).to_upper(), show.position + Vector2(30, 38), 13, Color(0.02, 0.03, 0.08), HORIZONTAL_ALIGNMENT_LEFT, 250.0)
 	detail_faction_emblem(show.position + Vector2(show.size.x - 44, 32), str(sel.id), fcol, 1.15)
 	var center = show.position + Vector2(show.size.x * 0.5, 218 + sin(time * 2.0) * 7.0)
 	glow_disc(self, center, 132.0, fcol, 0.5)
@@ -11910,26 +11953,28 @@ func draw_ships() -> void:
 	# Detail panel.
 	var panel = Rect2(482, 100, 450, 398)
 	ink_poly(self, rounded_pts(panel, 16.0), Color(0.02, 0.03, 0.1, 0.95), 1.8, Color(GOLD, 0.55))
-	detail_panel_chrome(panel, GOLD, "PILOT FILE // HIRER ON RECORD")
+	detail_panel_chrome(panel, GOLD, "MERC FILE // FACTION ON RECORD")
 	detail_scanlines(panel, 0.03)
 	detail_faction_emblem(panel.position + Vector2(panel.size.x - 42, 44), str(sel.id), fcol, 1.5)
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.6), 20.0, 2.2)
 	if sel_locked:
 		text_ink("???", panel.position + Vector2(24, 58), 34, Color(0.72, 0.78, 0.9), 6, HORIZONTAL_ALIGNMENT_LEFT, 402.0)
-		text(str(sel.faction) + " signal detected", panel.position + Vector2(24, 92), 15, fcol, HORIZONTAL_ALIGNMENT_LEFT, 402.0)
-		draw_wrapped_text("A pilot was hired for this hull. Name, story, perks, and special stay locked — for now.", panel.position + Vector2(24, 132), 15, Color(0.78, 0.85, 0.96), 402.0)
+		text(str(sel.faction) + " hired this merc", panel.position + Vector2(24, 92), 15, fcol, HORIZONTAL_ALIGNMENT_LEFT, 402.0)
+		draw_wrapped_text(str(sel.plan), panel.position + Vector2(24, 122), 14, GOLD, 402.0)
+		draw_wrapped_text("Ship name, perks, and special stay locked — for now. The faction and its plan are on record.", panel.position + Vector2(24, 166), 14, Color(0.78, 0.85, 0.96), 402.0)
 		text("LOCKED — FOR NOW", panel.position + Vector2(24, 356), 18, Color(0.85, 0.62, 0.58), HORIZONTAL_ALIGNMENT_LEFT, 402.0)
 	else:
 		text_ink(str(sel.name), panel.position + Vector2(24, 46), 28, Color.WHITE, 6, HORIZONTAL_ALIGNMENT_LEFT, 402.0)
 		text(str(sel.faction) + "  ·  " + str(sel.loadout), panel.position + Vector2(24, 72), 13, fcol, HORIZONTAL_ALIGNMENT_LEFT, 402.0)
-		draw_wrapped_text(str(sel.story), panel.position + Vector2(24, 100), 13, Color(0.84, 0.9, 0.98), 402.0)
-		draw_wrapped_text("PERK  " + str(sel.perk), panel.position + Vector2(24, 154), 13, Color(0.62, 0.95, 0.8), 402.0)
-		text("WEAKNESS  " + str(sel.weak), panel.position + Vector2(24, 196), 12, Color(1.0, 0.72, 0.55), HORIZONTAL_ALIGNMENT_LEFT, 402.0)
-		draw_wrapped_text("SPECIAL x3  %s — %s" % [str(sel.special), str(sel.special_desc)], panel.position + Vector2(24, 224), 13, GOLD, 402.0)
+		draw_wrapped_text(str(sel.story), panel.position + Vector2(24, 96), 13, Color(0.84, 0.9, 0.98), 402.0)
+		draw_wrapped_text(str(sel.plan), panel.position + Vector2(24, 142), 13, GOLD, 402.0)
+		draw_wrapped_text("PERK  " + str(sel.perk), panel.position + Vector2(24, 182), 13, Color(0.62, 0.95, 0.8), 402.0)
+		text("WEAKNESS  " + str(sel.weak), panel.position + Vector2(24, 216), 12, Color(1.0, 0.72, 0.55), HORIZONTAL_ALIGNMENT_LEFT, 402.0)
+		draw_wrapped_text("SPECIAL x3  %s — %s" % [str(sel.special), str(sel.special_desc)], panel.position + Vector2(24, 240), 13, GOLD, 402.0)
 		var bars = ship_stat_bars(str(sel.id))
 		var grow = ship_bar_t * ship_bar_t * (3.0 - 2.0 * ship_bar_t)
 		for bi in bars.size():
-			var by = panel.position.y + 276 + bi * 19
+			var by = panel.position.y + 292 + bi * 17
 			text(str(bars[bi][0]), panel.position + Vector2(24, by + 4), 10, Color(0.65, 0.78, 0.92), HORIZONTAL_ALIGNMENT_LEFT, 62.0)
 			var bx = panel.position.x + 92
 			draw_rect(Rect2(bx, by - 6, 300, 10), Color(1, 1, 1, 0.1))
@@ -11967,9 +12012,10 @@ func draw_ships() -> void:
 		if not owned:
 			draw_hero(r.position + Vector2(r.size.x / 2 + 2, 31), -PI / 2, Color(0.3, 0.8, 1.0, 0.4), 0.52, str(ship.id))
 		draw_hero(r.position + Vector2(r.size.x / 2, 33), -PI / 2, Color.WHITE if owned else Color(0.015, 0.015, 0.04, 0.98), 0.52, str(ship.id))
-		text("???" if demo_locked else str(ship.name), r.position + Vector2(4, 68), 11, Color.WHITE if owned else Color(0.62, 0.67, 0.78), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8)
+		text("???" if demo_locked else str(ship.name), r.position + Vector2(4, 64), 11, Color.WHITE if owned else Color(0.62, 0.67, 0.78), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8)
+		text(str(ship.faction_short), r.position + Vector2(2, 77), 8, Color(col, 0.95), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4)
 		var foot = "SELECTED" if active else ("OWNED" if owned else ("LOCKED" if demo_locked else "◆ %d" % int(ship.cost)))
-		text(foot, r.position + Vector2(4, 86), 10, GOLD if active else (GREEN if owned else (Color(0.8, 0.6, 0.56) if demo_locked else CYAN)), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8)
+		text(foot, r.position + Vector2(4, 90), 10, GOLD if active else (GREEN if owned else (Color(0.8, 0.6, 0.56) if demo_locked else CYAN)), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8)
 
 
 func draw_hero_procedural(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8) -> void:
@@ -15392,7 +15438,7 @@ func draw_title() -> void:
 	text("CONTRACT PAY ◆ %d" % salvage, Vector2(W - 334, 48), 14, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300.0)
 	if best_score > 0:
 		text("BEST score %d · kills %d" % [best_score, best_kills], Vector2(W - 334, 70), 12, Color(0.78, 0.85, 0.96), HORIZONTAL_ALIGNMENT_RIGHT, 300.0)
-	text("FLYING: %s" % str(ship_def().name), Vector2(34, 70), 12, Color(0.78, 0.85, 0.96), HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+	text("FLYING: %s · %s" % [str(ship_def().name), str(ship_def().faction).to_upper()], Vector2(34, 70), 12, Color(0.78, 0.85, 0.96), HORIZONTAL_ALIGNMENT_LEFT, 340.0)
 	# Main menu.
 	var items = [
 		["START CONTRACT", "star map → ship → Zone 1"],
@@ -16879,7 +16925,7 @@ func draw_pause() -> void:
 	detail_faction_emblem(panel.position + Vector2(panel.size.x - 40, 34),
 		str(player.get("ship_id", selected_ship)), GOLD, 1.3)
 	draw_corner_brackets(panel.grow(3.0), Color(GOLD, 0.7), 18.0, 2.2)
-	text("YOUR BUILD — " + str(ship_def(str(player.get("ship_id", selected_ship))).name),
+	text("YOUR BUILD — " + str(ship_def(str(player.get("ship_id", selected_ship))).name) + " · " + str(ship_def(str(player.get("ship_id", selected_ship))).faction),
 		panel.position + Vector2(20, 30), 16, ICE, HORIZONTAL_ALIGNMENT_LEFT, 420.0)
 	text("Hull %d/%d  DMG %.1f  Fire %.1f/s  Crit %d%%  Speed %d  Special x%d" % [
 		int(player.hp), int(player.max_hp), player.damage * float(player.get("ship_cannon_mult", 1.0)),
@@ -16959,30 +17005,27 @@ func draw_end(won: bool) -> void:
 	if won:
 		draw_fragment_reveal(Vector2(W - 92.0, 58.0))
 	text_ink("FRAGMENT RECOVERED" if won else "SHIP DESTROYED", Vector2(0, 64), 44, GREEN if won else RED, 9)
-	if won and selected_stage == 1:
-		text("KEELSTAR secured. Heat ration cut again at home — core output fell this month.",
-			Vector2(60, 84), 14, CYAN, HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
-		text("HELION BID: \"Name your price for Keelstar. We will lease Vespera its mornings.\" — June Park: \"Your call, runner.\"",
-			Vector2(60, 104), 13, Color(1.0, 0.82, 0.55), HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
-	elif won:
-		text("EMBERHEART secured. PLANETFALL COMMAND: \"Vespera felt that. Bring her home, runner.\" Zone 2 unlocked.",
+	var flown: Dictionary = ship_def(str(player.get("ship_id", selected_ship)))
+	if won:
+		text("%s secured for %s. %s" % [str(STAGES[selected_stage].fragment), str(flown.faction), str(flown.plan)],
 			Vector2(60, 92), 14, CYAN, HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
 	else:
-		text("Contract insurance recovered your core. Vespera is still freezing. Fly again.",
+		text("Contract insurance recovered your core. %s still needs its shards. Fly again." % str(flown.faction),
 			Vector2(60, 92), 14, Color(0.88, 0.9, 0.96), HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
 	# summary panel
-	var panel = Rect2(70, 108, W - 140, 330)
+	var panel = Rect2(70, 108, W - 140, 348)
 	ink_poly(self, rounded_pts(panel, 14.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(GOLD, 0.55))
-	detail_panel_chrome(panel, GOLD, "CONTRACT DEBRIEF // PLANETFALL COMMAND")
+	detail_panel_chrome(panel, GOLD, "CONTRACT DEBRIEF // " + str(flown.faction).to_upper())
 	detail_scanlines(panel, 0.024)
 	if won:
-		detail_seal(panel.position + Vector2(panel.size.x - 58, 62), 30.0)
+		detail_faction_emblem(panel.position + Vector2(panel.size.x - 58, 62),
+			str(player.get("ship_id", selected_ship)), GOLD, 1.5)
 	else:
 		detail_derelict(panel.position + Vector2(panel.size.x - 86, 54), 0.5, -1.0, 0.75)
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.65), 20.0, 2.2)
 	var ship_name = str(ship_def(str(player.get("ship_id", selected_ship))).name)
-	text("RUN SUMMARY — %s · %s%s" % [ship_name, str(STAGES[selected_stage].name), " · ZONES CLEARED %d" % run_zones_cleared if run_zones_cleared > 0 else ""], panel.position + Vector2(22, 32), 16, ICE,
-		HORIZONTAL_ALIGNMENT_LEFT, 520.0)
+	text("RUN SUMMARY — %s · %s · %s%s" % [ship_name, str(flown.faction), str(STAGES[selected_stage].name), " · ZONES CLEARED %d" % run_zones_cleared if run_zones_cleared > 0 else ""], panel.position + Vector2(22, 32), 15, ICE,
+		HORIZONTAL_ALIGNMENT_LEFT, 660.0)
 	var stats = [
 		["KILLS", str(run_kills)], ["TIME", fmt_time(total_run_time + run_time)],
 		["SCORE", str(score)], ["BEST STREAK", "x%d" % best_chain],
@@ -17008,16 +17051,34 @@ func draw_end(won: bool) -> void:
 	else:
 		text("Best score %d · Best kills %d" % [best_score, best_kills],
 			panel.position + Vector2(22, 220), 13, Color(0.7, 0.8, 0.92), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 44)
+	# Ending placeholder (Dec 25): faction ending at full completion;
+	# secret living-sun ending only on a zero-damage full run.
+	var untouched = run_damage_taken <= 0.0 and run_hits_taken == 0
+	var ending_txt = ""
+	if won and campaign_complete() and untouched:
+		ending_txt = "SECRET ENDING — LIVING SUN: The shards choose you. You become a living sun."
+	elif won and campaign_complete():
+		ending_txt = "ENDING — %s: %s" % [str(flown.faction).to_upper(), str(flown.ending)]
+	elif won:
+		ending_txt = "ENDING LOCKED: collect all eight shards for %s. (%d/8 recovered)" % [str(flown.faction), fragments_recovered.size()]
+	else:
+		ending_txt = "ENDING LOCKED: %s" % str(flown.plan)
+	if untouched:
+		ending_txt += "  ·  UNTOUCHED RUN — zero damage."
+	else:
+		ending_txt += "  ·  Damage taken %d (%d hits)." % [int(roundf(run_damage_taken)), run_hits_taken]
+	draw_wrapped_text(ending_txt, panel.position + Vector2(22, 238), 12,
+		GOLD if won and campaign_complete() else Color(0.82, 0.88, 0.97), panel.size.x - 44)
 	# build recap icons
-	text("FINAL BUILD", panel.position + Vector2(22, 248), 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 200.0)
+	text("FINAL BUILD", panel.position + Vector2(22, 272), 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 200.0)
 	var entries = build_entries()
 	if entries.is_empty():
-		text("Stock cannons only.", panel.position + Vector2(22, 274), 13, Color(0.65, 0.72, 0.85),
+		text("Stock cannons only.", panel.position + Vector2(22, 298), 13, Color(0.65, 0.72, 0.85),
 			HORIZONTAL_ALIGNMENT_LEFT, 400.0)
 	for i in entries.size():
 		var e: Dictionary = entries[i]
 		var x = panel.position.x + 22 + (i % 4) * 196
-		var y = panel.position.y + 258 + (i / 4) * 36
+		var y = panel.position.y + 282 + (i / 4) * 34
 		var border = CYAN if e.cat == "WEAPON" else GREEN
 		ink_poly(self, rounded_pts(Rect2(x, y, 186, 32), 7.0), Color(1, 1, 1, 0.06), 1.4, border)
 		draw_upgrade_icon(e.icons[0], Vector2(x + 17, y + 16), 0.38)
@@ -17063,10 +17124,9 @@ func draw_records() -> void:
 	text_ink("RECORDS", Vector2(0, 56), 40, GOLD, 8)
 	text("Every contract leaves a mark. ESC / B / click: back", Vector2(0, 84), 14, Color(0.65, 0.72, 0.85))
 	var overall = record_for("overall")
-	var panel = Rect2(70, 100, W - 140, 92)
+	var panel = Rect2(70, 100, W - 140, 118)
 	ink_poly(self, rounded_pts(panel, 12.0), Color(0.16, 0.12, 0.02, 0.94), 1.8, Color(GOLD, 0.6))
 	detail_panel_chrome(panel, GOLD, "CONTRACT LEDGER // ALL RUNNERS")
-	detail_seal(panel.position + Vector2(panel.size.x - 52, 46), 26.0)
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.6), 16.0, 2.0)
 	text("OVERALL", panel.position + Vector2(20, 30), 17, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 200.0)
 	text("Runs %d · Wins %d · Total kills %d · Best kills %d" % [int(overall.runs), int(overall.wins), int(overall.kills), int(overall.best_kills)],
@@ -17075,9 +17135,28 @@ func draw_records() -> void:
 		fmt_time(float(overall.best_clear)), fmt_time(float(overall.fastest_boss)),
 		fmt_time(float(overall.longest)), int(overall.best_streak)],
 		panel.position + Vector2(20, 80), 15, Color(0.85, 0.9, 0.98), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
+	# Endings ledger: 8 faction endings + secret living sun (Dec 25).
+	var ending_count = 0
+	for ship_e in SHIPS:
+		if bool(endings_unlocked.get(str(ship_e.faction_id), false)):
+			ending_count += 1
+	if bool(endings_unlocked.get("secret", false)):
+		ending_count += 1
+	text("ENDINGS %d/9" % ending_count, panel.position + Vector2(20, 104), 12, GOLD,
+		HORIZONTAL_ALIGNMENT_LEFT, 110.0)
+	for i in SHIPS.size():
+		var ship_e2: Dictionary = SHIPS[i]
+		var got = bool(endings_unlocked.get(str(ship_e2.faction_id), false))
+		text(("★ " if got else "· ") + str(ship_e2.faction_short),
+			panel.position + Vector2(118 + i * 78, 104), 9,
+			GOLD if got else Color(0.5, 0.56, 0.68), HORIZONTAL_ALIGNMENT_CENTER, 78.0)
+	var secret_got = bool(endings_unlocked.get("secret", false))
+	text(("★ " if secret_got else "· ") + "LIVING SUN", panel.position + Vector2(118 + 8 * 78, 104), 9,
+		Color(1.0, 0.85, 0.4) if secret_got else Color(0.5, 0.56, 0.68),
+		HORIZONTAL_ALIGNMENT_CENTER, 78.0)
 	for i in SHIPS.size():
 		var ship: Dictionary = SHIPS[i]
-		var r = Rect2(70 + (i % 2) * 420, 208 + (i / 2) * 96, 400, 86)
+		var r = Rect2(70 + (i % 2) * 420, 232 + (i / 2) * 92, 400, 86)
 		var owned = ship_unlocked(ship.id)
 		var demo_locked = not owned and not bool(ship.get("demo", true))
 		ink_poly(self, rounded_pts(r, 10.0), Color(0.03, 0.05, 0.12, 0.93), 1.6,
@@ -17091,18 +17170,22 @@ func draw_records() -> void:
 		if not owned:
 			draw_hero(r.position + Vector2(46, 45), -PI / 2, Color(0.25, 0.75, 1.0, 0.4), 0.52, ship.id)
 		draw_hero(r.position + Vector2(44, 43), -PI / 2, tint, 0.52, ship.id)
-		text("???" if demo_locked else str(ship.name), r.position + Vector2(88, 28), 15,
+		text("???" if demo_locked else str(ship.name), r.position + Vector2(88, 26), 15,
 			Color.WHITE if owned else Color(0.6, 0.64, 0.74), HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+		var ending_got = bool(endings_unlocked.get(str(ship.faction_id), false))
+		text(str(ship.faction) + (" · ★ ENDING" if ending_got else ""),
+			r.position + Vector2(88, 42), 10, GOLD if ending_got else Color(ship_faction_color(str(ship.id)), 0.95),
+			HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 		if demo_locked:
-			text("Locked hull. No records yet.", r.position + Vector2(88, 52), 12, Color(0.55, 0.6, 0.72),
+			text("Locked hull. No records yet.", r.position + Vector2(88, 62), 12, Color(0.55, 0.6, 0.72),
 				HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 		else:
 			var rec = record_for(str(ship.id))
 			if int(rec.runs) == 0:
-				text("No runs yet. The contract board is blank.", r.position + Vector2(88, 52), 12,
+				text("No runs yet. The contract board is blank.", r.position + Vector2(88, 62), 12,
 					Color(0.65, 0.72, 0.85), HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 			else:
 				text("Runs %d · Wins %d · Best kills %d · Streak x%d" % [int(rec.runs), int(rec.wins), int(rec.best_kills), int(rec.best_streak)],
-					r.position + Vector2(88, 50), 12, Color(0.88, 0.92, 0.98), HORIZONTAL_ALIGNMENT_LEFT, 304.0)
+					r.position + Vector2(88, 60), 12, Color(0.88, 0.92, 0.98), HORIZONTAL_ALIGNMENT_LEFT, 304.0)
 				text("Clear %s · Boss %s · Survival %s" % [fmt_time(float(rec.best_clear)), fmt_time(float(rec.fastest_boss)), fmt_time(float(rec.longest))],
-					r.position + Vector2(88, 70), 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 304.0)
+					r.position + Vector2(88, 78), 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 304.0)

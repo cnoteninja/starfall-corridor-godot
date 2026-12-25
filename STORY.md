@@ -559,3 +559,12 @@ completely different stack of abilities."
 - Shard nature ambiguous: unknown if living, known it does not want to change/resists. Mercs are best in galaxy — why single mercs per faction.
 - Endings (Dec 25, 2026, Christopher): 9 endings — 8 faction endings + secret ending only by zero damage whole run. Secret: you become chosen one of shards, shards bestow power, you become a living sun.
 - Faction plans approved Dec 25, 2026: Planetfall restart reactors/bring back sunrise they broke; Iron Concord forge-heart weapon; Dawnbound resurrect star-god; Helion own/meter sunrise; Wakeborn portable sun home; Listener take sun away to wherever they came from, dooming all life in solar system; Cartel sell shards/ransom sunrise; Machines sun as power source.
+- Implementation (Dec 25, 2026): ship=faction mapping live everywhere
+  (ship select logo/name/plan, star map 8 faction labels incl.
+  Cartel/Machines, debrief per-faction + ending placeholder, records
+  endings ledger 0/9). Zero-damage tracking: hits (incl. shield
+  blocks) + damage counted across continued zones; secret living-sun
+  ending unlocks only at full completion (all 8 shards) with zero
+  hits/damage. Faction ending unlocks at full completion for the
+  flown ship's faction. Merc personal names still later — ship names
+  only, no invented names.
