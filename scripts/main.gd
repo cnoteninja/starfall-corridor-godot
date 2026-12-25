@@ -703,7 +703,7 @@ func _setup_graphics() -> void:
 			"fragment_widowseye", "fragment_firstlight",
 			"emblem_agency", "emblem_trails", "emblem_weapons",
 			"emblem_accessories", "emblem_protocols",
-			"vespera", "seal_planetfall", "emblem_iron", "emblem_dawn",
+			"vespera", "shattered_sun", "seal_planetfall", "emblem_iron", "emblem_dawn",
 			"emblem_wakeborn", "emblem_helion", "emblem_merc",
 			"emblem_listener", "emblem_planetfall"]:
 		var path = "res://assets/" + n + ".png"
@@ -15240,9 +15240,11 @@ func draw_intro_visual() -> void:
 	var bt = intro_beat_t
 	match intro_beat:
 		0: # the sun, cracking; Vespera small and dim below-left
-			if sprites.has("fragment_firstlight"):
-				glow_disc(self, c + Vector2(60, -14), 110.0, Color(1.0, 0.66, 0.26), 0.7)
-				draw_sprite("fragment_firstlight", c + Vector2(60, -14), -PI / 2.0, 170.0, Color.WHITE, Vector2.ZERO)
+			# Narrative sun = realistic shattered star (Dec 24), not the
+			# stylized First Light fragment icon.
+			if sprites.has("shattered_sun"):
+				glow_disc(self, c + Vector2(60, -14), 150.0, Color(1.0, 0.66, 0.26), 0.7)
+				draw_sprite("shattered_sun", c + Vector2(60, -14), -PI / 2.0, 300.0, Color.WHITE, Vector2.ZERO)
 			else:
 				draw_sun_orb(self, c + Vector2(60, -14), 52.0, 0.0, 1)
 			draw_set_transform(Vector2(252, 308), 0.0, Vector2(1.7, 1.7))
@@ -15328,11 +15330,8 @@ func draw_intro_visual() -> void:
 				if appear <= 0.0:
 					continue
 				var ec = Vector2(196.0 + float(i) * 190.0, 196)
-				if intro_beat == 5: # pull toward the choice, dimmed
-					ec = ec.lerp(Vector2(W / 2, 196), 0.34)
-					draw_line(ec, Vector2(W / 2, 196), Color(GOLD, 0.3), 1.6, true)
 				var rcol: Color = rivals[i][3]
-				var dim = 0.55 if intro_beat == 5 else 1.0
+				var dim = 1.0
 				glow_disc(self, ec, 52.0, rcol, 0.5 * appear * dim)
 				draw_arc(ec, 44.0, time * 0.4, time * 0.4 + TAU * 0.78, 40,
 					Color(rcol, 0.75 * appear * dim), 2.2, true)
@@ -15343,10 +15342,9 @@ func draw_intro_visual() -> void:
 				text(str(rivals[i][2]), ec + Vector2(-85, 92), 10,
 					Color(0.78, 0.85, 0.96, appear * 0.9),
 					HORIZONTAL_ALIGNMENT_CENTER, 170.0)
-			if intro_beat == 5:
-				var pulse2 = 1.0 + 0.16 * sin(time * 5.0)
-				intro_diamond(Vector2(W / 2, 196), 24.0 * pulse2,
-					Color(1.0, 0.82, 0.4, 0.98), true)
+			# Beat 5: faction logos only, clean row. (Dec 24: the old
+			# center marker defaulted to fragment icon 0, so the
+			# Emberheart heart popped up between the logos; removed.)
 		6: # home, and the mercenary in the dark between
 			draw_set_transform(Vector2(268, 214), 0.0, Vector2(3.6, 3.6))
 			detail_vespera(Vector2.ZERO)
@@ -15403,7 +15401,7 @@ func draw_intro() -> void:
 		Color(GOLD, 0.5))
 	detail_panel_chrome(panel, GOLD, "TRANSMISSION // COMMANDER JUNE PARK")
 	detail_scanlines(panel, 0.02)
-	intro_diamond(Vector2(panel.position.x + panel.size.x - 40, panel.position.y + 38), 11.0, Color(1.0, 0.72, 0.32, 0.95), true)
+	# No sun logo on the intro panel (Dec 24, Christopher).
 	var beat = INTRO_BEATS[intro_beat]
 	text("%02d / %02d — %s" % [intro_beat + 1, INTRO_BEATS.size(), str(beat.kicker)],
 		panel.position + Vector2(28, 40), 11, Color(CYAN, 0.85),
@@ -16712,9 +16710,9 @@ func draw_meta() -> void:
 			["emblem_protocols", Vector2(500, 472)]]:
 		if sprites.has(emb[0]):
 			draw_sprite(emb[0], emb[1], -PI / 2.0, 44.0, Color(1, 1, 1, 0.92), Vector2.ZERO)
-	if sprites.has("fragment_firstlight"):
-		draw_sprite("fragment_firstlight", META_CORE, -PI / 2.0 + sin(time * 0.8) * 0.06,
-			76.0 + sin(time * 2.4) * 4.0, Color.WHITE, Vector2.ZERO)
+	if sprites.has("shattered_sun"):
+		draw_sprite("shattered_sun", META_CORE, -PI / 2.0 + sin(time * 0.8) * 0.06,
+			104.0 + sin(time * 2.4) * 4.0, Color.WHITE, Vector2.ZERO)
 	text("AGENCY", Vector2(96, 128), 12, Color(CYAN, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	text("TRAILS", Vector2(410, 112), 12, Color(PURPLE, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	text("WEAPONS", Vector2(760, 128), 12, Color(ORANGE, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
