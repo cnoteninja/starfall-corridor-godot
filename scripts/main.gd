@@ -698,6 +698,9 @@ func _setup_graphics() -> void:
 			"icon_repulser",
 			"zone0", "zone1", "zone2", "zone3", "zone4", "zone5", "zone6", "zone7",
 			"pickup_shard", "pickup_medkit", "pickup_reactor", "fragment",
+			"fragment_emberheart", "fragment_keelstar", "fragment_veilfire",
+			"fragment_palecrown", "fragment_forgeheart", "fragment_gildedseed",
+			"fragment_widowseye", "fragment_firstlight",
 			"emblem_agency", "emblem_trails", "emblem_weapons",
 			"emblem_accessories", "emblem_protocols",
 			"vespera", "seal_planetfall", "emblem_iron", "emblem_dawn",
@@ -6444,7 +6447,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 		death_ghosts.append({"pos": e.pos, "angle": (player.pos - e.pos).angle(), "type": e.type,
 			"r": e.r, "reactor": e.reactor, "life": 0.32, "max": 0.32})
 	burst(e.pos, Color(1.0, 0.95, 0.69), 26 if big else 14, 340.0 if big else 260.0)
-	spawn_crystal_shards(e.pos, 9 if big else 5, 300.0 if big else 230.0)
+	spawn_crystal_shards(e.pos, 4 if big else 2, 260.0 if big else 200.0) # Dec 24 tune: was 9/5, read as shard spam at density
 	burst(e.pos, Color(1.0, 0.47, 0.28), 34 if big else 18, 300.0 if big else 230.0)
 	burst(e.pos, e.color, 44 if big else 24, 380.0 if big else 300.0)
 	burst(e.pos, Color.WHITE, 16 if big else 10, 200.0)
@@ -6741,7 +6744,7 @@ func update_pickups(delta: float) -> void:
 					play_sfx(snd_ping, ping_db, randf_range(0.97, 1.03), 0)
 			burst(p.pos, GREEN if repair_amt > 0.0 else Color(1.0, 0.82, 0.4), 10 if repair_amt > 0.0 else 6, 140.0 if repair_amt > 0.0 else 120.0)
 			if repair_amt <= 0.0 and not p.reactor:
-				spawn_crystal_shards(p.pos, 4, 150.0)
+				spawn_crystal_shards(p.pos, 2, 130.0)
 			rings.append({"pos": player.pos, "r": 8.0, "grow": 240.0, "life": 0.24, "max": 0.24, "color": GREEN if repair_amt > 0.0 else (PURPLE if p.reactor else GOLD)})
 			if repair_amt > 0.0:
 				var coll_lvl = effective_level("magnet")
@@ -8019,14 +8022,20 @@ func spawn_crystal_shards(pos: Vector2, n: int, speed: float) -> void:
 	# Salvage crystal shards spreading from a kill/collect (Dec 24:
 	# painted glowing crystals with trail/sparkle, never orange sticks).
 	n = maxi(1, int(float(n) * fx_scale()))
+	# Concurrent cap: dense kills must not carpet the screen in crystals
+	var live_crystals = 0
+	for q in particles:
+		if q.get("kind", "") == "crystal":
+			live_crystals += 1
+	n = mini(n, maxi(0, 36 - live_crystals))
 	for i in n:
 		if particles.size() >= particle_cap():
 			break
 		var a = randf() * TAU
 		var cp = mk_particle(pos + Vector2(randf_range(-8, 8), randf_range(-8, 8)),
 			Vector2.from_angle(a) * speed * randf_range(0.35, 1.0),
-			Color(1.0, 0.82, 0.4), randf_range(0.55, 1.0))
-		cp.r = randf_range(5.0, 10.0)
+			Color(1.0, 0.82, 0.4), randf_range(0.4, 0.7))
+		cp.r = randf_range(2.8, 5.2)
 		cp.kind = "crystal"
 		cp["rot"] = randf() * TAU
 		cp["vr"] = randf_range(-6.0, 6.0)
@@ -10630,8 +10639,8 @@ func draw_far_scenery() -> void:
 			draw_circle(lp, 2.8, Color(0.55, 0.98, 0.92) if on else Color(0.16, 0.28, 0.3))
 			draw_rect(Rect2(lp + Vector2(-7, 4), Vector2(14, 3)), Color(0.5, 0.32, 0.2))
 		glow_disc(self, Vector2(120.0 + px, 74.0), 54.0, Color(0.65, 0.9, 0.95), 0.3)
-		if sprites.has("fragment"):
-			draw_sprite("fragment", Vector2(120.0 + px, 74.0), -PI / 2.0, 30.0,
+		if sprites.has(fragment_icon(selected_stage)):
+			draw_sprite(fragment_icon(selected_stage), Vector2(120.0 + px, 74.0), -PI / 2.0, 34.0,
 				Color(0.8, 0.92, 1.0, 0.8), Vector2.ZERO)
 		for fi in [5, 4, 2][quality]:
 			var fp2 = Vector2(scatter01(fi, 409) * W,
@@ -10654,8 +10663,8 @@ func draw_far_scenery() -> void:
 		var pulse = 0.75 + 0.25 * sin(time * 1.8)
 		glow_disc(self, sc2, (30.0 + 52.0 * frag_f) * pulse, GOLD, 0.16 + 0.34 * frag_f)
 		glow_disc(self, sc2, (16.0 + 24.0 * frag_f) * pulse, Color(1.0, 0.9, 0.6), 0.28 + 0.36 * frag_f)
-		if sprites.has("fragment"):
-			draw_sprite("fragment", sc2, -PI / 2.0 + sin(time * 0.7) * 0.08,
+		if sprites.has(fragment_icon(selected_stage)):
+			draw_sprite(fragment_icon(selected_stage), sc2, -PI / 2.0 + sin(time * 0.7) * 0.08,
 				44.0 + 30.0 * frag_f, Color(1, 1, 1, 0.55 + 0.45 * frag_f), Vector2.ZERO)
 	draw_ambient_motes()
 
@@ -13307,8 +13316,8 @@ func draw_fragment_reveal(center: Vector2) -> void:
 	var pulse = 0.85 + 0.15 * sin(time * 2.6)
 	glow_disc(self, center, 74.0 * pulse, col, 0.55)
 	glow_disc(self, center, 36.0 * pulse, Color(1.0, 0.9, 0.62), 0.7)
-	if sprites.has("fragment"):
-		draw_sprite("fragment", center, -PI / 2.0 + sin(time * 1.6) * 0.08, 92.0 * pulse,
+	if sprites.has(fragment_icon(selected_stage)):
+		draw_sprite(fragment_icon(selected_stage), center, -PI / 2.0 + sin(time * 1.6) * 0.08, 92.0 * pulse,
 			Color(1.15, 1.05, 0.9), Vector2.ZERO)
 		return
 	solid_poly(PackedVector2Array([center + Vector2(0, -26), center + Vector2(13, 0),
@@ -14594,14 +14603,14 @@ func draw_fx_layer(ci) -> void:
 		if pkind == "crystal":
 			# painted crystal + glow + tapered sparkle trail
 			var cdir = p.vel.normalized() if p.vel.length_squared() > 1.0 else Vector2.UP
-			for ti in 3:
+			for ti in 2:
 				glow_disc(ci, p.pos - cdir * float(ti + 1) * p.r * 0.9,
-					p.r * (1.5 - float(ti) * 0.38), GOLD, alpha * (0.34 - float(ti) * 0.09))
-			glow_disc(ci, p.pos, p.r * 1.9, GOLD, alpha * 0.65)
+					p.r * (1.2 - float(ti) * 0.35), GOLD, alpha * (0.22 - float(ti) * 0.07))
+			glow_disc(ci, p.pos, p.r * 1.4, GOLD, alpha * 0.45)
 			if sprites.has("pickup_shard"):
 				var tex = sprites["pickup_shard"]
 				var ts = tex.get_size()
-				var k = p.r * 2.4 / ts.y
+				var k = p.r * 2.0 / ts.y
 				ci.draw_set_transform(p.pos, float(p.get("rot", 0.0)), Vector2(k, k))
 				ci.draw_texture(tex, -ts * 0.5, Color(1, 1, 1, alpha))
 				ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -14827,20 +14836,14 @@ func draw_pickup(p: Dictionary) -> void:
 		if p.reactor:
 			glow_disc(self, cp, 30.0 * pulsep, PURPLE, 0.7)
 		elif float(p.get("repair", 0.0)) <= 0.0:
-			glow_disc(self, cp, 20.0 * pulsep, GOLD, 0.45)
-		var plen = (44.0 if p.reactor else (40.0 if float(p.get("repair", 0.0)) > 0.0 else 38.0)) * pulsep
-		if pk == "pickup_shard":
-			# crystal cluster: main shard + two satellites spreading/
-			# orbiting, sparkle glint -- reads as salvage at a glance
-			for si in 2:
-				var sa = time * 2.6 + float(si) * PI + p.pos.x * 0.05
-				var sp2 = cp + Vector2(cos(sa) * 17.0, sin(sa) * 10.0)
-				glow_disc(self, sp2, 11.0, GOLD, 0.5)
-				draw_sprite(pk, sp2, sa, 17.0 * pulsep, Color(1, 1, 1, 0.92), shake_offset - cam)
+			glow_disc(self, cp, 13.0 * pulsep, GOLD, 0.4)
+		var plen = (44.0 if p.reactor else (40.0 if float(p.get("repair", 0.0)) > 0.0 else 27.0)) * pulsep
+		# Dec 24 tune: single crystal per pickup (was main + 2 orbiting
+		# satellites = triple clusters carpeting dense fights)
 		draw_sprite(pk, cp, -PI / 2.0 + sin(time * 2.2 + p.pos.x) * 0.12, plen, Color.WHITE, shake_offset - cam)
 		if pk == "pickup_shard":
 			var glint = 0.5 + 0.5 * sin(time * 7.0 + p.pos.x * 0.13)
-			var gl = 10.0 + glint * 12.0
+			var gl = 7.0 + glint * 8.0
 			draw_line(cp + Vector2(-gl, -8), cp + Vector2(gl, -8), Color(1, 1, 1, 0.25 + glint * 0.6), 1.4, true)
 			draw_line(cp + Vector2(0, -8 - gl * 0.7), cp + Vector2(0, -8 + gl * 0.7), Color(1, 1, 1, 0.25 + glint * 0.6), 1.4, true)
 		if float(p.get("repair", 0.0)) > 0.0:
@@ -15216,11 +15219,18 @@ func update_intro(delta: float) -> void:
 			intro_finish()
 
 
-func intro_diamond(c: Vector2, r: float, col: Color, filled: bool) -> void:
-	# Painted fragment (Dec 24 diamond sweep); dim outline only if unlit.
-	if filled and sprites.has("fragment"):
+func fragment_icon(idx: int) -> String:
+	# Simple on-theme fragment icons (Dec 24: old gold cluster overdone).
+	return ["fragment_emberheart", "fragment_keelstar", "fragment_veilfire",
+		"fragment_palecrown", "fragment_forgeheart", "fragment_gildedseed",
+		"fragment_widowseye", "fragment_firstlight"][clampi(idx, 0, 7)]
+
+
+func intro_diamond(c: Vector2, r: float, col: Color, filled: bool, idx: int = 0) -> void:
+	# Painted fragment icon; dim outline only if unlit.
+	if filled and sprites.has(fragment_icon(idx)):
 		glow_disc(self, c, r * 1.7, col, 0.55)
-		draw_sprite("fragment", c, -PI / 2.0, r * 2.6, Color.WHITE, Vector2.ZERO)
+		draw_sprite(fragment_icon(idx), c, -PI / 2.0, r * 2.6, Color.WHITE, Vector2.ZERO)
 	else:
 		draw_arc(c, r * 0.8, 0, TAU, 24, Color(col, 0.4), 1.4, true)
 
@@ -15230,9 +15240,9 @@ func draw_intro_visual() -> void:
 	var bt = intro_beat_t
 	match intro_beat:
 		0: # the sun, cracking; Vespera small and dim below-left
-			if sprites.has("fragment"):
+			if sprites.has("fragment_firstlight"):
 				glow_disc(self, c + Vector2(60, -14), 110.0, Color(1.0, 0.66, 0.26), 0.7)
-				draw_sprite("fragment", c + Vector2(60, -14), -PI / 2.0, 150.0, Color.WHITE, Vector2.ZERO)
+				draw_sprite("fragment_firstlight", c + Vector2(60, -14), -PI / 2.0, 170.0, Color.WHITE, Vector2.ZERO)
 			else:
 				draw_sun_orb(self, c + Vector2(60, -14), 52.0, 0.0, 1)
 			draw_set_transform(Vector2(252, 308), 0.0, Vector2(1.7, 1.7))
@@ -15300,7 +15310,7 @@ func draw_intro_visual() -> void:
 			for i in 8:
 				var lit = bt > 0.3 + float(i) * 0.3
 				var pulse = 1.0 + 0.14 * sin(time * 4.0 + float(i) * 1.3)
-				intro_diamond(pts[i], 15.0 * pulse, Color(1.0, 0.72, 0.32, 0.98), lit)
+				intro_diamond(pts[i], 15.0 * pulse, Color(1.0, 0.72, 0.32, 0.98), lit, i)
 				text(names[i], pts[i] + Vector2(-55, 40), 9,
 					Color(GOLD, 0.9) if lit else Color(0.6, 0.68, 0.84, 0.7),
 					HORIZONTAL_ALIGNMENT_CENTER, 110.0)
@@ -15360,7 +15370,7 @@ func draw_intro_visual() -> void:
 				var a = PI * (0.12 + 0.76 * float(i) / 7.0)
 				var dp = Vector2(W / 2, 330) + Vector2(cos(a) * -330.0, -sin(a) * 215.0)
 				var lit2 = bt > 0.25 + float(i) * 0.22
-				intro_diamond(dp, 11.0, Color(1.0, 0.72, 0.32, 0.98), lit2)
+				intro_diamond(dp, 11.0, Color(1.0, 0.72, 0.32, 0.98), lit2, i)
 			var hp = Vector2(W / 2 - 40.0 + ign * 90.0, 222 + sin(time * 2.0) * 4.0)
 			glow_disc(self, hp + Vector2(-70, 0), 60.0 * ign, Color(0.5, 0.8, 1.0), 0.8 * ign)
 			for trail_i in 14:
@@ -15453,10 +15463,7 @@ func draw_title() -> void:
 	text("STARFALL CORRIDOR", Vector2(0, 112), 64, GOLD)
 	text("STARFALL CORRIDOR", Vector2(0, 110), 64, Color(1.0, 0.97, 0.9))
 	text("ス タ ー フ ォ ー ル 回 廊", Vector2(0, 146), 20, ICE)
-	# animated scanline sweep across the logo + flanking fragment diamonds
-	var sweep_x = 190.0 + fmod(time * 130.0, 580.0)
-	draw_line(Vector2(sweep_x, 72), Vector2(sweep_x - 26, 124), Color(ICE, 0.4), 3.0, true)
-	draw_line(Vector2(sweep_x + 7, 72), Vector2(sweep_x - 19, 124), Color(1, 1, 1, 0.28), 1.6, true)
+	# Dec 24: diagonal shine lines over the title removed (looped forever)
 	text("THE DARK IS FOREVER // GET PAID. CHOOSE A SIDE. BRING BACK A SUNRISE.", Vector2(0, 172), 13, Color(CYAN, 0.9))
 	draw_line(Vector2(W / 2 - 220, 190), Vector2(W / 2 + 220, 190), Color(GOLD, 0.65), 2.0, true)
 	text("DEMO · ZONE 1 ASTEROID BELT", Vector2(34, 48), 12, MAGENTA, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
@@ -16705,8 +16712,8 @@ func draw_meta() -> void:
 			["emblem_protocols", Vector2(500, 472)]]:
 		if sprites.has(emb[0]):
 			draw_sprite(emb[0], emb[1], -PI / 2.0, 44.0, Color(1, 1, 1, 0.92), Vector2.ZERO)
-	if sprites.has("fragment"):
-		draw_sprite("fragment", META_CORE, -PI / 2.0 + sin(time * 0.8) * 0.06,
+	if sprites.has("fragment_firstlight"):
+		draw_sprite("fragment_firstlight", META_CORE, -PI / 2.0 + sin(time * 0.8) * 0.06,
 			76.0 + sin(time * 2.4) * 4.0, Color.WHITE, Vector2.ZERO)
 	text("AGENCY", Vector2(96, 128), 12, Color(CYAN, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	text("TRAILS", Vector2(410, 112), 12, Color(PURPLE, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
