@@ -1262,6 +1262,25 @@ func ship_card_rect(i: int) -> Rect2:
 	return Rect2(28 + i * 113, 512, 104, 94)
 
 
+func ship_action_rect() -> Rect2:
+	# LAUNCH / UNLOCK / SELECT button in the detail panel (panel at
+	# 482,100 + offset 24,356). Shared by draw + mouse hit-test so the
+	# button Christopher sees is the button that clicks (Dec 25, 2026).
+	return Rect2(506, 456, 402, 30)
+
+
+func handle_ship_click(mp: Vector2) -> bool:
+	# Action button first, then roster cards. Returns true if consumed.
+	if ship_action_rect().has_point(mp):
+		confirm_ship(ship_sel)
+		return true
+	for i in SHIPS.size():
+		if ship_card_rect(i).has_point(mp):
+			confirm_ship(i)
+			return true
+	return false
+
+
 func title_menu_rect(i: int) -> Rect2:
 	return Rect2(318, 292 + i * 43, 324, 37)
 
@@ -1904,6 +1923,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		pad_active = false
 		var k: int = event.keycode
+		if k == KEY_KP_ENTER:
+			k = KEY_ENTER # keypad Enter confirms like main Enter everywhere
 		if k == KEY_F3:
 			perf_show = not perf_show
 		elif state == "intro":
@@ -2111,10 +2132,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					meta_activate(i)
 					break
 		elif state == "ships":
-			for i in SHIPS.size():
-				if ship_card_rect(i).has_point(mp):
-					confirm_ship(i)
-					break
+			handle_ship_click(mp)
 		elif state == "options":
 			for i in 9:
 				if options_rect(i).has_point(mp):
@@ -12200,8 +12218,10 @@ func draw_ships() -> void:
 		elif browse:
 			action2 = "SELECTED" if selected_ship == sel.id else "SELECT SHIP"
 		else:
-			action2 = "LAUNCH CONTRACT"
-	draw_card_frame(Rect2(panel.position + Vector2(24, 356), Vector2(402, 30)), not sel_locked, GREEN if sel_owned else (GOLD if not sel_locked else Color(0.65, 0.45, 0.45)), Color(0.04, 0.12, 0.08, 0.95) if sel_owned else Color(0.08, 0.06, 0.03, 0.95))
+			action2 = "LAUNCH"
+	var action_rect = ship_action_rect()
+	var action_hover = action_rect.has_point(get_global_mouse_position())
+	draw_card_frame(action_rect, action_hover or not sel_locked, GREEN if sel_owned else (GOLD if not sel_locked else Color(0.65, 0.45, 0.45)), Color(0.07, 0.2, 0.13, 0.98) if action_hover and sel_owned else (Color(0.04, 0.12, 0.08, 0.95) if sel_owned else Color(0.08, 0.06, 0.03, 0.95)))
 	text(action2, panel.position + Vector2(24, 376), 14, GREEN if sel_owned else GOLD, HORIZONTAL_ALIGNMENT_CENTER, 402.0)
 	# Roster strip.
 	for i in SHIPS.size():
