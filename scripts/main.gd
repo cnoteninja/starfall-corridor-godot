@@ -296,52 +296,51 @@ var banishes = 1
 var banished = {}
 var mini_done = [false, false] # mini-boss squadrons at ~1:45 / ~2:55
 var carrier_done = [false, false, false, false] # reactor barges ~0:40/1:10/2:20/3:30
-# --- meta-progression (light): one currency, variety/agency unlocks only
-# Dec 23 roster rework: old node ids kept for save compat — acc_magnet
-# (was Shard Vacuum start) now grants Scavenger Core start, acc_dash (was
-# Dash Capacitor start) now grants Split Shot start, start_drone is now an
-# accessory start. New ids added for the 4 new weapons.
+# --- contract unlocks (Dec 25, 2026 redesign, Christopher): three
+# playstyle branches -- CAPTAIN (piloting), SHIP (hull systems), CREW
+# (people you hire). Unlock all 15 eventually, but EQUIP only 5 before
+# launch (loadout slots): collecting stays fun, power stays capped.
+# Old starting-gear / protocol / trail nodes are retired; owned ones
+# refund full contract pay on load (META_RETIRED below).
 const META_NODES := [
-	{"id": "reroll2", "name": "+1 Reroll", "cost": 240, "desc": "Start runs with 2 draft rerolls.", "kind": "agency"},
-	{"id": "banish2", "name": "+1 Banish", "cost": 240, "desc": "Start runs with 2 draft banishes.", "kind": "agency"},
-	{"id": "trail_gold", "name": "Gold Trail", "cost": 320, "desc": "Cosmetic: golden engine trail.", "kind": "trail"},
-	{"id": "trail_purple", "name": "Void Trail", "cost": 320, "desc": "Cosmetic: purple engine trail.", "kind": "trail"},
-	{"id": "magnet_qol", "name": "Wide Scoop", "cost": 400, "desc": "QoL: base shard magnet radius +90.", "kind": "agency"},
-	{"id": "start_rail", "name": "Start: Orbital Blaster", "cost": 480, "desc": "Option to launch with Orbital Blaster LV1.", "kind": "weapon"},
-	{"id": "start_seeker", "name": "Start: Seekers", "cost": 480, "desc": "Option to launch with Seeker Missiles LV1.", "kind": "weapon"},
-	{"id": "acc_magnet", "name": "Start: Scavenger Core", "cost": 480, "desc": "Option to launch with Scavenger Core LV1.", "kind": "accessory"},
-	{"id": "acc_dash", "name": "Start: Split Shot", "cost": 480, "desc": "Option to launch with Split Shot LV1.", "kind": "accessory"},
-	{"id": "start_tesla", "name": "Start: Tesla Shield", "cost": 600, "desc": "Option to launch with Tesla Shield LV1.", "kind": "weapon"},
-	{"id": "start_chain", "name": "Start: Chain Lightning", "cost": 600, "desc": "Option to launch with Chain Lightning LV1.", "kind": "weapon"},
-	{"id": "acc_shield", "name": "Start: Salvage Collector", "cost": 560, "desc": "Option to launch with Salvage Collector LV1.", "kind": "accessory"},
-	{"id": "start_flak", "name": "Start: Flak Cannon", "cost": 560, "desc": "Option to launch with Flak Cannon LV1.", "kind": "weapon"},
-	{"id": "start_saw", "name": "Start: Plasma Saw", "cost": 600, "desc": "Option to launch with Plasma Saw LV1.", "kind": "weapon"},
-	{"id": "start_mines", "name": "Start: Singularity Mines", "cost": 640, "desc": "Option to launch with Singularity Mines LV1.", "kind": "weapon"},
-	{"id": "start_drone", "name": "Start: Orbit Drone", "cost": 720, "desc": "Option to launch with Orbit Drone LV1.", "kind": "accessory"},
-	{"id": "start_hullborer", "name": "Start: Hullborer Hive", "cost": 720, "desc": "Option to launch with Hullborer Hive LV1.", "kind": "weapon"},
-	{"id": "reroll3", "name": "+1 Reroll II", "cost": 800, "desc": "One more draft reroll per run.", "kind": "agency"},
-	{"id": "protocol_wide", "name": "Protocol: Wide", "cost": 1000, "desc": "Option: 4 weapon slots, 2 accessory slots.", "kind": "protocol"},
-	{"id": "protocol_deep", "name": "Protocol: Deep", "cost": 1000, "desc": "Option: 2 weapon slots, 4 accessory slots.", "kind": "protocol"},
+	{"id": "swift_hands", "name": "Swift Hands", "cost": 240, "desc": "Captain: move 8% faster. Pure piloting.", "kind": "captain"},
+	{"id": "second_wind", "name": "Second Wind", "cost": 400, "desc": "Captain: dash recharges 20% faster.", "kind": "captain"},
+	{"id": "ghost_step", "name": "Ghost Step", "cost": 600, "desc": "Captain: dashing passes through enemy bullets. They do not hit you and are not used up.", "kind": "captain"},
+	{"id": "near_miss", "name": "Near-Miss", "cost": 600, "desc": "Captain: enemy bullets that barely miss you pay +2 contract pay each. Graze for profit.", "kind": "captain"},
+	{"id": "ace", "name": "Ace", "cost": 900, "desc": "Captain: +1 dash charge (dash twice before recharging), but hull -10%.", "kind": "captain"},
+	{"id": "wide_scoop", "name": "Wide Scoop", "cost": 300, "desc": "Ship: shard magnet radius +90. Shards come to you from farther away.", "kind": "ship"},
+	{"id": "rapid_cycler", "name": "Rapid Cycler", "cost": 450, "desc": "Ship: main cannon fire rate +6%.", "kind": "ship"},
+	{"id": "reinforced_frame", "name": "Reinforced Frame", "cost": 450, "desc": "Ship: +20 hull, but move 5% slower. Heavy plating.", "kind": "ship"},
+	{"id": "extra_cell", "name": "Extra Cell", "cost": 700, "desc": "Ship: +1 special weapon charge per run (4 instead of 3).", "kind": "ship"},
+	{"id": "reactor_tuner", "name": "Reactor Tuner", "cost": 700, "desc": "Ship: Fusion Reactors give better choices. SURGE levels up 3-5 powers instead of 1-5.", "kind": "ship"},
+	{"id": "gunner", "name": "Gunner", "cost": 400, "desc": "Crew: a gunner rides with you. Main cannon shots bend slightly toward nearby enemies.", "kind": "crew"},
+	{"id": "engineer", "name": "Engineer", "cost": 550, "desc": "Crew: an engineer repairs 1 hull every 10 seconds while you are out of combat (no damage for 5s).", "kind": "crew"},
+	{"id": "navigator", "name": "Navigator", "cost": 550, "desc": "Crew: a navigator calls boss weak points. They stay marked 7s instead of 4.5s.", "kind": "crew"},
+	{"id": "scavenger_crew", "name": "Scavenger", "cost": 750, "desc": "Crew: a scavenger strips every wreck. Contract pay +15% at run end.", "kind": "crew"},
+	{"id": "quartermaster", "name": "Quartermaster", "cost": 900, "desc": "Crew: a quartermaster works the draft. +1 reroll and +1 banish every run.", "kind": "crew"},
 ]
-# Constellation presentation (Dec 23 evening, Christopher: cooler than
-# "little boxes"): polar position per META_NODES entry (angle deg, radius).
-# Angle = branch sector, radius = cost tier. Mechanics/costs/save unchanged.
-const META_POLAR := [
-	Vector2(-158, 105), Vector2(-132, 120), Vector2(-98, 118), Vector2(-84, 146),
-	Vector2(-116, 150), Vector2(-66, 152), Vector2(-46, 168), Vector2(128, 155),
-	Vector2(150, 178), Vector2(-10, 192), Vector2(12, 208), Vector2(170, 198),
-	Vector2(-27, 182), Vector2(33, 192), Vector2(50, 216), Vector2(112, 232),
-	Vector2(67, 240), Vector2(-146, 238), Vector2(80, 252), Vector2(94, 236),
+const META_LOADOUT_MAX := 5
+# Retired Dec 25, 2026 nodes -> full refund on first load after redesign.
+const META_RETIRED := {"reroll2": 240, "banish2": 240, "trail_gold": 320,
+	"trail_purple": 320, "magnet_qol": 400, "start_rail": 480,
+	"start_seeker": 480, "acc_magnet": 480, "acc_dash": 480,
+	"start_tesla": 600, "start_chain": 600, "acc_shield": 560,
+	"start_flak": 560, "start_saw": 600, "start_mines": 640,
+	"start_drone": 720, "start_hullborer": 720, "start_meteor": 720,
+	"reroll3": 800, "protocol_wide": 1000, "protocol_deep": 1000}
+# Constellation layout: Captain west, Ship east, Crew south arc.
+const META_POS := [
+	Vector2(330, 132), Vector2(245, 150), Vector2(175, 208), Vector2(162, 288), Vector2(218, 352),
+	Vector2(630, 132), Vector2(715, 150), Vector2(785, 208), Vector2(798, 288), Vector2(742, 352),
+	Vector2(318, 402), Vector2(400, 434), Vector2(480, 444), Vector2(560, 434), Vector2(642, 402),
 ]
-# Energy links between constellation nodes (branch chains; core spokes added
-# in draw). Index pairs into META_NODES.
 const META_LINKS := [
-	[0, 1], [1, 4], [4, 17], [2, 3],
-	[5, 6], [6, 12], [12, 9], [9, 10], [10, 13], [13, 14], [14, 16],
-	[15, 7], [7, 8], [8, 11], [18, 19],
+	[0, 1], [1, 2], [2, 3], [3, 4],
+	[5, 6], [6, 7], [7, 8], [8, 9],
+	[10, 11], [11, 12], [12, 13], [13, 14],
 ]
 const META_CORE := Vector2(480, 258)
-const META_CORE_LINKS := [0, 2, 5, 7, 18] # one spoke per branch
+const META_CORE_LINKS := [0, 5, 12] # one spoke per branch
 # Ship select (Christopher, Dec 23: "Do it all"): distinct silhouette/tint,
 # starting loadout, perk, weakness, contract-pay unlock. Dec 25, 2026:
 # ship = merc = faction; plan/ending are that faction's plain-line plan.
@@ -420,10 +419,11 @@ var intro_hold_t = 0.0
 var intro_seen = false
 var run_banked = false
 var meta_unlocks = {}
-var sel_start_weapon = ""
-var sel_start_acc = ""
-var sel_trail = ""
-var sel_protocol = ""
+var meta_loadout: Array = [] # equipped contract ids, max META_LOADOUT_MAX
+var run_loadout: Array = [] # snapshot taken at launch; run uses these only
+var meta_refund_notice = 0 # ◆ refunded for retired nodes, shown on unlock screen
+var run_graze_salvage = 0 # Near-Miss ◆ earned this run, banked at run end
+var banked_graze_salvage = 0
 var meta_sel = 0
 var meta_buy_idx = -1 # purchase ceremony: node index + timer (presentation only)
 var meta_buy_t = 0.0
@@ -1122,7 +1122,7 @@ func reset_player() -> void:
 		"ion": 0, "ion_tick": 0.0, "seekers": 0, "seeker_timer": 0.0,
 		"railgun": 0, "rail_timer": 0.0, "rail_charge_t": 0.0, "rail_charge_max": 1.0,
 		"gravity": 0, "gravity_timer": 0.0, "tesla": 0, "tesla_timer": 0.0,
-		"dash_cd": 0.0, "dash_cd_max": 1.6, "dash_time": 0.0, "invuln": 0.0, "angle": -PI / 2,
+		"dash_cd": 0.0, "dash_cd_max": 1.6, "dash_time": 0.0, "dash_charges": 1, "dash_max_charges": 1, "dash_recharge_t": 0.0, "last_damage_t": -99.0, "engineer_t": 0.0, "invuln": 0.0, "angle": -PI / 2,
 		"tempest": 0, "overdrive": 0, "heat": 0.0, "heat_shots": 0, "was_firing": false, "triple_t": 0.0,
 		"flak": 0, "flak_timer": 0.0, "saw": 0, "saw_angle": 0.0, "saw_tick": 0.0, "saw_sfx_t": 0.0,
 		"singmines": 0, "mines_timer": 0.0, "hullborer": 0, "hullborer_timer": 0.0, "hullborer_sfx_t": 0.0,
@@ -1206,6 +1206,37 @@ func apply_ship() -> void:
 			player.max_hp = 45.0; player.hp = 45.0; player.speed *= 1.08; player.r = 12.0
 			player.damage *= 1.55; player.crit += 0.15
 	player.ship_base_hp = player.max_hp # remove_power hull floor = this ship, not 100
+
+
+func has_contract(id: String) -> bool:
+	return id in run_loadout
+
+
+func apply_contract_loadout() -> void:
+	# Dec 25, 2026: equipped Captain/Ship/Crew nodes only (max 5).
+	# Runs after apply_ship, before the daily contract modifier.
+	if has_contract("swift_hands"):
+		player.speed *= 1.08
+	if has_contract("second_wind"):
+		player.dash_cd_max *= 0.8
+	if has_contract("ace"):
+		player.dash_max_charges = 2
+		player.dash_charges = 2
+		player.max_hp = maxf(20.0, player.max_hp * 0.9)
+		player.hp = player.max_hp
+	if has_contract("wide_scoop"):
+		player.magnet += 90.0
+	if has_contract("rapid_cycler"):
+		player.fire_rate *= 1.06
+	if has_contract("reinforced_frame"):
+		player.max_hp += 20.0
+		player.hp += 20.0
+		player.speed *= 0.95
+	if has_contract("extra_cell"):
+		special_charges += 1
+	if has_contract("scavenger_crew"):
+		player.ship_salvage_mult = float(player.ship_salvage_mult) * 1.15
+	player.ship_base_hp = player.max_hp
 
 
 func ship_card_rect(i: int) -> Rect2:
@@ -1660,6 +1691,7 @@ func start_run(continued: bool = false) -> void:
 		run_damage_taken = 0.0; run_hits_taken = 0
 		run_zones_cleared = 0; total_run_time = 0.0
 		banked_run_kills = 0; banked_shards = 0; banked_auto_salvage = 0
+		run_graze_salvage = 0; banked_graze_salvage = 0
 		run_record_counted = false
 	reset_player()
 	bullets.clear(); ebullets.clear(); enemies.clear(); particles.clear()
@@ -1674,13 +1706,11 @@ func start_run(continued: bool = false) -> void:
 	special_charges = 3; special_flash_t = 0.0
 	kills = 0; run_kills = 0; next_upgrade_at = FIRST_UPGRADE_AT
 	fusions = []; fusion_count = 0; banished = {}; ascended_components = []
-	rerolls = 1 + (1 if meta_unlocks.has("reroll2") else 0) + (1 if meta_unlocks.has("reroll3") else 0)
-	banishes = 1 + (1 if meta_unlocks.has("banish2") else 0)
+	# Contract loadout snapshot: only the 5 equipped nodes apply.
+	run_loadout = meta_loadout.duplicate()
+	rerolls = 1 + (1 if has_contract("quartermaster") else 0)
+	banishes = 1 + (1 if has_contract("quartermaster") else 0)
 	weapon_slots = 3; passive_slots = 3
-	if sel_protocol == "protocol_wide" and meta_unlocks.has("protocol_wide"):
-		weapon_slots = 4; passive_slots = 2
-	elif sel_protocol == "protocol_deep" and meta_unlocks.has("protocol_deep"):
-		weapon_slots = 2; passive_slots = 4
 	run_banked = false; last_salvage = 0; dash_prev = true # launch key held != dash
 	if not continued:
 		run_auto_salvage = 0
@@ -1713,23 +1743,8 @@ func start_run(continued: bool = false) -> void:
 	sector_t = 4.6 if selected_stage == 1 else 3.4
 	paused = false
 	apply_ship()
-	if meta_unlocks.has("magnet_qol"):
-		player.magnet += 90.0
+	apply_contract_loadout()
 	apply_daily_contract()
-	var start_map = {"start_rail": "railgun", "start_seeker": "seeker", "start_tesla": "tesla",
-		"start_chain": "chain", "start_flak": "flak", "start_saw": "saw",
-		"start_mines": "singmines", "start_hullborer": "hullborer"}
-	if start_map.has(sel_start_weapon) and meta_unlocks.has(sel_start_weapon):
-		apply_start_power(start_map[sel_start_weapon])
-	# acc_magnet/acc_dash ids kept for save compat (repurposed Dec 23);
-	# start_drone was a weapon start pre-rework, so also check the legacy
-	# weapon-selection slot for an accessory start.
-	var acc_map = {"acc_magnet": "scavenger", "acc_dash": "split", "acc_shield": "magnet", # acc_shield id kept: Aegis removed Dec 24, node now starts Salvage Collector
-		"start_drone": "drone"}
-	for sel in [sel_start_acc, sel_start_weapon]:
-		if acc_map.has(sel) and meta_unlocks.has(sel):
-			apply_start_power(acc_map[sel])
-			break
 	update_camera(0.0, true)
 	state = "playing"
 	music_intensity = 0.0; music_pressure = 0.0; music_duck = 0.0; music_duck_hold = 0.0
@@ -2638,7 +2653,13 @@ func update_player(delta: float) -> void:
 		last_mouse_pos = mouse
 		if not pad_active:
 			player.angle = (mouse + cam - player.pos).angle()
-	player.dash_cd = maxf(0.0, player.dash_cd - delta)
+	# Dash charges (Ace = 2): one charge recharges per dash_cd_max.
+	if int(player.dash_charges) < int(player.dash_max_charges):
+		player.dash_recharge_t = float(player.dash_recharge_t) + delta
+		if float(player.dash_recharge_t) >= player.dash_cd_max:
+			player.dash_recharge_t = 0.0
+			player.dash_charges = int(player.dash_charges) + 1
+	player.dash_cd = 0.0 if int(player.dash_charges) > 0 else maxf(0.0, player.dash_cd_max - float(player.dash_recharge_t))
 	player.repulser_cd = maxf(0.0, float(player.get("repulser_cd", 0.0)) - delta)
 	player.repulser_flash = maxf(0.0, float(player.get("repulser_flash", 0.0)) - delta)
 	player.invuln = maxf(0.0, player.invuln - delta)
@@ -2649,8 +2670,9 @@ func update_player(delta: float) -> void:
 	var dashing: bool = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_SPACE) or pad_btn(JOY_BUTTON_A) or pad_axis(JOY_AXIS_TRIGGER_RIGHT) > 0.4 or pad_axis(JOY_AXIS_TRIGGER_LEFT) > 0.4
 	var dash_edge: bool = dashing and not dash_prev # held through card/title/death picks: no free dash
 	dash_prev = dashing
-	if dash_edge and player.dash_cd <= 0.0 and dir != Vector2.ZERO:
+	if dash_edge and int(player.dash_charges) > 0 and dir != Vector2.ZERO:
 		player.dash_time = 0.18
+		player.dash_charges = int(player.dash_charges) - 1
 		player.dash_cd = player.dash_cd_max
 		player.dash_hits = []
 		if upgrades.get("shockwave", 0) > 0:
@@ -2705,6 +2727,14 @@ func update_player(delta: float) -> void:
 		elif player.heat > 0.0:
 			player.heat = maxf(0.0, player.heat - delta * 1.5)
 	player.was_firing = firing
+	if has_contract("engineer") and player.hp > 0.0 and player.hp < player.max_hp and run_time - float(player.last_damage_t) >= 5.0:
+		player.engineer_t = float(player.engineer_t) + delta
+		if float(player.engineer_t) >= 10.0:
+			player.engineer_t = 0.0
+			player.hp = minf(player.max_hp, player.hp + 1.0)
+			add_floater(player.pos + Vector2(0, -40), "ENGINEER +1", GREEN, 12, 0.8)
+	else:
+		player.engineer_t = 0.0
 	if player.get("ship_id", "") == "pyre":
 		if firing and player.pyre_overheat_t <= 0.0:
 			player.pyre_heat = minf(1.0, float(player.pyre_heat) + delta / 3.2)
@@ -2740,6 +2770,19 @@ func update_player(delta: float) -> void:
 			pickup_combo = 0
 
 func fire_volley(from: Vector2, angle: float) -> void:
+	if has_contract("gunner"):
+		# Slight bend toward the nearest enemy inside a narrow cone.
+		var best_e = null
+		var best_d = 560.0
+		for e in enemies:
+			if e.get("dead", false) or not e.get("entered", true):
+				continue
+			var d: float = from.distance_to(e.pos)
+			if d < best_d and absf(angle_difference(angle, (e.pos - from).angle())) < 0.14:
+				best_d = d
+				best_e = e
+		if best_e != null:
+			angle += angle_difference(angle, (best_e.pos - from).angle()) * 0.45
 	var n: int = player.projectiles
 	var slug_volley = false
 	if player.get("overdrive", 0) > 0:
@@ -4893,7 +4936,8 @@ func update_boss_parts(delta: float) -> void:
 	else:
 		boss.weak_idx = int(boss.get("weak_idx", 0)) + 1
 		boss.weak_id = str(alive_parts[int(boss.weak_idx) % alive_parts.size()].id)
-	boss.weak_t = 4.5
+	boss.weak_t = 7.0 if has_contract("navigator") else 4.5
+	boss.weak_max = boss.weak_t
 	boss.weak_pool = 75.0 + float(int(boss.phase)) * 20.0
 	var wp = boss_weak_pos()
 	add_floater(wp + Vector2(0, -46), "WEAK POINT!", Color(1.0, 0.82, 0.4), 20, 1.2)
@@ -6285,6 +6329,8 @@ func update_bullets(delta: float) -> void:
 				spawn_debris(b.pos, Color(0.6, 0.48, 0.38), 6, 240.0)
 		if b.life <= 0.0 or not on_screen(b.pos, 220.0):
 			ebullets.remove_at(bi)
+		elif has_contract("ghost_step") and player.dash_time > 0.0 and b.pos.distance_squared_to(player.pos) < (b.r + player.r) * (b.r + player.r):
+			pass # Ghost Step: bullet passes through, not consumed
 		elif b.pos.distance_squared_to(player.pos) < (b.r + player.r * 0.8) * (b.r + player.r * 0.8):
 			ebullets.remove_at(bi)
 			if b.get("junk", false):
@@ -6292,6 +6338,13 @@ func update_bullets(delta: float) -> void:
 				spawn_debris(b.pos, Color(0.62, 0.48, 0.36), 12, 340.0)
 				add_shake(7.0)
 			damage_player(float(b.get("dmg", 5.0)), null, b.pos - b.vel * 0.18)
+		elif has_contract("near_miss") and not b.get("grazed", false) and not b.get("junk", false):
+			var gd: float = b.pos.distance_to(player.pos)
+			if gd > b.r + player.r * 0.8 and gd < b.r + player.r + 22.0:
+				b["grazed"] = true
+				run_graze_salvage += 2
+				if run_graze_salvage % 10 == 0:
+					add_floater(player.pos + Vector2(0, -44), "NEAR-MISS +◆%d" % run_graze_salvage, GOLD, 13, 0.9)
 
 
 func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false, from_cannon: bool = false) -> void:
@@ -6689,6 +6742,7 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 	var src_pos = source_pos
 	if src_pos == Vector2.INF and attacker != null and typeof(attacker) == TYPE_DICTIONARY:
 		src_pos = attacker.pos
+	player.last_damage_t = run_time
 	note_damage_direction(src_pos, amount)
 	if player.shield > 0:
 		run_hits_taken += 1 # connected, even though shield ate it
@@ -7858,7 +7912,7 @@ func apply_upgrade(id: String) -> void:
 				if int(upgrades.get(ae.id, 0)) < asc_max_level(ae.id):
 					pool.append("asc:" + ae.id)
 			pool.shuffle()
-			var want = randi_range(1, 5)
+			var want = randi_range(3, 5) if has_contract("reactor_tuner") else randi_range(1, 5) # Reactor Tuner: better SURGE
 			var n = 0
 			for pid in pool.slice(0, want):
 				if pid.begins_with("asc:"):
@@ -8237,9 +8291,11 @@ func save_best() -> void:
 		var delta_kills = maxi(0, run_kills - banked_run_kills)
 		var delta_shards = maxi(0, shards - banked_shards)
 		var delta_auto = maxi(0, run_auto_salvage - banked_auto_salvage)
-		last_salvage = int(roundf((float(delta_kills) + float(delta_shards) / 2.0 + (250.0 if state == "win" else 0.0)) * float(player.get("ship_salvage_mult", 1.0)))) + delta_auto
+		var delta_graze = maxi(0, run_graze_salvage - banked_graze_salvage)
+		last_salvage = int(roundf((float(delta_kills) + float(delta_shards) / 2.0 + (250.0 if state == "win" else 0.0)) * float(player.get("ship_salvage_mult", 1.0)))) + delta_auto + delta_graze
 		banked_run_kills = run_kills; banked_shards = shards
 		banked_auto_salvage = run_auto_salvage; last_auto_salvage = delta_auto
+		banked_graze_salvage = run_graze_salvage
 		contract_bonus_paid = 0
 		if contract_active and state == "win" and not bool(contract_done.get(contract_date, false)):
 			contract_done[contract_date] = true
@@ -8257,10 +8313,7 @@ func persist_save() -> void:
 	cfg.set_value("best", "kills", best_kills)
 	cfg.set_value("meta", "salvage", salvage)
 	cfg.set_value("meta", "unlocks", meta_unlocks)
-	cfg.set_value("meta", "sel_start_weapon", sel_start_weapon)
-	cfg.set_value("meta", "sel_start_acc", sel_start_acc)
-	cfg.set_value("meta", "sel_trail", sel_trail)
-	cfg.set_value("meta", "sel_protocol", sel_protocol)
+	cfg.set_value("meta", "loadout", meta_loadout)
 	cfg.set_value("settings", "shake_on", shake_on)
 	cfg.set_value("settings", "music_on", music_on)
 	cfg.set_value("settings", "sfx_on", sfx_on)
@@ -8289,37 +8342,28 @@ func _load_best() -> void:
 		salvage = clampi(int(cfg.get_value("meta", "salvage", 0)), 0, 999999)
 		var raw_unlocks = cfg.get_value("meta", "unlocks", {})
 		meta_unlocks = {}
+		meta_loadout = []
+		meta_refund_notice = 0
 		if typeof(raw_unlocks) == TYPE_DICTIONARY:
 			var known = {}
 			for node in META_NODES:
 				known[node.id] = true
 			for key in raw_unlocks:
-				if known.has(str(key)) and bool(raw_unlocks[key]):
+				if not bool(raw_unlocks[key]):
+					continue
+				if known.has(str(key)):
 					meta_unlocks[str(key)] = true
-		sel_start_weapon = str(cfg.get_value("meta", "sel_start_weapon", ""))
-		sel_start_acc = str(cfg.get_value("meta", "sel_start_acc", ""))
-		sel_trail = str(cfg.get_value("meta", "sel_trail", ""))
-		sel_protocol = str(cfg.get_value("meta", "sel_protocol", ""))
-		# Legacy: start_drone was a WEAPON start pre-rework; it is an
-		# accessory start now, so migrate the saved selection slot.
-		# Legacy: Meteor Caller removed Dec 24, 2026 — its start unlock
-		# and selection migrate to Hullborer Hive (same slot/cost).
-		if bool(raw_unlocks.get("start_meteor", false)):
-			meta_unlocks["start_hullborer"] = true
-		if sel_start_weapon == "start_meteor":
-			sel_start_weapon = "start_hullborer"
-		if sel_start_weapon == "start_drone":
-			if sel_start_acc == "":
-				sel_start_acc = "start_drone"
-			sel_start_weapon = ""
-		if sel_start_weapon not in ["", "start_rail", "start_seeker", "start_tesla", "start_chain", "start_flak", "start_saw", "start_mines", "start_hullborer"]:
-			sel_start_weapon = ""
-		if sel_start_acc not in ["", "acc_magnet", "acc_dash", "acc_shield", "start_drone"]:
-			sel_start_acc = ""
-		if sel_trail not in ["", "trail_gold", "trail_purple"]:
-			sel_trail = ""
-		if sel_protocol not in ["", "protocol_wide", "protocol_deep"]:
-			sel_protocol = ""
+				elif META_RETIRED.has(str(key)):
+					# Dec 25, 2026 redesign: retired node, full refund.
+					meta_refund_notice += int(META_RETIRED[str(key)])
+			if meta_refund_notice > 0:
+				salvage = clampi(salvage + meta_refund_notice, 0, 999999)
+		var raw_loadout = cfg.get_value("meta", "loadout", [])
+		if typeof(raw_loadout) == TYPE_ARRAY:
+			for entry in raw_loadout:
+				var eid = str(entry)
+				if meta_unlocks.has(eid) and eid not in meta_loadout and meta_loadout.size() < META_LOADOUT_MAX:
+					meta_loadout.append(eid)
 		shake_on = bool(cfg.get_value("settings", "shake_on", true))
 		music_on = bool(cfg.get_value("settings", "music_on", true))
 		sfx_on = bool(cfg.get_value("settings", "sfx_on", true))
@@ -8365,6 +8409,8 @@ func _load_best() -> void:
 					contract_done[str(key)] = true
 		contract_on = bool(cfg.get_value("meta", "contract_on", false))
 		intro_seen = bool(cfg.get_value("story", "intro_seen", false))
+		if meta_refund_notice > 0:
+			persist_save() # migration done: retired nodes gone, refund banked
 
 # ---------------------------------------------------------------- audio
 # Procedural synthesis, no audio files. 44100 Hz, phase-integrated sweeps,
@@ -13220,7 +13266,7 @@ func draw_weak_point() -> void:
 	for tk in 4:
 		var ta = time * 2.0 + TAU * float(tk) / 4.0
 		draw_line(wp + Vector2.from_angle(ta) * (wr + 7.0), wp + Vector2.from_angle(ta) * (wr + 20.0), Color(1.0, 0.82, 0.4), 3.4, true)
-	var remain = clampf(float(boss.weak_t) / 4.5, 0.0, 1.0)
+	var remain = clampf(float(boss.weak_t) / maxf(0.1, float(boss.get("weak_max", 4.5))), 0.0, 1.0)
 	draw_arc(wp, wr + 9.0, -PI / 2.0, -PI / 2.0 + TAU * remain, 36, Color(1.0, 0.5, 0.2), 3.0, true)
 	text_ink("WEAK POINT", wp + Vector2(-55, -wr - 20.0), 15, Color(1.0, 0.85, 0.45), 4, HORIZONTAL_ALIGNMENT_CENTER, 110.0)
 
@@ -13995,7 +14041,7 @@ func draw_fx_layer(ci) -> void:
 		var a = trail[i - 1]
 		var b = trail[i]
 		var f = clampf(b.life / b.max, 0.0, 1.0)
-		var base_col = Color(1.0, 0.82, 0.4) if sel_trail == "trail_gold" else (Color(0.78, 0.57, 1.0) if sel_trail == "trail_purple" else Color(0.35, 0.65, 1.0))
+		var base_col = Color(0.35, 0.65, 1.0)
 		var col = Color(0.49, 0.98, 1.0) if b.get("hot", false) else base_col
 		ci.draw_line(a.pos, b.pos, Color(col, f * 0.35), 2.0 + f * 9.0, true)
 		ci.draw_line(a.pos, b.pos, Color(1, 1, 1, f * 0.5), 1.0 + f * 3.0, true)
@@ -15058,10 +15104,10 @@ func draw_hud() -> void:
 	var spec_ship = ship_def(str(player.get("ship_id", selected_ship)))
 	text("%s  [Q]" % str(spec_ship.get("special", "SPECIAL")), Vector2(18, H - 62), 13,
 		GOLD if special_charges > 0 else Color(0.55, 0.5, 0.45), HORIZONTAL_ALIGNMENT_LEFT, 230.0)
-	for i in 3:
+	for i in maxi(3, special_charges):
 		var pip = Vector2(26 + i * 24, H - 46)
 		draw_circle(pip, 6.5, GOLD if i < special_charges else Color(1, 1, 1, 0.14))
-	text("DASH READY" if dash_f >= 1.0 else "DASH", Vector2(114, H - 18), 13,
+	text(("DASH READY x%d" % int(player.dash_charges)) if int(player.dash_charges) > 0 else "DASH", Vector2(114, H - 18), 13,
 		ICE if dash_f >= 1.0 else Color(0.8, 0.85, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 110.0)
 	if effective_level("repulser") > 0:
 		var rep_cd_max = float(repulser_params().cd)
@@ -16578,46 +16624,38 @@ func draw_slots(cat: String, y: float) -> void:
 
 
 func meta_node_pos(i: int) -> Vector2:
-	var pol: Vector2 = META_POLAR[i]
-	var a = deg_to_rad(pol.x)
-	return META_CORE + Vector2(cos(a) * pol.y * 1.66, sin(a) * pol.y * 0.78)
+	return META_POS[i]
 
 
 func meta_node_radius(i: int) -> float:
 	# Capstone-priced nodes read as bigger stars.
-	return 13.0 + clampf(float(int(META_NODES[i].cost) - 240) / 760.0, 0.0, 1.0) * 6.0
+	return 13.0 + clampf(float(int(META_NODES[i].cost) - 240) / 660.0, 0.0, 1.0) * 6.0
 
 
 func meta_branch_color(kind: String) -> Color:
 	match kind:
-		"weapon": return ORANGE
-		"accessory": return GREEN
-		"trail": return PURPLE
-		"protocol": return Color(1.0, 0.45, 0.85)
-		_: return CYAN # agency
+		"ship": return ORANGE
+		"crew": return GREEN
+		_: return CYAN # captain
 
 
 func meta_node_icon(id: String) -> String:
 	match id:
-		"reroll2", "reroll3": return "fuse"
-		"banish2": return "abszero"
-		"trail_gold": return "solar"
-		"trail_purple": return "gravity"
-		"magnet_qol": return "magnet"
-		"start_rail": return "railgun"
-		"start_seeker": return "seeker"
-		"acc_magnet": return "scavenger"
-		"acc_dash": return "split"
-		"start_tesla": return "tesla"
-		"start_chain": return "chain"
-		"acc_shield": return "magnet"
-		"start_flak": return "flak"
-		"start_saw": return "saw"
-		"start_mines": return "singmines"
-		"start_drone": return "drone"
-		"start_hullborer": return "hullborer"
-		"protocol_wide": return "ascend_weapon"
-		"protocol_deep": return "ascend_accessory"
+		"swift_hands": return "speed"
+		"second_wind": return "dash"
+		"ghost_step": return "abszero"
+		"near_miss": return "crit"
+		"ace": return "dash"
+		"wide_scoop": return "magnet"
+		"rapid_cycler": return "rapid"
+		"reinforced_frame": return "repair"
+		"extra_cell": return "reactor"
+		"reactor_tuner": return "fuse"
+		"gunner": return "split"
+		"engineer": return "repair"
+		"navigator": return "seeker"
+		"scavenger_crew": return "scavenger"
+		"quartermaster": return "fuse"
 		_: return "crit"
 
 
@@ -16644,7 +16682,7 @@ func meta_move(dir: Vector2) -> void:
 
 
 func meta_selected(node_id: String) -> bool:
-	return node_id in [sel_start_weapon, sel_start_acc, sel_trail, sel_protocol]
+	return node_id in meta_loadout
 
 
 func meta_activate(i: int) -> void:
@@ -16666,14 +16704,17 @@ func meta_activate(i: int) -> void:
 		meta_buy_guard_t = 0.4
 		play_sfx(snd_meta_buy if snd_meta_buy != null else snd_evolution, -4.0, 1.0)
 		rumble(0.4, 0.7, 0.35)
-	elif node.kind != "agency":
+		if meta_loadout.size() < META_LOADOUT_MAX:
+			meta_loadout.append(node.id) # buy + equip when a slot is free
+	elif node.id in meta_loadout:
+		meta_loadout.erase(node.id) # unequip
+		play_sfx(snd_ui_confirm, -6.0, 0.9)
+	elif meta_loadout.size() < META_LOADOUT_MAX:
+		meta_loadout.append(node.id) # equip
 		play_sfx(snd_ui_confirm, -6.0, 1.05)
-	# selectable kinds toggle as the active choice for next runs
-	match node.kind:
-		"weapon": sel_start_weapon = "" if sel_start_weapon == node.id else node.id
-		"accessory": sel_start_acc = "" if sel_start_acc == node.id else node.id
-		"trail": sel_trail = "" if sel_trail == node.id else node.id
-		"protocol": sel_protocol = "" if sel_protocol == node.id else node.id
+	else:
+		play_sfx(snd_hit, -6.0, 0.7) # loadout full: unequip something first
+		rumble(0.25, 0.0, 0.12)
 	persist_save()
 
 
@@ -16711,13 +16752,19 @@ func draw_meta() -> void:
 		draw_circle(Vector2(sx, sy), 1.0 + float(i % 3) * 0.55, Color(0.82, 0.92, 1.0, 0.5 * tw))
 	# header
 	text_ink("CONTRACT UNLOCKS", Vector2(0, 46), 34, GOLD, 7)
-	text("variety & agency only — no stat grind", Vector2(0, 70), 13, Color(0.62, 0.72, 0.88))
+	text("Captain · Ship · Crew — unlock all 15, equip only 5", Vector2(0, 70), 13, Color(0.62, 0.72, 0.88))
 	var owned_count = 0
 	for node in META_NODES:
 		if meta_unlocks.has(node.id):
 			owned_count += 1
 	text("STARS LIT  %d / %d" % [owned_count, META_NODES.size()], Vector2(34, 46), 15, ICE,
 		HORIZONTAL_ALIGNMENT_LEFT, 220.0)
+	text("LOADOUT  %d / %d EQUIPPED" % [meta_loadout.size(), META_LOADOUT_MAX],
+		Vector2(34, 68), 15, GOLD if meta_loadout.size() >= META_LOADOUT_MAX else ICE,
+		HORIZONTAL_ALIGNMENT_LEFT, 260.0)
+	if meta_refund_notice > 0:
+		text("Retired contracts refunded: +◆%d" % meta_refund_notice, Vector2(34, 466), 11,
+			GREEN, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 	# contract-pay balance, prominent top-right with shard glyph
 	var bal = Rect2(W - 252, 22, 218, 46)
 	ink_poly(self, rounded_pts(bal, 10.0), Color(0.05, 0.04, 0.12, 0.92), 1.8, Color(GOLD, 0.75))
@@ -16735,19 +16782,15 @@ func draw_meta() -> void:
 		ring.append(ring[0])
 		draw_polyline(ring, Color(CYAN, 0.07), 1.2, true)
 	# branch sector labels + painted emblems (Dec 24 art SOP)
-	for emb in [["emblem_agency", Vector2(166, 122)], ["emblem_trails", Vector2(480, 106)],
-			["emblem_weapons", Vector2(830, 122)], ["emblem_accessories", Vector2(141, 402)],
-			["emblem_protocols", Vector2(500, 472)]]:
+	for emb in [["emblem_agency", Vector2(108, 104)], ["emblem_weapons", Vector2(852, 104)]]:
 		if sprites.has(emb[0]):
 			draw_sprite(emb[0], emb[1], -PI / 2.0, 44.0, Color(1, 1, 1, 0.92), Vector2.ZERO)
 	if sprites.has("shattered_sun"):
 		draw_sprite("shattered_sun", META_CORE, -PI / 2.0 + sin(time * 0.8) * 0.06,
 			104.0 + sin(time * 2.4) * 4.0, Color.WHITE, Vector2.ZERO)
-	text("AGENCY", Vector2(96, 128), 12, Color(CYAN, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
-	text("TRAILS", Vector2(410, 112), 12, Color(PURPLE, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
-	text("WEAPONS", Vector2(760, 128), 12, Color(ORANGE, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
-	text("ACCESSORIES", Vector2(66, 408), 12, Color(GREEN, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 150.0)
-	text("PROTOCOLS", Vector2(430, 478), 12, Color(1.0, 0.45, 0.85, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 140.0)
+	text("CAPTAIN — PILOTING", Vector2(80, 146), 12, Color(CYAN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 160.0)
+	text("SHIP — SYSTEMS", Vector2(720, 146), 12, Color(ORANGE, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 160.0)
+	text("CREW — HIRED HANDS", Vector2(395, 350), 12, Color(GREEN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 170.0)
 	# energy links: core spokes, then branch chains
 	for idx in META_CORE_LINKS:
 		var spoke_node: Dictionary = META_NODES[idx]
@@ -16836,18 +16879,18 @@ func draw_meta() -> void:
 				Color(GOLD, 0.95), 13.0, 2.6)
 		# name + cost label (above the star for the bottom row)
 		var short_name: String = node.name
-		if short_name.begins_with("Start: "):
-			short_name = short_name.substr(7)
 		var above = pos.y > 408.0
 		var ly = pos.y - r - 24.0 if above else pos.y + r + 15.0
-		text_ink(short_name, Vector2(pos.x - 58, ly), 11 if sel else 10,
+		text_ink(short_name, Vector2(pos.x - 46, ly), 11 if sel else 9,
 			Color.WHITE if sel else (Color(0.9, 0.95, 1.0) if owned or afford else Color(0.55, 0.6, 0.72)),
-			3, HORIZONTAL_ALIGNMENT_CENTER, 116.0)
+			3, HORIZONTAL_ALIGNMENT_CENTER, 92.0)
 		if not owned:
 			text("◆ %d" % int(node.cost), Vector2(pos.x - 40, ly + 13.0), 10,
 				GOLD if afford else Color(1.0, 0.45, 0.45), HORIZONTAL_ALIGNMENT_CENTER, 80.0)
 		elif active:
-			text("ACTIVE", Vector2(pos.x - 40, ly + 13.0), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
+			text("EQUIPPED", Vector2(pos.x - 40, ly + 13.0), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
+		elif owned:
+			text("OWNED", Vector2(pos.x - 40, ly + 13.0), 10, GREEN, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
 	# purchase ceremony: shockwave ring + shard burst
 	if meta_buy_t > 0.0 and meta_buy_idx >= 0:
 		var bp = meta_node_pos(meta_buy_idx)
@@ -16882,30 +16925,30 @@ func draw_meta() -> void:
 		11, Color(sel_col, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 420.0)
 	draw_wrapped_text(sel_node.desc, panel.position + Vector2(122, 82), 14,
 		Color(0.82, 0.9, 0.98), 470.0)
-	var status = "ACTIVE FOR NEXT RUN" if sel_active else ("OWNED" if sel_owned else
+	var status = "EQUIPPED %d/%d" % [meta_loadout.size(), META_LOADOUT_MAX] if sel_active else ("OWNED" if sel_owned else
 		("◆ %d" % int(sel_node.cost)))
 	text_ink(status, panel.position + Vector2(panel.size.x - 238, 44), 24,
 		GOLD if sel_active or sel_afford else (GREEN if sel_owned else Color(1.0, 0.45, 0.45)), 5,
 		HORIZONTAL_ALIGNMENT_CENTER, 220.0)
 	var prompt = ""
 	if sel_owned:
-		if sel_node.kind == "agency":
-			prompt = "Permanent. Always on."
-		elif sel_active:
-			prompt = "Enter / A / click: stand down"
+		if sel_active:
+			prompt = "Enter / A / click: unequip"
+		elif meta_loadout.size() >= META_LOADOUT_MAX:
+			prompt = "LOADOUT FULL — unequip first"
 		else:
-			prompt = "Enter / A / click: set active"
+			prompt = "Enter / A / click: equip (%d/%d)" % [meta_loadout.size(), META_LOADOUT_MAX]
 	elif sel_afford:
-		prompt = "Enter / A / click: UNLOCK"
+		prompt = "Enter / A / click: UNLOCK" + (" + equip" if meta_loadout.size() < META_LOADOUT_MAX else "")
 	else:
 		prompt = "Need ◆ %d more" % (int(sel_node.cost) - salvage)
 	text(prompt, panel.position + Vector2(panel.size.x - 238, 74), 13,
 		Color(0.75, 0.85, 0.97), HORIZONTAL_ALIGNMENT_CENTER, 220.0)
-	text("Earn contract pay every run, win or lose: kills + shards + 250 for the fragment.",
+	text("Only equipped nodes apply at launch.",
 		panel.position + Vector2(panel.size.x - 238, 98), 10, Color(0.5, 0.58, 0.72),
 		HORIZONTAL_ALIGNMENT_CENTER, 220.0)
-	text("Arrows / WASD / D-pad: travel the constellation · Enter / A / click: unlock or select · ESC / B: back" if not pad_active else
-		"D-pad / stick: travel the constellation · A: unlock or select · B: back",
+	text("Arrows / WASD / D-pad: travel · Enter / A / click: unlock / equip / unequip · ESC / B: back" if not pad_active else
+		"D-pad / stick: travel · A: unlock / equip / unequip · B: back",
 		Vector2(0, H - 12), 12, Color(0.55, 0.62, 0.75))
 
 

@@ -568,3 +568,5 @@ completely different stack of abilities."
   hits/damage. Faction ending unlocks at full completion for the
   flown ship's faction. Merc personal names still later — ship names
   only, no invented names.
+- Vespera name approved Dec 25, 2026 ("Love that") — vesper/evening, planet where evening never ends.
+- Contract unlocks redesign (Dec 25, 2026, Christopher): three playstyle branches Captain (piloting) / Ship (systems) / Crew (hired hands), 15 nodes. Unlock all eventually, equip only 5 before launch (loadout slots) — choice needs scarcity. Old starting-gear/protocol/trail nodes retired with full salvage refund on load.
