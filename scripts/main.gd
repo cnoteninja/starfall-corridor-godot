@@ -699,7 +699,10 @@ func _setup_graphics() -> void:
 			"zone0", "zone1", "zone2", "zone3", "zone4", "zone5", "zone6", "zone7",
 			"pickup_shard", "pickup_medkit", "pickup_reactor", "fragment",
 			"emblem_agency", "emblem_trails", "emblem_weapons",
-			"emblem_accessories", "emblem_protocols"]:
+			"emblem_accessories", "emblem_protocols",
+			"vespera", "seal_planetfall", "emblem_iron", "emblem_dawn",
+			"emblem_wakeborn", "emblem_helion", "emblem_merc",
+			"emblem_listener", "emblem_planetfall"]:
 		var path = "res://assets/" + n + ".png"
 		if ResourceLoader.exists(path):
 			sprites[n] = load(path)
@@ -11279,30 +11282,12 @@ func detail_divider(y: float, x0: float, x1: float, col: Color) -> void:
 	var mid = (x0 + x1) * 0.5
 	draw_line(Vector2(x0, y), Vector2(mid - 16, y), Color(col, 0.55), 1.6, true)
 	draw_line(Vector2(mid + 16, y), Vector2(x1, y), Color(col, 0.55), 1.6, true)
-	ink_poly(self, PackedVector2Array([Vector2(mid, y - 6), Vector2(mid + 6, y),
-		Vector2(mid, y + 6), Vector2(mid - 6, y)]), Color(col, 0.95), 1.2)
 	draw_circle(Vector2(x0, y), 2.4, Color(col, 0.8))
 	draw_circle(Vector2(x1, y), 2.4, Color(col, 0.8))
 
 
 func detail_nebula_dust() -> void:
-	# layered parallax dust clouds, seeded, slow drift — depth behind menus
-	var cols = [Color(0.32, 0.2, 0.75), Color(0.1, 0.45, 0.8), Color(0.85, 0.35, 0.2),
-		Color(0.15, 0.7, 0.75), Color(0.55, 0.25, 0.85)]
-	for i in 16:
-		var cx = fmod(detail_hash(i * 3 + 1) * (W + 300.0) + time * (2.0 + float(i % 3)), W + 300.0) - 150.0
-		var cy = detail_hash(i * 3 + 2) * H
-		var rx = 90.0 + detail_hash(i * 3 + 3) * 190.0
-		var col = cols[i % cols.size()]
-		ink_poly(self, ellipse_pts(Vector2(cx, cy), rx, rx * 0.36, -0.32, 26),
-			Color(col, 0.05), 0.0)
-		ink_poly(self, ellipse_pts(Vector2(cx, cy), rx * 0.55, rx * 0.2, -0.32, 22),
-			Color(col, 0.055), 0.0)
-	# far star layer
-	for i in 70:
-		var sp = Vector2(detail_hash(i * 7 + 11) * W, detail_hash(i * 7 + 13) * H)
-		var tw = 0.3 + 0.7 * absf(sin(time * 1.3 + float(i) * 2.7))
-		draw_circle(sp, 0.8 + detail_hash(i) * 1.1, Color(0.85, 0.93, 1.0, 0.4 * tw))
+	pass # flat ellipse dust removed Dec 24 sweep
 
 
 func detail_debris() -> void:
@@ -11341,8 +11326,18 @@ func detail_derelict(c: Vector2, sc: float, flip: float, alpha: float) -> void:
 	ink_poly(self, body, hull, 1.6, edge)
 
 func detail_seal(c: Vector2, r: float) -> void:
-	# Planetfall contract stamp: double ring, shattered-sun star, orbit ticks
+	# Painted Planetfall contract seal (Dec 24 art SOP).
 	glow_disc(self, c, r * 1.5, GOLD, 0.4)
+	if sprites.has("seal_planetfall"):
+		var tex = sprites["seal_planetfall"]
+		var ts = tex.get_size()
+		var k = r * 2.3 / maxf(ts.x, ts.y)
+		draw_texture_rect(tex, Rect2(c - ts * k * 0.5, ts * k), false)
+		text("PLANETFALL", c + Vector2(-r, r + 16), 9, Color(GOLD, 0.85),
+			HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
+		text("COMMAND", c + Vector2(-r, r + 28), 9, Color(CYAN, 0.8),
+			HORIZONTAL_ALIGNMENT_CENTER, r * 2.0)
+		return
 	draw_arc(c, r, 0, TAU, 48, Color(GOLD, 0.85), 2.4, true)
 	draw_arc(c, r * 0.8, 0, TAU, 44, Color(CYAN, 0.6), 1.6, true)
 	for i in 24:
@@ -11367,7 +11362,18 @@ func detail_vertical_jp(x: float, y: float, s: String, col: Color) -> void:
 
 
 func detail_faction_emblem(c: Vector2, id: String, col: Color, sc: float) -> void:
-	# one glyph per faction, drawn in ink + faction color
+	# Painted faction medallions (Dec 24 art SOP); glyphs below fallback.
+	var painted = {"lancer": "emblem_iron", "bastion": "emblem_dawn",
+		"pyre": "emblem_dawn", "wraith": "emblem_wakeborn",
+		"carrier": "emblem_helion", "scavenger_ship": "emblem_merc",
+		"glasswing": "emblem_listener"}.get(id, "emblem_planetfall")
+	if sprites.has(painted):
+		var tex = sprites[painted]
+		var ts = tex.get_size()
+		var k = 52.0 * sc / maxf(ts.x, ts.y)
+		draw_texture_rect(tex, Rect2(c - ts * k * 0.5, ts * k), false,
+			Color(1, 1, 1, col.a))
+		return
 	match id:
 		"lancer": # Iron Concord: anvil chevrons
 			for i in 3:
@@ -11483,19 +11489,17 @@ func detail_zone_vignette(i: int, c: Vector2, unlocked: bool) -> void:
 
 
 func detail_vespera(c: Vector2) -> void:
-	# frozen home planet: shaded sphere, ice caps, crack lines, atmo rim
+	# Painted frozen home planet (Dec 24 art SOP); procedural fallback.
 	glow_disc(self, c, 34.0, Color(0.45, 0.75, 1.0), 0.6)
-	draw_circle(c, 14.0, Color(0.16, 0.34, 0.72))
-	draw_circle(c + Vector2(-4, -4), 10.5, Color(0.35, 0.58, 0.95))
-	draw_circle(c + Vector2(-6, -7), 6.5, Color(0.72, 0.88, 1.0))
-	ink_poly(self, ellipse_pts(c + Vector2(0, -11), 8.0, 3.4, 0.0, 20), Color(0.92, 0.97, 1.0, 0.95), 0.0)
-	ink_poly(self, ellipse_pts(c + Vector2(1, 11), 7.0, 3.0, 0.0, 20), Color(0.85, 0.93, 1.0, 0.9), 0.0)
-	for k in 4:
-		var a0 = -0.9 + float(k) * 0.55
-		draw_line(c + Vector2.from_angle(a0) * 4.0,
-			c + Vector2.from_angle(a0 + 0.35) * 12.5, Color(ICE, 0.65), 1.2, true)
-	draw_arc(c, 15.5, -PI * 0.85, PI * 0.35, 36, Color(ICE, 0.9), 2.0, true)
-	draw_arc(c, 19.0, time * 0.5, time * 0.5 + TAU * 0.72, 36, Color(GOLD, 0.8), 2.0, true)
+	if sprites.has("vespera"):
+		var tex = sprites["vespera"]
+		var ts = tex.get_size()
+		var k = 42.0 / maxf(ts.x, ts.y)
+		draw_texture_rect(tex, Rect2(c - ts * k * 0.5, ts * k), false)
+	else:
+		draw_circle(c, 14.0, Color(0.16, 0.34, 0.72))
+		draw_circle(c + Vector2(-4, -4), 10.5, Color(0.35, 0.58, 0.95))
+		draw_arc(c, 19.0, time * 0.5, time * 0.5 + TAU * 0.72, 36, Color(GOLD, 0.8), 2.0, true)
 	# tiny moon
 	var mp = c + Vector2.from_angle(time * 0.35) * 27.0
 	draw_circle(mp, 3.2, Color(0.75, 0.82, 0.95))
@@ -11592,7 +11596,6 @@ func draw_menu_backdrop(veil: float = 0.62) -> void:
 		draw_texture_rect(ka, Rect2(kpos - ka.get_size() * ks * 0.5, ka.get_size() * ks), false,
 			Color(0.85, 0.88, 0.95))
 	draw_rect(Rect2(0, 0, W, H), Color(0.008, 0.0, 0.045, veil))
-	detail_nebula_dust()
 	detail_debris()
 	# diagonal speed-lines, slow drift
 	for i in 14:
@@ -11601,18 +11604,6 @@ func draw_menu_backdrop(veil: float = 0.62) -> void:
 		var ln = 60.0 + float(i % 5) * 26.0
 		draw_line(Vector2(sx, sy), Vector2(sx + ln, sy - ln * 0.22),
 			Color(CYAN, 0.05 + 0.03 * float(i % 3)), 1.4, true)
-	# drifting ember shards
-	for i in 26:
-		var px = fmod(float(i) * 211.0 + sin(time * 0.4 + float(i)) * 18.0, W)
-		var py = H - fmod(float(i) * 149.0 + time * (9.0 + float(i % 5) * 4.0), H + 40.0)
-		var tw = 0.35 + 0.65 * absf(sin(time * 1.7 + float(i) * 2.3))
-		var sc = 2.0 + float(i % 3)
-		var shard_pts = PackedVector2Array([Vector2(px, py - sc * 2.2), Vector2(px + sc, py),
-			Vector2(px, py + sc * 2.2), Vector2(px - sc, py)])
-		draw_colored_polygon(shard_pts, Color(0.85, 0.52, 0.2, 0.85 * tw))
-		draw_colored_polygon(PackedVector2Array([shard_pts[0], shard_pts[2], shard_pts[3]]),
-			Color(1.0, 0.78, 0.42, 0.9 * tw))
-		draw_line(shard_pts[0], shard_pts[2], Color(1, 1, 1, 0.65 * tw), 1.2, true)
 	# letterbox hairlines + frame brackets
 	draw_line(Vector2(0, 26), Vector2(W, 26), Color(GOLD, 0.35), 1.6)
 	draw_line(Vector2(0, H - 26), Vector2(W, H - 26), Color(GOLD, 0.35), 1.6)
@@ -11691,15 +11682,6 @@ func draw_stages() -> void:
 	]
 	for rgi in regions.size():
 		var rg = regions[rgi]
-		var drift = Vector2(sin(time * 0.11 + float(rgi) * 1.7), cos(time * 0.09 + float(rgi) * 2.3)) * 7.0
-		ink_poly(self, ellipse_pts(rg[0] + drift, rg[1], rg[2], -0.18, 36), Color(rg[3], 0.055), 1.2, Color(rg[3], 0.22))
-		ink_poly(self, ellipse_pts(rg[0] + drift * 1.6, rg[1] * 0.62, rg[2] * 0.62, -0.18, 28), Color(rg[3], 0.05), 0.0, Color(rg[3], 0.0))
-		# hatched border band: faction territory, chart-style
-		for hi in 22:
-			var ha = TAU * float(hi) / 22.0
-			var hp1 = rg[0] + Vector2(cos(ha) * rg[1], sin(ha) * rg[2]).rotated(-0.18)
-			var hp2 = rg[0] + Vector2(cos(ha) * rg[1] * 0.9, sin(ha) * rg[2] * 0.9).rotated(-0.18)
-			draw_line(hp1, hp2, Color(rg[3], 0.3), 1.4, true)
 		text(str(rg[4]), rg[0] + Vector2(-120, rg[2] - 4), 9, Color(rg[3], 0.58), HORIZONTAL_ALIGNMENT_CENTER, 240.0)
 	# Chart grid + twinkling field stars.
 	for gx in range(88, 650, 56):
@@ -11719,20 +11701,6 @@ func draw_stages() -> void:
 			draw_line(sp2 + Vector2(0, -5), sp2 + Vector2(0, 5), Color(1, 1, 1, 0.35 * tw2), 1.0, true)
 	# Vespera home marker + dashed departure route.
 	var vespera = Vector2(92, 478)
-	glow_disc(self, vespera, 30.0, Color(0.45, 0.75, 1.0), 0.55)
-	draw_circle(vespera, 13.0, Color(0.1, 0.26, 0.55))
-	draw_circle(vespera + Vector2(-3, -3), 10.5, Color(0.24, 0.52, 0.92))
-	draw_circle(vespera + Vector2(-5, -5), 6.5, Color(0.45, 0.72, 1.0))
-	for land in [Vector2(-6, 2), Vector2(3, -6), Vector2(5, 5), Vector2(-2, 8)]:
-		draw_circle(vespera + land, 3.2, Color(0.3, 0.62, 0.45))
-		draw_circle(vespera + land + Vector2(-1, -1), 1.8, Color(0.5, 0.8, 0.58))
-	draw_arc(vespera, 12.2, PI * 1.15, PI * 1.75, 20, Color(0.92, 0.97, 1.0), 3.2, true)
-	for city in 7:
-		var ca = float(city) * 2.4
-		draw_circle(vespera + Vector2(cos(ca) * 7.5, sin(ca) * 7.5), 1.1, Color(1.0, 0.85, 0.5, 0.95))
-	draw_circle(vespera + Vector2(8, 4), 10.0, Color(0.02, 0.04, 0.12, 0.42))
-	outline_pts(self, ellipse_pts(vespera, 13, 13, 0, 32), Color(0.65, 0.88, 1.0, 0.9), 1.6)
-	draw_arc(vespera, 18.0, time * 0.5, time * 0.5 + TAU * 0.72, 28, Color(GOLD, 0.75), 2.0, true)
 	detail_vespera(vespera)
 	draw_arc(vespera, 24.0 + fmod(time * 9.0, 14.0), 0, TAU, 40, Color(GOLD, 0.35 * (1.0 - fmod(time * 9.0, 14.0) / 14.0)), 1.6, true)
 	ink_poly(self, rounded_pts(Rect2(vespera + Vector2(-58, 20), Vector2(116, 34)), 6.0), Color(0.02, 0.03, 0.1, 0.72), 1.0, Color(GOLD, 0.4))
@@ -11837,11 +11805,6 @@ func draw_stages() -> void:
 	if sprites.has("zone" + str(stage_sel)):
 		draw_sprite("zone" + str(stage_sel), panel.position + Vector2(208, 52), -PI / 2.0, 84.0,
 			Color.WHITE if sel_unlocked else Color(0.6, 0.65, 0.78), Vector2.ZERO)
-	# fragment watermark diamond, top-right of dossier
-	var wm = panel.position + Vector2(222, 44)
-	ink_poly(self, PackedVector2Array([wm + Vector2(0, -26), wm + Vector2(16, 0),
-		wm + Vector2(0, 26), wm + Vector2(-16, 0)]), Color(1.0, 0.72, 0.3, 0.16), 1.4,
-		Color(GOLD, 0.4))
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.65), 18.0, 2.2)
 	text("ZONE %d / 8" % (stage_sel + 1), panel.position + Vector2(18, 30), 12, CYAN, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	text_ink(str(sel.name), panel.position + Vector2(18, 62), 23, GOLD if sel_unlocked else Color(0.78, 0.82, 0.92), 5, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
@@ -11852,7 +11815,7 @@ func draw_stages() -> void:
 	text("THREAT", panel.position + Vector2(18, 192), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 90.0)
 	for pip in 5:
 		var pc = panel.position + Vector2(92 + pip * 24, 188)
-		ink_poly(self, PackedVector2Array([pc + Vector2(0, -8), pc + Vector2(7, 0), pc + Vector2(0, 8), pc + Vector2(-7, 0)]), Color(1.0, 0.45, 0.3) if pip < int(sel.threat) else Color(1, 1, 1, 0.14), 1.0, INK)
+		draw_circle(pc, 6.0, Color(1.0, 0.45, 0.3) if pip < int(sel.threat) else Color(1, 1, 1, 0.14))
 	text("EST. SALVAGE  ◆%d–%d" % [300 + int(sel.threat) * 150, 700 + int(sel.threat) * 350], panel.position + Vector2(18, 212), 11, Color(0.95, 0.85, 0.55), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	draw_wrapped_text(str(sel.faction), panel.position + Vector2(18, 234), 12, CYAN, 224.0)
 	draw_wrapped_text(str(sel.note), panel.position + Vector2(18, 262), 13, Color.WHITE, 224.0)
@@ -12438,9 +12401,10 @@ func draw_reactor_markers() -> void:
 			continue # on screen: label/bubble already reads
 		var mp = Vector2(clampf(sp.x, 42.0, W - 42.0), clampf(sp.y, 92.0, H - 42.0))
 		var pulse = 0.75 + 0.25 * sin(time * 6.0)
-		ink_poly(self, PackedVector2Array([mp + Vector2(0, -13) * pulse, mp + Vector2(10, 0) * pulse,
-			mp + Vector2(0, 13) * pulse, mp + Vector2(-10, 0) * pulse]),
-			Color(0.78, 0.57, 1.0, 0.95), 2.0, GOLD)
+		if sprites.has("pickup_reactor"):
+			draw_sprite("pickup_reactor", mp, -PI / 2.0, 34.0 * pulse, Color.WHITE, Vector2.ZERO)
+		else:
+			draw_circle(mp, 9.0 * pulse, Color(0.78, 0.57, 1.0, 0.95))
 		text_ink("◆ REACTOR", mp + Vector2(-60, 30), 13, GOLD, 4,
 			HORIZONTAL_ALIGNMENT_CENTER, 120.0)
 
@@ -15043,9 +15007,7 @@ func draw_hud() -> void:
 		GOLD if special_charges > 0 else Color(0.55, 0.5, 0.45), HORIZONTAL_ALIGNMENT_LEFT, 230.0)
 	for i in 3:
 		var pip = Vector2(26 + i * 24, H - 46)
-		ink_poly(self, PackedVector2Array([pip + Vector2(0, -8), pip + Vector2(7, 0),
-			pip + Vector2(0, 8), pip + Vector2(-7, 0)]),
-			GOLD if i < special_charges else Color(1, 1, 1, 0.14), 1.2)
+		draw_circle(pip, 6.5, GOLD if i < special_charges else Color(1, 1, 1, 0.14))
 	text("DASH READY" if dash_f >= 1.0 else "DASH", Vector2(114, H - 18), 13,
 		ICE if dash_f >= 1.0 else Color(0.8, 0.85, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 110.0)
 	if effective_level("repulser") > 0:
@@ -15114,7 +15076,7 @@ func draw_hud() -> void:
 				var cxp = px0 + pw * float(pi) + pw / 2.0
 				var is_weak = float(boss.get("weak_t", 0.0)) > 0.0 and str(boss.get("weak_id", "")) == str(hp_part.id)
 				var pcol = Color(0.45, 0.45, 0.5) if bool(hp_part.broken) else (Color(1.0, 0.82, 0.4) if is_weak else Color(0.75, 0.9, 0.95))
-				draw_colored_polygon(PackedVector2Array([Vector2(cxp, 90), Vector2(cxp + 7, 97), Vector2(cxp, 104), Vector2(cxp - 7, 97)]), pcol)
+				draw_circle(Vector2(cxp, 97), 6.5, pcol)
 				if bool(hp_part.broken):
 					draw_line(Vector2(cxp - 5, 92), Vector2(cxp + 5, 102), RED, 2.0, true)
 					draw_line(Vector2(cxp + 5, 92), Vector2(cxp - 5, 102), RED, 2.0, true)
@@ -15218,14 +15180,12 @@ func update_intro(delta: float) -> void:
 
 
 func intro_diamond(c: Vector2, r: float, col: Color, filled: bool) -> void:
-	var pts = PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.62, 0),
-		c + Vector2(0, r), c + Vector2(-r * 0.62, 0)])
-	if filled:
-		ink_poly(self, pts, col, 1.4)
-		draw_circle(c, r * 0.22, Color.WHITE)
+	# Painted fragment (Dec 24 diamond sweep); dim outline only if unlit.
+	if filled and sprites.has("fragment"):
 		glow_disc(self, c, r * 1.7, col, 0.55)
+		draw_sprite("fragment", c, -PI / 2.0, r * 2.6, Color.WHITE, Vector2.ZERO)
 	else:
-		outline_pts(self, pts, Color(col, 0.45), 1.4)
+		draw_arc(c, r * 0.8, 0, TAU, 24, Color(col, 0.4), 1.4, true)
 
 
 func draw_intro_visual() -> void:
@@ -15238,13 +15198,6 @@ func draw_intro_visual() -> void:
 				draw_sprite("fragment", c + Vector2(60, -14), -PI / 2.0, 150.0, Color.WHITE, Vector2.ZERO)
 			else:
 				draw_sun_orb(self, c + Vector2(60, -14), 52.0, 0.0, 1)
-			for k in 5: # jagged crack lines across the disc
-				var a0 = -2.4 + float(k) * 0.85
-				var p0 = c + Vector2(60, -14) + Vector2.from_angle(a0) * 50.0
-				var p1 = c + Vector2(60, -14) + Vector2.from_angle(a0 + 2.6) * 18.0
-				var mid = (p0 + p1) * 0.5 + Vector2(detail_hash(k * 7) - 0.5, detail_hash(k * 13) - 0.5) * 26.0
-				draw_polyline(PackedVector2Array([p0, mid, p1]), Color(0.05, 0.01, 0.02, 0.9), 3.2, true)
-				draw_polyline(PackedVector2Array([p0, mid, p1]), Color(1.0, 0.85, 0.5, 0.55), 1.2, true)
 			draw_set_transform(Vector2(252, 308), 0.0, Vector2(1.7, 1.7))
 			detail_vespera(Vector2.ZERO)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -15390,10 +15343,6 @@ func draw_intro() -> void:
 	draw_rect(Rect2(0, H - lb, W, lb), Color.BLACK)
 	draw_line(Vector2(0, lb), Vector2(W, lb), Color(GOLD, 0.65), 1.8)
 	draw_line(Vector2(0, H - lb), Vector2(W, H - lb), Color(GOLD, 0.65), 1.8)
-	# progress: eight fragment diamonds filling beat by beat
-	for i in INTRO_BEATS.size():
-		var dp = Vector2(W / 2 - 105.0 + float(i) * 30.0, 398)
-		intro_diamond(dp, 8.0, Color(1.0, 0.72, 0.32, 0.98), i <= intro_beat)
 	# transmission panel with typewriter lines
 	var panel = Rect2(120, 424, W - 240, 146)
 	ink_poly(self, rounded_pts(panel, 14.0), Color(0.015, 0.02, 0.08, 0.88), 1.6,
@@ -15464,12 +15413,6 @@ func draw_title() -> void:
 	var sweep_x = 190.0 + fmod(time * 130.0, 580.0)
 	draw_line(Vector2(sweep_x, 72), Vector2(sweep_x - 26, 124), Color(ICE, 0.4), 3.0, true)
 	draw_line(Vector2(sweep_x + 7, 72), Vector2(sweep_x - 19, 124), Color(1, 1, 1, 0.28), 1.6, true)
-	for sgn2 in [-1.0, 1.0]:
-		var dc2 = Vector2(W / 2 + sgn2 * 332.0, 104)
-		ink_poly(self, PackedVector2Array([dc2 + Vector2(0, -17), dc2 + Vector2(11, 0),
-			dc2 + Vector2(0, 17), dc2 + Vector2(-11, 0)]), Color(1.0, 0.72, 0.3, 0.95), 1.6)
-		draw_circle(dc2, 3.2, Color.WHITE)
-		glow_disc(self, dc2, 24.0, ORANGE, 0.5)
 	text("THE DARK IS FOREVER // GET PAID. CHOOSE A SIDE. BRING BACK A SUNRISE.", Vector2(0, 172), 13, Color(CYAN, 0.9))
 	draw_line(Vector2(W / 2 - 220, 190), Vector2(W / 2 + 220, 190), Color(GOLD, 0.65), 2.0, true)
 	text("DEMO · ZONE 1 ASTEROID BELT", Vector2(34, 48), 12, MAGENTA, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
@@ -15547,10 +15490,6 @@ func draw_options() -> void:
 			draw_rect(Rect2(r.position + Vector2(238, 15), Vector2(104.0 * frac, 10)), Color(GOLD if selected else CYAN, 0.92))
 		text(str(rows[i][1]), r.position + Vector2(348, 27), 15, GOLD if selected else CYAN, HORIZONTAL_ALIGNMENT_CENTER, 86.0)
 		text(str(rows[i][2]), r.position + Vector2(42, 39), 9, Color(0.55, 0.64, 0.78), HORIZONTAL_ALIGNMENT_LEFT, 190.0)
-		var dia = r.position + Vector2(434, 20)
-		ink_poly(self, PackedVector2Array([dia + Vector2(0, -6), dia + Vector2(4, 0),
-			dia + Vector2(0, 6), dia + Vector2(-4, 0)]),
-			Color(GOLD, 0.95) if selected else Color(CYAN, 0.4), 1.0)
 	text("Settings save automatically.", Vector2(0, 622), 12, Color(0.62, 0.7, 0.84))
 
 
@@ -15719,7 +15658,25 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 	var alias = {"fuse": "pickup_reactor", "overclock": "icon_rapid",
 		"ascend_weapon": "emblem_weapons", "ascend_accessory": "emblem_accessories",
 		"ascend_triple": "fragment", "surge": "fragment",
-		"salvage": "pickup_shard", "repair": "pickup_medkit"}.get(id, "icon_" + id)
+		"salvage": "pickup_shard", "repair": "pickup_medkit",
+		"tempestbeam": "icon_ion", "stormfield": "icon_tesla",
+		"homingsun": "icon_railgun", "clustersun": "icon_flak",
+		"skyfallswarm": "icon_hullborer", "razorstorm": "icon_saw",
+		"judgementstorm": "icon_chain", "minefield": "icon_singmines",
+		"grinderfield": "icon_saw", "lanceofdawn": "icon_ion",
+		"twinsing": "icon_blackhole", "cryostorm": "icon_subzero",
+		"glasscannon": "icon_crit", "harvestfield": "icon_magnet",
+		"pinball": "icon_ricochet", "carrier": "icon_drone",
+		"overdrive": "icon_rapid", "slipstream": "icon_dash",
+		"hive": "icon_drone", "bulletstorm": "icon_rapid",
+		"clusterrounds": "icon_detonator", "phaseassassin": "icon_dash",
+		"tractorwing": "icon_magnet", "shockwave": "icon_repulser",
+		"zeus": "icon_tesla", "solar": "icon_railgun",
+		"horizon": "icon_blackhole", "skyfall": "icon_hullborer",
+		"abszero": "icon_subzero", "glassstar": "icon_crit",
+		"slipstreamsov": "icon_dash", "carriongod": "icon_scavenger",
+		"swarmsovereign": "icon_drone", "bloodengine": "icon_detonator"
+		}.get(id, "icon_" + id)
 	if sprites.has(alias):
 		var tex = sprites[alias]
 		var ts = tex.get_size()
@@ -16667,9 +16624,8 @@ func draw_meta() -> void:
 	ink_poly(self, rounded_pts(bal, 10.0), Color(0.05, 0.04, 0.12, 0.92), 1.8, Color(GOLD, 0.75))
 	draw_corner_brackets(bal.grow(2.0), Color(GOLD, 0.65), 13.0, 2.0)
 	var shard_c = bal.position + Vector2(30, 23)
-	ink_poly(self, PackedVector2Array([shard_c + Vector2(0, -15), shard_c + Vector2(10, 0),
-		shard_c + Vector2(0, 15), shard_c + Vector2(-10, 0)]), GOLD, 1.6)
-	draw_circle(shard_c, 3.2, Color.WHITE)
+	if sprites.has("pickup_shard"):
+		draw_sprite("pickup_shard", shard_c, -PI / 2.0, 34.0, Color.WHITE, Vector2.ZERO)
 	text("CONTRACT PAY", bal.position + Vector2(52, 19), 10, Color(0.68, 0.78, 0.95),
 		HORIZONTAL_ALIGNMENT_LEFT, 150.0)
 	text_ink("◆ %d" % int(roundf(meta_salvage_shown)), bal.position + Vector2(52, 41), 21, GOLD, 4,
@@ -16803,9 +16759,7 @@ func draw_meta() -> void:
 			var sa = float(s_i) * TAU / 18.0 + 0.3
 			var sp = bp + Vector2.from_angle(sa) * (16.0 + bt * (62.0 + float(s_i % 4) * 13.0))
 			var ss = 3.4 * (1.0 - bt) + 0.8
-			ink_poly(self, PackedVector2Array([sp + Vector2(0, -ss * 2.0), sp + Vector2(ss, 0),
-				sp + Vector2(0, ss * 2.0), sp + Vector2(-ss, 0)]),
-				Color(1.0, 0.82, 0.4, 1.0 - bt), 0.0)
+			draw_circle(sp, ss, Color(1.0, 0.82, 0.4, 1.0 - bt))
 	# detail panel for the selected star
 	var sel_node: Dictionary = META_NODES[meta_sel]
 	var sel_owned = meta_unlocks.has(sel_node.id)
