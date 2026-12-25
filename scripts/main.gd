@@ -633,7 +633,6 @@ var snd_meta_buy = null
 var snd_boss_roar = null
 var snd_mine_beep = null
 var snd_low_hull = null
-var snd_surge_warn = null
 var snd_flak = null
 var snd_saw = null
 var saw_prev_pos: Array = [] # last tick blade positions for swept-arc hits + trails
@@ -4531,10 +4530,8 @@ func update_spawning(delta: float) -> void:
 			spawn_enemy(("boarder" if k % 3 == 0 else "scrap") if selected_stage == 1 else ("dart" if k % 3 == 0 else "drifter"), pos)
 		banner_text = "SURGE INCOMING"
 		banner_t = 1.4
-		if snd_surge_warn != null:
-			play_sfx(snd_surge_warn, -4.0, 0.9)
-		else:
-			play_sfx(snd_streak, -7.0, 0.9)
+		# Dec 25, 2026 (Christopher): no audio alerts for spawns —
+		# banner only, no surge klaxon/sting.
 
 
 func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
@@ -7133,7 +7130,7 @@ func spawn_reactor_carrier(hp: float, repair_amt: float) -> void:
 	banner_text = "◆ REACTOR BARGE ◆"
 	banner_t = 1.8
 	add_floater(at + Vector2(0, -70), "◆ FUSION REACTOR", GOLD, 17, 1.6)
-	play_sfx(snd_streak, -7.0, 0.9)
+	# No spawn audio alert (Dec 25, 2026) — banner/floater/marker only.
 	rumble(0.3, 0.5, 0.25)
 
 
@@ -7162,7 +7159,7 @@ func spawn_miniboss_squadron() -> void:
 		mb["shield_max"] = 20.0
 	banner_text = "◆ REACTOR BARGE ESCORTED ◆"
 	banner_t = 1.6
-	play_sfx(snd_streak, -7.0, 0.8)
+	# No spawn audio alert (Dec 25, 2026) — banner/marker only.
 	rumble(0.35, 0.55, 0.3)
 
 
@@ -8818,7 +8815,6 @@ func _make_audio() -> void:
 	snd_boss_roar = _load_wav("res://assets/sfx_boss_roar.ogg", false)
 	snd_mine_beep = _load_wav("res://assets/sfx_mine_beep.ogg", false)
 	snd_low_hull = _load_wav("res://assets/sfx_low_hull.ogg", false)
-	snd_surge_warn = _load_wav("res://assets/sfx_surge_warn.ogg", false)
 	# Roster rework SFX: low thock/crunch only, no bells (Dec 23 rule)
 	snd_flak = _load_wav("res://assets/sfx_flak.ogg", false)
 	if snd_flak == null: snd_flak = _bake_low_thock(190.0, 70.0, 0.28, 0.10)
@@ -9222,9 +9218,8 @@ func update_music(delta: float) -> void:
 		if music_pending >= 0 and state in ["warning", "boss"]:
 			want = music_pending
 		if want != music_variant:
-			# Surge/full entry lands with a soft impact stinger on the bar.
-			if want in [2, 10] and music_rank(want) > music_rank(music_variant) and snd_surge_warn != null:
-				play_sfx(snd_surge_warn, -13.0, 1.0, 2)
+			# No surge-entry stinger (Dec 25, 2026: no spawn audio alerts);
+			# the music variant change itself carries the shift.
 			# Dead/win return to the title theme from its downbeat; gameplay
 			# variants keep phase with the running loop.
 			set_music_variant(want, 0.0 if want in [5, 6] else fmod(total, loop_dur))
