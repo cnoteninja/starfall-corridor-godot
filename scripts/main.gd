@@ -16945,7 +16945,7 @@ func draw_meta() -> void:
 		var tw = 0.25 + 0.75 * absf(sin(time * (0.7 + float(i % 5) * 0.23) + float(i) * 1.71))
 		draw_circle(Vector2(sx, sy), 1.0 + float(i % 3) * 0.55, Color(0.82, 0.92, 1.0, 0.5 * tw))
 	# header
-	text_ink("MERC LOADOUT", Vector2(0, 46), 34, GOLD, 7)
+	text_ink("MERC SHARDWORKS", Vector2(0, 46), 34, GOLD, 7)
 	text("Captain · Ship · Crew — unlock all 15, equip only 5", Vector2(0, 70), 13, Color(0.62, 0.72, 0.88))
 	text("Trillions of power shards infused everything when the sun exploded.", Vector2(0, 89), 11, Color(1.0, 0.82, 0.45, 0.85))
 	var owned_count = 0
@@ -17026,7 +17026,7 @@ func draw_meta() -> void:
 			META_CORE + Vector2.from_angle(ca) * clen, Color(ORANGE, 0.5), 2.6, true)
 		draw_circle(META_CORE + Vector2.from_angle(ca) * clen, 2.4, Color(1.0, 0.8, 0.45, 0.8))
 	detail_reticle(META_CORE, 58.0, Color(GOLD, 0.75))
-	text("LOADOUT CORE", META_CORE + Vector2(-70, 56), 10, Color(GOLD, 0.85),
+	text("SHARDWORKS CORE", META_CORE + Vector2(-70, 56), 10, Color(GOLD, 0.85),
 		HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	# constellation nodes
 	for i in META_NODES.size():
@@ -17105,7 +17105,7 @@ func draw_meta() -> void:
 	var sel_col = meta_branch_color(sel_node.kind)
 	var panel = Rect2(52, 482, W - 104, 126)
 	ink_poly(self, rounded_pts(panel, 12.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(sel_col, 0.65))
-	detail_panel_chrome(panel, sel_col, "STAR FILE // MERC LOADOUT")
+	detail_panel_chrome(panel, sel_col, "STAR FILE // MERC SHARDWORKS")
 	detail_scanlines(panel, 0.026)
 	draw_corner_brackets(panel.grow(3.0), Color(GOLD, 0.8), 17.0, 2.4)
 	draw_line(panel.position + Vector2(14, 3), panel.position + Vector2(panel.size.x - 14, 3),

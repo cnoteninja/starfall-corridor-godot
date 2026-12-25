@@ -575,3 +575,5 @@ completely different stack of abilities."
 - Currency renamed Dec 25, 2026 (Christopher: "Power shards"): player-facing Contract Pay ◆ is now Power Shards; unlock screen is MERC LOADOUT (Captain / Ship / Crew). Internal salvage variables/save keys unchanged for compatibility.
 - Power Shards (Dec 25, 2026, Christopher): currency. Side effect of exploding sun — trillions of these shards infused themselves into everything.
 - Power Shards lore (Dec 25, 2026, Christopher): side effect of exploding sun — trillions infused into everything. Merc Loadout line: "Trillions of power shards infused everything when the sun exploded."
+- Power Shards mechanic lore (Dec 25, 2026, Christopher): collecting them grants upgrades in battle (drafts) and permanent upgrades in upgrade trees (Merc Loadout).
+- Naming (Dec 25, 2026, Christopher): main screen/menu item stays MERC LOADOUT; inside screen title is MERC SHARDWORKS.
