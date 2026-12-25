@@ -370,22 +370,22 @@ const SHIPS := [
 		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound", "faction_id": "dawnbound", "faction_short": "DAWNBOUND", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
-		"loadout": "Dash Capacitor + Salvage Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": false, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
+		"loadout": "Dash Capacitor + Salvage Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": true, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
 	{"id": "wraith", "name": "WRAITH", "faction": "The Listener", "faction_id": "listener", "faction_short": "LISTENER", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
-		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": false, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
+		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
 	{"id": "carrier", "name": "CARRIER", "faction": "Wakeborn Fleet", "faction_id": "wakeborn", "faction_short": "WAKEBORN", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
-		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": false, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
+		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Helion Combine", "faction_id": "helion", "faction_short": "HELION", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
-		"loadout": "Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": false, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
+		"loadout": "Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "JACKAL", "faction": "The Cartel", "faction_id": "cartel", "faction_short": "CARTEL", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
 		"loadout": "Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
-		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": false, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
+		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
 ]
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
@@ -12148,9 +12148,9 @@ func draw_ships() -> void:
 	ink_poly(self, ellipse_pts(Vector2(center.x, show.position.y + show.size.y - 58), 118.0, 13.0, 0, 36),
 		Color(fcol, 0.13), 0.0)
 	detail_reticle(center, 142.0, Color(fcol, 0.8))
-	if not sel_owned:
-		draw_hero(center + Vector2(4, -3), -PI / 2, Color(0.3, 0.8, 1.0, 0.42), 2.0, str(sel.id))
-	draw_hero(center, -PI / 2, Color.WHITE if sel_owned else Color(0.015, 0.015, 0.04, 0.98), 2.0, str(sel.id))
+	# Dec 25, 2026: all ships unlocked for purchase — full hull shown
+	# before buying, no silhouette lock.
+	draw_hero(center, -PI / 2, Color.WHITE, 2.0, str(sel.id))
 	text("???" if sel_locked else str(sel.name), show.position + Vector2(18, 366), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, show.size.x - 36)
 	var state_txt = "SELECTED" if selected_ship == sel.id else ("OWNED" if sel_owned else ("LOCKED — FOR NOW" if sel_locked else "UNLOCK ◆ %d" % int(sel.cost)))
 	text(state_txt, show.position + Vector2(18, 390), 13, GOLD if selected_ship == sel.id else (GREEN if sel_owned else (Color(0.85, 0.62, 0.58) if sel_locked else CYAN)), HORIZONTAL_ALIGNMENT_CENTER, show.size.x - 36)
@@ -12178,8 +12178,8 @@ func draw_ships() -> void:
 		var bars = ship_stat_bars(str(sel.id))
 		var grow = ship_bar_t * ship_bar_t * (3.0 - 2.0 * ship_bar_t)
 		for bi in bars.size():
-			var by = panel.position.y + 292 + bi * 17
-			text(str(bars[bi][0]), panel.position + Vector2(24, by + 4), 10, Color(0.65, 0.78, 0.92), HORIZONTAL_ALIGNMENT_LEFT, 62.0)
+			var by = panel.position.y + 280 + bi * 15
+			text(str(bars[bi][0]), Vector2(panel.position.x + 24, by + 4), 10, Color(0.65, 0.78, 0.92), HORIZONTAL_ALIGNMENT_LEFT, 62.0)
 			var bx = panel.position.x + 92
 			draw_rect(Rect2(bx, by - 6, 300, 10), Color(1, 1, 1, 0.1))
 			var frac = float(bars[bi][1]) * grow
@@ -12213,9 +12213,7 @@ func draw_ships() -> void:
 		var col = ship_faction_color(str(ship.id))
 		draw_card_frame(r, i == ship_sel, GOLD if active else (GREEN if owned else col), Color(0.16, 0.12, 0.02, 0.95) if active else Color(0.03, 0.05, 0.12, 0.94))
 		draw_line(r.position + Vector2(8, 5), r.position + Vector2(r.size.x - 8, 5), Color(col, 0.9), 3.0, true)
-		if not owned:
-			draw_hero(r.position + Vector2(r.size.x / 2 + 2, 31), -PI / 2, Color(0.3, 0.8, 1.0, 0.4), 0.52, str(ship.id))
-		draw_hero(r.position + Vector2(r.size.x / 2, 33), -PI / 2, Color.WHITE if owned else Color(0.015, 0.015, 0.04, 0.98), 0.52, str(ship.id))
+		draw_hero(r.position + Vector2(r.size.x / 2, 33), -PI / 2, Color.WHITE, 0.52, str(ship.id))
 		text("???" if demo_locked else str(ship.name), r.position + Vector2(4, 64), 11, Color.WHITE if owned else Color(0.62, 0.67, 0.78), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8)
 		text(str(ship.faction_short), r.position + Vector2(2, 77), 8, Color(col, 0.95), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4)
 		var foot = "SELECTED" if active else ("OWNED" if owned else ("LOCKED" if demo_locked else "◆ %d" % int(ship.cost)))
@@ -17085,11 +17083,17 @@ func draw_meta() -> void:
 			text("EQUIPPED", Vector2(pos.x - 40, ly + 13.0), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
 		elif owned:
 			text("OWNED", Vector2(pos.x - 40, ly + 13.0), 10, GREEN, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
-	# branch labels on top: dark backing plates so they read over the constellation
-	for bl in [["CAPTAIN — IMPLANTS", Vector2(148, 146), CYAN], ["SHIP — MODS", Vector2(812, 146), ORANGE], ["CREW — CONTRACTS", Vector2(480, 350), GREEN]]:
-		var bl_rect = Rect2(bl[1] - Vector2(88, 20), Vector2(176, 28))
+	# branch labels on top: dark backing plates so they read over the
+	# constellation, parked in clear space (Dec 25: plates must not cover
+	# nodes — Captain left of Second Wind, Ship right of Rapid Cycler and
+	# narrowed to its text, Crew below the core label, above the crew arc)
+	for bl in [["CAPTAIN — IMPLANTS", Vector2(118, 148), CYAN, 176.0],
+			["SHIP — MODS", Vector2(838, 148), ORANGE, 132.0],
+			["CREW — CONTRACTS", Vector2(480, 350), GREEN, 176.0]]:
+		var bl_w: float = bl[3]
+		var bl_rect = Rect2(bl[1] - Vector2(bl_w * 0.5, 20), Vector2(bl_w, 28))
 		ink_poly(self, rounded_pts(bl_rect, 8.0), Color(0.02, 0.02, 0.07, 0.92), 1.6, Color(bl[2], 0.9))
-		text_ink(bl[0], bl[1] - Vector2(88, 0), 14, Color(bl[2]).lightened(0.25), 4, HORIZONTAL_ALIGNMENT_CENTER, 176.0)
+		text_ink(bl[0], bl[1] - Vector2(bl_w * 0.5, 0), 14, Color(bl[2]).lightened(0.25), 4, HORIZONTAL_ALIGNMENT_CENTER, bl_w)
 	# purchase ceremony: shockwave ring + shard burst
 	if meta_buy_t > 0.0 and meta_buy_idx >= 0:
 		var bp = meta_node_pos(meta_buy_idx)
