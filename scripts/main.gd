@@ -322,7 +322,7 @@ const META_NODES := [
 	{"id": "swift_hands", "name": "Swift Hands", "cost": 240, "desc": "Captain: move 8% faster. Pure piloting.", "kind": "captain"},
 	{"id": "second_wind", "name": "Second Wind", "cost": 400, "desc": "Captain: dash recharges 20% faster.", "kind": "captain"},
 	{"id": "ghost_step", "name": "Ghost Step", "cost": 600, "desc": "Captain: dashing passes through enemy bullets. They do not hit you and are not used up.", "kind": "captain"},
-	{"id": "near_miss", "name": "Near-Miss", "cost": 600, "desc": "Captain: enemy bullets that barely miss you pay +2 contract pay each. Graze for profit.", "kind": "captain"},
+	{"id": "near_miss", "name": "Near-Miss", "cost": 600, "desc": "Captain: enemy bullets that barely miss you pay +2 Power Shards each. Graze for profit.", "kind": "captain"},
 	{"id": "ace", "name": "Ace", "cost": 900, "desc": "Captain: +1 dash charge (dash twice before recharging), but hull -10%.", "kind": "captain"},
 	{"id": "wide_scoop", "name": "Wide Scoop", "cost": 300, "desc": "Ship: shard magnet radius +90. Shards come to you from farther away.", "kind": "ship"},
 	{"id": "rapid_cycler", "name": "Rapid Cycler", "cost": 450, "desc": "Ship: main cannon fire rate +6%.", "kind": "ship"},
@@ -332,7 +332,7 @@ const META_NODES := [
 	{"id": "gunner", "name": "Gunner", "cost": 400, "desc": "Crew: a gunner rides with you. Main cannon shots bend slightly toward nearby enemies.", "kind": "crew"},
 	{"id": "engineer", "name": "Engineer", "cost": 550, "desc": "Crew: an engineer repairs 1 hull every 10 seconds while you are out of combat (no damage for 5s).", "kind": "crew"},
 	{"id": "navigator", "name": "Navigator", "cost": 550, "desc": "Crew: a navigator calls boss weak points. They stay marked 7s instead of 4.5s.", "kind": "crew"},
-	{"id": "scavenger_crew", "name": "Scavenger", "cost": 750, "desc": "Crew: a scavenger strips every wreck. Contract pay +15% at run end.", "kind": "crew"},
+	{"id": "scavenger_crew", "name": "Scavenger", "cost": 750, "desc": "Crew: a scavenger strips every wreck. Power Shards +15% at run end.", "kind": "crew"},
 	{"id": "quartermaster", "name": "Quartermaster", "cost": 900, "desc": "Crew: a quartermaster works the draft. +1 reroll and +1 banish every run.", "kind": "crew"},
 ]
 const META_LOADOUT_MAX := 5
@@ -381,7 +381,7 @@ const SHIPS := [
 		"loadout": "Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": false, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "JACKAL", "faction": "The Cartel", "faction_id": "cartel", "faction_short": "CARTEL", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
-		"loadout": "Scavenger Core LV1", "perk": "+35% contract pay · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
+		"loadout": "Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
 		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": false, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
@@ -455,7 +455,7 @@ var best_kills = 0
 const DAILY_CONTRACTS := [
 	{"id": "double_elites", "name": "ELITE BOUNTY", "desc": "Elites appear far more often, from the opening minute.", "bonus": 300},
 	{"id": "glass_hull", "name": "GLASS HULL", "desc": "Half hull, +35% cannon damage. Kill first.", "bonus": 300},
-	{"id": "rich_salvage", "name": "RICH VEIN", "desc": "Double contract pay, but rogues are 25% tougher.", "bonus": 250},
+	{"id": "rich_salvage", "name": "RICH VEIN", "desc": "Double Power Shards, but rogues are 25% tougher.", "bonus": 250},
 	{"id": "swarm", "name": "SWARM SEASON", "desc": "Bigger packs and surges, almost no elites.", "bonus": 300},
 	{"id": "reactor_rush", "name": "REACTOR RUSH", "desc": "Two extra reactor barges join early: ~0:58 and ~2:42.", "bonus": 250},
 	{"id": "no_specials", "name": "NO SPECIAL", "desc": "Special weapon offline. Cannons and build only.", "bonus": 350},
@@ -5006,7 +5006,7 @@ func break_boss_part(part: Dictionary) -> float:
 	explosion_detail(pp, 110.0, Color(1.0, 0.62, 0.25), 1.7)
 	rings.append({"pos": pp, "r": 18.0, "grow": 620.0, "life": 0.45, "max": 0.45, "color": Color(1.0, 0.82, 0.4)})
 	add_floater(pp + Vector2(0, -52), "PART BROKEN — " + str(part.name), Color(1.0, 0.82, 0.4), 18, 1.5)
-	add_floater(pp + Vector2(0, -28), "+25◆ SALVAGE", GOLD, 15, 1.2)
+	add_floater(pp + Vector2(0, -28), "+25◆ POWER SHARDS", GOLD, 15, 1.2)
 	shards += 25
 	score += 500
 	add_shake(9.0)
@@ -7412,7 +7412,7 @@ func build_draft_choices() -> Array:
 		picked.append(pool[idx])
 		pool.remove_at(idx)
 	while picked.size() < 3:
-		picked.append({"id": "salvage", "cat": "PASSIVE", "name": "Salvage",
+		picked.append({"id": "salvage", "cat": "PASSIVE", "name": "Power Shards",
 			"desc": "No draftable powers left. +50 hull repair and +2000 score."})
 	return picked
 
@@ -7455,7 +7455,7 @@ func auto_convert_salvage() -> void:
 	run_auto_salvage += AUTO_SALVAGE_AMOUNT
 	score += 2000
 	heal_player(50.0, false)
-	add_floater(player.pos + Vector2(0, -52), "+◆%d SALVAGE (MAXED)" % AUTO_SALVAGE_AMOUNT, GOLD, 18, 1.6)
+	add_floater(player.pos + Vector2(0, -52), "+◆%d POWER SHARDS (MAXED)" % AUTO_SALVAGE_AMOUNT, GOLD, 18, 1.6)
 	burst(player.pos, Color(1.0, 0.82, 0.4), 22, 240.0)
 	play_sfx(snd_upgrade, -3.0, 1.25)
 
@@ -12084,7 +12084,7 @@ func draw_stages() -> void:
 	for pip in 5:
 		var pc = panel.position + Vector2(92 + pip * 24, 188)
 		draw_circle(pc, 6.0, Color(1.0, 0.45, 0.3) if pip < int(sel.threat) else Color(1, 1, 1, 0.14))
-	text("EST. SALVAGE  ◆%d–%d" % [300 + int(sel.threat) * 150, 700 + int(sel.threat) * 350], panel.position + Vector2(18, 212), 11, Color(0.95, 0.85, 0.55), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
+	text("EST. POWER SHARDS  ◆%d–%d" % [300 + int(sel.threat) * 150, 700 + int(sel.threat) * 350], panel.position + Vector2(18, 212), 11, Color(0.95, 0.85, 0.55), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	draw_wrapped_text(str(sel.faction), panel.position + Vector2(18, 234), 12, CYAN, 224.0)
 	draw_wrapped_text(str(sel.note), panel.position + Vector2(18, 262), 13, Color.WHITE, 224.0)
 	draw_wrapped_text(str(sel.lore), panel.position + Vector2(18, 306), 12, Color(0.78, 0.85, 0.96), 224.0)
@@ -12118,7 +12118,7 @@ func draw_ships() -> void:
 	draw_menu_backdrop(0.6)
 	var browse = ships_return != "stages"
 	text_ink("SHIP SELECT", Vector2(0, 42), 36, GOLD, 7)
-	text("Contract pay ◆ %d · flying: %s (%s) · %s" % [salvage, str(ship_def().name), str(ship_def().faction), "browse / buy / select your merc" if browse else "Zone %d — choose your merc" % (selected_stage + 1)], Vector2(0, 66), 14, Color(0.87, 0.96, 1.0))
+	text("Power Shards ◆ %d · flying: %s (%s) · %s" % [salvage, str(ship_def().name), str(ship_def().faction), "browse / buy / select your merc" if browse else "Zone %d — choose your merc" % (selected_stage + 1)], Vector2(0, 66), 14, Color(0.87, 0.96, 1.0))
 	text("D-pad/stick choose · A: %s · B/Y: back" % ("select / unlock" if browse else "launch / unlock") if pad_active else "Arrows/WASD choose · Enter/click: %s · ESC: back" % ("select / unlock" if browse else "launch / unlock"), Vector2(0, 86), 12, Color(0.55, 0.62, 0.75))
 	var sel: Dictionary = SHIPS[ship_sel]
 	var sel_owned = ship_unlocked(sel.id)
@@ -15282,7 +15282,7 @@ func draw_hud() -> void:
 	var mult_s = ("x%.2f" % multiplier).trim_suffix("0").trim_suffix(".")
 	if mult_s == "x":
 		mult_s = "x1"
-	text("SHARDS ◆ %d   %s" % [shards, mult_s], Vector2(W - 258, 60), 15, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 240.0)
+	text("POWER SHARDS ◆ %d   %s" % [shards, mult_s], Vector2(W - 258, 60), 15, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 240.0)
 	if streak >= 10:
 		var pop = 1.0 + 0.35 * clampf(streak_pop_t / 0.18, 0.0, 1.0)
 		var streak_col = GOLD if streak < 50 else ORANGE
@@ -15675,7 +15675,7 @@ func draw_title() -> void:
 	text("THE DARK IS FOREVER // GET PAID. CHOOSE A SIDE. BRING BACK A SUNRISE.", Vector2(0, 172), 13, Color(CYAN, 0.9))
 	draw_line(Vector2(W / 2 - 220, 190), Vector2(W / 2 + 220, 190), Color(GOLD, 0.65), 2.0, true)
 	text("DEMO · ZONE 1 ASTEROID BELT", Vector2(34, 48), 12, MAGENTA, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
-	text("CONTRACT PAY ◆ %d" % salvage, Vector2(W - 334, 48), 14, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300.0)
+	text("POWER SHARDS ◆ %d" % salvage, Vector2(W - 334, 48), 14, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300.0)
 	if best_score > 0:
 		text("BEST score %d · kills %d" % [best_score, best_kills], Vector2(W - 334, 70), 12, Color(0.78, 0.85, 0.96), HORIZONTAL_ALIGNMENT_RIGHT, 300.0)
 	text("FLYING: %s · %s" % [str(ship_def().name), str(ship_def().faction).to_upper()], Vector2(34, 70), 12, Color(0.78, 0.85, 0.96), HORIZONTAL_ALIGNMENT_LEFT, 340.0)
@@ -15683,7 +15683,7 @@ func draw_title() -> void:
 	var items = [
 		["START CONTRACT", "star map → ship → Zone 1"],
 		["SHIPS", "browse, buy, select your hull"],
-		["UNLOCKS", "salvage constellation"],
+		["MERC LOADOUT", "Captain · Ship · Crew"],
 		["RECORDS", "contracts, kills, clear times"],
 		["OPTIONS", "audio, shake, display, quality"],
 		["QUIT", "return to the dark"],
@@ -15704,7 +15704,7 @@ func draw_title() -> void:
 	var dc = daily_contract()
 	var dc_done = bool(contract_done.get(today_key(), false))
 	text("DAILY CONTRACT: %s — %s (+◆%d on win%s)" % [dc.name, dc.desc, int(dc.bonus), ", DONE TODAY" if dc_done else ", toggle on star map"], Vector2(70, 574), 13, Color(1.0, 0.82, 0.4), HORIZONTAL_ALIGNMENT_CENTER, W - 140.0)
-	text("D-pad/stick choose · A select · Y ships · X unlocks · Back records" if pad_active else "Arrows/WASD choose · Enter/click select · U unlocks · R records · M music", Vector2(0, 604), 12, Color(0.62, 0.7, 0.84))
+	text("D-pad/stick choose · A select · Y ships · X loadout · Back records" if pad_active else "Arrows/WASD choose · Enter/click select · U loadout · R records · M music", Vector2(0, 604), 12, Color(0.62, 0.7, 0.84))
 	text("WASD move · mouse aim/fire · SHIFT/SPACE dash · Q special x3 · P pause", Vector2(0, 624), 11, Color(0.5, 0.58, 0.72))
 
 
@@ -16310,7 +16310,7 @@ func upgrade_rarity(u: Dictionary, lvl: int) -> Array:
 	if u.cat == "SURGE":
 		return ["✦ SURGE", MAGENTA]
 	if u.id == "salvage":
-		return ["◆ SALVAGE", GOLD]
+		return ["◆ POWER SHARDS", GOLD]
 	if lvl <= 0:
 		return ["✦ NEW", Color(0.55, 1.0, 0.75)]
 	return ["▲ LEVEL UP", CYAN if u.cat == "WEAPON" else GREEN]
@@ -16318,7 +16318,7 @@ func upgrade_rarity(u: Dictionary, lvl: int) -> Array:
 
 func upgrade_gain_text(u: Dictionary, lvl: int) -> String:
 	if u.id == "salvage":
-		return "▲ +◆ SALVAGE · REPAIR · SCORE"
+		return "▲ +◆ POWER SHARDS · REPAIR · SCORE"
 	if u.id.begins_with("asc:"):
 		var aid = u.id.trim_prefix("asc:")
 		return "▲ TIER " + ROMAN[clampi(lvl, 0, ROMAN.size() - 1)] + " → " + ROMAN[clampi(lvl + 1, 0, ROMAN.size() - 1)] + " · +DMG +RATE +CRIT"
@@ -16945,7 +16945,7 @@ func draw_meta() -> void:
 		var tw = 0.25 + 0.75 * absf(sin(time * (0.7 + float(i % 5) * 0.23) + float(i) * 1.71))
 		draw_circle(Vector2(sx, sy), 1.0 + float(i % 3) * 0.55, Color(0.82, 0.92, 1.0, 0.5 * tw))
 	# header
-	text_ink("CONTRACT UNLOCKS", Vector2(0, 46), 34, GOLD, 7)
+	text_ink("MERC LOADOUT", Vector2(0, 46), 34, GOLD, 7)
 	text("Captain · Ship · Crew — unlock all 15, equip only 5", Vector2(0, 70), 13, Color(0.62, 0.72, 0.88))
 	var owned_count = 0
 	for node in META_NODES:
@@ -16957,7 +16957,7 @@ func draw_meta() -> void:
 		Vector2(34, 68), 15, GOLD if meta_loadout.size() >= META_LOADOUT_MAX else ICE,
 		HORIZONTAL_ALIGNMENT_LEFT, 260.0)
 	if meta_refund_notice > 0:
-		text("Retired contracts refunded: +◆%d" % meta_refund_notice, Vector2(34, 466), 11,
+		text("Retired loadout nodes refunded: +◆%d Power Shards" % meta_refund_notice, Vector2(34, 466), 11,
 			GREEN, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 	# contract-pay balance, prominent top-right with shard glyph
 	var bal = Rect2(W - 252, 22, 218, 46)
@@ -16966,7 +16966,7 @@ func draw_meta() -> void:
 	var shard_c = bal.position + Vector2(30, 23)
 	if sprites.has("pickup_shard"):
 		draw_sprite("pickup_shard", shard_c, -PI / 2.0, 34.0, Color.WHITE, Vector2.ZERO)
-	text("CONTRACT PAY", bal.position + Vector2(52, 19), 10, Color(0.68, 0.78, 0.95),
+	text("POWER SHARDS", bal.position + Vector2(52, 19), 10, Color(0.68, 0.78, 0.95),
 		HORIZONTAL_ALIGNMENT_LEFT, 150.0)
 	text_ink("◆ %d" % int(roundf(meta_salvage_shown)), bal.position + Vector2(52, 41), 21, GOLD, 4,
 		HORIZONTAL_ALIGNMENT_LEFT, 160.0)
@@ -17025,7 +17025,7 @@ func draw_meta() -> void:
 			META_CORE + Vector2.from_angle(ca) * clen, Color(ORANGE, 0.5), 2.6, true)
 		draw_circle(META_CORE + Vector2.from_angle(ca) * clen, 2.4, Color(1.0, 0.8, 0.45, 0.8))
 	detail_reticle(META_CORE, 58.0, Color(GOLD, 0.75))
-	text("CONTRACT CORE", META_CORE + Vector2(-70, 56), 10, Color(GOLD, 0.85),
+	text("LOADOUT CORE", META_CORE + Vector2(-70, 56), 10, Color(GOLD, 0.85),
 		HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	# constellation nodes
 	for i in META_NODES.size():
@@ -17104,7 +17104,7 @@ func draw_meta() -> void:
 	var sel_col = meta_branch_color(sel_node.kind)
 	var panel = Rect2(52, 482, W - 104, 126)
 	ink_poly(self, rounded_pts(panel, 12.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(sel_col, 0.65))
-	detail_panel_chrome(panel, sel_col, "STAR FILE // CONTRACT UNLOCK")
+	detail_panel_chrome(panel, sel_col, "STAR FILE // MERC LOADOUT")
 	detail_scanlines(panel, 0.026)
 	draw_corner_brackets(panel.grow(3.0), Color(GOLD, 0.8), 17.0, 2.4)
 	draw_line(panel.position + Vector2(14, 3), panel.position + Vector2(panel.size.x - 14, 3),
@@ -17266,7 +17266,7 @@ func draw_end(won: bool) -> void:
 	var stats = [
 		["KILLS", str(run_kills)], ["TIME", fmt_time(total_run_time + run_time)],
 		["SCORE", str(score)], ["BEST STREAK", "x%d" % best_chain],
-		["SHARDS", "◆ %d" % shards], ["SPECIALS USED", str(run_specials_used)],
+		["POWER SHARDS", "◆ %d" % shards], ["SPECIALS USED", str(run_specials_used)],
 		["ASCENSIONS", str(evo_count)], ["FUSIONS / OVERCLOCKS", "%d / %d" % [fusion_count, oc_count]],
 	]
 	for i in stats.size():
@@ -17274,11 +17274,11 @@ func draw_end(won: bool) -> void:
 		var y = panel.position.y + 66 + (i / 4) * 52
 		text(str(stats[i][0]), Vector2(x, y), 11, Color(0.6, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 186.0)
 		text(str(stats[i][1]), Vector2(x, y + 26), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 186.0)
-	var pay = "CONTRACT PAY ◆ %d    BANKED TOTAL ◆ %d" % [last_salvage, salvage]
+	var pay = "POWER SHARDS ◆ %d    BANKED TOTAL ◆ %d" % [last_salvage, salvage]
 	if last_auto_salvage > 0:
-		pay += "    (includes auto-salvage ◆ %d)" % last_auto_salvage
+		pay += "    (includes bonus Power Shards ◆ %d)" % last_auto_salvage
 	if contract_bonus_paid > 0:
-		pay += "    (includes daily contract bonus ◆ %d)" % contract_bonus_paid
+		pay += "    (includes daily contract bonus ◆ %d Power Shards)" % contract_bonus_paid
 	elif contract_active:
 		pay += "    (daily contract: %s)" % ("bonus already claimed today" if won else "win to claim the bonus")
 	text(pay, panel.position + Vector2(22, 196), 15, GOLD, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 44)
@@ -17339,12 +17339,12 @@ func draw_end(won: bool) -> void:
 			cheapest = int(node.cost)
 			break
 	if cheapest >= 0:
-		text("New unlock available — U on the title screen.", Vector2(0, 468), 14, GREEN)
+		text("New Merc Loadout unlock available — U on the title screen.", Vector2(0, 468), 14, GREEN)
 	text("Arrows/D-pad choose · Enter/A confirm · R run again · ESC/B title" if pad_active else "Arrows choose · Enter/click confirm · R run again · ESC title",
 		Vector2(0, 496), 13, Color(0.55, 0.62, 0.75))
 	if won:
 		# Plain fresh-start terms (Christopher, Dec 24): no upgrade carry-over.
-		var cont_note = "CONTINUE: fresh build in Zone 2 — upgrades do not carry over · same ship · salvage already banked" if can_continue() else "Zone 3 is not in this demo yet. Keelstar is secured."
+		var cont_note = "CONTINUE: fresh build in Zone 2 — upgrades do not carry over · same ship · Power Shards already banked" if can_continue() else "Zone 3 is not in this demo yet. Keelstar is secured."
 		text(cont_note, Vector2(0, 526), 14, Color(0.85, 0.95, 0.92))
 	var labels = summary_labels()
 	for i in labels.size():

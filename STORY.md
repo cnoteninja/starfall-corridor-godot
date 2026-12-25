@@ -572,3 +572,4 @@ completely different stack of abilities."
   only, no invented names.
 - Vespera name approved Dec 25, 2026 ("Love that") — vesper/evening, planet where evening never ends.
 - Contract unlocks redesign (Dec 25, 2026, Christopher): three playstyle branches Captain (piloting) / Ship (systems) / Crew (hired hands), 15 nodes. Unlock all eventually, equip only 5 before launch (loadout slots) — choice needs scarcity. Old starting-gear/protocol/trail nodes retired with full salvage refund on load.
+- Currency renamed Dec 25, 2026 (Christopher: "Power shards"): player-facing Contract Pay ◆ is now Power Shards; unlock screen is MERC LOADOUT (Captain / Ship / Crew). Internal salvage variables/save keys unchanged for compatibility.
