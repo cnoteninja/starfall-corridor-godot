@@ -41,8 +41,15 @@ const W := 960.0
 const H := 640.0
 const GOAL := 550 # kill gate for boss (4:00 timer also guarantees it)
 const BOSS_TIME := 240.0 # boss guaranteed by 4:00 (shorter level 1, more attempts)
-const UPGRADE_EVERY := 30 # ~19 draft picks in a 4:00 run (+6 Reactor choices)
+# Draft pacing (Dec 25, 2026, Christopher: too fast/too many, constant
+# pausing late): first draft at 10 kills, then intervals widen every
+# draft (28, 34, 40 ... capped 80) so late game breathes. ~11 picks in
+# a full zone instead of ~19. Plus a minimum gap between draft pauses.
 const FIRST_UPGRADE_AT := 10 # first draft very early, build starts assembling fast
+const DRAFT_INTERVAL_BASE := 28
+const DRAFT_INTERVAL_GROWTH := 6
+const DRAFT_INTERVAL_MAX := 80
+const DRAFT_PAUSE_GAP := 14.0 # seconds of play between draft pauses
 const ENEMY_CAP := 95 # level-1 peak cap (140 saved for later zones via ZONE_DIFFICULTY)
 const ZONE_DIFFICULTY := 0.68 # 1.0 = old 140-cap flood; level 1 runs thinner
 const WORLD_H := 2000.0 # corridor length (was one 640 screen)
@@ -277,6 +284,9 @@ var music_on = true
 var sfx_on = true
 var reactor_mode = false
 var pending_draft = 0 # queued draft offers (presented at frame end / after a pick)
+var drafts_earned = 0 # drafts earned this zone (drives widening intervals)
+var draft_prev_at = 0 # kills at last draft threshold (HUD progress)
+var draft_pause_cd = 0.0 # play-seconds before the next draft may pause
 var pending_reactors = 0 # queued Fusion Reactor offers
 var pending_boss = false # GOAL/timer boss queued behind pending offers
 var offer_mouse_pos = Vector2(-9999, -9999)
@@ -1705,6 +1715,7 @@ func start_run(continued: bool = false) -> void:
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
 	special_charges = 3; special_flash_t = 0.0
 	kills = 0; run_kills = 0; next_upgrade_at = FIRST_UPGRADE_AT
+	drafts_earned = 0; draft_pause_cd = 0.0; draft_prev_at = 0
 	fusions = []; fusion_count = 0; banished = {}; ascended_components = []
 	# Contract loadout snapshot: only the 5 equipped nodes apply.
 	run_loadout = meta_loadout.duplicate()
@@ -1803,7 +1814,7 @@ func enemies_near(pos: Vector2, radius: float) -> Array:
 func particle_cap() -> int:
 	# Dec 24 perf pass: caps cut hard (was 950/700/450) — particle
 	# dictionaries + per-particle draw calls were a top frame cost.
-	return [1100, 560, 240][quality] # GPU textured quads: High ceiling raised
+	return [800, 480, 220][quality] # Dec 25 crash hardening: solar triple pinned 1100 cap
 
 
 func fx_scale() -> float:
@@ -2554,6 +2565,7 @@ func _process(delta: float) -> void:
 		match state:
 			"playing", "boss":
 				run_time += delta
+				draft_pause_cd = maxf(0.0, draft_pause_cd - delta)
 				update_player(delta)
 				rebuild_enemy_grid() # fresh grid for weapons (was last frame's)
 				update_weapons(delta)
@@ -3526,6 +3538,8 @@ func cryo_bomb_shatter(center: Vector2) -> void:
 
 func update_cryo_bombs(delta: float) -> void:
 	for i in range(cryo_bombs.size() - 1, -1, -1):
+		if i >= cryo_bombs.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var cb = cryo_bombs[i]
 		cb.t = float(cb.t) - delta
 		if float(cb.t) <= 0.0:
@@ -3651,6 +3665,8 @@ func update_black_holes(delta: float) -> void:
 		return
 	var bp2 = blackhole_params()
 	for hi in range(black_holes.size() - 1, -1, -1):
+		if hi >= black_holes.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var h = black_holes[hi]
 		h.life = float(h.life) - delta
 		h.pos += h.vel * delta
@@ -3896,6 +3912,8 @@ func update_hull_bugs(delta: float) -> void:
 			spawn_hull_bugs(int(bp0.count))
 	var bp = hullborer_params()
 	for i in range(hull_bugs.size() - 1, -1, -1):
+		if i >= hull_bugs.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var b = hull_bugs[i]
 		b.life = float(b.life) - delta
 		if float(b.life) <= 0.0:
@@ -4033,6 +4051,8 @@ func update_new_weapons(delta: float) -> void:
 		player.saw_tick -= delta
 		# afterimage ghosts (capped) for the motion trail
 		for gi in range(saw_trail.size() - 1, -1, -1):
+			if gi >= saw_trail.size():
+				continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 			saw_trail[gi].life = float(saw_trail[gi].life) - delta
 			if float(saw_trail[gi].life) <= 0.0:
 				saw_trail.remove_at(gi)
@@ -4072,6 +4092,8 @@ func update_new_weapons(delta: float) -> void:
 						damage_boss(tick_dmg, probe, true)
 				# blades cut enemy bullets out of the air (risk/reward defense)
 				for bi in range(ebullets.size() - 1, -1, -1):
+					if bi >= ebullets.size():
+						continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 					if ebullets[bi].pos.distance_to(bp) < float(sp.blade_r) + 6.0:
 						burst(ebullets[bi].pos, Color(0.6, 1.0, 0.95), 4, 220.0)
 						ebullets.remove_at(bi)
@@ -4096,6 +4118,8 @@ func update_new_weapons(delta: float) -> void:
 				play_sfx_at(snd_mine_drop, -7.0, randf_range(0.92, 1.05), drop)
 				rings.append({"pos": drop, "r": 8.0, "grow": 120.0, "life": 0.3, "max": 0.3, "color": Color(0.78, 0.57, 1.0)})
 		for mi in range(sing_mines.size() - 1, -1, -1):
+			if mi >= sing_mines.size():
+				continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 			var m = sing_mines[mi]
 			m.arm_t = maxf(0.0, float(m.arm_t) - delta)
 			m.life = float(m.life) - delta
@@ -4142,6 +4166,8 @@ func update_new_weapons(delta: float) -> void:
 	update_hull_bugs(delta)
 	# --- pending bomblets
 	for i in range(pending_blasts.size() - 1, -1, -1):
+		if i >= pending_blasts.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var pb = pending_blasts[i]
 		pb.t = float(pb.t) - delta
 		if float(pb.t) <= 0.0:
@@ -5002,6 +5028,16 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		return
 	warning_t = 2.6
 	state = "warning"
+	# Dec 25, 2026 (Christopher): no reactor barges after the boss
+	# spawns — surviving carriers/minis warp out, reactor pickups and
+	# queued reactor offers are cleared so nothing pauses the fight.
+	for e in enemies:
+		if e.get("reactor", false) or e.get("mini", false):
+			burst(e.pos, Color(0.55, 0.85, 1.0), 18, 300.0)
+			e["dead"] = true
+	enemies = enemies.filter(func(e): return not e.get("dead", false))
+	pickups = pickups.filter(func(pk): return not pk.get("reactor", false))
+	pending_reactors = 0
 	boss_spawn_run_time = run_time
 	play_sfx(snd_warn, -2.5, 1.0, 3)
 	if snd_sting_boss_intro != null:
@@ -5169,6 +5205,8 @@ func update_rock_slams(delta: float) -> void:
 			rock_slams.append({"pos": at, "r": 108.0, "life": 0.9, "max": 0.9})
 			play_sfx_at(snd_warn, -8.0, 0.9, at)
 	for si in range(rock_slams.size() - 1, -1, -1):
+		if si >= rock_slams.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var hz = rock_slams[si]
 		hz.life -= delta
 		if hz.life > 0.0:
@@ -5658,6 +5696,8 @@ func update_baron(delta: float) -> void:
 			boss_spawn_adds(2)
 	# hazard zones tick
 	for hi in range(hazard_zones.size() - 1, -1, -1):
+		if hi >= hazard_zones.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var hz = hazard_zones[hi]
 		hz.life -= delta
 		if hz.get("rain", false):
@@ -6048,6 +6088,11 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 			e["dead"] = true
 		enemies.clear()
 		enemy_grid.clear()
+		var held_offers = pending_draft + pending_reactors
+		if held_offers > 0:
+			run_auto_salvage += held_offers * AUTO_SALVAGE_AMOUNT
+			add_floater(player.pos + Vector2(0, -52),
+				"+◆%d QUEUED DRAFTS" % (held_offers * AUTO_SALVAGE_AMOUNT), GOLD, 16, 1.6)
 		pending_draft = 0; pending_reactors = 0; pending_boss = false
 		fragments_recovered[zone_fragment_id()] = true # fragment recovered (unlocks next zone)
 		state = "win"
@@ -6078,6 +6123,8 @@ func seeker_explode(b: Dictionary, exclude, skip_boss: bool = false) -> void:
 
 func update_bullets(delta: float) -> void:
 	for bi in range(bullets.size() - 1, -1, -1):
+		if bi >= bullets.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var b = bullets[bi]
 		if b.get("delay", 0.0) > 0.0:
 			b.delay -= delta
@@ -6200,7 +6247,7 @@ func update_bullets(delta: float) -> void:
 				fp2.r = randf_range(2.0, 3.6)
 				add_particle(fp2)
 			if b.fuse <= 0.0:
-				bullets.remove_at(bi)
+				bullets.erase(b)
 				explode_flak(b)
 			continue # shells detonate on fuse, never on contact
 		# ricochet off corridor walls
@@ -6214,7 +6261,7 @@ func update_bullets(delta: float) -> void:
 			rings.append({"pos": b.pos, "r": 4.0, "grow": 150.0, "life": 0.2, "max": 0.2, "color": Color(1.0, 0.82, 0.4)})
 			play_sfx_at(snd_ricochet, -7.0, randf_range(0.9, 1.2), b.pos)
 		if b.life <= 0.0 or b.pos.y < -60.0 or b.pos.y > WORLD_H + 60.0 or b.pos.x < -160.0 or b.pos.x > W + 160.0:
-			bullets.remove_at(bi)
+			bullets.erase(b)
 			continue
 		var consumed = false
 		# spatial-hash candidates only (was: duplicate ALL enemies per bullet)
@@ -6301,8 +6348,10 @@ func update_bullets(delta: float) -> void:
 				else:
 					consumed = true
 		if consumed:
-			bullets.remove_at(bi)
+			bullets.erase(b)
 	for bi in range(ebullets.size() - 1, -1, -1):
+		if bi >= ebullets.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var b = ebullets[bi]
 		b.life -= delta
 		b.pos += b.vel * delta
@@ -6310,11 +6359,11 @@ func update_bullets(delta: float) -> void:
 			b["rot"] = float(b.get("rot", 0.0)) + float(b.get("spin", 3.0)) * delta
 		if b.get("junk", false) and b.get("slam", false) and (b.life <= 0.05 or b.pos.distance_to(b.get("target", b.pos)) < 30.0):
 			junk_slam_impact(b)
-			ebullets.remove_at(bi)
+			ebullets.erase(b)
 			continue
 		if b.get("junk", false) and not b.get("slam", false) and b.life <= 0.0:
 			junk_splinter(b, 4, 0.55)
-			ebullets.remove_at(bi)
+			ebullets.erase(b)
 			continue
 		if b.get("wreck", false):
 			b["split_t"] = float(b.get("split_t", 1.15)) - delta
@@ -6328,11 +6377,11 @@ func update_bullets(delta: float) -> void:
 				burst(b.pos, Color(0.85, 0.6, 0.4), 16, 260.0)
 				spawn_debris(b.pos, Color(0.6, 0.48, 0.38), 6, 240.0)
 		if b.life <= 0.0 or not on_screen(b.pos, 220.0):
-			ebullets.remove_at(bi)
+			ebullets.erase(b)
 		elif has_contract("ghost_step") and player.dash_time > 0.0 and b.pos.distance_squared_to(player.pos) < (b.r + player.r) * (b.r + player.r):
 			pass # Ghost Step: bullet passes through, not consumed
 		elif b.pos.distance_squared_to(player.pos) < (b.r + player.r * 0.8) * (b.r + player.r * 0.8):
-			ebullets.remove_at(bi)
+			ebullets.erase(b)
 			if b.get("junk", false):
 				burst(b.pos, Color(0.95, 0.62, 0.32), 26, 380.0)
 				spawn_debris(b.pos, Color(0.62, 0.48, 0.36), 12, 340.0)
@@ -6643,7 +6692,10 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 	if state in ["playing", "warning"]:
 		kills += 1
 		while kills >= next_upgrade_at:
-			next_upgrade_at += UPGRADE_EVERY
+			draft_prev_at = next_upgrade_at
+			drafts_earned += 1
+			next_upgrade_at += mini(DRAFT_INTERVAL_MAX,
+				DRAFT_INTERVAL_BASE + drafts_earned * DRAFT_INTERVAL_GROWTH)
 			pending_draft += 1 # presented at frame end, never mid-frame
 		if state == "playing" and kills >= zone_goal():
 			pending_boss = true # after any queued draft/reactor
@@ -6798,6 +6850,8 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 
 func update_pickups(delta: float) -> void:
 	for pi in range(pickups.size() - 1, -1, -1):
+		if pi >= pickups.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var p = pickups[pi]
 		var d: float = p.pos.distance_to(player.pos)
 		var repair_amt = float(p.get("repair", 0.0))
@@ -7396,6 +7450,9 @@ func present_pending_offers() -> bool:
 	# draining the queue until a real choice (or the boss) presents.
 	if state not in ["playing", "boss"]:
 		return false
+	if state == "boss":
+		return false # Dec 25, 2026: no draft/reactor pauses mid-boss;
+		# queued offers convert to salvage when the boss dies
 	var guard = 0
 	while guard < 32:
 		guard += 1
@@ -7405,8 +7462,11 @@ func present_pending_offers() -> bool:
 				return true
 			continue # auto-converted: next queued offer, no pause
 		if pending_draft > 0:
+			if draft_pause_cd > 0.0 and not pending_boss:
+				return false # queued: let the game breathe between pauses
 			pending_draft -= 1
 			if offer_upgrades(false):
+				draft_pause_cd = DRAFT_PAUSE_GAP
 				return true
 			continue
 		if pending_boss and state == "playing":
@@ -8154,7 +8214,19 @@ func impact_detail(pos: Vector2, dir: Vector2, col: Color, power: float) -> void
 		rings.append({"pos": pos, "r": 4.0, "grow": 190.0 + power * 90.0, "life": 0.18, "max": 0.18, "color": col})
 
 
+var explosion_budget_frame = -1
+var explosion_budget_count = 0
+
 func explosion_detail(pos: Vector2, radius: float, col: Color, power: float) -> void:
+	# Per-frame budget: solar triple chains dozens of explosions/frame;
+	# past the budget the core flash/ring still read via callers' bursts.
+	var frame = Engine.get_process_frames()
+	if frame != explosion_budget_frame:
+		explosion_budget_frame = frame
+		explosion_budget_count = 0
+	explosion_budget_count += 1
+	if explosion_budget_count > [8, 5, 3][quality]:
+		return
 	# Layered explosion: white core flash, colored fireball, offset
 	# secondary fireballs, double shockwave, fire tongues, smoke,
 	# debris plates, ember fallout.
@@ -8200,6 +8272,8 @@ func update_fx(delta: float) -> void:
 	# Reverse-index remove_at everywhere: duplicate()+erase() was O(n^2)
 	# at 1000+ particles and a prime stutter source in hectic screens.
 	for i in range(death_ghosts.size() - 1, -1, -1):
+		if i >= death_ghosts.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		death_ghosts[i].life -= delta
 		if death_ghosts[i].life <= 0.0:
 			death_ghosts.remove_at(i)
@@ -8208,6 +8282,8 @@ func update_fx(delta: float) -> void:
 		particles = particles.slice(particles.size() - cap)
 	var damp = pow(0.96, delta * 60.0)
 	for i in range(particles.size() - 1, -1, -1):
+		if i >= particles.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var p = particles[i]
 		p.life -= delta
 		if p.life <= 0.0:
@@ -8228,16 +8304,22 @@ func update_fx(delta: float) -> void:
 			p.vel.y += delta * 150.0 # ember fallout sinks and drifts
 			p.vel.x += sin(time * 7.0 + p.pos.y * 0.05) * delta * 26.0
 	for i in range(rings.size() - 1, -1, -1):
+		if i >= rings.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var r = rings[i]
 		r.life -= delta
 		r.r = maxf(1.0, r.r + r.grow * delta)
 		if r.life <= 0.0:
 			rings.remove_at(i)
 	for i in range(arcs.size() - 1, -1, -1):
+		if i >= arcs.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		arcs[i].life -= delta
 		if arcs[i].life <= 0.0:
 			arcs.remove_at(i)
 	for i in range(floaters.size() - 1, -1, -1):
+		if i >= floaters.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var f = floaters[i]
 		f.life -= delta
 		f.pos.y -= 52.0 * delta
@@ -8245,11 +8327,15 @@ func update_fx(delta: float) -> void:
 		if f.life <= 0.0:
 			floaters.remove_at(i)
 	for i in range(afterimages.size() - 1, -1, -1):
+		if i >= afterimages.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		afterimages[i].life -= delta
 		if afterimages[i].life <= 0.0:
 			afterimages.remove_at(i)
 	for arr in [flashes, beams, starbursts, ghosts, vortices, trail]:
 		for i in range(arr.size() - 1, -1, -1):
+			if i >= arr.size():
+				continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 			var it = arr[i]
 			it.life -= delta
 			if it.has("grow"):
@@ -8259,6 +8345,8 @@ func update_fx(delta: float) -> void:
 	for v in vortices:
 		v.r = maxf(24.0, v.r - 200.0 * delta)
 	for i in range(casings.size() - 1, -1, -1):
+		if i >= casings.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var cs = casings[i]
 		cs.life -= delta
 		if cs.life <= 0.0:
@@ -8269,6 +8357,8 @@ func update_fx(delta: float) -> void:
 		cs.vel.y += delta * 120.0
 		cs.rot += cs.vr * delta
 	for i in range(debris.size() - 1, -1, -1):
+		if i >= debris.size():
+			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var d = debris[i]
 		d.life -= delta
 		if d.life <= 0.0:
@@ -10232,9 +10322,9 @@ func draw_corridor() -> void:
 	# gradient trench walls (dark outward, translucent at rail)
 	var wall_dark = Color(0.05, 0.11, 0.12) if selected_stage == 1 else Color(0.035, 0.05, 0.09)
 	var wall_edge = Color(0.1, 0.22, 0.23) if selected_stage == 1 else Color(0.09, 0.13, 0.2)
-	var wall_l = PackedVector2Array([Vector2(cam.x - 40.0, y0)])
+	var wall_l = PackedVector2Array([Vector2(WORLD_CX - 580.0, y0)]) # outer beyond max half (520): no bowtie/triangulation error
 	wall_l.append_array(pts_l)
-	wall_l.append(Vector2(cam.x - 40.0, y1))
+	wall_l.append(Vector2(WORLD_CX - 580.0, y1))
 	var cols_l = PackedColorArray()
 	cols_l.append(wall_dark)
 	for p in pts_l:
@@ -10243,7 +10333,7 @@ func draw_corridor() -> void:
 	draw_polygon(wall_l, cols_l)
 	var rev = pts_r.duplicate()
 	rev.reverse()
-	var wall_r = PackedVector2Array([Vector2(cam.x + W + 40.0, y0), Vector2(cam.x + W + 40.0, y1)])
+	var wall_r = PackedVector2Array([Vector2(WORLD_CX + 580.0, y0), Vector2(WORLD_CX + 580.0, y1)])
 	wall_r.append_array(rev)
 	var cols_r = PackedColorArray([wall_dark, wall_dark])
 	for p in rev:
@@ -15142,6 +15232,16 @@ func draw_hud() -> void:
 		text("%s  %d / %d" % [str(STAGES[selected_stage].name), kills, zone_goal()], Vector2(W / 2 - 190, 50), 15, Color(0.87, 0.96, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
 		var remain = maxi(0, int(zone_boss_time() - run_time))
 		text("%s by %d:%02d" % [str(STAGES[selected_stage].boss), remain / 60, remain % 60], Vector2(W / 2 - 190, 68), 13, Color(0.8, 0.8, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
+		# Next-draft progress: threshold widens every draft taken.
+		var dspan = maxi(1, next_upgrade_at - draft_prev_at)
+		var dprog = clampf(float(kills - draft_prev_at) / float(dspan), 0.0, 1.0)
+		draw_rect(Rect2(W / 2 - 110, 76, 220, 5), Color(1, 1, 1, 0.14))
+		draw_rect(Rect2(W / 2 - 110, 76, 220.0 * dprog, 5), GOLD)
+		text("NEXT POWERUP %d/%d" % [mini(kills - draft_prev_at, dspan), dspan],
+			Vector2(W / 2 - 190, 94), 11, Color(GOLD, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
+		if pending_draft > 0:
+			text("POWERUP QUEUED x%d" % pending_draft, Vector2(W / 2 - 190, 110), 11,
+				Color(0.55, 0.98, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
 	if state == "boss" and not boss.is_empty():
 		var bw = 560.0
 		var bx = W / 2 - bw / 2
