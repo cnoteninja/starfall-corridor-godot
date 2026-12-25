@@ -395,16 +395,17 @@ var last_salvage = 0
 var run_auto_salvage = 0 # ◆ from maxed auto-converts this run, banked with contract pay
 var fragments_recovered = {} # story progress: {"emberheart": true, ...}
 var side_choice = "" # future allegiance: vespera / iron_concord / dawnbound / helion / wakeborn / independent
-# Intro rework (Dec 23 evening, Christopher: text + presentation).
-# 8 cinematic beats, typewriter lines, evolving visuals, skippable.
+# Intro rewrite (Dec 25, 2026, Christopher approved): seven plain
+# beats on the new story spine -- Planetfall's reactors cracked the
+# sun, living-or-not shards resist change, eight factions hire the
+# eight best mercs in the galaxy. Visuals match each beat.
 const INTRO_BEATS := [
-	{"kicker": "THE STARFALL", "dur": 3.6, "lines": ["The night our sun shattered,", "home started freezing."]},
-	{"kicker": "THE LONG NIGHT", "dur": 3.8, "lines": ["Core heat and greenhouse skies keep us alive.", "But both are running out. The dark is forever."]},
-	{"kicker": "THE CONTRACT", "dur": 3.8, "lines": ["Planetfall Command didn't hire a hero.", "They hired a mercenary."]},
-	{"kicker": "EIGHT FRAGMENTS", "dur": 4.0, "lines": ["Eight burning fragments scattered down the corridor.", "Together, they might be a sun again."]},
-	{"kicker": "THE RACE", "dur": 4.2, "lines": ["But we're not the only ones racing.", "An empire. A star-cult. A corporation. A nomad fleet."]},
-	{"kicker": "THE PRICE", "dur": 3.8, "lines": ["Each has a plan for a new sun. Each will pay.", "Every one will ask you to choose."]},
-	{"kicker": "HOME", "dur": 3.8, "lines": ["Home can't pay what they can.", "Home is where the dark is."]},
+	{"kicker": "THE REACTORS", "dur": 4.4, "lines": ["Planetfall built reactors to drink from the sun.", "It worked. Until it didn't."]},
+	{"kicker": "THE CRACK", "dur": 4.4, "lines": ["The sun cracked. Eight shards fell down the corridor.", "Home started freezing."]},
+	{"kicker": "THE SHARDS", "dur": 5.4, "lines": ["The shards are power like nothing before.", "Some say magic. Nobody knows if they're alive.", "They don't want to change."]},
+	{"kicker": "THE GUARDIANS", "dur": 4.2, "lines": ["Where they landed, things changed.", "Things guard them now."]},
+	{"kicker": "EIGHT FACTIONS", "dur": 4.4, "lines": ["Eight factions. Eight plans for a new sun.", "Eight mercs — the best in the galaxy."]},
+	{"kicker": "THE MERC", "dur": 4.2, "lines": ["You are one of them. Collect the shards.", "Carry out the plan."]},
 	{"kicker": "SUNRISE", "dur": 4.2, "lines": ["Get paid. Choose a side.", "Bring back a sunrise."]},
 ]
 var intro_beat = 0
@@ -705,7 +706,12 @@ func _setup_graphics() -> void:
 			"emblem_accessories", "emblem_protocols",
 			"vespera", "shattered_sun", "seal_planetfall", "emblem_iron", "emblem_dawn",
 			"emblem_wakeborn", "emblem_helion", "emblem_merc",
-			"emblem_listener", "emblem_planetfall"]:
+			"emblem_listener", "emblem_planetfall", "emblem_cartel",
+			"emblem_machine", "sun_intact", "planetfall_reactor",
+			"weapon_hullborer", "weapon_singmine", "weapon_saw",
+			"weapon_subzero", "weapon_ion", "weapon_orbital",
+			"weapon_seeker", "weapon_flak", "weapon_chain",
+			"weapon_blackhole"]:
 		var path = "res://assets/" + n + ".png"
 		if ResourceLoader.exists(path):
 			sprites[n] = load(path)
@@ -3653,10 +3659,8 @@ func draw_black_holes(ci) -> void:
 			var acc = ellipse_pts(h.pos, cr * (2.5 - ring_i * 0.42), cr * (0.95 - ring_i * 0.16), -0.35 + ring_i * 0.4 + sin(spin * 0.5) * 0.12, 44)
 			acc.append(acc[0])
 			ci.draw_polyline(acc, GOLD if ring_i == 1 else Color(0.78, 0.57, 1.0), 3.4 - ring_i * 0.6, true)
-		# black core + photon rim
-		ci.draw_circle(h.pos, cr, Color(0.02, 0.0, 0.05))
+		# photon rim over the painted vortex (normal layer)
 		ci.draw_arc(h.pos, cr, spin, spin + PI * 1.6, 40, Color(0.91, 0.84, 1.0), 3.0, true)
-		ci.draw_arc(h.pos, cr * 0.72, -spin * 1.4, -spin * 1.4 + PI * 1.2, 32, Color(1.0, 0.82, 0.4, 0.85), 2.2, true)
 		for dk in 6:
 			var da = spin * 1.7 + TAU * float(dk) / 6.0
 			ci.draw_circle(h.pos + Vector2(cos(da) * cr * 1.9, sin(da) * cr * 0.75), 2.8, Color.WHITE)
@@ -4117,7 +4121,7 @@ func rail_shell_color(unstable: bool, god: bool) -> Color:
 		return Color(1.0, 0.58, 0.2)
 	if god:
 		return Color(1.0, 0.8, 0.35)
-	return Color(0.4, 0.82, 1.0)
+	return Color(1.0, 0.62, 0.18)
 
 
 func rail_level_idx() -> int:
@@ -9619,6 +9623,13 @@ func draw_plasma_orb(ci, center: Vector2, radius: float, angle: float, level: in
 	if sun > 0:
 		draw_sun_orb(ci, center, radius, angle, sun)
 		return
+	if not unstable and not god and sprites.has("weapon_orbital"):
+		# Base Orbital Blaster = painted orange sun orb with orbital
+		# drone satellites, matching its icon (was a cyan plasma ball).
+		glow_disc(ci, center, radius * 2.6, Color(1.6, 0.8, 0.25), 0.85)
+		weapon_sprite(ci, "weapon_orbital", center, time * 1.8, radius * 3.6)
+		ci.draw_circle(center, radius * 0.22, Color(2.2, 2.0, 1.8, 0.95))
+		return
 	var shell = rail_shell_color(unstable, god)
 	var deep = Color(1.0, 0.42, 0.1) if unstable else (Color(1.0, 0.62, 0.16) if god else Color(0.16, 0.5, 1.0))
 	var r = radius
@@ -9909,6 +9920,8 @@ func _draw() -> void:
 			draw_drone(drone_pos(i))
 		if player.shield > 0:
 			draw_shield_hex()
+	if state in ["playing", "boss", "warning"]:
+		draw_weapon_bodies()
 	for b in ebullets:
 		if on_screen(b.pos, 50.0):
 			draw_ebullet(b)
@@ -14061,7 +14074,7 @@ func draw_fx_layer(ci) -> void:
 		var radius = tesla_radius()
 		var oc_tesla = oc("tesla")
 		var tesla_asc = upgrades.get("stormfield", 0) > 0 or upgrades.get("razorstorm", 0) > 0
-		var bubble_col = Color(1.0, 0.62, 0.25) if oc_tesla else Color(0.0, 0.9, 1.0)
+		var bubble_col = Color(1.0, 0.62, 0.25) if oc_tesla else Color(0.72, 0.45, 1.0)
 		ci.draw_circle(player.pos, radius, Color(bubble_col, 0.045 if oc_tesla else 0.035))
 		ci.draw_circle(player.pos, radius * 0.95, Color(bubble_col, 0.035))
 		ci.draw_arc(player.pos, radius * 0.97, 0, TAU, 72, Color(bubble_col, 0.24 if tesla_asc else 0.20), radius * 0.07, true)
@@ -14091,7 +14104,7 @@ func draw_fx_layer(ci) -> void:
 			var p0 = player.pos + Vector2.from_angle(a0) * radius
 			var p1 = player.pos + Vector2.from_angle(a0 + span) * radius
 			var mid = player.pos + Vector2.from_angle(a0 + span * 0.5) * (radius - randf_range(16.0, 38.0))
-			glow_polyline(ci, PackedVector2Array([p0, mid, p1]), Color(1.0, 0.85, 0.5) if oc_tesla else Color(0.71, 0.96, 1.0), 3.4 if oc_tesla else 1.8, 0.9)
+			glow_polyline(ci, PackedVector2Array([p0, mid, p1]), Color(1.0, 0.85, 0.5) if oc_tesla else Color(0.85, 0.7, 1.0), 3.4 if oc_tesla else 1.8, 0.9)
 		if oc_tesla:
 			for k in 10:
 				var sa = randf() * TAU
@@ -14219,20 +14232,8 @@ func draw_fx_layer(ci) -> void:
 			var bp = saw_blade_pos(i, sp)
 			var br = float(sp.blade_r) * (1.18 if dash_slash else 1.0)
 			var spin = time * (34.0 if dash_slash else 22.0) + float(i) * 1.7
-			glow_disc(ci, bp, br * 2.3, Color(0.25, 0.9, 1.0), 0.75 if dash_slash else 0.55)
+			glow_disc(ci, bp, br * 1.9, Color(0.25, 0.9, 1.0), 0.5 if dash_slash else 0.34)
 			glow_disc(ci, bp, br * 1.45, Color(0.3, 0.85, 1.0), 0.40)
-			for tooth in 12:
-				var ta2 = spin + TAU * float(tooth) / 12.0
-				ci.draw_colored_polygon(PackedVector2Array([
-					bp + Vector2.from_angle(ta2) * br * 1.14,
-					bp + Vector2.from_angle(ta2 + 0.3) * br * 0.86,
-					bp + Vector2.from_angle(ta2 - 0.18) * br * 0.86]),
-					Color(0.16, 0.2, 0.24, 0.98))
-			ci.draw_circle(bp, br * 0.92, Color(0.3, 0.72, 0.82, 0.98))
-			ci.draw_circle(bp + Vector2(-br * 0.2, -br * 0.24), br * 0.72, Color(0.72, 0.97, 1.0, 0.98))
-			ci.draw_circle(bp, br * 0.52, Color(0.22, 0.62, 0.72, 0.98))
-			for bolt in 6:
-				ci.draw_circle(bp + Vector2.from_angle(-spin * 0.7 + TAU * float(bolt) / 6.0) * br * 0.38, br * 0.09, Color(0.08, 0.2, 0.26, 0.95))
 			# energy filaments crackling off the rim (seeded by time slice)
 			for k in 3:
 				var fa = spin * 0.9 + float(k) * 2.1 + sin(time * 31.0 + float(k * 7 + i * 3)) * 0.5
@@ -14240,8 +14241,6 @@ func draw_fx_layer(ci) -> void:
 				var f1 = bp + Vector2.from_angle(fa + 0.35) * br * 1.45
 				var fm = (f0 + f1) * 0.5 + Vector2.from_angle(fa + PI / 2.0) * sin(time * 47.0 + float(k)) * 5.0
 				ci.draw_polyline(PackedVector2Array([f0, fm, f1]), Color(0.75, 1.0, 1.0, 0.85), 2.0, true)
-			ci.draw_circle(bp, br * 0.30, Color.WHITE)
-			ci.draw_arc(bp, br * 0.46, -spin, -spin + 4.2, 24, Color(1.0, 1.0, 1.0, 0.9), 2.5, true)
 	# Singularity Mines: dark core, pull ring, fuse flash
 	var mine_mp = mine_params() if not sing_mines.is_empty() else {}
 	for m in sing_mines:
@@ -14258,26 +14257,12 @@ func draw_fx_layer(ci) -> void:
 					spts.append(m.pos + Vector2.from_angle(sa4 + st * 0.9) * lerpf(float(mp.pull_r) * 0.85, 18.0, st))
 				ci.draw_polyline(spts, Color(0.78, 0.57, 1.0, 0.28 if fusing else 0.15), 1.8, true)
 		glow_disc(ci, m.pos, 44.0 if fusing else 30.0, PURPLE, 0.6 if fusing else 0.4)
-		for pk in 6:
-			var pa2 = time * 0.8 + TAU * float(pk) / 6.0
-			var pp3 = m.pos + Vector2.from_angle(pa2) * 15.0
-			ci.draw_colored_polygon(PackedVector2Array([pp3 + Vector2.from_angle(pa2) * 9.0,
-				pp3 + Vector2.from_angle(pa2 + 0.55) * 6.0, pp3 + Vector2.from_angle(pa2) * 2.0,
-				pp3 + Vector2.from_angle(pa2 - 0.55) * 6.0]),
-				Color(0.42, 0.26, 0.68, 0.98))
-			ci.draw_line(pp3, pp3 + Vector2.from_angle(pa2) * 8.0, Color(0.85, 0.72, 1.0, 0.9), 1.8, true)
-			ci.draw_circle(pp3, 2.0, Color(0.12, 0.06, 0.22, 0.98))
-		ci.draw_circle(m.pos, 13.0, Color(0.05, 0.01, 0.1))
 		if fusing:
 			ci.draw_arc(m.pos, 24.0, -PI / 2, -PI / 2 + TAU * clampf(float(m.fuse_t) / 0.55, 0.0, 1.0), 32, Color(1.0, 0.5, 0.3, 0.95), 3.4, true)
-		ci.draw_arc(m.pos, 13.0, time * 3.0, time * 3.0 + PI * 1.5, 28, Color(0.91, 0.84, 1.0), 3.0, true)
-		for k in 4:
-			var sa = time * 2.0 + TAU * float(k) / 4.0
-			ci.draw_line(m.pos + Vector2.from_angle(sa) * 13.0, m.pos + Vector2.from_angle(sa) * 21.0, PURPLE, 3.0, true)
 		if fusing and int(time * 16.0) % 2 == 0:
 			ci.draw_circle(m.pos, 6.0, Color.WHITE)
-	# Hullborer drone bugs (additive layer, GPU glow quads)
-	draw_hull_bugs(ci)
+	# Hullborer bugs draw solid in the normal layer (draw_weapon_bodies):
+	# additive washed the dark beetle out to a glow blob (Dec 25).
 	draw_black_holes(ci)
 	# Cluster bomblets pending: solid bomblet body, fins, fuse ring
 	for pb in pending_blasts:
@@ -14395,11 +14380,8 @@ func draw_fx_layer(ci) -> void:
 			var fperp = dir.orthogonal()
 			glow_disc(ci, fpos, 26.0, ORANGE, 0.7)
 			ci.draw_line(fpos - dir * 46.0, fpos, Color(1.0, 0.62, 0.25, 0.35), 5.0, true)
-			ci.draw_colored_polygon(PackedVector2Array([fpos + dir * 14.0, fpos + fperp * 6.5 - dir * 4.0,
-				fpos - dir * 11.0 + fperp * 5.0, fpos - dir * 11.0 - fperp * 5.0, fpos - fperp * 6.5 - dir * 4.0]),
-				Color(1.0, 0.72, 0.3))
-			ci.draw_line(fpos + dir * 3.0 + fperp * 6.0, fpos + dir * 3.0 - fperp * 6.0, Color(0.45, 0.25, 0.1), 2.6, true)
-			ci.draw_line(fpos - dir * 5.0 + fperp * 5.4, fpos - dir * 5.0 - fperp * 5.4, Color(0.45, 0.25, 0.1), 2.2, true)
+			if not weapon_sprite(ci, "weapon_flak", fpos, dir.angle() + PI / 2.0, 76.0):
+				ci.draw_circle(fpos, 7.0, Color(1.0, 0.72, 0.3))
 			var fuse_frac = clampf(float(b.get("fuse", 0.0)) / maxf(float(b.get("fuse_max", 1.0)), 0.01), 0.0, 1.0)
 			ci.draw_arc(fpos, 17.0, -PI / 2, -PI / 2 + TAU * fuse_frac, 24, Color(1.0, 0.82, 0.4, 0.9), 2.4, true)
 			if int(time * (10.0 + (1.0 - fuse_frac) * 22.0)) % 2 == 0:
@@ -14411,11 +14393,8 @@ func draw_fx_layer(ci) -> void:
 			var cperp = dir.orthogonal()
 			glow_disc(ci, cpos, 24.0, Color(0.68, 0.97, 1.0), 0.65)
 			ci.draw_line(cpos - dir * 42.0, cpos, Color(0.68, 0.97, 1.0, 0.35), 5.0, true)
-			ci.draw_colored_polygon(PackedVector2Array([cpos + dir * 18.0, cpos + cperp * 7.0 - dir * 5.0, cpos - dir * 13.0, cpos - cperp * 7.0 - dir * 5.0]), Color(0.78, 0.98, 1.0))
-			ci.draw_colored_polygon(PackedVector2Array([cpos + dir * 18.0, cpos + cperp * 3.5 - dir * 2.0, cpos - dir * 8.0, cpos - cperp * 3.5 - dir * 2.0]), Color.WHITE)
-			for fk in 3:
-				var fa = dir.angle() + PI + (float(fk) - 1.0) * 0.55
-				ci.draw_colored_polygon(PackedVector2Array([cpos - dir * 6.0, cpos + Vector2.from_angle(fa) * 17.0, cpos - dir * 12.0]), Color(0.45, 0.85, 1.0))
+			if not weapon_sprite(ci, "weapon_subzero", cpos, dir.angle() + PI / 2.0, 72.0):
+				ci.draw_circle(cpos, 7.0, Color(0.78, 0.98, 1.0))
 			continue
 		if b.get("shrapnel", false):
 			var spos3: Vector2 = b.pos
@@ -14447,20 +14426,8 @@ func draw_fx_layer(ci) -> void:
 				mpos - dir * (mlen + randf_range(4.0, 12.0)), mpos - dir * mlen * 0.4 - mperp * mwid * 0.4]),
 				Color(1.0, 0.88, 0.55, 0.95))
 			glow_disc(ci, mpos, b.r * 2.7, Color(1.0, 0.59, 0.27), 0.6)
-			# fins
-			for fside in [-1.0, 1.0]:
-				ci.draw_colored_polygon(PackedVector2Array([
-					mpos - dir * mlen * 0.18 + mperp * fside * mwid * 0.8,
-					mpos - dir * mlen * 0.52 + mperp * fside * mwid * 2.0,
-					mpos - dir * mlen * 0.55 + mperp * fside * mwid * 0.8]), Color(0.85, 0.3, 0.18))
-			# body + nose + bands + window
-			ci.draw_colored_polygon(PackedVector2Array([mpos + dir * mlen * 0.62, mpos + dir * mlen * 0.2 + mperp * mwid,
-				mpos - dir * mlen * 0.42 + mperp * mwid * 0.85, mpos - dir * mlen * 0.42 - mperp * mwid * 0.85,
-				mpos + dir * mlen * 0.2 - mperp * mwid]), Color(0.96, 0.9, 0.82))
-			ci.draw_colored_polygon(PackedVector2Array([mpos + dir * mlen * 0.62, mpos + dir * mlen * 0.2 + mperp * mwid,
-				mpos + dir * mlen * 0.2 - mperp * mwid]), Color(1.0, 0.45, 0.2))
-			ci.draw_line(mpos - dir * mlen * 0.05 + mperp * mwid, mpos - dir * mlen * 0.05 - mperp * mwid, Color(0.4, 0.32, 0.28), 2.2, true)
-			ci.draw_circle(mpos + dir * mlen * 0.28, mwid * 0.42, Color(0.2, 0.75, 0.95))
+			if not weapon_sprite(ci, "weapon_seeker", mpos, dir.angle() + PI / 2.0, 64.0):
+				ci.draw_circle(mpos, 8.0, Color(0.96, 0.9, 0.82))
 			# lock glint: blinking seeker eye + faint lock line to target
 			if int(time * 9.0 + mpos.x * 0.05) % 2 == 0:
 				ci.draw_circle(mpos + dir * mlen * 0.55, 2.6, Color.WHITE)
@@ -15136,10 +15103,10 @@ func draw_hud() -> void:
 
 
 # ---------------------------------------------------------------- intro
-# Cinematic story intro (Dec 23 evening rework): 8 beats, typewriter
-# transmission panel, visuals evolve beat by beat — shattered sun, freezing
-# Vespera, contract seal, fragment chart, rival emblems, hero ignition.
-# Any key/click/A completes the line then advances; hold or ESC/B skips.
+# Cinematic story intro (Dec 25 rewrite): 7 beats, typewriter panel,
+# painted visuals matched to each approved line. No stray icons,
+# diamonds, or decorative lines. Any key/click/A completes the line
+# then advances; hold or ESC/B skips.
 
 func intro_type_dur(beat: int) -> float:
 	var chars = 0
@@ -15156,20 +15123,18 @@ func intro_enter_beat(beat: int) -> void:
 	if music_on:
 		return
 	match intro_beat:
-		1: # shard burst aftermath over freezing Vespera
+		1: # the sun cracks
 			if snd_boom_big != null:
 				play_sfx(snd_boom_big, -7.0, 0.82, 4)
-		3: # fragment chart draws in
-			if snd_ui_confirm != null:
-				play_sfx(snd_ui_confirm, -8.0, 0.9, 2)
-		4: # rival emblems flash in
-			if snd_sting_armor_break != null:
-				play_sfx(snd_sting_armor_break, -10.0, 1.0, 3)
-		7: # engines ignite into the title handoff
-			if snd_launch != null:
-				play_sfx(snd_launch, -6.0, 0.92, 4)
+		3: # changed guardians
 			if snd_sting_boss_intro != null:
 				play_sfx(snd_sting_boss_intro, -11.0, 1.0, 3)
+		4: # eight factions
+			if snd_sting_armor_break != null:
+				play_sfx(snd_sting_armor_break, -10.0, 1.0, 3)
+		6: # launch into the title handoff
+			if snd_launch != null:
+				play_sfx(snd_launch, -6.0, 0.92, 4)
 
 
 func intro_advance() -> void:
@@ -15226,197 +15191,156 @@ func fragment_icon(idx: int) -> String:
 		"fragment_widowseye", "fragment_firstlight"][clampi(idx, 0, 7)]
 
 
-func intro_diamond(c: Vector2, r: float, col: Color, filled: bool, idx: int = 0) -> void:
-	# Painted fragment icon; dim outline only if unlit.
-	if filled and sprites.has(fragment_icon(idx)):
-		glow_disc(self, c, r * 1.7, col, 0.55)
-		draw_sprite(fragment_icon(idx), c, -PI / 2.0, r * 2.6, Color.WHITE, Vector2.ZERO)
-	else:
-		draw_arc(c, r * 0.8, 0, TAU, 24, Color(col, 0.4), 1.4, true)
+func intro_painted(name: String, c: Vector2, size: float, tint: Color = Color.WHITE) -> void:
+	# Painted sprite centered at c, longest side = size, aspect kept.
+	if not sprites.has(name):
+		return
+	var tex = sprites[name]
+	var ts = tex.get_size()
+	var k = size / maxf(ts.x, ts.y)
+	draw_texture_rect(tex, Rect2(c - ts * k * 0.5, ts * k), false, tint)
 
 
 func draw_intro_visual() -> void:
 	var c = Vector2(W / 2, 212)
 	var bt = intro_beat_t
 	match intro_beat:
-		0: # the sun, cracking; Vespera small and dim below-left
-			# Narrative sun = realistic shattered star (Dec 24), not the
-			# stylized First Light fragment icon.
-			if sprites.has("shattered_sun"):
-				glow_disc(self, c + Vector2(60, -14), 150.0, Color(1.0, 0.66, 0.26), 0.7)
-				draw_sprite("shattered_sun", c + Vector2(60, -14), -PI / 2.0, 300.0, Color.WHITE, Vector2.ZERO)
-			else:
-				draw_sun_orb(self, c + Vector2(60, -14), 52.0, 0.0, 1)
-			draw_set_transform(Vector2(252, 308), 0.0, Vector2(1.7, 1.7))
-			detail_vespera(Vector2.ZERO)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			text("VESPERA", Vector2(192, 356), 11, Color(ICE, 0.8),
-				HORIZONTAL_ALIGNMENT_CENTER, 120.0)
-		1: # freezing Vespera, shard streaks, heat ration draining
-			for k in 14: # burning crystal shards spreading down-corridor
-				var sx = fmod(scatter01(k, 367) * 900.0 + bt * (220.0 + scatter01(k, 373) * 260.0), 1060.0) - 60.0
-				var sy = 60.0 + scatter01(k, 379) * 270.0
-				var sdir = Vector2(1.0, -0.3).normalized()
-				for ti in 4: # tapered ember-glow trail, no stick line
-					glow_disc(self, Vector2(sx, sy) - sdir * float(ti + 1) * 13.0,
-						15.0 - float(ti) * 3.2, Color(1.0, 0.62, 0.26), 0.4 - float(ti) * 0.09)
-				glow_disc(self, Vector2(sx, sy), 24.0, Color(1.0, 0.72, 0.32), 0.65)
-				if sprites.has("pickup_shard"):
-					draw_sprite("pickup_shard", Vector2(sx, sy),
-						sdir.angle() + sin(time * 3.0 + float(k)) * 0.3,
-						30.0 + scatter01(k, 383) * 22.0, Color.WHITE, Vector2.ZERO)
-				else:
-					intro_diamond(Vector2(sx, sy), 9.0, Color(1.0, 0.72, 0.32, 0.95), true)
-			draw_set_transform(Vector2(392, 218), 0.0, Vector2(4.4, 4.4))
-			detail_vespera(Vector2.ZERO)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			# ice creep ring closing over the planet
-			var creep = clampf(bt / 3.2, 0.0, 1.0)
-			draw_arc(Vector2(392, 218), 74.0, -PI / 2, -PI / 2 + TAU * creep, 48,
-				Color(ICE, 0.85), 3.0, true)
-			# heat ration gauge
-			var gx = 612.0
-			text("HEAT RATION", Vector2(gx - 70, 168), 11, Color(ICE, 0.85),
-				HORIZONTAL_ALIGNMENT_CENTER, 140.0)
-			draw_rect(Rect2(gx - 62, 180, 124, 12), Color(1, 1, 1, 0.1))
-			var heat = clampf(0.62 - bt * 0.11, 0.08, 0.62)
-			draw_rect(Rect2(gx - 62, 180, 124.0 * heat, 12), Color(1.0, 0.5, 0.25, 0.95))
-			draw_rect(Rect2(gx - 62, 180, 124, 12), Color(ICE, 0.6), false, 1.4)
-			text("VESPERA", Vector2(332, 322), 13, GOLD,
-				HORIZONTAL_ALIGNMENT_CENTER, 120.0)
-		2: # contract seal + signature; hero silhouette waiting
-			detail_seal(c + Vector2(-150, -6), 58.0)
-			draw_hero(c + Vector2(168, 6 + sin(time * 1.8) * 4.0), 0.0,
-				Color(0.55, 0.62, 0.78), 1.55)
-			draw_line(Vector2(150, 322), Vector2(470, 322), Color(GOLD, 0.55), 1.6, true)
-			text("Cmdr. June Park — Planetfall Command", Vector2(110, 346), 13,
-				Color(0.85, 0.9, 1.0, 0.9), HORIZONTAL_ALIGNMENT_LEFT, 380.0)
-			text("CONTRACT 07 // FRAGMENT RECOVERY", Vector2(520, 346), 11,
-				Color(CYAN, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, 330.0)
-		3: # fragment chart: route draws through 8 burning diamonds
-			var names = ["EMBERHEART", "KEELSTAR", "VEILFIRE", "PALE CROWN",
-				"FORGEHEART", "GILDED SEED", "WIDOW'S EYE", "FIRST LIGHT"]
-			var pts: Array = []
+		0: # Planetfall reactors drinking from the sun
+			var sun = c + Vector2(150, -6)
+			glow_disc(self, sun, 168.0, Color(1.0, 0.66, 0.26), 0.72)
+			# Intact sun here; it only shatters on the next beat.
+			intro_painted("sun_intact", sun, 310.0)
+			# Three painted Planetfall reactor stations drinking from
+			# the star. No beams or connector lines (no stray lines).
+			var rigs = [Vector2(232, 116), Vector2(188, 252), Vector2(326, 332)]
+			for i in rigs.size():
+				var rp: Vector2 = rigs[i]
+				rp.y += sin(time * 1.3 + float(i) * 2.1) * 4.0
+				glow_disc(self, rp, 66.0, Color(1.0, 0.62, 0.22), 0.36)
+				intro_painted("planetfall_reactor", rp, 148.0 - float(i) * 16.0)
+			text("PLANETFALL SOLAR REACTORS", Vector2(92, 382), 12,
+				Color(GOLD, 0.92), HORIZONTAL_ALIGNMENT_CENTER, 360.0)
+		1: # realistic shattered sun, eight shards, Vespera freezing
+			var sun = Vector2(330, 198)
+			glow_disc(self, sun, 176.0, Color(1.0, 0.62, 0.24), 0.78)
+			intro_painted("shattered_sun", sun, 330.0)
 			for i in 8:
-				pts.append(Vector2(150.0 + float(i) * 94.0,
-					212.0 + sin(float(i) * 1.15) * 62.0))
-			var drawn = clampf(bt / 2.4, 0.0, 1.0) * 7.0
-			for i in 7:
-				var seg = clampf(drawn - float(i), 0.0, 1.0)
-				if seg <= 0.0:
-					continue
-				var a = pts[i]
-				var b = a.lerp(pts[i + 1], seg)
-				draw_line(a, b, Color(GOLD, 0.16), 6.0, true)
-				draw_line(a, b, Color(GOLD, 0.75), 2.0, true)
+				var a = -0.72 + float(i) * 0.19
+				var dist = 196.0 + clampf(bt / 3.6, 0.0, 1.0) * (54.0 + float(i % 3) * 22.0)
+				var sp = sun + Vector2(cos(a), sin(a)) * dist
+				glow_disc(self, sp, 25.0, Color(1.0, 0.7, 0.3), 0.58)
+				intro_painted(fragment_icon(i), sp, 42.0)
+			intro_painted("vespera", Vector2(742, 272), 176.0,
+				Color(0.72, 0.82, 1.0, 0.96))
+			text("VESPERA", Vector2(662, 382), 12, Color(ICE, 0.9),
+				HORIZONTAL_ALIGNMENT_CENTER, 160.0)
+		2: # one shard close: power, maybe magic, resisting change
+			var pulse = 1.0 + sin(time * 2.6) * 0.035
+			glow_disc(self, c, 196.0 * pulse, Color(1.0, 0.62, 0.22), 0.72)
+			glow_disc(self, c, 104.0 * pulse, Color(1.0, 0.82, 0.42), 0.62)
+			intro_painted("fragment", c, 292.0 * pulse)
 			for i in 8:
-				var lit = bt > 0.3 + float(i) * 0.3
-				var pulse = 1.0 + 0.14 * sin(time * 4.0 + float(i) * 1.3)
-				intro_diamond(pts[i], 15.0 * pulse, Color(1.0, 0.72, 0.32, 0.98), lit, i)
-				text(names[i], pts[i] + Vector2(-55, 40), 9,
-					Color(GOLD, 0.9) if lit else Color(0.6, 0.68, 0.84, 0.7),
-					HORIZONTAL_ALIGNMENT_CENTER, 110.0)
-		4, 5: # rival emblems flash in; beat 5: the choice diamond
-			var rivals = [
-				["lancer", "IRON CONCORD", "Sable Rook", ORANGE],
-				["bastion", "DAWNBOUND", "Mother Seraphine Vale", GOLD],
-				["carrier", "HELION COMBINE", "Niko Brandt", Color(0.3, 0.95, 0.82)],
-				["wraith", "WAKEBORN FLEET", "Tamsin Arlo", CYAN],
+				var a = TAU * float(i) / 8.0 + time * 0.16
+				var sp = c + Vector2(cos(a) * 238.0, sin(a) * 128.0)
+				intro_painted(fragment_icon(i), sp, 54.0,
+					Color(1, 1, 1, 0.9))
+		3: # changed guardians: Boulder King + Salvage Baron silhouettes
+			glow_disc(self, Vector2(318, 218), 168.0, Color(1.0, 0.55, 0.2), 0.42)
+			intro_painted("boss", Vector2(318, 218), 318.0,
+				Color(0.52, 0.56, 0.68, 1.0))
+			glow_disc(self, Vector2(656, 218), 158.0, Color(0.2, 0.9, 0.82), 0.34)
+			intro_painted("z2_baron", Vector2(656, 218), 306.0,
+				Color(0.56, 0.66, 0.74, 1.0))
+			text("BOULDER KING", Vector2(198, 386), 12, Color(GOLD, 0.9),
+				HORIZONTAL_ALIGNMENT_CENTER, 240.0)
+			text("SALVAGE BARON", Vector2(536, 386), 12, Color(CYAN, 0.9),
+				HORIZONTAL_ALIGNMENT_CENTER, 240.0)
+		4: # eight factions, clean painted logo grid, nothing between
+			var factions = [
+				["emblem_planetfall", "PLANETFALL"],
+				["emblem_iron", "IRON CONCORD"],
+				["emblem_dawn", "DAWNBOUND"],
+				["emblem_helion", "HELION"],
+				["emblem_wakeborn", "WAKEBORN"],
+				["emblem_listener", "LISTENER"],
+				["emblem_cartel", "CARTEL"],
+				["emblem_machine", "MACHINES"],
 			]
-			for i in 4:
-				var appear = clampf((bt - float(i) * 0.45) * 2.6, 0.0, 1.0)
-				if intro_beat == 5:
-					appear = 1.0
+			for i in factions.size():
+				var appear = clampf((bt - float(i) * 0.22) * 2.8, 0.0, 1.0)
 				if appear <= 0.0:
 					continue
-				var ec = Vector2(196.0 + float(i) * 190.0, 196)
-				var rcol: Color = rivals[i][3]
-				var dim = 1.0
-				glow_disc(self, ec, 52.0, rcol, 0.5 * appear * dim)
-				draw_arc(ec, 44.0, time * 0.4, time * 0.4 + TAU * 0.78, 40,
-					Color(rcol, 0.75 * appear * dim), 2.2, true)
-				detail_faction_emblem(ec, str(rivals[i][0]),
-					Color(rcol, appear * dim), 1.9 * (0.8 + 0.2 * appear))
-				text(str(rivals[i][1]), ec + Vector2(-85, 74), 12,
-					Color(rcol, appear), HORIZONTAL_ALIGNMENT_CENTER, 170.0)
-				text(str(rivals[i][2]), ec + Vector2(-85, 92), 10,
-					Color(0.78, 0.85, 0.96, appear * 0.9),
-					HORIZONTAL_ALIGNMENT_CENTER, 170.0)
-			# Beat 5: faction logos only, clean row. (Dec 24: the old
-			# center marker defaulted to fragment icon 0, so the
-			# Emberheart heart popped up between the logos; removed.)
-		6: # home, and the mercenary in the dark between
-			draw_set_transform(Vector2(268, 214), 0.0, Vector2(3.6, 3.6))
-			detail_vespera(Vector2.ZERO)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			text("VESPERA", Vector2(208, 306), 12, GOLD,
-				HORIZONTAL_ALIGNMENT_CENTER, 120.0)
-			draw_hero(Vector2(648, 214 + sin(time * 1.6) * 4.0), PI,
-				Color(0.42, 0.48, 0.62), 1.8)
-			for k in 9: # sparse ember trail between ship and home
-				var tp = Vector2(648, 214).lerp(Vector2(330, 214), float(k) / 8.0)
-				tp.y += sin(time * 2.0 + float(k) * 1.4) * 7.0
-				draw_circle(tp, 2.0, Color(1.0, 0.72, 0.32, 0.35 + 0.3 * sin(time * 3.0 + float(k))))
-		7: # ignition: hero lights up, fragment arc, warm rim on Vespera
-			var ign = clampf(bt / 1.6, 0.0, 1.0)
-			draw_set_transform(Vector2(196, 300), 0.0, Vector2(2.2, 2.2))
-			detail_vespera(Vector2.ZERO)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			draw_arc(Vector2(196, 300), 36.0, -PI * 0.7, PI * 0.25, 36,
-				Color(1.0, 0.72, 0.32, 0.85 * ign), 3.0, true)
-			for i in 8: # recovered-sunrise arc of fragment diamonds
-				var a = PI * (0.12 + 0.76 * float(i) / 7.0)
-				var dp = Vector2(W / 2, 330) + Vector2(cos(a) * -330.0, -sin(a) * 215.0)
-				var lit2 = bt > 0.25 + float(i) * 0.22
-				intro_diamond(dp, 11.0, Color(1.0, 0.72, 0.32, 0.98), lit2, i)
-			var hp = Vector2(W / 2 - 40.0 + ign * 90.0, 222 + sin(time * 2.0) * 4.0)
-			glow_disc(self, hp + Vector2(-70, 0), 60.0 * ign, Color(0.5, 0.8, 1.0), 0.8 * ign)
-			for trail_i in 14:
-				var tx = hp.x - 78.0 - float(trail_i) * 15.0
-				draw_circle(Vector2(tx, hp.y + sin(time * 6.0 + float(trail_i)) * 2.5),
-					(5.5 - float(trail_i) * 0.32) * ign,
-					Color(0.45, 0.78, 1.0, (0.4 - float(trail_i) * 0.026) * ign))
-			draw_hero(hp, 0.0, Color(0.6, 0.66, 0.8).lerp(Color.WHITE, ign), 2.1)
+				var ec = Vector2(150.0 + float(i % 4) * 220.0,
+					142.0 + float(i / 4) * 168.0)
+				glow_disc(self, ec, 62.0, Color(0.55, 0.72, 1.0), 0.28 * appear)
+				intro_painted(str(factions[i][0]), ec, 104.0,
+					Color(1, 1, 1, appear))
+				text(str(factions[i][1]), ec + Vector2(-90, 72), 11,
+					Color(0.9, 0.94, 1.0, appear),
+					HORIZONTAL_ALIGNMENT_CENTER, 180.0)
+		5: # you are one of them: the eight merc ships, hero forward
+			var ships = ["ship_standard07", "ship_lancer", "ship_bastion",
+				"ship_wraith", "ship_carrier", "ship_pyre",
+				"ship_scavenger_ship", "ship_glasswing"]
+			for i in ships.size():
+				var sx = 112.0 + float(i) * 105.0
+				var sy = 252.0 + sin(time * 1.7 + float(i) * 1.4) * 5.0
+				var hero = i == 0
+				if hero:
+					glow_disc(self, Vector2(sx, sy - 54), 82.0, GOLD, 0.46)
+				intro_painted(ships[i], Vector2(sx, sy - 54),
+					168.0 if hero else 118.0,
+					Color.WHITE if hero else Color(0.72, 0.78, 0.92, 0.94))
+			text("EIGHT MERCS", Vector2(330, 386), 12, Color(GOLD, 0.92),
+				HORIZONTAL_ALIGNMENT_CENTER, 300.0)
+		6: # launch toward a sunrise, title handoff
+			var ign = clampf(bt / 1.7, 0.0, 1.0)
+			intro_painted("vespera", Vector2(196, 302), 150.0,
+				Color(0.78, 0.88, 1.0, 0.96))
+			var sun = Vector2(742, 150)
+			glow_disc(self, sun, 132.0 * (0.55 + ign * 0.45),
+				Color(1.0, 0.68, 0.28), 0.72)
+			intro_painted("shattered_sun", sun, 218.0)
+			var hp = Vector2(390.0 + ign * 110.0, 226 + sin(time * 2.0) * 4.0)
+			glow_disc(self, hp + Vector2(-58, 0), 66.0 * ign,
+				Color(0.5, 0.8, 1.0), 0.78 * ign)
+			draw_hero(hp, 0.0, Color(0.62, 0.68, 0.82).lerp(Color.WHITE, ign), 2.05)
 
 
 func draw_intro() -> void:
-	# Cinematic beats over the signature backdrop; transmission panel below.
-	draw_menu_backdrop(0.55)
-	# near-black opening that lifts as the story warms up
-	var dark = [0.5, 0.38, 0.3, 0.22, 0.18, 0.18, 0.26, 0.1][intro_beat]
+	# Painted beats over a dimmed backdrop; clean typewriter panel below.
+	draw_menu_backdrop(0.88)
+	var dark = [0.34, 0.3, 0.24, 0.3, 0.22, 0.24, 0.16][intro_beat]
 	draw_rect(Rect2(0, 0, W, H), Color(0.0, 0.0, 0.02, dark))
-	detail_derelict(Vector2(96, 150 + sin(time * 0.5) * 4.0), 0.55, 1.0, 0.5)
-	detail_vertical_jp(30, 210, "太陽を取り戻せ", GOLD)
-	detail_vertical_jp(906, 210, "星屑回廊契約", ICE)
 	draw_intro_visual()
-	# letterbox bars animate in, gold hairline on the inner edge
+	# Letterbox bars animate in.
 	var lb = 46.0 * clampf(intro_elapsed / 0.8, 0.0, 1.0)
 	draw_rect(Rect2(0, 0, W, lb), Color.BLACK)
 	draw_rect(Rect2(0, H - lb, W, lb), Color.BLACK)
-	draw_line(Vector2(0, lb), Vector2(W, lb), Color(GOLD, 0.65), 1.8)
-	draw_line(Vector2(0, H - lb), Vector2(W, H - lb), Color(GOLD, 0.65), 1.8)
-	# transmission panel with typewriter lines
+	# Typewriter panel. No scanline sweep, sun logo, diamonds, or
+	# decorative side text on the intro (Dec 24-25, Christopher).
 	var panel = Rect2(120, 424, W - 240, 146)
-	ink_poly(self, rounded_pts(panel, 14.0), Color(0.015, 0.02, 0.08, 0.88), 1.6,
+	ink_poly(self, rounded_pts(panel, 14.0), Color(0.015, 0.02, 0.08, 0.9), 1.6,
 		Color(GOLD, 0.5))
-	detail_panel_chrome(panel, GOLD, "TRANSMISSION // COMMANDER JUNE PARK")
-	detail_scanlines(panel, 0.02)
-	# No sun logo on the intro panel (Dec 24, Christopher).
 	var beat = INTRO_BEATS[intro_beat]
 	text("%02d / %02d — %s" % [intro_beat + 1, INTRO_BEATS.size(), str(beat.kicker)],
-		panel.position + Vector2(28, 40), 11, Color(CYAN, 0.85),
+		panel.position + Vector2(28, 38), 11, Color(CYAN, 0.85),
 		HORIZONTAL_ALIGNMENT_LEFT, 340.0)
 	var budget = int(intro_beat_t * 30.0)
 	var rise = (1.0 - clampf(intro_beat_t * 3.0, 0.0, 1.0)) * 8.0
 	var final = intro_beat == INTRO_BEATS.size() - 1
-	for li in beat.lines.size():
+	var line_count = beat.lines.size()
+	var sz = 28 if final else (20 if line_count > 2 else 22)
+	var start_y = 76.0 if line_count > 2 else 84.0
+	var step_y = 31.0 if line_count > 2 else 38.0
+	for li in line_count:
 		var full = str(beat.lines[li])
 		var shown = full.substr(0, clampi(budget, 0, full.length()))
 		budget -= full.length()
 		var col = GOLD if final else Color(0.93, 0.95, 1.0)
-		var sz = 28 if final else 22
 		if shown != "":
-			text_ink(shown, Vector2(panel.position.x + 40, panel.position.y + 82 + float(li) * 38.0 + rise),
+			text_ink(shown, Vector2(panel.position.x + 40,
+				panel.position.y + start_y + float(li) * step_y + rise),
 				sz, col, 5, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 80.0)
 		if budget < 0 and li == 0:
 			break
@@ -15662,36 +15586,96 @@ func draw_bug_body(ci, pos: Vector2, ang: float, sc: float, freeze: bool, gold: 
 				Color(1.0, 0.85, 0.4, 0.9), 1.4 * sc, true)
 
 
-func draw_hull_bugs(ci) -> void:
-	# Painted icon sprite IS the bug (Christopher Dec 24: "should look
-	# like the icon we have") — dark rust beetle, orange eyes, claw arms.
-	for b in hull_bugs:
-		if not on_screen(b.pos, 60.0):
+func weapon_sprite(ci, name: String, pos: Vector2, rot: float, size: float,
+		tint: Color = Color.WHITE) -> bool:
+	# Painted weapon sprite centered at pos; head/nose points up in the
+	# art, so callers pass heading + PI / 2. Returns false if missing.
+	if not sprites.has(name):
+		return false
+	var tex = sprites[name]
+	var ts = tex.get_size()
+	var k = size / maxf(ts.x, ts.y)
+	# Additive child carries shake-cam in its node position; the main
+	# layer carries it in the draw transform. Compose, then restore.
+	var base = Vector2.ZERO if ci == additive else shake_offset - cam
+	ci.draw_set_transform(pos + base, rot, Vector2(k, k))
+	ci.draw_texture(tex, -ts * 0.5, tint)
+	ci.draw_set_transform(base, 0.0, Vector2.ONE)
+	return true
+
+
+func draw_weapon_bodies() -> void:
+	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
+	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
+	# and black-hole cores) out to blobs that did not match the icons.
+	# Glows/arcs/rings stay in the additive FX layer above.
+	# Ion emitter crystal at the nose, like the icon.
+	if ion_active():
+		var idir = Vector2.from_angle(player.angle)
+		weapon_sprite(self, "weapon_ion", player.pos + idir * 34.0,
+			player.angle + PI / 2.0, 58.0)
+	# Plasma Saw blades: steel toothed disc, cyan ring (icon match).
+	if effective_level("saw") > 0:
+		var sp = saw_params()
+		for i in int(sp.count):
+			var bp = saw_blade_pos(i, sp)
+			var br = float(sp.blade_r) * (1.18 if player.dash_time > 0.0 else 1.0)
+			var spin = time * (34.0 if player.dash_time > 0.0 else 22.0) + float(i) * 1.7
+			if not weapon_sprite(self, "weapon_saw", bp, spin, br * 2.55):
+				draw_circle(bp, br, Color(0.3, 0.72, 0.82))
+	# Singularity Mines: purple accretion disc (icon match).
+	for m in sing_mines:
+		var fusing = float(m.fuse_t) >= 0.0
+		var pulse = 1.0 + (0.12 * sin(time * 26.0) if fusing else 0.04 * sin(time * 3.0 + m.pos.x * 0.05))
+		if not weapon_sprite(self, "weapon_singmine", m.pos, time * 1.6, 92.0 * pulse):
+			draw_circle(m.pos, 13.0, Color(0.05, 0.01, 0.1))
+	# Black holes: violet spiral vortex, black center (icon match).
+	for h in black_holes:
+		if not on_screen(h.pos, 160.0):
 			continue
-		var ang = float(b.angle) + PI / 2.0
-		if str(b.state) == "fly" and b.vel.length() > 10.0:
-			ang = b.vel.angle()
-		var sc = 1.5 if bool(b.get("boss", false)) else 1.3
+		var cr = float(blackhole_params().core_r)
+		weapon_sprite(self, "weapon_blackhole", h.pos,
+			time * 3.2 + float(h.seed), cr * 5.4)
+	# Chain Lightning orb at each struck node (blue arcs only; Tesla
+	# arcs are purple and get no orb).
+	for a in arcs:
+		if a.color.b > 0.9 and a.color.r < 0.5:
+			var alpha = clampf(a.life / a.max, 0.0, 1.0)
+			weapon_sprite(self, "weapon_chain", a.to, time * 2.0, 46.0,
+				Color(1, 1, 1, alpha))
+	draw_hull_bugs()
+
+
+func draw_hull_bugs() -> void:
+	# Painted top-down robotic beetle matching the description icon:
+	# dark rust segmented shell, orange eyes, claw arms. Drawn SOLID
+	# in the normal layer at readable size (Dec 25: the swarm did not
+	# look like the picture — additive glow + 40px icon was the cause).
+	for b in hull_bugs:
+		if not on_screen(b.pos, 70.0):
+			continue
 		var latched = str(b.state) != "fly"
-		if sprites.has("icon_hullborer"):
-			var tex = sprites["icon_hullborer"]
-			var ts = tex.get_size()
-			var chew = 1.0 + (0.06 * sin(time * 22.0 + b.pos.x * 0.05) if latched else 0.0)
-			var size = 40.0 * sc / 1.3 * chew
-			var tint = Color(0.65, 0.9, 1.1) if bool(b.get("freeze", false)) else (Color(1.25, 1.05, 0.7) if bool(b.get("judge", false)) else Color.WHITE)
-			glow_disc(ci, b.pos, size * 0.62, Color(1.0, 0.45, 0.15), 0.4)
-			# icon head faces lower-left (~2.21 rad); rotate to heading
-			ci.draw_set_transform(b.pos, ang - 2.21, Vector2(size / ts.x, size / ts.x))
-			ci.draw_texture(tex, -ts * 0.5, tint)
-			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			if latched and quality == 0:
-				var bite = b.pos + Vector2.from_angle(ang) * size * 0.42
-				for spi in 3:
-					var sa = ang + sin(time * 31.0 + float(spi) * 2.4) * 0.9
-					ci.draw_line(bite, bite + Vector2.from_angle(sa) * (4.0 + float(spi) * 2.0),
-						Color(1.0, 0.85, 0.4, 0.9), 1.4, true)
+		var heading: float
+		if latched:
+			# Head into the hull it is chewing, tilted by crawl drift.
+			heading = float(b.angle) + PI + float(b.get("crawl", 0.0)) * 0.35
+		elif b.vel.length() > 10.0:
+			heading = b.vel.angle()
 		else:
-			draw_bug_body(ci, b.pos, ang, sc, bool(b.get("freeze", false)), bool(b.get("judge", false)), latched)
+			heading = float(b.angle)
+		var chew = 1.0 + (0.05 * sin(time * 22.0 + b.pos.x * 0.05) if latched else 0.0)
+		var size = (64.0 if bool(b.get("boss", false)) else 56.0) * chew
+		var tint = Color(0.65, 0.9, 1.1) if bool(b.get("freeze", false)) else (Color(1.25, 1.05, 0.7) if bool(b.get("judge", false)) else Color.WHITE)
+		if not weapon_sprite(self, "weapon_hullborer", b.pos,
+				heading + PI / 2.0, size, tint):
+			draw_bug_body(self, b.pos, heading, 1.3,
+				bool(b.get("freeze", false)), bool(b.get("judge", false)), latched)
+		if latched and quality == 0:
+			var bite = b.pos + Vector2.from_angle(heading) * size * 0.42
+			for spi in 3:
+				var sa = heading + sin(time * 31.0 + float(spi) * 2.4) * 0.9
+				draw_line(bite, bite + Vector2.from_angle(sa) * (4.0 + float(spi) * 2.0),
+					Color(1.0, 0.85, 0.4, 0.9), 1.4, true)
 
 
 func icon_poly(center: Vector2, sc: float, pts: Array, fill: Color, w: float = 2.4) -> void:

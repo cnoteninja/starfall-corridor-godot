@@ -486,16 +486,18 @@ The emotional core is not “save the galaxy.” It is smaller and harder:
 
 Zone 1 demo slice:
 
-- cinematic 8-beat intro (Dec 23, 2026 rework; skippable, hold/ESC/B):
-  "The night our sun shattered, home started freezing. Core heat and
-  greenhouse skies keep us alive. But both are running out. The dark is
-  forever. Planetfall Command didn't hire a hero. They hired a mercenary.
-  Eight burning fragments scattered down the corridor. Together, they
-  might be a sun again. But we're not the only ones racing. An empire. A
-  star-cult. A corporation. A nomad fleet. Each has a plan for a new sun.
-  Each will pay. Every one will ask you to choose. Home can't pay what they can.
-  Home is where the dark is. Get paid. Choose a side.
-  Bring back a sunrise."
+- cinematic 7-beat intro (Dec 25, 2026 rewrite, Christopher approved;
+  skippable, hold/ESC/B): "Planetfall built reactors to drink from
+  the sun. It worked. Until it didn't. The sun cracked. Eight shards
+  fell down the corridor. Home started freezing. The shards are power
+  like nothing before. Some say magic. Nobody knows if they're alive.
+  They don't want to change. Where they landed, things changed.
+  Things guard them now. Eight factions. Eight plans for a new sun.
+  Eight mercs — the best in the galaxy. You are one of them. Collect
+  the shards. Carry out the plan. Get paid. Choose a side. Bring
+  back a sunrise." Visual beats: reactors/sun, shattered sun + eight
+  shards + freezing Vespera, shard close, changed guardians, eight
+  faction logos, eight merc ships, launch toward sunrise.
 - Zone 1 contract card: Asteroid Belt, Boulder King, Emberheart;
 - boss warning line from the Boulder King;
 - death screen contract-insurance line;
@@ -545,3 +547,15 @@ completely different stack of abilities."
   in the hulls), Keelstar recovery, heat-ration milestone on the win
   screen, first faction bid tease — Helion offers to buy Keelstar and
   lease Vespera its mornings; June Park: "Your call, runner."
+
+## Story rework decisions (Dec 24-25, 2026, Christopher)
+- Each ship is a different merc hired by a different faction. Choosing ship = choosing faction/plan. Merc flies for faction whole run, no defection, no rival merc fights.
+- 8 factions for 8 ships. New: Cartel (sell/ransom fragments) + Machine Collective (sun as power source). Existing: Planetfall, Iron Concord, Dawnbound, Helion Combine, Wakeborn Fleet, Listener.
+- Assignments approved Dec 25, 2026: Ember Runner=Planetfall, Lancer=Iron Concord, Jackal=Cartel, Bastion=Dawnbound, Wraith=Listener, Carrier=Wakeborn, Pyre=Helion, Glasswing=Machine Collective.
+- Merc names/personal stories: later (sketches in chat Dec 25, 2026).
+- Intro rewrite approved and built Dec 25, 2026 (seven beats above).
+- Sun cause (Dec 25, 2026, Christopher): planet used sun for energy via solar reactors able to withstand intense heat and convert to energy. Planetfall is the company that created the process and hired the Planetfall merc (Ember Runner). Incident made sun unstable and it shattered.
+- Shards (Dec 25, 2026, Christopher): new type of power wanted by everyone; rumors more than power, actually magic created accidentally in incident. Where they landed they changed things and became alive with a will of its own.
+- Shard nature ambiguous: unknown if living, known it does not want to change/resists. Mercs are best in galaxy — why single mercs per faction.
+- Endings (Dec 25, 2026, Christopher): 9 endings — 8 faction endings + secret ending only by zero damage whole run. Secret: you become chosen one of shards, shards bestow power, you become a living sun.
+- Faction plans approved Dec 25, 2026: Planetfall restart reactors/bring back sunrise they broke; Iron Concord forge-heart weapon; Dawnbound resurrect star-god; Helion own/meter sunrise; Wakeborn portable sun home; Listener take sun away to wherever they came from, dooming all life in solar system; Cartel sell shards/ransom sunrise; Machines sun as power source.
