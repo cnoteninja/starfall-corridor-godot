@@ -496,7 +496,9 @@ Zone 1 demo slice:
   Eight mercs — the best in the galaxy. You are one of them. Collect
   the shards. Carry out the plan. Get paid. Choose a side. Bring
   back a sunrise." Visual beats: reactors/sun, shattered sun + eight
-  shards + freezing Vespera, shard close, changed guardians, eight
+  shards + freezing Vespera, shard close, changed guardians (all
+  eight bosses shadowed and mysterious, no name labels, Listener
+  largest center-back — Dec 25, 2026, Christopher), eight
   faction logos, eight merc ships, launch toward sunrise.
 - Zone 1 contract card: Asteroid Belt, Boulder King, Emberheart;
 - boss warning line from the Boulder King;

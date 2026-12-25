@@ -731,7 +731,9 @@ func _setup_graphics() -> void:
 			"weapon_hullborer", "weapon_singmine", "weapon_saw",
 			"weapon_subzero", "weapon_ion", "weapon_orbital",
 			"weapon_seeker", "weapon_flak", "weapon_chain",
-			"weapon_blackhole"]:
+			"weapon_blackhole",
+			"boss_witch", "boss_admiral", "boss_tyrant",
+			"boss_dockmaster", "boss_reaper", "boss_listener"]:
 		var path = "res://assets/" + n + ".png"
 		if ResourceLoader.exists(path):
 			sprites[n] = load(path)
@@ -15505,17 +15507,40 @@ func draw_intro_visual() -> void:
 				var sp = c + Vector2(cos(a) * 238.0, sin(a) * 128.0)
 				intro_painted(fragment_icon(i), sp, 54.0,
 					Color(1, 1, 1, 0.9))
-		3: # changed guardians: Boulder King + Salvage Baron silhouettes
-			glow_disc(self, Vector2(318, 218), 168.0, Color(1.0, 0.55, 0.2), 0.42)
-			intro_painted("boss", Vector2(318, 218), 318.0,
-				Color(0.52, 0.56, 0.68, 1.0))
-			glow_disc(self, Vector2(656, 218), 158.0, Color(0.2, 0.9, 0.82), 0.34)
-			intro_painted("z2_baron", Vector2(656, 218), 306.0,
-				Color(0.56, 0.66, 0.74, 1.0))
-			text("BOULDER KING", Vector2(198, 386), 12, Color(GOLD, 0.9),
-				HORIZONTAL_ALIGNMENT_CENTER, 240.0)
-			text("SALVAGE BARON", Vector2(536, 386), 12, Color(CYAN, 0.9),
-				HORIZONTAL_ALIGNMENT_CENTER, 240.0)
+		3: # changed guardians: ALL eight bosses, shadowed and
+			# mysterious (Dec 25, Christopher). No name labels; the
+			# Listener looms largest, center-back and darkest.
+			var guardians = [
+				# sprite, center, size, core glow, shadow depth
+				["boss_listener", Vector2(480, 198), 302.0,
+					Color(0.85, 0.82, 0.7), 0.16],
+				["boss_witch", Vector2(152, 142), 182.0,
+					Color(0.55, 0.4, 1.0), 0.3],
+				["boss_admiral", Vector2(808, 142), 182.0,
+					Color(0.45, 0.8, 1.0), 0.3],
+				["boss_tyrant", Vector2(262, 298), 176.0,
+					Color(1.0, 0.5, 0.16), 0.3],
+				["boss_dockmaster", Vector2(698, 298), 176.0,
+					Color(1.0, 0.78, 0.3), 0.3],
+				["boss_reaper", Vector2(480, 322), 172.0,
+					Color(0.62, 0.35, 1.0), 0.28],
+				["boss", Vector2(118, 312), 192.0,
+					Color(1.0, 0.55, 0.2), 0.36],
+				["z2_baron", Vector2(842, 312), 192.0,
+					Color(0.2, 0.9, 0.82), 0.36],
+			]
+			for i in guardians.size():
+				var g = guardians[i]
+				var appear = clampf((bt - float(i) * 0.28) * 1.6, 0.0, 1.0)
+				if appear <= 0.0:
+					continue
+				var gp: Vector2 = g[1]
+				gp.y += sin(time * 0.9 + float(i) * 1.7) * 3.0
+				var depth = float(g[4])
+				glow_disc(self, gp, float(g[2]) * 0.52, g[3],
+					0.3 * appear)
+				intro_painted(str(g[0]), gp, float(g[2]),
+					Color(depth, depth * 1.06, depth * 1.45, appear))
 		4: # eight factions, clean painted logo grid, nothing between
 			var factions = [
 				["emblem_planetfall", "PLANETFALL"],
