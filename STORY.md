@@ -577,3 +577,6 @@ completely different stack of abilities."
 - Power Shards lore (Dec 25, 2026, Christopher): side effect of exploding sun — trillions infused into everything. Merc Loadout line: "Trillions of power shards infused everything when the sun exploded."
 - Power Shards mechanic lore (Dec 25, 2026, Christopher): collecting them grants upgrades in battle (drafts) and permanent upgrades in upgrade trees (Merc Loadout).
 - Naming (Dec 25, 2026, Christopher): main screen/menu item stays MERC LOADOUT; inside screen title is MERC SHARDWORKS.
+- Power Shards economy (Dec 25, 2026, Christopher): shards are new galactic currency. Merc Shardworks is like a black market shop to buy upgrades. Crew path = hiring people/services with currency, makes sense as shop.
+- Captain branch flavor (Dec 25, 2026, Christopher): cybernetics, implants, tools bought at Merc Shardworks black market.
+- Merc Shardworks flavor (Dec 25, 2026, Christopher): black market shop, vendor line "No refunds. No questions. Shards only." Captain nodes = cybernetics/implants/tools (reflex/adrenal/phase/sensor/neural overclock), Ship = mods, Crew = hire contracts.

@@ -313,27 +313,28 @@ var banished = {}
 var mini_done = [false, false] # mini-boss squadrons at ~1:45 / ~2:55
 var carrier_done = [false, false, false, false] # reactor barges ~0:40/1:10/2:20/3:30
 # --- contract unlocks (Dec 25, 2026 redesign, Christopher): three
-# playstyle branches -- CAPTAIN (piloting), SHIP (hull systems), CREW
-# (people you hire). Unlock all 15 eventually, but EQUIP only 5 before
+# playstyle branches -- CAPTAIN (cybernetics/implants/tools), SHIP
+# (black-market mods), CREW (hire contracts). Merc Shardworks is a
+# black market shop; Power Shards are the galactic currency. Unlock all 15 eventually, but EQUIP only 5 before
 # launch (loadout slots): collecting stays fun, power stays capped.
 # Old starting-gear / protocol / trail nodes are retired; owned ones
 # refund full contract pay on load (META_RETIRED below).
 const META_NODES := [
-	{"id": "swift_hands", "name": "Swift Hands", "cost": 240, "desc": "Captain: move 8% faster. Pure piloting.", "kind": "captain"},
-	{"id": "second_wind", "name": "Second Wind", "cost": 400, "desc": "Captain: dash recharges 20% faster.", "kind": "captain"},
-	{"id": "ghost_step", "name": "Ghost Step", "cost": 600, "desc": "Captain: dashing passes through enemy bullets. They do not hit you and are not used up.", "kind": "captain"},
-	{"id": "near_miss", "name": "Near-Miss", "cost": 600, "desc": "Captain: enemy bullets that barely miss you pay +2 Power Shards each. Graze for profit.", "kind": "captain"},
-	{"id": "ace", "name": "Ace", "cost": 900, "desc": "Captain: +1 dash charge (dash twice before recharging), but hull -10%.", "kind": "captain"},
-	{"id": "wide_scoop", "name": "Wide Scoop", "cost": 300, "desc": "Ship: shard magnet radius +90. Shards come to you from farther away.", "kind": "ship"},
-	{"id": "rapid_cycler", "name": "Rapid Cycler", "cost": 450, "desc": "Ship: main cannon fire rate +6%.", "kind": "ship"},
-	{"id": "reinforced_frame", "name": "Reinforced Frame", "cost": 450, "desc": "Ship: +20 hull, but move 5% slower. Heavy plating.", "kind": "ship"},
-	{"id": "extra_cell", "name": "Extra Cell", "cost": 700, "desc": "Ship: +1 special weapon charge per run (4 instead of 3).", "kind": "ship"},
-	{"id": "reactor_tuner", "name": "Reactor Tuner", "cost": 700, "desc": "Ship: Fusion Reactors give better choices. SURGE levels up 3-5 powers instead of 1-5.", "kind": "ship"},
-	{"id": "gunner", "name": "Gunner", "cost": 400, "desc": "Crew: a gunner rides with you. Main cannon shots bend slightly toward nearby enemies.", "kind": "crew"},
-	{"id": "engineer", "name": "Engineer", "cost": 550, "desc": "Crew: an engineer repairs 1 hull every 10 seconds while you are out of combat (no damage for 5s).", "kind": "crew"},
-	{"id": "navigator", "name": "Navigator", "cost": 550, "desc": "Crew: a navigator calls boss weak points. They stay marked 7s instead of 4.5s.", "kind": "crew"},
-	{"id": "scavenger_crew", "name": "Scavenger", "cost": 750, "desc": "Crew: a scavenger strips every wreck. Power Shards +15% at run end.", "kind": "crew"},
-	{"id": "quartermaster", "name": "Quartermaster", "cost": 900, "desc": "Crew: a quartermaster works the draft. +1 reroll and +1 banish every run.", "kind": "crew"},
+	{"id": "swift_hands", "name": "Swift Hands", "cost": 240, "desc": "Reflex implants, black-market grade. Move 8% faster.", "kind": "captain"},
+	{"id": "second_wind", "name": "Second Wind", "cost": 400, "desc": "Adrenal implant. Dash recharges 20% faster.", "kind": "captain"},
+	{"id": "ghost_step", "name": "Ghost Step", "cost": 600, "desc": "Phase implant. Dashing passes through enemy bullets - they do not hit you.", "kind": "captain"},
+	{"id": "near_miss", "name": "Near-Miss", "cost": 600, "desc": "Combat sensor implant. Bullets that barely miss you pay +2 Power Shards each.", "kind": "captain"},
+	{"id": "ace", "name": "Ace", "cost": 900, "desc": "Neural overclock. +1 dash charge, but hull -10%. No warranty.", "kind": "captain"},
+	{"id": "wide_scoop", "name": "Wide Scoop", "cost": 300, "desc": "Ship mod: tractor scoop. Shard magnet radius +90.", "kind": "ship"},
+	{"id": "rapid_cycler", "name": "Rapid Cycler", "cost": 450, "desc": "Ship mod: cannon cycler. Main cannon fire rate +6%.", "kind": "ship"},
+	{"id": "reinforced_frame", "name": "Reinforced Frame", "cost": 450, "desc": "Ship mod: heavy plating. +20 hull, but move 5% slower.", "kind": "ship"},
+	{"id": "extra_cell", "name": "Extra Cell", "cost": 700, "desc": "Ship mod: spare power cell. +1 special charge per run (4, not 3).", "kind": "ship"},
+	{"id": "reactor_tuner", "name": "Reactor Tuner", "cost": 700, "desc": "Ship mod: reactor tuner. Fusion Reactor SURGE levels 3-5 powers, not 1-5.", "kind": "ship"},
+	{"id": "gunner", "name": "Gunner", "cost": 400, "desc": "Crew contract: gunner. Cannon shots bend slightly toward nearby enemies.", "kind": "crew"},
+	{"id": "engineer", "name": "Engineer", "cost": 550, "desc": "Crew contract: engineer. Repairs 1 hull / 10s out of combat (5s no damage).", "kind": "crew"},
+	{"id": "navigator", "name": "Navigator", "cost": 550, "desc": "Crew contract: navigator. Boss weak points stay marked 7s, not 4.5s.", "kind": "crew"},
+	{"id": "scavenger_crew", "name": "Scavenger", "cost": 750, "desc": "Crew contract: scavenger. Strips wrecks - Power Shards +15% at run end.", "kind": "crew"},
+	{"id": "quartermaster", "name": "Quartermaster", "cost": 900, "desc": "Crew contract: quartermaster. +1 reroll and +1 banish every run.", "kind": "crew"},
 ]
 const META_LOADOUT_MAX := 5
 # Retired Dec 25, 2026 nodes -> full refund on first load after redesign.
@@ -16948,6 +16949,7 @@ func draw_meta() -> void:
 	text_ink("MERC SHARDWORKS", Vector2(0, 46), 34, GOLD, 7)
 	text("Captain · Ship · Crew — unlock all 15, equip only 5", Vector2(0, 70), 13, Color(0.62, 0.72, 0.88))
 	text("Trillions of power shards infused everything when the sun exploded.", Vector2(0, 89), 11, Color(1.0, 0.82, 0.45, 0.85))
+	text("\"No refunds. No questions. Shards only.\"", Vector2(0, 107), 11, Color(1.0, 0.55, 0.45, 0.9))
 	var owned_count = 0
 	for node in META_NODES:
 		if meta_unlocks.has(node.id):
@@ -16983,9 +16985,9 @@ func draw_meta() -> void:
 	if sprites.has("shattered_sun"):
 		draw_sprite("shattered_sun", META_CORE, -PI / 2.0 + sin(time * 0.8) * 0.06,
 			104.0 + sin(time * 2.4) * 4.0, Color.WHITE, Vector2.ZERO)
-	text("CAPTAIN — PILOTING", Vector2(80, 146), 12, Color(CYAN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 160.0)
-	text("SHIP — SYSTEMS", Vector2(720, 146), 12, Color(ORANGE, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 160.0)
-	text("CREW — HIRED HANDS", Vector2(395, 350), 12, Color(GREEN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 170.0)
+	text("CAPTAIN — IMPLANTS", Vector2(80, 146), 12, Color(CYAN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 160.0)
+	text("SHIP — MODS", Vector2(720, 146), 12, Color(ORANGE, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 160.0)
+	text("CREW — CONTRACTS", Vector2(395, 350), 12, Color(GREEN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 170.0)
 	# energy links: core spokes, then branch chains
 	for idx in META_CORE_LINKS:
 		var spoke_node: Dictionary = META_NODES[idx]
@@ -17116,7 +17118,8 @@ func draw_meta() -> void:
 	draw_upgrade_icon(meta_node_icon(sel_node.id), icon_c, 1.05)
 	text_ink(sel_node.name, panel.position + Vector2(122, 36), 23, Color.WHITE, 5,
 		HORIZONTAL_ALIGNMENT_LEFT, 470.0)
-	text(str(sel_node.kind).to_upper() + " BRANCH · NO PREREQUISITES", panel.position + Vector2(122, 58),
+	var branch_flavor = {"captain": "CAPTAIN · CYBERNETICS & IMPLANTS", "ship": "SHIP · BLACK-MARKET MODS", "crew": "CREW · HIRE CONTRACTS"}
+	text(str(branch_flavor.get(sel_node.kind, sel_node.kind)), panel.position + Vector2(122, 58),
 		11, Color(sel_col, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 420.0)
 	draw_wrapped_text(sel_node.desc, panel.position + Vector2(122, 82), 14,
 		Color(0.82, 0.9, 0.98), 470.0)
