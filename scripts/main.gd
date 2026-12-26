@@ -29,12 +29,13 @@ extends Node2D
 ## pair on its own track (CONSUMES both, slots freed, evolved form keeps
 ## merged effects + bonus), Triple-Ascend three LV3 weapons OR accessories into a
 ## run-defining form, Fuse any two LV3 powers into a SUPERWEAPON hybrid
-## (LV1 = both LV3 abilities full, LV2-5 surge tiers like Ascensions,
+## (LV1 = both LV3 abilities full, LV2-3 surge tiers like Ascensions,
+## cap LV3, Overclock to LV4 only by sacrifice,
 ## frees a slot), Overclock one to LV4 by sacrificing another LV3, or Surge.
 ## Ascension ceiling raised Dec 24, 2026 (Christopher): Ascended LV1 is a
 ## prestige tier ~= base LV3+ (it consumed two/three LV3s); Ascensions draft
-## to LV3 (I/II/III), Triples to LV3, Overclock pushes one tier beyond to IV, Ascended+Ascended
-## Fuse into LV5 hybrids. Each Ascended level is a full tier, never a reset.
+## to LV3 (I/II/III), Triples to LV3, superweapons to LV3, Overclock pushes
+## one tier beyond to IV by sacrifice. Each Ascended level is a full tier, never a reset.
 ## Graphics pass Dec 23: painted sprites (assets/, procedural fallback kept),
 ## Mobile renderer (GPU pass), pooled 2D lights, bloom, shield shader, parallax nebula.
 
@@ -183,7 +184,8 @@ const OVERCLOCK_DESC := {
 
 const ASC_MAX_LEVEL := 3 # Ascension draft cap I/II/III (Christopher Dec 24: max 3; LV1 ~= base LV3+)
 const TRIPLE_MAX_LEVEL := 3 # Triple draft cap I/II/III (LV1 ~= three base LV3s)
-const HYBRID_MAX_LEVEL := 5 # generic/Ascended hybrids draft cap
+const HYBRID_MAX_LEVEL := 3 # superweapon draft/fission cap (Christopher Dec 25: cap 3 like Ascensions)
+const HYBRID_OVERCLOCK_LEVEL := 4 # superweapon IV only via Overclock sacrifice
 const AUTO_SALVAGE_AMOUNT := 50 # maxed draft/reactor auto-converts to this ◆ (old Salvage card value)
 const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
 
@@ -316,7 +318,7 @@ var offer_mouse_pos = Vector2(-9999, -9999)
 var overclock_step = 0 # 0 off, 1 pick first, 2 pick second (list screens)
 var overclock_target = ""
 var list_mode = "" # "overclock" / "fuse" / "ascend" list screens
-var fusions: Array = [] # generic SUPERWEAPON hybrids: {comps: [ids], level: 1-5, cat} (LV1 = both LV3 abilities full)
+var fusions: Array = [] # generic SUPERWEAPON hybrids: {comps: [ids], level: 1-3 (4 if overclocked), cat, overclocked} (LV1 = both LV3 abilities full)
 var sing_mines: Array = []
 var black_holes: Array = [] # Black Hole rounds: {pos, vel, life, deletes, seed} # Singularity Mines: {pos, arm_t, fuse_t, life, scan_t}
 var hull_bugs: Array = [] # Hullborer drone bugs: {pos, vel, state, target, boss, part_id, latch_t, tick_t, seed}
@@ -1679,6 +1681,7 @@ func apply_daily_contract() -> void:
 
 func build_entries() -> Array:
 	# [{name, lvl, icons, cat}] for summary / pause recap
+	normalize_fusions()
 	var out: Array = []
 	for cat in ["WEAPON", "PASSIVE"]:
 		for u in UPGRADES:
@@ -7902,6 +7905,53 @@ func fused_name(f: Dictionary) -> String:
 	return " + ".join(PackedStringArray(names))
 
 
+func hybrid_cap(f: Dictionary) -> int:
+	return HYBRID_OVERCLOCK_LEVEL if bool(f.get("overclocked", false)) else HYBRID_MAX_LEVEL
+
+
+func normalize_fusions() -> void:
+	# Migration (Dec 25 cap change): old LV4-5 superweapons clamp to LV3
+	# and their excess surge tiers are reversed, so stats match the cap.
+	# Fusions are run state (not in the save file); this runs at every
+	# draft/reactor entry point so a live LV4-5 can never be offered,
+	# drafted, fissioned, or displayed past cap. Overclocked LV4 stays.
+	for f in fusions:
+		var cap = hybrid_cap(f)
+		var lvl = int(f.get("level", 1))
+		if lvl > cap:
+			var excess = lvl - cap
+			if player.has("damage"):
+				player.damage = float(player.damage) / pow(1.18, excess)
+				player.fire_rate = float(player.fire_rate) / pow(1.06, excess)
+				player.bullet_r = maxf(4.0, float(player.bullet_r) - 0.4 * float(excess))
+				player.crit = maxf(0.0, float(player.crit) - 0.02 * float(excess))
+			f.level = cap
+		elif lvl < 1:
+			f.level = 1
+
+
+func remove_fusion(f: Dictionary) -> void:
+	# Sacrifice a superweapon: strip every component's LV3 fields and
+	# reverse its surge tiers (incl. the Overclock IV extra). No free
+	# multipliers left behind, same rule as sacrificing an Ascension.
+	var lvl = int(f.get("level", 1))
+	for tier in range(2, mini(lvl, HYBRID_MAX_LEVEL) + 1):
+		player.damage = float(player.damage) / 1.18
+		player.fire_rate = float(player.fire_rate) / 1.06
+		player.bullet_r = maxf(4.0, float(player.bullet_r) - 0.4)
+		player.crit = maxf(0.0, float(player.crit) - 0.02)
+	if bool(f.get("overclocked", false)):
+		player.damage = float(player.damage) / (1.18 * 1.25)
+		player.fire_rate = float(player.fire_rate) / (1.06 * 1.10)
+		player.bullet_r = maxf(4.0, float(player.bullet_r) - 0.4)
+		player.crit = maxf(0.0, float(player.crit) - 0.02)
+	for cid in f.comps:
+		remove_power(cid)
+		upgrades[cid] = 0
+	fusions.erase(f)
+	enforce_hull_cap()
+
+
 func is_fused_component(id: String) -> bool:
 	for f in fusions:
 		if id in f.comps:
@@ -7916,7 +7966,7 @@ func is_ascension_component(id: String) -> bool:
 func effective_level(id: String) -> int:
 	# Level driving a power's effects: plain level; LV3 for a SUPERWEAPON
 	# hybrid component at ANY hybrid tier (LV1 already carries both LV3
-	# abilities full, LV2-5 add surge growth on top, not more component
+	# abilities full, LV2-3 add surge growth on top, not more component
 	# levels); or LV3 for an Ascension-consumed component.
 	var lvl: int = upgrades.get(id, 0)
 	if lvl > 0:
@@ -8099,6 +8149,9 @@ func any_overclock() -> bool:
 	for u in UPGRADES:
 		if oc(u.id):
 			return true
+	for f in fusions:
+		if bool(f.get("overclocked", false)):
+			return true
 	return false
 
 
@@ -8114,6 +8167,9 @@ func ascension_locked(id: String) -> bool:
 
 
 func overclock_eligible() -> Array:
+	# Targets AND sacrifices: plain LV3, Ascended III, superweapon LV3.
+	# Overclock pushes the target one tier beyond cap (LV4 / IV).
+	normalize_fusions()
 	var out: Array = []
 	for u in UPGRADES:
 		if upgrades.get(u.id, 0) == 3 and not ascension_locked(u.id):
@@ -8123,19 +8179,26 @@ func overclock_eligible() -> Array:
 		if alvl2 == asc_max_level(ae.id): # at cap III; Overclock once to IV
 			out.append({"id": "asc:" + ae.id, "cat": ae.cat, "name": ae.name,
 				"desc": asc_tier_label(ae.id, alvl2) + " — Overclock to " + asc_tier_label(ae.id, alvl2 + 1) + ", or sacrifice it."})
+	for i in fusions.size():
+		var f: Dictionary = fusions[i]
+		if int(f.level) == HYBRID_MAX_LEVEL and not bool(f.get("overclocked", false)):
+			out.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
+				"desc": "SUPERWEAPON LV3 — Overclock to LV4, or sacrifice it. Both LV3 abilities full: " + synergy_desc(f.comps)})
 	return out
 
 
 func fusion_eligible() -> Array:
 	# Any LV3 power can fuse: plain LV3s (not Ascension-locked, not LV4)
-	# and LV3+ superweapons (chain fusion). Plain LV4s never fuse.
+	# and LV3 superweapons (chain fusion). Overclocked LV4s never fuse,
+	# same as plain LV4s — IV is the end of the line.
+	normalize_fusions()
 	var out: Array = []
 	for u in UPGRADES:
 		if upgrades.get(u.id, 0) == 3 and not ascension_locked(u.id):
 			out.append({"id": u.id, "cat": u.cat, "name": u.name, "desc": u.desc})
 	for i in fusions.size():
 		var f: Dictionary = fusions[i]
-		if int(f.level) >= 3:
+		if int(f.level) == HYBRID_MAX_LEVEL and not bool(f.get("overclocked", false)):
 			out.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
 				"desc": "SUPERWEAPON LV" + str(int(f.level)) + " — both LV3 abilities full: " + synergy_desc(f.comps) + " Fuse again to carry all its effects onward."})
 	for ae in owned_ascensions():
@@ -8188,6 +8251,11 @@ func owned_ascensions() -> Array:
 
 
 func power_name(id: String) -> String:
+	if id.begins_with("fused:"):
+		var fi = int(id.trim_prefix("fused:"))
+		if fi >= 0 and fi < fusions.size():
+			return fused_name(fusions[fi])
+		return "Superweapon"
 	if id.begins_with("asc:"):
 		var e = ascension_entry(id.trim_prefix("asc:"))
 		return str(e.get("name", id))
@@ -8274,8 +8342,9 @@ func hybrid_key(f: Dictionary) -> String:
 
 func draft_pool() -> Array:
 	# Every meaningful draft choice right now: base powers below LV3
-	# with a free slot, Ascended tiers below cap, hybrids below cap.
+	# with a free slot, Ascended tiers below cap, superweapons below LV3.
 	# Empty = fully maxed (or everything left banished/slot-locked).
+	normalize_fusions()
 	var pool: Array = []
 	for u in UPGRADES:
 		if banished.has(u.id) or is_fused_component(u.id) or is_ascension_component(u.id):
@@ -8299,7 +8368,7 @@ func draft_pool() -> Array:
 		var f: Dictionary = fusions[i]
 		if int(f.level) < HYBRID_MAX_LEVEL and not banished.has(hybrid_key(f)):
 			pool.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
-				"desc": "SUPERWEAPON LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + " / " + str(HYBRID_MAX_LEVEL) + ": both LV3 abilities full + surge tier (damage, fire rate, crit, nova)."})
+				"desc": "SUPERWEAPON LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + " / " + str(HYBRID_MAX_LEVEL) + ": both LV3 abilities full — no power lost when fused — + surge tier (damage, fire rate, crit, nova)."})
 	return pool
 
 
@@ -8327,6 +8396,7 @@ func build_draft_choices() -> Array:
 
 func surge_pool_empty() -> bool:
 	# Mirrors the SURGE (fission) pool in apply_upgrade.
+	normalize_fusions()
 	for u in UPGRADES:
 		var lvl: int = upgrades.get(u.id, 0)
 		if lvl > 0 and lvl < 3 and not banished.has(u.id):
@@ -8496,10 +8566,10 @@ func offer_upgrades(from_reactor: bool) -> bool:
 				"desc": "Accessory + accessory LV3 pair into a named form. Consumes both, takes one accessory slot."})
 		if fusion_eligible().size() >= 2:
 			choices.append({"id": "fuse", "cat": "FUSION", "name": "FUSE",
-				"desc": "SUPERWEAPON LV1: merge ANY two LV3+ powers — both LV3 abilities full and interacting (hits carry the second effect). Surge tiers LV2-5, frees a slot. Separate from Ascension."})
+				"desc": "Two LV3 powers fuse into a LV1 superweapon (cap LV3). Both keep their full LV3 abilities — you do not lose the power they had when fused. Surge tiers LV2-3, frees a slot. Separate from Ascension."})
 		if overclock_eligible().size() >= 2:
 			choices.append({"id": "overclock", "cat": "OVERCLOCK", "name": "OVERCLOCK",
-				"desc": "Push one LV3 power to LV4 — or an Ascended tier beyond its cap — by sacrificing a different LV3+ power."})
+				"desc": "Push one LV3 power, Ascended III, or LV3 superweapon one tier beyond its cap (LV4 / IV) by sacrificing a different LV3+ power."})
 		choices.append({"id": "fission", "cat": "SURGE", "name": "SURGE",
 			"desc": "Randomly level up 1-5 powers (Ascensions included, to their caps). Score if none can grow."})
 	else:
@@ -8525,13 +8595,15 @@ func choose_upgrade(i: int) -> void:
 		play_sfx(snd_upgrade, -6.0)
 		return
 	if u.id.begins_with("fused:"):
+		normalize_fusions()
 		var fi = int(u.id.trim_prefix("fused:"))
 		if fi < 0 or fi >= fusions.size():
 			return
-		if true:
-			var f: Dictionary = fusions[fi]
-			f.level = mini(HYBRID_MAX_LEVEL, int(f.level) + 1)
-			apply_hybrid_surge(f) # LV2-5 surge tier; components stay full LV3
+		if int(fusions[fi].level) >= HYBRID_MAX_LEVEL:
+			return # at cap LV3: stale card, pick something else (IV is Overclock-only)
+		var f: Dictionary = fusions[fi]
+		f.level = mini(HYBRID_MAX_LEVEL, int(f.level) + 1)
+		apply_hybrid_surge(f) # LV2-3 surge tier; components stay full LV3
 	elif u.id.begins_with("asc:"):
 		var aid3 = u.id.trim_prefix("asc:")
 		upgrades[aid3] = mini(asc_max_level(aid3), int(upgrades.get(aid3, 0)) + 1)
@@ -8577,12 +8649,13 @@ func overclock_back() -> void:
 func apply_fusion(first_id: String, second_id: String) -> String:
 	# Merge two LV3 entries into one SUPERWEAPON hybrid (Christopher,
 	# Dec 25: fused = superweapon at level 1 like Ascensions). LV1 already
-	# carries BOTH powers' LV3 abilities full; LV2-5 are surge tiers.
+	# carries BOTH powers' LV3 abilities full; LV2-3 are surge tiers (cap LV3).
 	# Occupies ONE slot. Guards: distinct entries, both LV3+, valid hybrid
 	# indices, no shared components. Returns "" (nothing consumed) when
 	# invalid. Player fields are NOT stripped/re-applied: they already hold
 	# each component's LV3 values, so fusion preserves them exactly (bugs,
 	# mines, timers, Ascension bonuses included).
+	normalize_fusions()
 	if first_id == second_id or first_id == "" or second_id == "":
 		return ""
 	var comps: Array = []
@@ -8603,7 +8676,7 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 				ascended_components.erase(cid)
 		elif entry_id.begins_with("fused:"):
 			var fi2 = int(entry_id.trim_prefix("fused:"))
-			if fi2 < 0 or fi2 >= fusions.size() or int(fusions[fi2].level) < 3:
+			if fi2 < 0 or fi2 >= fusions.size() or int(fusions[fi2].level) != HYBRID_MAX_LEVEL or bool(fusions[fi2].get("overclocked", false)):
 				return ""
 			var f: Dictionary = fusions[fi2]
 			start_lvl = maxi(start_lvl, mini(HYBRID_MAX_LEVEL, int(f.level)))
@@ -8625,10 +8698,10 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 		if power_cat(cid) == "WEAPON":
 			cat = "WEAPON"
 	# Plain pair starts SUPERWEAPON LV1 with both LV3 abilities intact.
-	# Chain-fusing a LV3+ superweapon / Ascension keeps its tier (its surge
+	# Chain-fusing a LV3 superweapon / Ascension keeps its tier (its surge
 	# fields already carry), so surges can never be farmed by re-fusing.
-	# Drafting LV2-5 adds surge tiers only; components stay full LV3.
-	var hybrid = {"comps": comps, "level": start_lvl, "cat": cat}
+	# Drafting LV2-3 adds surge tiers only; components stay full LV3.
+	var hybrid = {"comps": comps, "level": start_lvl, "cat": cat, "overclocked": false}
 	fusions.append(hybrid)
 	fusion_count += 1
 	return fused_name(hybrid)
@@ -8720,10 +8793,25 @@ func choose_overclock_option(i: int) -> void:
 		add_floater(player.pos + Vector2(0, -44), "SUPERWEAPON LV" + str(int(fusions[fusions.size() - 1].level)) + " — both LV3 abilities full, slot freed", Color(0.78, 0.57, 1.0), 16, 1.4)
 		finish_reactor_pick("FUSION: " + hybrid_name.to_upper(), PURPLE, snd_ceremony_fuse)
 		return
-	# Overclock: sacrifice first (removes all 3 levels, frees slot), then LV4.
+	# Overclock: sacrifice first (removes all levels, frees slot), then
+	# one tier beyond cap — plain LV3->LV4, Ascended III->IV, superweapon
+	# LV3->LV4. Validate both ends before anything is consumed.
+	normalize_fusions()
+	var eligible_ids: Array = []
+	for e in overclock_eligible():
+		eligible_ids.append(str(e.id))
+	if first_id not in eligible_ids or second_id not in eligible_ids:
+		return # stale/invalid pick: Reactor not consumed
+	var target_name = power_name(first_id)
+	var sacrifice_name = power_name(second_id)
+	var target_fusion: Dictionary = {}
+	if first_id.begins_with("fused:"):
+		target_fusion = fusions[int(first_id.trim_prefix("fused:"))]
 	if second_id.begins_with("asc:"):
 		var said = second_id.trim_prefix("asc:")
 		remove_ascension(said) # components AND bonus/surge fields stripped
+	elif second_id.begins_with("fused:"):
+		remove_fusion(fusions[int(second_id.trim_prefix("fused:"))]) # components + surges stripped
 	else:
 		remove_power(second_id)
 		upgrades[second_id] = 0
@@ -8732,14 +8820,18 @@ func choose_overclock_option(i: int) -> void:
 		upgrades[taid] = int(upgrades.get(taid, 0)) + 1 # one tier beyond draft cap
 		apply_upgrade(taid) # bonus + tier surge stack again
 		player.damage *= 1.25; player.fire_rate *= 1.10 # unstable overclock surge
+	elif first_id.begins_with("fused:"):
+		target_fusion.level = HYBRID_OVERCLOCK_LEVEL
+		target_fusion.overclocked = true
+		apply_hybrid_surge(target_fusion, true) # IV surge + unstable extra
 	else:
 		upgrades[first_id] = 4
 		apply_overclock(first_id)
 	oc_count += 1
 	rumble(0.6, 0.95, 0.55)
-	add_floater(player.pos + Vector2(0, -44), power_name(second_id) + " sacrificed", Color(1.0, 0.6, 0.5), 16, 1.4)
+	add_floater(player.pos + Vector2(0, -44), sacrifice_name + " sacrificed", Color(1.0, 0.6, 0.5), 16, 1.4)
 	play_sfx(snd_nova, -3.0, 0.8)
-	finish_reactor_pick("OVERCLOCK: " + power_name(first_id).to_upper() + (" " + asc_tier_label(first_id.trim_prefix("asc:"), int(upgrades.get(first_id.trim_prefix("asc:"), 1))) if first_id.begins_with("asc:") else " LV4"), ORANGE, snd_ceremony_oc)
+	finish_reactor_pick("OVERCLOCK: " + target_name.to_upper() + (" " + asc_tier_label(first_id.trim_prefix("asc:"), int(upgrades.get(first_id.trim_prefix("asc:"), 1))) if first_id.begins_with("asc:") else " LV4"), ORANGE, snd_ceremony_oc)
 
 
 func enforce_hull_cap() -> void:
@@ -8840,15 +8932,18 @@ func apply_overclock(id: String) -> void:
 	enforce_hull_cap()
 
 
-func apply_hybrid_surge(f: Dictionary) -> void:
-	# SUPERWEAPON LV2-5 surge tier (like an Ascension tier, bounded so a
-	# LV5 superweapon cannot melt the boss: 4 tiers = ~x1.9 damage,
-	# ~x1.26 fire rate, and the boss armor DPS budget still caps TTK).
+func apply_hybrid_surge(f: Dictionary, overclock: bool = false) -> void:
+	# SUPERWEAPON LV2-3 surge tier (cap LV3 like Ascensions: 2 tiers =
+	# ~x1.39 damage, ~x1.12 fire rate). Overclock IV (sacrifice only)
+	# adds the unstable extra on top, same as Ascended IV.
 	player.damage *= 1.18
 	player.fire_rate *= 1.06
 	player.bullet_r += 0.4
 	player.crit += 0.02
 	player.asc_nova = maxi(int(player.get("asc_nova", 0)), 2)
+	if overclock:
+		player.damage *= 1.25
+		player.fire_rate *= 1.10
 
 
 func apply_ascension_surge(id: String) -> void:
@@ -8935,7 +9030,8 @@ func apply_upgrade(id: String) -> void:
 		"salvage", "salvage_r":
 			player.hp = minf(player.max_hp, player.hp + 50.0)
 			score += 2000
-		"fission": # SURGE: randomly level 1-5 owned powers (incl. hybrids)
+		"fission": # SURGE: randomly level 1-5 owned powers (incl. hybrids to cap LV3)
+			normalize_fusions()
 			var pool: Array = []
 			for u in UPGRADES:
 				var lvl: int = upgrades.get(u.id, 0)
@@ -17405,7 +17501,7 @@ func draw_upgrade() -> void:
 		return
 	var accent = PURPLE if reactor_mode else CYAN
 	draw_upgrade_header("FUSION REACTOR" if reactor_mode else "CHOOSE AN UPGRADE",
-		("Triple / Weapon Ascend / Accessory Ascend / Fuse / Overclock / Surge." if reactor_mode else "Base powers cap LV3. Ascended I already beats LV3 — Ascended tiers cap at III, each a huge jump."), accent)
+		("Triple / Weapon Ascend / Accessory Ascend / Fuse / Overclock / Surge." if reactor_mode else "Base powers and superweapons cap LV3. Ascended I already beats LV3 — Ascended tiers cap at III."), accent)
 	text(("D-pad + A to pick." if pad_active else ("Pick 1-6 or click." if reactor_mode else "Pick 1-3 or click.")), Vector2(0, 116), 13, Color(0.6, 0.78, 0.92))
 	if not reactor_mode:
 		for btn in [[reroll_rect(), "↻ REROLL ×" + str(rerolls) + (" (X)" if pad_active else " (R)"), rerolls > 0],
@@ -17462,7 +17558,7 @@ func draw_upgrade() -> void:
 				r.position + Vector2(0, 42), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 50), lvl, asc_max_level(aid4), GOLD)
 		elif lvl > 0 and u.cat in ["WEAPON", "PASSIVE", "FUSION"]:
-			var tot = HYBRID_MAX_LEVEL if u.cat == "FUSION" else 3
+			var tot = (HYBRID_OVERCLOCK_LEVEL if lvl >= HYBRID_OVERCLOCK_LEVEL else HYBRID_MAX_LEVEL) if u.cat == "FUSION" else 3
 			text("LV %d / %d" % [lvl, tot], r.position + Vector2(0, 42), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 50), lvl, tot, cat_color)
 		elif lvl <= 0 and u.cat in ["WEAPON", "PASSIVE"]:
@@ -17583,11 +17679,11 @@ func draw_overclock_list() -> void:
 		var ascend_title = "★★★ TRIPLE ASCEND" if list_mode == "ascend_triple" else ("WEAPON ASCEND" if list_mode == "ascend_weapon" else "ACCESSORY ASCEND")
 		draw_upgrade_header(ascend_title, "Components are CONSUMED. The Ascension takes one slot. Tracks stay separate.", GOLD)
 	elif list_mode == "fuse" and overclock_step == 1:
-		draw_upgrade_header("FUSE — CHOOSE FIRST LV3", "SUPERWEAPON LV1: both LV3 abilities full. Frees a slot.", PURPLE)
+		draw_upgrade_header("FUSE — CHOOSE FIRST LV3", "Two LV3 powers fuse to a LV1 superweapon, cap LV3. No power lost.", PURPLE)
 	elif list_mode == "fuse":
-		draw_upgrade_header("FUSE — CHOOSE SECOND LV3", "SUPERWEAPON LV1 both LV3 abilities; surge tiers LV2-5.", PURPLE)
+		draw_upgrade_header("FUSE — CHOOSE SECOND LV3", "LV1 superweapon keeps both full LV3 abilities. Cap LV3, no power lost.", PURPLE)
 	elif overclock_step == 1:
-		draw_upgrade_header("OVERCLOCK — CHOOSE POWER", "Push one LV3 power to LV4, or an Ascended tier beyond its cap.", ORANGE)
+		draw_upgrade_header("OVERCLOCK — CHOOSE POWER", "Push a LV3 power, Ascended III, or LV3 superweapon one tier beyond cap.", ORANGE)
 	else:
 		draw_upgrade_header("CHOOSE SACRIFICE", power_name(overclock_target) + " climbs one tier. The sacrificed power is lost entirely.", ORANGE)
 	var br = back_rect()
@@ -17654,8 +17750,12 @@ func draw_overclock_list() -> void:
 				tier_label += " → " + ROMAN[clampi(pip_lvl, 0, ROMAN.size() - 1)]
 		elif u.id.begins_with("fused:"):
 			pip_lvl = int(fusions[int(u.id.trim_prefix("fused:"))].level)
-			pip_total = HYBRID_MAX_LEVEL
-			tier_label = "SUPERWEAPON LV%d / %d — both LV3 abilities" % [pip_lvl, pip_total]
+			pip_total = HYBRID_OVERCLOCK_LEVEL if pip_lvl >= HYBRID_OVERCLOCK_LEVEL else HYBRID_MAX_LEVEL
+			if list_mode == "overclock" and overclock_step == 1:
+				pip_total = HYBRID_OVERCLOCK_LEVEL
+				tier_label = "SUPERWEAPON LV3 / 3 → LV4"
+			else:
+				tier_label = "SUPERWEAPON LV%d / %d — both LV3 abilities" % [pip_lvl, pip_total]
 		else:
 			pip_lvl = 3
 			pip_total = 4 if list_mode == "overclock" and overclock_step == 1 else 3
@@ -17794,6 +17894,7 @@ func draw_loadout() -> void:
 
 
 func draw_slots(cat: String, y: float) -> void:
+	normalize_fusions()
 	var cat_color = CYAN if cat == "WEAPON" else GREEN
 	text("WEAPONS" if cat == "WEAPON" else "ACCESSORIES", Vector2(82, y + 24), 11, cat_color, HORIZONTAL_ALIGNMENT_LEFT, 100.0)
 	var owned: Array = [] # {name, lvl, icons: [ids], hybrid: bool}
@@ -17828,7 +17929,7 @@ func draw_slots(cat: String, y: float) -> void:
 			if label.length() > 24:
 				label = label.substr(0, 24)
 			text(label, Vector2(tx, y + 17), 11, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, x + slot_w - 10.0 - tx)
-			var pip_total = asc_max_level(str(o.asc)) if o.has("asc") else (HYBRID_MAX_LEVEL if o.hybrid else (4 if lvl >= 4 else 3))
+			var pip_total = asc_max_level(str(o.asc)) if o.has("asc") else ((HYBRID_OVERCLOCK_LEVEL if lvl >= HYBRID_OVERCLOCK_LEVEL else HYBRID_MAX_LEVEL) if o.hybrid else (4 if lvl >= 4 else 3))
 			for p in pip_total:
 				var pc = Vector2(tx + 8 + p * 13, y + 29)
 				var pip_color = GOLD if o.has("asc") else (ORANGE if p >= 3 else (PURPLE if o.hybrid else (GOLD if lvl >= 3 else cat_color)))

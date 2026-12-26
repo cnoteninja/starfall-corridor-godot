@@ -386,3 +386,12 @@ cross pairs fuse to LV1 with both components effective LV3 and every
 numeric player field unchanged; surge tiers via real draft picks
 (LV5 = damage x1.94, fire x1.26); boss TTK floor 48.6s even at infinite
 raw DPS (armor DPS budget + shells), so no instant boss melt.
+
+## Superweapon cap resolution (Dec 25, 2026 — Christopher)
+Superweapon cap is now LV3 like Ascensions (LV1 both LV3 abilities full
++ surge tiers LV2-3 only). Draft and SURGE/fission stop at LV3; LV4 is
+Overclock-only, by sacrificing a different LV3+ power (plain, Ascended
+III, or another LV3 superweapon — superweapons can also be the
+sacrifice, stripping components + surges). Old LV4-5 superweapons
+normalize down to LV3 with excess surge stats reversed. Cards/pips
+read LV x / 3 (LV4 / 4 when overclocked).
