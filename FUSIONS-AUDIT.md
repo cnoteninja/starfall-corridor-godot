@@ -373,3 +373,16 @@ accessory side in plain words. Verified trailer/acc_fusion_check.gd:
 signatures), all 121 accessory×weapon cross pairs, 14 authored
 accessory Ascensions + 6 accessory Triples, partner-modifier asserts.
 Original fusion_check regression: 114 PASS.
+
+## Superweapon resolution (Dec 25, 2026 — Christopher)
+Fused = SUPERWEAPON at level 1 like Ascensions. LV1 carries BOTH powers'
+LV3 abilities full (fields preserved exactly, effective level LV3 for every
+component at any tier, card: "SUPERWEAPON LV1: both LV3 abilities full").
+LV2-5 are surge tiers only (damage x1.18, fire rate x1.06, crit +0.02,
+nova per tier; components do not re-apply/grow past LV3). Chain-fusing a
+LV3+ superweapon/Ascension keeps its tier so surges cannot be farmed.
+Verified trailer/fusion_lv3_check.gd: all 55 weapon + 55 accessory + 121
+cross pairs fuse to LV1 with both components effective LV3 and every
+numeric player field unchanged; surge tiers via real draft picks
+(LV5 = damage x1.94, fire x1.26); boss TTK floor 48.6s even at infinite
+raw DPS (armor DPS budget + shells), so no instant boss melt.

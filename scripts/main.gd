@@ -28,9 +28,9 @@ extends Node2D
 ## mini-boss squadrons ~1:45 and ~2:55): Ascend an authored LV3
 ## pair on its own track (CONSUMES both, slots freed, evolved form keeps
 ## merged effects + bonus), Triple-Ascend three LV3 weapons OR accessories into a
-## run-defining form, Fuse any two LV3 powers into a hybrid (restarts
-## LV1, frees a slot), Overclock one to LV4 by sacrificing another LV3,
-## or Surge.
+## run-defining form, Fuse any two LV3 powers into a SUPERWEAPON hybrid
+## (LV1 = both LV3 abilities full, LV2-5 surge tiers like Ascensions,
+## frees a slot), Overclock one to LV4 by sacrificing another LV3, or Surge.
 ## Ascension ceiling raised Dec 24, 2026 (Christopher): Ascended LV1 is a
 ## prestige tier ~= base LV3+ (it consumed two/three LV3s); Ascensions draft
 ## to LV3 (I/II/III), Triples to LV3, Overclock pushes one tier beyond to IV, Ascended+Ascended
@@ -316,7 +316,7 @@ var offer_mouse_pos = Vector2(-9999, -9999)
 var overclock_step = 0 # 0 off, 1 pick first, 2 pick second (list screens)
 var overclock_target = ""
 var list_mode = "" # "overclock" / "fuse" / "ascend" list screens
-var fusions: Array = [] # generic hybrids: {comps: [ids], level: 1-3, cat}
+var fusions: Array = [] # generic SUPERWEAPON hybrids: {comps: [ids], level: 1-5, cat} (LV1 = both LV3 abilities full)
 var sing_mines: Array = []
 var black_holes: Array = [] # Black Hole rounds: {pos, vel, life, deletes, seed} # Singularity Mines: {pos, arm_t, fuse_t, life, scan_t}
 var hull_bugs: Array = [] # Hullborer drone bugs: {pos, vel, state, target, boss, part_id, latch_t, tick_t, seed}
@@ -5993,7 +5993,9 @@ func update_rock_slams(delta: float) -> void:
 
 # --- Shard-infused bosses (canon Dec 25, Christopher): every boss is
 #     infused by its shard and gains attacks of that magic type.
-#     Boulder King = EARTH (Stoneheart): stone spikes erupt in a ring.
+#     Boulder King = EARTH (Stoneheart): telegraphed lanes, then a
+#     barrage of painted boulders hurled across the arena (Dec 25:
+#     flat stone spikes rejected by Christopher).
 #     Salvage Baron = LIGHTNING (Keelstar): telegraphed lightning
 #     strikes. Future: Witch water, Admiral ice, Tyrant fire,
 #     Dockmaster time, Reaper death, Listener light. All telegraphed,
@@ -6007,13 +6009,20 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 		if hz.life > 0.0:
 			continue
 		shard_strikes.remove_at(si)
-		if str(hz.kind) == "earth":
-			burst(hz.pos, Color(0.62, 0.85, 0.4), 22, 340.0)
-			spawn_debris(hz.pos, Color(0.5, 0.42, 0.32), 12, 320.0)
-			rings.append({"pos": hz.pos, "r": 16.0, "grow": 520.0,
-				"life": 0.35, "max": 0.35, "color": Color(0.62, 0.85, 0.4)})
-			if player.pos.distance_to(hz.pos) < float(hz.r):
-				damage_player(16.0, boss, hz.pos)
+		if str(hz.kind) == "boulder_lane":
+			# throw moment: a painted boulder flies across the arena
+			if not boss.is_empty():
+				var bdir = Vector2.from_angle(float(hz.dir))
+				var origin: Vector2 = boss.pos + bdir * 96.0
+				ebullets.append({"pos": origin, "vel": bdir * float(hz.speed),
+					"r": 30.0, "life": 4.5, "dmg": 18.0, "boulder": true,
+					"seed": int(hz.seed), "rot": randf() * TAU,
+					"spin": randf_range(-2.6, 2.6), "trail_t": 0.0})
+				burst(origin, Color(0.85, 0.62, 0.4), 12, 300.0)
+				spawn_debris(origin, Color(0.55, 0.46, 0.38), 7, 280.0)
+				add_shake(4.0)
+				if snd_booms_big.size() > 0:
+					play_sfx_at(snd_booms_big[0], -7.0, 0.62, origin)
 		else: # lightning
 			bolt_fx.append({"pos": hz.pos, "life": 0.28})
 			burst(hz.pos, Color(0.65, 0.8, 1.0), 24, 420.0)
@@ -6036,36 +6045,71 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 	var is_baron = boss.get("def_id", "") == "salvage_baron"
 	boss.infuse_t = ([7.6, 7.0, 6.4, 5.8] if is_baron else [8.0, 7.4, 6.8, 6.2])[phase - 1]
 	var lead = player.pos + player.vel * 0.45
-	var count = phase + (1 if is_baron else 2)
-	for i in count:
-		var a = TAU * float(i) / float(count) + randf_range(-0.2, 0.2)
-		var at = lead + Vector2.from_angle(a) * (0.0 if i == 0 else randf_range(120.0, 165.0))
-		at.x = clampf(at.x, 70.0, W - 70.0)
-		at.y = clampf(at.y, 70.0, WORLD_H - 70.0)
-		shard_strikes.append({"pos": at, "r": 58.0 if is_baron else 64.0,
-			"life": 0.85 if is_baron else 1.0,
-			"max": 0.85 if is_baron else 1.0,
-			"kind": "lightning" if is_baron else "earth"})
-	add_floater(boss.pos + Vector2(0, -132),
-		"LIGHTNING STRIKE!" if is_baron else "STONE SPIKES!",
-		Color(0.65, 0.8, 1.0) if is_baron else Color(0.62, 0.85, 0.4), 19, 1.0)
-	play_sfx_at(snd_warn, -7.0, 1.4 if is_baron else 0.8, boss.pos)
+	if is_baron:
+		var count = phase + 1
+		for i in count:
+			var a = TAU * float(i) / float(count) + randf_range(-0.2, 0.2)
+			var at = lead + Vector2.from_angle(a) * (0.0 if i == 0 else randf_range(120.0, 165.0))
+			at.x = clampf(at.x, 70.0, W - 70.0)
+			at.y = clampf(at.y, 70.0, WORLD_H - 70.0)
+			shard_strikes.append({"pos": at, "r": 58.0, "life": 0.85,
+				"max": 0.85, "kind": "lightning"})
+		add_floater(boss.pos + Vector2(0, -132), "LIGHTNING STRIKE!",
+			Color(0.65, 0.8, 1.0), 19, 1.0)
+		play_sfx_at(snd_warn, -7.0, 1.4, boss.pos)
+	else:
+		# BOULDER BARRAGE: fan of telegraphed lanes aimed at the
+		# player's lead position, gaps between lanes to dodge through.
+		var lanes = phase + 2 # 3 / 4 / 5 / 6 boulders
+		var aim = (lead - boss.pos).angle()
+		for i in lanes:
+			var off = (float(i) - float(lanes - 1) * 0.5) * 0.24
+			shard_strikes.append({"pos": boss.pos, "r": 30.0,
+				"life": 0.8, "max": 0.8, "kind": "boulder_lane",
+				"dir": aim + off, "seed": i,
+				"speed": 320.0 + float(phase) * 28.0})
+		add_floater(boss.pos + Vector2(0, -132), "BOULDER BARRAGE!",
+			Color(1.0, 0.72, 0.35), 19, 1.0)
+		play_sfx_at(snd_warn, -7.0, 0.65, boss.pos)
 
 
 func draw_shard_strikes() -> void:
 	for hz in shard_strikes:
 		var frac = 1.0 - clampf(float(hz.life) / float(hz.max), 0.0, 1.0)
+		if str(hz.kind) == "boulder_lane":
+			if boss.is_empty():
+				continue
+			var bdir = Vector2.from_angle(float(hz.dir))
+			var perp = bdir.orthogonal()
+			var lane_a: Vector2 = boss.pos + bdir * 70.0
+			var lane_b: Vector2 = boss.pos + bdir * 1250.0
+			var blink = 0.13 + 0.17 * frac + 0.05 * sin(time * 20.0)
+			draw_line(lane_a, lane_b, Color(1.0, 0.55, 0.22, blink), 62.0, true)
+			draw_line(lane_a + perp * 31.0, lane_b + perp * 31.0,
+				Color(1.0, 0.62, 0.28, 0.75), 3.0, true)
+			draw_line(lane_a - perp * 31.0, lane_b - perp * 31.0,
+				Color(1.0, 0.62, 0.28, 0.75), 3.0, true)
+			for ch in 6: # chevrons streaming down the lane
+				var cd = 170.0 + fmod(float(ch) * 190.0 + time * 420.0, 1080.0)
+				var cp: Vector2 = boss.pos + bdir * cd
+				draw_polyline(PackedVector2Array([cp - bdir * 16.0 + perp * 18.0,
+					cp + bdir * 14.0, cp - bdir * 16.0 - perp * 18.0]),
+					Color(1.0, 0.8, 0.45, 0.8), 3.4, true)
+			# the boulder gathering at the King's hand, painted sprite
+			var gather: Vector2 = boss.pos + bdir * 96.0
+			draw_circle(gather + Vector2(8, 14), 30.0 * frac + 8.0,
+				Color(0.05, 0.03, 0.02, 0.4))
+			var aname = "asteroid" + str(int(hz.seed) % 3 + 1)
+			if not draw_sprite(aname, gather, time * 2.4 + float(hz.seed),
+					lerpf(36.0, 70.0, frac), Color(1.05, 0.95, 0.85), Vector2.ZERO):
+				draw_asteroid(gather, lerpf(18.0, 35.0, frac), int(hz.seed))
+			continue
 		var col = Color(0.65, 0.8, 1.0) if str(hz.kind) == "lightning" else Color(0.62, 0.85, 0.4)
 		draw_circle(hz.pos, float(hz.r), Color(col, 0.1 + 0.16 * frac))
 		draw_arc(hz.pos, float(hz.r), 0, TAU, 40, Color(col, 0.95), 3.6, true)
 		draw_arc(hz.pos, float(hz.r) * (1.0 - frac * 0.75), 0, TAU, 40,
 			Color(1, 1, 1, 0.9), 2.6, true)
-		if str(hz.kind) == "earth":
-			var spike_h = 14.0 + frac * 46.0
-			solid_poly(PackedVector2Array([hz.pos + Vector2(-16, 10),
-				hz.pos + Vector2(0, -spike_h), hz.pos + Vector2(16, 10)]),
-				Color(0.45, 0.38, 0.3), Color(0.62, 0.85, 0.4), 7)
-		else:
+		if str(hz.kind) == "lightning":
 			for tk in 4:
 				var ta = TAU * float(tk) / 4.0 + time * 3.0
 				draw_line(hz.pos + Vector2.from_angle(ta) * 12.0,
@@ -7259,8 +7303,15 @@ func update_bullets(delta: float) -> void:
 		var b = ebullets[bi]
 		b.life -= delta
 		b.pos += b.vel * delta
-		if b.get("junk", false) or b.get("junk_shard", false):
+		if b.get("junk", false) or b.get("junk_shard", false) or b.get("boulder", false):
 			b["rot"] = float(b.get("rot", 0.0)) + float(b.get("spin", 3.0)) * delta
+		if b.get("boulder", false):
+			b["trail_t"] = float(b.get("trail_t", 0.0)) - delta
+			if float(b["trail_t"]) <= 0.0:
+				b["trail_t"] = 0.05
+				spawn_debris(b.pos - b.vel.normalized() * 26.0,
+					Color(0.55, 0.46, 0.38), 1, 70.0)
+				spawn_smoke(b.pos - b.vel.normalized() * 30.0, 1, 26.0)
 		if b.get("junk", false) and b.get("slam", false) and (b.life <= 0.05 or b.pos.distance_to(b.get("target", b.pos)) < 30.0):
 			junk_slam_impact(b)
 			ebullets.erase(b)
@@ -7281,17 +7332,27 @@ func update_bullets(delta: float) -> void:
 				burst(b.pos, Color(0.85, 0.6, 0.4), 16, 260.0)
 				spawn_debris(b.pos, Color(0.6, 0.48, 0.38), 6, 240.0)
 		if b.life <= 0.0 or not on_screen(b.pos, 220.0):
+			if b.get("boulder", false) and on_screen(b.pos, 60.0):
+				burst(b.pos, Color(0.85, 0.62, 0.4), 20, 340.0)
+				spawn_debris(b.pos, Color(0.55, 0.46, 0.38), 10, 320.0)
+				for sh in 3:
+					var sa2 = b.vel.angle() + randf_range(-0.7, 0.7)
+					ebullets.append({"pos": b.pos,
+						"vel": Vector2.from_angle(sa2) * randf_range(220.0, 290.0),
+						"r": 6.5, "life": 0.6, "dmg": 7.0, "junk_shard": true,
+						"kind": "shard", "rot": randf() * TAU,
+						"spin": randf_range(-9.0, 9.0)})
 			ebullets.erase(b)
 		elif has_contract("ghost_step") and player.dash_time > 0.0 and b.pos.distance_squared_to(player.pos) < (b.r + player.r) * (b.r + player.r):
 			pass # Ghost Step: bullet passes through, not consumed
 		elif b.pos.distance_squared_to(player.pos) < (b.r + player.r * 0.8) * (b.r + player.r * 0.8):
 			ebullets.erase(b)
-			if b.get("junk", false):
+			if b.get("junk", false) or b.get("boulder", false):
 				burst(b.pos, Color(0.95, 0.62, 0.32), 26, 380.0)
 				spawn_debris(b.pos, Color(0.62, 0.48, 0.36), 12, 340.0)
 				add_shake(7.0)
 			damage_player(float(b.get("dmg", 5.0)), null, b.pos - b.vel * 0.18)
-		elif has_contract("near_miss") and not b.get("grazed", false) and not b.get("junk", false):
+		elif has_contract("near_miss") and not b.get("grazed", false) and not b.get("junk", false) and not b.get("boulder", false):
 			var gd: float = b.pos.distance_to(player.pos)
 			if gd > b.r + player.r * 0.8 and gd < b.r + player.r + 22.0:
 				b["grazed"] = true
@@ -7852,14 +7913,16 @@ func is_ascension_component(id: String) -> bool:
 
 
 func effective_level(id: String) -> int:
-	# Level driving a power's effects: plain level, its fusion's level,
-	# or LV3 for a component consumed into an Ascension's evolved form.
+	# Level driving a power's effects: plain level; LV3 for a SUPERWEAPON
+	# hybrid component at ANY hybrid tier (LV1 already carries both LV3
+	# abilities full, LV2-5 add surge growth on top, not more component
+	# levels); or LV3 for an Ascension-consumed component.
 	var lvl: int = upgrades.get(id, 0)
 	if lvl > 0:
 		return lvl
 	for f in fusions:
 		if id in f.comps:
-			return int(f.level)
+			return 3
 	if is_ascension_component(id):
 		return 3
 	return 0
@@ -8064,7 +8127,7 @@ func overclock_eligible() -> Array:
 
 func fusion_eligible() -> Array:
 	# Any LV3 power can fuse: plain LV3s (not Ascension-locked, not LV4)
-	# and LV3 hybrids (chain fusion). Ascensions/LV4s never fuse.
+	# and LV3+ superweapons (chain fusion). Plain LV4s never fuse.
 	var out: Array = []
 	for u in UPGRADES:
 		if upgrades.get(u.id, 0) == 3 and not ascension_locked(u.id):
@@ -8073,12 +8136,12 @@ func fusion_eligible() -> Array:
 		var f: Dictionary = fusions[i]
 		if int(f.level) >= 3:
 			out.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
-				"desc": "LV3 hybrid: " + synergy_desc(f.comps) + " Fuse again to carry all its effects onward."})
+				"desc": "SUPERWEAPON LV" + str(int(f.level)) + " — both LV3 abilities full: " + synergy_desc(f.comps) + " Fuse again to carry all its effects onward."})
 	for ae in owned_ascensions():
 		var flvl: int = upgrades.get(ae.id, 0)
 		if flvl >= 3:
 			out.append({"id": "asc:" + ae.id, "cat": ae.cat, "name": ae.name,
-				"desc": asc_tier_label(ae.id, flvl) + " — fuse onward (Ascended+Ascended = crazier LV5 hybrid). Bonus carries."})
+				"desc": asc_tier_label(ae.id, flvl) + " — fuse onward into a SUPERWEAPON (both LV3 abilities full). Bonus carries."})
 	return out
 
 
@@ -8235,7 +8298,7 @@ func draft_pool() -> Array:
 		var f: Dictionary = fusions[i]
 		if int(f.level) < HYBRID_MAX_LEVEL and not banished.has(hybrid_key(f)):
 			pool.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
-				"desc": "Hybrid LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + " / " + str(HYBRID_MAX_LEVEL) + ": all effects grow together" + (" + hybrid surge." if int(f.level) >= 3 else ".")})
+				"desc": "SUPERWEAPON LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + " / " + str(HYBRID_MAX_LEVEL) + ": both LV3 abilities full + surge tier (damage, fire rate, crit, nova)."})
 	return pool
 
 
@@ -8432,7 +8495,7 @@ func offer_upgrades(from_reactor: bool) -> bool:
 				"desc": "Accessory + accessory LV3 pair into a named form. Consumes both, takes one accessory slot."})
 		if fusion_eligible().size() >= 2:
 			choices.append({"id": "fuse", "cat": "FUSION", "name": "FUSE",
-				"desc": "Merge ANY two LV3+ powers into a hybrid: both mechanics interact (hits carry the second effect). Restarts LV1, drafts to LV5, frees a slot. Separate from Ascension."})
+				"desc": "SUPERWEAPON LV1: merge ANY two LV3+ powers — both LV3 abilities full and interacting (hits carry the second effect). Surge tiers LV2-5, frees a slot. Separate from Ascension."})
 		if overclock_eligible().size() >= 2:
 			choices.append({"id": "overclock", "cat": "OVERCLOCK", "name": "OVERCLOCK",
 				"desc": "Push one LV3 power to LV4 — or an Ascended tier beyond its cap — by sacrificing a different LV3+ power."})
@@ -8467,10 +8530,7 @@ func choose_upgrade(i: int) -> void:
 		if true:
 			var f: Dictionary = fusions[fi]
 			f.level = mini(HYBRID_MAX_LEVEL, int(f.level) + 1)
-			for cid in f.comps:
-				apply_upgrade(cid)
-			if int(f.level) > 3:
-				apply_hybrid_surge(f)
+			apply_hybrid_surge(f) # LV2-5 surge tier; components stay full LV3
 	elif u.id.begins_with("asc:"):
 		var aid3 = u.id.trim_prefix("asc:")
 		upgrades[aid3] = mini(asc_max_level(aid3), int(upgrades.get(aid3, 0)) + 1)
@@ -8514,19 +8574,25 @@ func overclock_back() -> void:
 
 
 func apply_fusion(first_id: String, second_id: String) -> String:
-	# Merge two LV3 entries (plain powers and/or LV3 hybrids) into one hybrid
-	# carrying every component effect. Restarts at LV1, occupies ONE slot.
-	# Guards: distinct entries, both LV3, valid hybrid indices, no shared
-	# components. Returns "" (nothing consumed) when invalid.
+	# Merge two LV3 entries into one SUPERWEAPON hybrid (Christopher,
+	# Dec 25: fused = superweapon at level 1 like Ascensions). LV1 already
+	# carries BOTH powers' LV3 abilities full; LV2-5 are surge tiers.
+	# Occupies ONE slot. Guards: distinct entries, both LV3+, valid hybrid
+	# indices, no shared components. Returns "" (nothing consumed) when
+	# invalid. Player fields are NOT stripped/re-applied: they already hold
+	# each component's LV3 values, so fusion preserves them exactly (bugs,
+	# mines, timers, Ascension bonuses included).
 	if first_id == second_id or first_id == "" or second_id == "":
 		return ""
 	var comps: Array = []
 	var consumed: Array = []
+	var start_lvl = 1 # SUPERWEAPON LV1 = both LV3 abilities full
 	for entry_id in [first_id, second_id]:
 		if entry_id.begins_with("asc:"):
 			var aid2 = entry_id.trim_prefix("asc:")
 			if int(upgrades.get(aid2, 0)) < 3:
 				return ""
+			start_lvl = maxi(start_lvl, mini(HYBRID_MAX_LEVEL, int(upgrades.get(aid2, 0))))
 			for cid in ascension_components(aid2):
 				if cid in comps:
 					return ""
@@ -8539,6 +8605,7 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 			if fi2 < 0 or fi2 >= fusions.size() or int(fusions[fi2].level) < 3:
 				return ""
 			var f: Dictionary = fusions[fi2]
+			start_lvl = maxi(start_lvl, mini(HYBRID_MAX_LEVEL, int(f.level)))
 			consumed.append(f)
 			for cid in f.comps:
 				if cid in comps:
@@ -8551,22 +8618,17 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 	for f in consumed:
 		fusions.erase(f)
 	for cid in comps:
-		remove_power(cid) # strip all 3 levels; re-applied at LV1 below
-		upgrades[cid] = 0
+		upgrades[cid] = 0 # consumed as entries; LV3 effect fields stay as-is
 	var cat = "PASSIVE"
 	for cid in comps:
 		if power_cat(cid) == "WEAPON":
 			cat = "WEAPON"
-	# Ascended+Ascended (4-6 components) starts at LV3: it consumed
-	# prestige tiers, so it never reads as a reset. Plain pair LV1.
-	var start_lvl = 3 if comps.size() >= 4 else 1
+	# Plain pair starts SUPERWEAPON LV1 with both LV3 abilities intact.
+	# Chain-fusing a LV3+ superweapon / Ascension keeps its tier (its surge
+	# fields already carry), so surges can never be farmed by re-fusing.
+	# Drafting LV2-5 adds surge tiers only; components stay full LV3.
 	var hybrid = {"comps": comps, "level": start_lvl, "cat": cat}
 	fusions.append(hybrid)
-	for cid in comps:
-		apply_upgrade(cid)
-	if start_lvl > 1:
-		apply_hybrid_surge(hybrid)
-		apply_hybrid_surge(hybrid)
 	fusion_count += 1
 	return fused_name(hybrid)
 
@@ -8654,7 +8716,7 @@ func choose_overclock_option(i: int) -> void:
 		hitstop = maxf(hitstop, 0.12)
 		shake = maxf(shake, 6.0 if shake_on else 0.0)
 		rumble(0.55, 0.9, 0.5)
-		add_floater(player.pos + Vector2(0, -44), "Hybrid LV1 — slot freed", Color(0.78, 0.57, 1.0), 16, 1.4)
+		add_floater(player.pos + Vector2(0, -44), "SUPERWEAPON LV" + str(int(fusions[fusions.size() - 1].level)) + " — both LV3 abilities full, slot freed", Color(0.78, 0.57, 1.0), 16, 1.4)
 		finish_reactor_pick("FUSION: " + hybrid_name.to_upper(), PURPLE, snd_ceremony_fuse)
 		return
 	# Overclock: sacrifice first (removes all 3 levels, frees slot), then LV4.
@@ -8778,9 +8840,11 @@ func apply_overclock(id: String) -> void:
 
 
 func apply_hybrid_surge(f: Dictionary) -> void:
-	# Hybrid LV4-5: full-tier surge per level beyond LV3.
-	player.damage *= 1.16
-	player.fire_rate *= 1.05
+	# SUPERWEAPON LV2-5 surge tier (like an Ascension tier, bounded so a
+	# LV5 superweapon cannot melt the boss: 4 tiers = ~x1.9 damage,
+	# ~x1.26 fire rate, and the boss armor DPS budget still caps TTK).
+	player.damage *= 1.18
+	player.fire_rate *= 1.06
 	player.bullet_r += 0.4
 	player.crit += 0.02
 	player.asc_nova = maxi(int(player.get("asc_nova", 0)), 2)
@@ -8893,10 +8957,7 @@ func apply_upgrade(id: String) -> void:
 				elif pid.begins_with("fused:"):
 					var f: Dictionary = fusions[int(pid.trim_prefix("fused:"))]
 					f.level = mini(HYBRID_MAX_LEVEL, int(f.level) + 1)
-					for cid in f.comps:
-						apply_upgrade(cid)
-					if int(f.level) > 3:
-						apply_hybrid_surge(f)
+					apply_hybrid_surge(f) # surge tier; components stay full LV3
 				else:
 					apply_upgrade(pid)
 					upgrades[pid] = upgrades.get(pid, 0) + 1
@@ -14325,12 +14386,12 @@ func draw_boss_defenses() -> void:
 				hz.pos + Vector2.from_angle(ta4) * (float(hz.r) + 8.0), Color(1.0, 0.5, 0.25, 0.95), 3.6, true)
 		var rock_p = hz.pos + Vector2(0, -190.0 * (1.0 - sfrac))
 		var rock_r = lerpf(16.0, 44.0, sfrac)
-		var rock_pts = PackedVector2Array()
-		for rk in 7:
-			var ra = time * 2.2 + TAU * float(rk) / 7.0
-			rock_pts.append(rock_p + Vector2.from_angle(ra) * rock_r * (0.82 + 0.3 * float(rk % 2)))
-		solid_poly(rock_pts, Color(0.52, 0.42, 0.34), Color(1.0, 0.62, 0.28), int(hz.pos.x) % 13)
-		draw_circle(rock_p, rock_r * 0.28, Color(1.0, 0.62, 0.28))
+		# painted boulder falling in (was flat polygon, Dec 25 fix)
+		var sname = "asteroid" + str(int(hz.pos.x) % 3 + 1)
+		if not draw_sprite(sname, rock_p, time * 2.2, rock_r * 2.2,
+				Color(1.08, 0.94, 0.82), Vector2.ZERO):
+			draw_asteroid(rock_p, rock_r, int(hz.pos.x) % 14)
+		glow_disc(self, rock_p, rock_r * 0.9, Color(1.0, 0.62, 0.28), 0.4)
 	# frontal armor plates: segmented gold arc on the facing side.
 	# Segments crack away as phases break (4 -> 1 plate groups).
 	if float(boss.get("vuln_t", 0.0)) > 0.0 and float(boss.get("shield_hp", 0.0)) <= 0.0:
@@ -15781,6 +15842,24 @@ func draw_junk_chunk(pos: Vector2, r: float, kind: String, rot: float) -> void:
 
 
 func draw_ebullet(b: Dictionary) -> void:
+	if b.get("boulder", false):
+		# hurled painted boulder: shadow, dust trail, earth-glow rim
+		var bdir2 = b.vel.normalized() if b.vel.length_squared() > 1.0 else Vector2.RIGHT
+		for td in 4:
+			var tp: Vector2 = b.pos - bdir2 * (34.0 + float(td) * 26.0)
+			draw_circle(tp, 15.0 - float(td) * 3.0,
+				Color(0.62, 0.5, 0.4, 0.16 - float(td) * 0.035))
+		draw_circle(b.pos + Vector2(10, 16), float(b.r) * 0.95,
+			Color(0.05, 0.03, 0.02, 0.42))
+		glow_disc(self, b.pos, float(b.r) * 1.5, Color(0.62, 0.85, 0.4), 0.32)
+		var baname = "asteroid" + str(int(b.get("seed", 0)) % 3 + 1)
+		if not draw_sprite(baname, b.pos, float(b.get("rot", 0.0)),
+				float(b.r) * 2.3, Color(1.08, 0.97, 0.86), Vector2.ZERO):
+			draw_asteroid(b.pos, float(b.r), int(b.get("seed", 0)))
+		draw_arc(b.pos, float(b.r) + 5.0, float(b.get("rot", 0.0)),
+			float(b.get("rot", 0.0)) + PI * 1.2, 24,
+			Color(0.62, 0.85, 0.4, 0.65), 2.6, true)
+		return
 	if b.get("junk", false) or b.get("junk_shard", false):
 		if b.get("slam", false):
 			# falling shadow on the locked impact point
@@ -17259,7 +17338,7 @@ func upgrade_rarity(u: Dictionary, lvl: int) -> Array:
 	if u.cat == "ASCENSION" or u.id.begins_with("asc:"):
 		return ["★ ASCENDED", GOLD]
 	if u.cat == "FUSION" or u.id.begins_with("fused:"):
-		return ["◆ HYBRID", PURPLE]
+		return ["◆ SUPERWEAPON", PURPLE]
 	if u.cat == "OVERCLOCK":
 		return ["▲ OVERCLOCK", ORANGE]
 	if u.cat == "SURGE":
@@ -17510,9 +17589,9 @@ func draw_overclock_list() -> void:
 		var ascend_title = "★★★ TRIPLE ASCEND" if list_mode == "ascend_triple" else ("WEAPON ASCEND" if list_mode == "ascend_weapon" else "ACCESSORY ASCEND")
 		draw_upgrade_header(ascend_title, "Components are CONSUMED. The Ascension takes one slot. Tracks stay separate.", GOLD)
 	elif list_mode == "fuse" and overclock_step == 1:
-		draw_upgrade_header("FUSE — CHOOSE FIRST LV3", "Any two LV3 powers merge into a hybrid with both effects. Frees a slot.", PURPLE)
+		draw_upgrade_header("FUSE — CHOOSE FIRST LV3", "SUPERWEAPON LV1: both LV3 abilities full. Frees a slot.", PURPLE)
 	elif list_mode == "fuse":
-		draw_upgrade_header("FUSE — CHOOSE SECOND LV3", "Hybrid carries all effects, drafts to LV5. Ascended+Ascended starts LV3.", PURPLE)
+		draw_upgrade_header("FUSE — CHOOSE SECOND LV3", "SUPERWEAPON LV1 both LV3 abilities; surge tiers LV2-5.", PURPLE)
 	elif overclock_step == 1:
 		draw_upgrade_header("OVERCLOCK — CHOOSE POWER", "Push one LV3 power to LV4, or an Ascended tier beyond its cap.", ORANGE)
 	else:
@@ -17582,7 +17661,7 @@ func draw_overclock_list() -> void:
 		elif u.id.begins_with("fused:"):
 			pip_lvl = int(fusions[int(u.id.trim_prefix("fused:"))].level)
 			pip_total = HYBRID_MAX_LEVEL
-			tier_label = "HYBRID LV%d / %d" % [pip_lvl, pip_total]
+			tier_label = "SUPERWEAPON LV%d / %d — both LV3 abilities" % [pip_lvl, pip_total]
 		else:
 			pip_lvl = 3
 			pip_total = 4 if list_mode == "overclock" and overclock_step == 1 else 3

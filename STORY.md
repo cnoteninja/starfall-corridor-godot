@@ -287,8 +287,8 @@ Gilded Seed **time**, Widow's Eye **death/void**,
 First Light **light**.
 
 **Bosses are infused by their shard** (canon Dec 25, 2026): each boss
-gains attacks of its shard's magic type. Boulder King earth (stone
-spikes), Salvage Baron lightning (lightning strikes), Nebula Witch
+gains attacks of its shard's magic type. Boulder King earth (
+boulder barrage), Salvage Baron lightning (lightning strikes), Nebula Witch
 water, Frost Admiral ice, Forge Tyrant fire, Dockmaster time,
 Void Reaper death, The Listener light. Final magic types: fire,
 lightning, water, ice, earth, time, death, light.
