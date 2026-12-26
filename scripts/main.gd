@@ -11990,12 +11990,32 @@ func draw_ship_reticle() -> void:
 				draw_colored_polygon(tri, Color(0.01, 0.02, 0.05, 0.85))
 				draw_colored_polygon(PackedVector2Array([base + perp * 0.7, tip - d * 2.0, base - perp * 0.7]), fcol)
 			_ret_arc(c, r - 5.0, 0, TAU, Color(1.0, 0.78, 0.3), 2.0)
-		"scavenger_ship": # Cartel Jackal: gold claw slashes
+		"scavenger_ship": # Cartel Jackal: vintage ballistic scope (Christopher Dec 26, 2026)
+			var brass = Color(0.86, 0.62, 0.27)
+			var amber = Color(1.0, 0.78, 0.38)
+			var worn = Color(0.58, 0.4, 0.18, 0.9)
+			# worn double scope ring, fixed size like old glass (no pulse)
+			_ret_arc(c, 20.0, 0, TAU, brass, 2.4)
+			_ret_arc(c, 16.5, 0, TAU, worn, 1.2)
+			# duplex crosshair: thick outer posts, thin inner lines, center gap
+			for sgn in [-1.0, 1.0]:
+				_ret_line(c + Vector2(20 * sgn, 0), c + Vector2(11 * sgn, 0), brass, 3.4)
+				_ret_line(c + Vector2(11 * sgn, 0), c + Vector2(4.5 * sgn, 0), amber, 1.5)
+				_ret_line(c + Vector2(0, 20 * sgn), c + Vector2(0, 11 * sgn), brass, 3.4)
+				_ret_line(c + Vector2(0, 11 * sgn), c + Vector2(0, 4.5 * sgn), amber, 1.5)
+			# mil/range hash marks: lower post ladder + side ticks
 			for i in 3:
-				var off = (float(i) - 1.0) * 8.0
-				_ret_line(c + Vector2(-11 + off, -14), c + Vector2(3 + off, 12), col, 3.0)
-			_ret_line(c + Vector2(-18, 0), c + Vector2(-13, 0), Color.WHITE, 2.0)
-			_ret_line(c + Vector2(13, 0), c + Vector2(18, 0), Color.WHITE, 2.0)
+				var yy = 7.0 + float(i) * 4.5
+				var hw = 3.6 - float(i) * 0.7
+				_ret_line(c + Vector2(-hw, yy), c + Vector2(hw, yy), amber, 1.4)
+			for sgn in [-1.0, 1.0]:
+				for i in 2:
+					var xx = (7.5 + float(i) * 4.5) * sgn
+					_ret_line(c + Vector2(xx, -2.2), c + Vector2(xx, 2.2), worn, 1.3)
+			# tiny worn screw heads on the ring at diagonals
+			for i in 4:
+				var a = PI * 0.25 + PI * 0.5 * float(i)
+				_ret_dot(c + Vector2.from_angle(a) * 20.0, 1.7, worn)
 		"glasswing": # Machines: crystal wing facets, ice shards
 			for sgn in [-1.0, 1.0]:
 				var wing = PackedVector2Array([c + Vector2(6 * sgn, -3), c + Vector2(20 * sgn, -13),
