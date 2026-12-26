@@ -417,7 +417,7 @@ const SHIPS := [
 		"loadout": "Ballistic Autocannon + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
-		"loadout": "Prism Shards — slow piercing crystal", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
+		"loadout": "Prism Shot — bounces to nearby ships", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
 ]
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
@@ -2904,8 +2904,8 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 		"scavenger_ship": # Ballistic Autocannon: old outdated tech, physical tracer rounds (Christopher Dec 26, 2026)
 			return [{"dmg": 0.55, "speed": 880.0, "r_mult": 0.8, "off": -8.0, "spread": -0.035},
 				{"dmg": 0.55, "speed": 880.0, "r_mult": 0.8, "off": 8.0, "spread": 0.035}]
-		"glasswing": # Prism Shard: precise crystal, pierces
-			return [{"dmg": 1.9, "speed": 1040.0, "r_mult": 0.85, "pierce": 2, "life": 1.2}]
+		"glasswing": # Prism Shot: bounces off target to nearby ships, less damage each bounce (Christopher Dec 26, 2026)
+			return [{"dmg": 1.0, "speed": 940.0, "r_mult": 0.9, "life": 1.2}]
 		_: # Ember Runner: original cannon (Christopher Dec 26, 2026)
 			return [{"dmg": 1.0, "speed": 720.0}]
 
@@ -2935,10 +2935,6 @@ func fire_volley(from: Vector2, angle: float) -> void:
 		player.cloak_t = 0.0
 	player["gun_shots"] = int(player.get("gun_shots", 0)) + 1
 	var shot_no: int = int(player.gun_shots)
-	# Slow heavy gun (Prism Shards) fires every 2nd
-	# volley at double damage; a backstab always fires.
-	if not slug_volley and not backstab and str(player.get("ship_id", "")) in ["glasswing"] and shot_no % 2 == 0:
-		return
 	for i in n:
 		var spread = 0.0
 		if n > 1:
@@ -2983,7 +2979,7 @@ func fire_volley(from: Vector2, angle: float) -> void:
 					"dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * float(pel.get("dmg", 1.0)) * copy_mult * (2.2 if backstab else 1.0),
 					"pierce": player.pierce + int(pel.get("pierce", 0)),
 					"ricochet": player.ricochet, "life": float(pel.get("life", 1.4)), "hit": [], "cannon": true, "force_crit": backstab,
-					"gun": gun, "burn": gun == "pyre", "burn_mult": (0.85 if pyre_hot else 0.1), "burn_time": (2.2 if pyre_hot else 1.2), "overheated": pyre_hot, "light": gun == "bastion",
+					"gun": gun, "prism": gun == "glasswing", "prism_bounces": 3 if gun == "glasswing" else 0, "burn": gun == "pyre", "burn_mult": (0.85 if pyre_hot else 0.1), "burn_time": (2.2 if pyre_hot else 1.2), "overheated": pyre_hot, "light": gun == "bastion",
 				})
 	var nose = from + Vector2.from_angle(angle) * 38.0
 	var ballistic = str(player.get("ship_id", "")) == "scavenger_ship" and int(player.get("ion", 0)) <= 0
@@ -7631,6 +7627,27 @@ func update_bullets(delta: float) -> void:
 					seeker_explode(b, e) # detonator-fused shots explode on hit
 				if b.get("rail", false):
 					continue # pierces EVERYTHING, full damage, no falloff
+				if b.get("prism", false) and int(b.get("prism_bounces", 0)) > 0:
+					# Prism Shot: refract off this ship to nearest nearby ship, less damage (Christopher Dec 26, 2026)
+					var pr_target = null
+					var pr_bd = 280.0
+					for other in enemies_near(b.pos, 324.0):
+						if other.get("dead", false) or other in b.hit or not other.get("entered", true) or float(other.get("grace", 0.0)) > 0.0:
+							continue
+						var od2: float = other.pos.distance_to(b.pos)
+						if od2 < pr_bd:
+							pr_bd = od2
+							pr_target = other
+					if pr_target != null:
+						b["prism_bounces"] = int(b.get("prism_bounces", 0)) - 1
+						b.dmg *= 0.65
+						add_arc(b.pos, pr_target.pos, Color(0.72, 0.96, 1.0), 3.2)
+						beams.append({"from": b.pos, "to": pr_target.pos, "life": 0.16, "max": 0.16, "color": Color(0.85, 0.75, 1.0)})
+						b.vel = (pr_target.pos - b.pos).normalized() * 940.0
+						b.life = maxf(b.life, 0.6)
+						burst(b.pos, Color(0.72, 0.96, 1.0), 10, 220.0)
+						play_sfx_at(snd_ricochet, -8.0, randf_range(1.35, 1.6), b.pos)
+						break # refracted: not consumed
 				if upgrades.get("pinball", 0) > 0 and b.ricochet > 0 and int(b.get("pinball_bounces", 0)) < 6 and not b.get("seeker", false) and not b.get("shrapnel", false):
 					# Pinball Barrage: bounce enemy-to-enemy, gaining damage
 					var pb_target = null
@@ -7680,6 +7697,17 @@ func update_bullets(delta: float) -> void:
 					boss["burn_t"] = maxf(float(boss.get("burn_t", 0.0)), float(b.get("burn_time", 1.6)))
 					burst(b.pos, Color(1.0, 0.42, 0.16), 8, 200.0)
 				damage_boss(boss.max_hp * 0.002 if b.get("lance", false) else b.dmg * (player.crit_mult if crit else 1.0), b.pos, false, crit and not b.get("lance", false), player.crit_mult, b.pos)
+				if b.get("prism", false):
+					# Prism refracts off the boss into nearby escorts, less damage
+					var pr_hits = 0
+					for other in enemies_near(b.pos, 324.0):
+						if pr_hits >= 2:
+							break
+						if other.get("dead", false) or not other.get("entered", true):
+							continue
+						add_arc(b.pos, other.pos, Color(0.72, 0.96, 1.0), 3.2)
+						damage_enemy(other, b.dmg * 0.5, true, true)
+						pr_hits += 1
 				if b.get("seeker", false):
 					seeker_explode(b, null, true)
 				elif float(b.get("splash_r", 0.0)) > 0.0:
