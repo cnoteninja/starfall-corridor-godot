@@ -2754,6 +2754,19 @@ func _process(delta: float) -> void:
 		Input.mouse_mode = want_mode
 	special_flash_t = maxf(0.0, special_flash_t - delta)
 	ship_bar_t = minf(1.0, ship_bar_t + delta * 2.2)
+	if state in ["title", "options", "stages", "ships", "meta", "records", "dead", "win", "intro"]:
+		# FREEZE FIX (Dec 26, 2026): menu/debrief screens draw in screen
+		# space, but the boss-arena pull-back (view_zoom 0.76) leaked into
+		# them — update_camera never runs in "win"/"dead", so the zoom
+		# never restored after a boss kill. Worse, draw_sprite's zoom
+		# branch restores the WORLD canvas transform (wbase, which
+		# includes -cam * zoom), so after the backdrop's first sprite
+		# every later debrief draw landed off-screen: only the keyart +
+		# veil showed and the game looked frozen on the menu art.
+		# Snap back to menu framing on any menu state (covers boss kill
+		# -> win, boss death -> dead, pause quit -> title).
+		view_zoom = 1.0
+		arena_open = 0.0
 	if banner_t > 0.0 and not paused and state in ["playing", "boss"]: # not under pause/upgrade
 		banner_t -= delta
 	if sector_t > 0.0 and not paused and state == "playing": # zone card must not fade under pause/upgrade
