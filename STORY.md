@@ -271,7 +271,7 @@ by one, or been hired to keep everyone else away from it.
 
 | Zone | Boss | Fragment | Faction pressure |
 |---|---|---|---|
-| 1. Asteroid Belt | **Daidara, the Mountain That Stood Up** | **Stoneheart** | Independent claim. Planetfall Command sends the player; every rival faction detects the recovery. |
+| 1. Asteroid Belt | **Stoneheart Titan, the Mountain That Stood Up** | **Stoneheart** | Independent claim. Planetfall Command sends the player; every rival faction detects the recovery. |
 | 2. Derelict Fleet | **Tempest Fang, the Storm That Learned Hunger** | **Keelstar** | Helion salvage claim; Wakeborn families also live among the wrecks. |
 | 3. Nebula Shallows | **Nebula Witch** | **Veilfire** | Dawnbound sacred site; the Witch may be prophet, exile, or fraud. |
 | 4. Ice Ring | **Frost Admiral** | **Pale Crown** | Iron Concord naval blockade around a fragment that radiates cold fire. |
@@ -287,23 +287,25 @@ Gilded Seed **time**, Widow's Eye **death/void**,
 First Light **light**.
 
 **Bosses are infused by their shard** (canon Dec 25, 2026): each boss
-gains attacks of its shard's magic type. Daidara earth (boulder
+gains attacks of its shard's magic type. Stoneheart Titan earth (boulder
 barrage, seismic slam, plate shift), Tempest Fang lightning (lightning
 strikes, arc pounce, ribcage overcharge), Nebula Witch
 water, Frost Admiral ice, Forge Tyrant fire, Dockmaster time,
 Void Reaper death, The Listener light. Final magic types: fire,
 lightning, water, ice, earth, time, death, light.
 
-Boss and fragment names are **rename candidates**, except Daidara and
-Tempest Fang (redesigned Dec 26, 2026 — see
-`boss-concepts/BOSS-REDESIGN-CONCEPTS.md`; the storm-wolf's concept
+Boss and fragment names are **rename candidates**, except Stoneheart
+Titan and Tempest Fang (redesigned Dec 26, 2026 — see
+`boss-concepts/BOSS-REDESIGN-CONCEPTS.md`; the living mountain's
+concept name was Daidara, and Christopher chose **Stoneheart Titan**
+as the final in-game name Dec 26, 2026; the storm-wolf's concept
 name was Raiju-9, and Christopher chose **Tempest Fang** as the final
 in-game name Dec 26, 2026) and Gatekeeper Door, which
 are already established in the game.
 
 **Boss arenas (Dec 26, 2026, Christopher):** a boss never fights in
 the corridor. The warning comes first; then the boss destroys the
-corridor in its own signature way — Daidara bursts up through the
+corridor in its own signature way — Stoneheart Titan bursts up through the
 belt rock, Tempest Fang tears in through the wreck wall on a lightning
 strike — and the camera pulls back to a wider field of battle for
 the whole fight. Bosses are built from articulated painted parts
@@ -474,7 +476,7 @@ Zone 7, betrayal stays possible at Zone 8.
 
 ### Boss motivations tied to plans
 
-Bosses are plan-holders or plan-blockers, never random: Daidara, a
+Bosses are plan-holders or plan-blockers, never random: Stoneheart Titan, a
 living mountain, hoards a sun it calls its own — you are standing on
 it; Tempest Fang, the storm-wolf grown through the wrecks, claims every
 hull in the fleet, Keelstar included; the Nebula Witch
@@ -528,8 +530,8 @@ Zone 1 demo slice:
   eight bosses shadowed and mysterious, no name labels, Listener
   largest center-back — Dec 25, 2026, Christopher), eight
   faction logos, eight merc ships, launch toward sunrise.
-- Zone 1 contract card: Asteroid Belt, Daidara, Stoneheart;
-- boss warning line from Daidara;
+- Zone 1 contract card: Asteroid Belt, Stoneheart Titan, Stoneheart;
+- boss warning line from Stoneheart Titan;
 - death screen contract-insurance line;
 - win screen fragment recovery, Planetfall Command comm, and plural rival
   signals from the Iron Concord, Dawnbound, Helion Combine, and Wakeborn;
@@ -554,7 +556,7 @@ completely different stack of abilities."
   telegraph), sniper skiffs (long aim line, fast bolt), tug drones
   (debris shield plate), mine-layers (drop armed scrap mines), magnet
   haulers (steal shards with a theft field; never drag you), fuel pods (cook off, chain them).
-- **Tempest Fang — completely different stack from Daidara:** no
+- **Tempest Fang — completely different stack from Stoneheart Titan:** no
   frontal armor, no summoning shell, no charge, no radial/spiral rock
   patterns. A storm-wolf of wreck plating and live cable that prowls
   the arena. Its crane tears debris from the wrecks — hurled as

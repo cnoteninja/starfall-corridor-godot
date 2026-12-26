@@ -474,7 +474,7 @@ var special_flash_col = Color.WHITE # where ship-select Back goes: title or stag
 # Stage select (Christopher, Dec 23): title -> stage select -> ship select.
 # Demo: Zone 1 playable, Zones 2-8 locked previews of the full campaign.
 const STAGES := [
-	{"name": "ASTEROID BELT", "boss": "Daidara", "fragment": "STONEHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall reactors cracked the sun here", "lore": "Core heat is rationed and the sky stays black. Planetfall wants its sunrise back. Every faction is listening.", "taunt": "YOU ARE STANDING ON ME."},
+	{"name": "ASTEROID BELT", "boss": "Stoneheart Titan", "fragment": "STONEHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall reactors cracked the sun here", "lore": "Core heat is rationed and the sky stays black. Planetfall wants its sunrise back. Every faction is listening.", "taunt": "YOU ARE STANDING ON ME."},
 	{"name": "DERELICT FLEET", "boss": "Tempest Fang", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Cartel salvage claim · Wakeborn wrecks", "lore": "The Cartel claims every wreck here, Keelstar included. Wakeborn families in the hulls need that shard for a home.", "taunt": "Every wreck is mine. So is the storm."},
 	{"name": "NEBULA SHALLOWS", "boss": "Nebula Witch", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false, "pos": Vector2(348, 388), "threat": 2, "faction": "Dawnbound sacred site", "lore": "To the Dawnbound, Veilfire is a piece of their dead god. Their plan is resurrection, not repair.", "taunt": "The god is scattered. Come and kneel in the pieces."},
 	{"name": "ICE RING", "boss": "Frost Admiral", "fragment": "PALE CROWN", "note": "What Vespera becomes, if you fail.", "unlocked": false, "pos": Vector2(428, 282), "threat": 3, "faction": "Iron Concord naval blockade", "lore": "The Concord rings cold fire with guns. Their plan: a forged sun no fleet would dare challenge.", "taunt": "Turn back, mercenary. Winter has a fleet now."},
@@ -6441,7 +6441,7 @@ func update_enemies(delta: float) -> void:
 # attack set is the concept-doc set + Faultline (Dec 26, 2026) — see
 # update_boss; the Boulder King charge/fan/plasma set is retired.
 const BOSS_DEFS := {
-	"boulder_king": {"name": "DAIDARA", "hp": 2100.0, "r": 80.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26
+	"boulder_king": {"name": "STONEHEART TITAN", "hp": 2100.0, "r": 80.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26
 		"contact": 10.0, "charge_contact": 14.0, "bullet_dmg": 7.0,
 		"hit_cap_frac": 0.06, # no single hit > 6% max HP (sun orb included)
 		"armor_dps": [30.0, 36.0, 42.0, 50.0], # sustained-DPS budget by phase
@@ -18423,7 +18423,7 @@ func draw_sector_card() -> void:
 	else:
 		text("ZONE 1 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 48), 15, Color(CYAN, a))
 		text_ink("ASTEROID BELT", Vector2(0, H / 2 + 4), 54, Color(GOLD, a), 8)
-		text("Target: DAIDARA  ·  Fragment: STONEHEART", Vector2(0, H / 2 + 38), 19, Color(1, 1, 1, a))
+		text("Target: STONEHEART TITAN  ·  Fragment: STONEHEART", Vector2(0, H / 2 + 38), 19, Color(1, 1, 1, a))
 		text("Recover the fragment. Bring Vespera a sunrise.", Vector2(0, H / 2 + 66), 16, Color(0.85, 0.9, 1.0, a))
 
 
@@ -19088,8 +19088,8 @@ func draw_warning() -> void:
 		text_ink("WARNING — TEMPEST FANG APPROACHING", Vector2(0, H / 2 + 52), 30, Color(0.55, 0.98, 0.88), 7)
 		text("TEMPEST FANG: \"Every wreck is mine. So is the storm.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
 	else:
-		text_ink("WARNING — DAIDARA APPROACHING", Vector2(0, H / 2 + 52), 30, GOLD, 7)
-		text("DAIDARA: \"YOU ARE STANDING ON ME.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
+		text_ink("WARNING — STONEHEART TITAN APPROACHING", Vector2(0, H / 2 + 52), 30, GOLD, 7)
+		text("STONEHEART TITAN: \"YOU ARE STANDING ON ME.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
 
 
 

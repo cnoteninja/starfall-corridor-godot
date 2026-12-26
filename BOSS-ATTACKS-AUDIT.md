@@ -180,8 +180,8 @@ attack must force the player to move — no camping.**
 ### Elemental charge pass
 Every Raiju-9 attack is visibly/mechanically lightning: pounce bolt
 trails + landing strike, strikes, whelp arc bites (add_arc), charged
-overcharge/barrage orbs (crossed painted-lightning body + white core
-+ blue additive halo + spark trails), rod arcs/strikes, lash
+overcharge/barrage orbs (painted arc-orb body — see Dec 26 addendum
+below), rod arcs/strikes, lash
 band of painted lightning. No plain physical attacks remain. Boss
 RAGE/DEFENSIVE statuses unchanged (rage at phase breaks; defensive
 via crane-grab plate stance).
@@ -195,6 +195,25 @@ via crane-grab plate stance).
 - `trailer/boss_redesign_check.gd`: 13/13 scenes, zero script errors
   (legacy timer pins removed).
 - `trailer/baron_stress.gd`: full autopilot fight soak vs the new set.
+
+## Addendum — Charged arc-orb body redesign (Dec 26, 2026, Christopher)
+
+Christopher screenshotted the charged bolts mid-flight: the two
+crossed spinning `boss_lightning` sprites read as a weird blue
+paper-plane / sparkle shard, not a projectile. Replaced the body in
+`draw_ebullet`'s charged branch with a new painted sprite
+`boss_arc_orb` — a spherical orb of contained lightning (white-hot
+core, arcs crawling the surface, spiky corona), drawn with a slow
+churn rotation, pulse, blue glow, velocity motion streak, and 3
+deterministic rim crackles. Round body = reads as a menacing
+lightning projectile from every angle; no more crossed-bolt cross.
+Applies to every charged bolt: Ribcage Overcharge fans, Storm
+Barrage patterns, Keelstar fan volleys. `boss_lightning` itself is
+unchanged where it belongs (Keelstar strike columns, shard-strike
+telegraphs, cryo accents). Before/after:
+`trailer/arc_orb_before_after.png`; re-captured
+`bossattack_raiju_overcharge.png` / `bossattack_raiju_barrage.png`
+(sprites-ok assert now includes `boss_arc_orb`, zero script errors).
 
 ## Addendum — Daidara attack correction (Dec 26, 2026, Christopher)
 
@@ -285,3 +304,7 @@ zone intro target/quote, warning banner, HUD. Epithet unchanged: "the
 Storm That Learned Hunger". Internal sprite keys (`raiju_torso`,
 `boss_raiju`, etc.) and the dated addenda above keep the old name as
 historical record only.
+
+## Addendum Dec 26, 2026 — Keelstar strike telegraph redone (no circle)
+
+Christopher: "There was another attack with a lightning bolt and a circle — redo that as something better." The Keelstar Strikes telegraph (painted bolt inside a blue target circle + white contracting ring, drawn in `draw_shard_strikes`) is replaced by a charge-gathering telegraph in the new `draw_keelstar_telegraph`: a charge glow swells at the strike point, hair-thin arcs crawl outward across the ground (reaching ~the strike radius at full charge, so the danger zone still reads), feeder arcs snap in from the surrounding air/wreckage, static spark particles pop off the point faster as the strike peaks, and the painted bolt still gathers above and falls. No circle, ring, or disc marker anywhere in the telegraph. Timing (0.85s), radius (58), and damage (18) unchanged; grounding-rod strikes (r=100) use the same telegraph, scaled. This supersedes the "Keelstar strike rings are blue" note in the no-red-rings addendum above — there are no Keelstar rings now. Captures: `trailer/keelstar_before.png` (bolt in circle + contracting ring) vs `trailer/keelstar_after.png` (charge arcs, no circles).
