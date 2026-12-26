@@ -475,7 +475,7 @@ var special_flash_col = Color.WHITE # where ship-select Back goes: title or stag
 # Demo: Zone 1 playable, Zones 2-8 locked previews of the full campaign.
 const STAGES := [
 	{"name": "ASTEROID BELT", "boss": "Daidara", "fragment": "STONEHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall reactors cracked the sun here", "lore": "Core heat is rationed and the sky stays black. Planetfall wants its sunrise back. Every faction is listening.", "taunt": "YOU ARE STANDING ON ME."},
-	{"name": "DERELICT FLEET", "boss": "Raiju-9", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Cartel salvage claim · Wakeborn wrecks", "lore": "The Cartel claims every wreck here, Keelstar included. Wakeborn families in the hulls need that shard for a home.", "taunt": "Every wreck is mine. So is the storm."},
+	{"name": "DERELICT FLEET", "boss": "Tempest Fang", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Cartel salvage claim · Wakeborn wrecks", "lore": "The Cartel claims every wreck here, Keelstar included. Wakeborn families in the hulls need that shard for a home.", "taunt": "Every wreck is mine. So is the storm."},
 	{"name": "NEBULA SHALLOWS", "boss": "Nebula Witch", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false, "pos": Vector2(348, 388), "threat": 2, "faction": "Dawnbound sacred site", "lore": "To the Dawnbound, Veilfire is a piece of their dead god. Their plan is resurrection, not repair.", "taunt": "The god is scattered. Come and kneel in the pieces."},
 	{"name": "ICE RING", "boss": "Frost Admiral", "fragment": "PALE CROWN", "note": "What Vespera becomes, if you fail.", "unlocked": false, "pos": Vector2(428, 282), "threat": 3, "faction": "Iron Concord naval blockade", "lore": "The Concord rings cold fire with guns. Their plan: a forged sun no fleet would dare challenge.", "taunt": "Turn back, mercenary. Winter has a fleet now."},
 	{"name": "SOLAR FLARE RUN", "boss": "Forge Tyrant", "fragment": "FORGEHEART", "note": "The Iron Concord forge never cools.", "unlocked": false, "pos": Vector2(518, 338), "threat": 4, "faction": "Dravos foundry-ship", "lore": "Forgeheart is the Concord plan made metal: a sun with a throttle, a foundry, and a threat.", "taunt": "Bring me the heart. I will give it work."},
@@ -6458,7 +6458,7 @@ const BOSS_DEFS := {
 	# shorten Keelstar Strikes; pods gate the Overcharge). Defense is
 	# the RAGE/DEFENSIVE status cycle, not a shield pool: phase breaks
 	# rage him, crane grabs brace him.
-	"salvage_baron": {"name": "RAIJU-9", "hp": 2475.0, "r": 74.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26 (was 1650)
+	"salvage_baron": {"name": "TEMPEST FANG", "hp": 2475.0, "r": 74.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26 (was 1650)
 		"contact": 12.0, "charge_contact": 12.0, "bullet_dmg": 8.0,
 		"hit_cap_frac": 0.055,
 		"armor_dps": [34.0, 40.0, 47.0, 56.0],
@@ -6654,7 +6654,7 @@ func update_boss_entrance(delta: float) -> void:
 	var e = warning_dur - warning_t
 	var stage = int(boss.get("enter_stage", 0))
 	if boss.get("def_id", "") == "salvage_baron":
-		# RAIJU-9: storm gathers inside the wreck wall, lightning
+		# TEMPEST FANG: storm gathers inside the wreck wall, lightning
 		# tears it open, and the wolf pounces through the breach.
 		if e > 2.6 and stage == 0:
 			boss.enter_stage = 1
@@ -7170,6 +7170,15 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 		var hz = shard_strikes[si]
 		hz.life -= delta
 		if hz.life > 0.0:
+			# Keelstar charge sparks (Dec 26, 2026 telegraph redo):
+			# static pops off the strike point while charge gathers,
+			# faster as it peaks — sells the incoming strike with no
+			# circle marker.
+			if str(hz.kind) == "lightning":
+				var cfrac = 1.0 - clampf(float(hz.life) / float(hz.max), 0.0, 1.0)
+				if randf() < delta * (6.0 + 22.0 * cfrac):
+					burst(hz.pos + Vector2(randf_range(-18, 18), randf_range(-12, 12)),
+						Color(0.7, 0.85, 1.0), 2, 120.0)
 			continue
 		shard_strikes.remove_at(si)
 		if str(hz.kind) == "boulder_lane":
@@ -7244,8 +7253,10 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 
 func draw_shard_strikes() -> void:
 	# Painted bodies (Dec 26 flat audit): chevrons stream down boulder
-	# lanes, lightning sprite marks/strikes Baron zones. Rings/lane edge
-	# lines remain only as readable timing telegraph overlays.
+	# lanes (lane edge lines = timing overlay only). Lightning strikes
+	# no longer use a ring/circle telegraph at all (Dec 26 redo): the
+	# strike point gathers visible charge instead — see
+	# draw_keelstar_telegraph.
 	for hz in shard_strikes:
 		var frac = 1.0 - clampf(float(hz.life) / float(hz.max), 0.0, 1.0)
 		if str(hz.kind) == "boulder_lane":
@@ -7279,15 +7290,10 @@ func draw_shard_strikes() -> void:
 					lerpf(36.0, 70.0, frac), Color(1.05, 0.95, 0.85), shake_offset - cam):
 				draw_asteroid(gather, lerpf(18.0, 35.0, frac), int(hz.seed))
 			continue
-		var col = Color(0.65, 0.8, 1.0) if str(hz.kind) == "lightning" else Color(0.62, 0.85, 0.4)
 		if str(hz.kind) == "lightning":
-			# painted bolt gathering over the strike point, grows as it lands
-			draw_sprite("boss_lightning", hz.pos + Vector2(0, -34.0 + 20.0 * frac),
-				-PI / 2.0, lerpf(72.0, 150.0, frac),
-				Color(1, 1, 1, 0.28 + 0.62 * frac), shake_offset - cam)
-		draw_arc(hz.pos, float(hz.r), 0, TAU, 40, Color(col, 0.95), 3.6, true)
-		draw_arc(hz.pos, float(hz.r) * (1.0 - frac * 0.75), 0, TAU, 40,
-			Color(1, 1, 1, 0.9), 2.6, true)
+			# Keelstar telegraph redo (Dec 26, 2026): charge gathers
+			# at the strike point — NO circle/ring marker anymore.
+			draw_keelstar_telegraph(hz, frac)
 	for bf in bolt_fx:
 		var ba = clampf(float(bf.life) / 0.28, 0.0, 1.0)
 		if not draw_sprite("boss_lightning", bf.pos + Vector2(0, -150),
@@ -7301,6 +7307,71 @@ func draw_shard_strikes() -> void:
 			draw_polyline(pts, Color(0.75, 0.88, 1.0, ba), 5.0, true)
 			draw_polyline(pts, Color(1, 1, 1, ba), 2.2, true)
 		glow_disc(self, bf.pos, 52.0, Color(0.65, 0.8, 1.0), 0.7)
+
+
+func draw_keelstar_telegraph(hz: Dictionary, frac: float) -> void:
+	# Keelstar strike telegraph REDO (Dec 26, 2026 — Christopher:
+	# "another attack with a lightning bolt and a circle — redo that
+	# as something better"; circle/ring telegraphs are banned). The
+	# strike point now GATHERS CHARGE instead of wearing a target
+	# ring: a charge glow swells at the point, hair-thin arcs crawl
+	# outward across the ground, feeder arcs snap in from the air
+	# and wreckage around it, and static sparks multiply as the
+	# strike nears — then the painted bolt (kept) falls. Timing,
+	# damage and radius are untouched; readability comes from the
+	# crawlers reaching ~the strike radius at full charge.
+	var c: Vector2 = hz.pos
+	var r = float(hz.r)
+	var sd = int(c.x * 3.0 + c.y * 7.0)
+	var col = Color(0.65, 0.8, 1.0)
+	# 1) rising charge glow at the strike point
+	glow_disc(self, c, lerpf(r * 0.45, r * 1.12, frac), col, 0.14 + 0.40 * frac)
+	# 2) crawling ground arcs: seeded directions, jagged hair-lines
+	#    that creep outward and brighten as charge builds
+	var crawlers = 3 + int(frac * 4.0)
+	for i in crawlers:
+		var ca = float((sd + i * 67) % 628) / 100.0
+		var dir = Vector2.from_angle(ca)
+		var perp = dir.orthogonal()
+		var clen = (12.0 + frac * (r + 10.0)) * (0.78 + 0.22 * sin(time * 24.0 + float(i * 7)))
+		var pulse = 0.45 + 0.55 * (0.5 + 0.5 * sin(time * 29.0 + float(i * 11)))
+		var pts = PackedVector2Array()
+		for s in 4:
+			var t = float(s) / 3.0
+			var jit = randf_range(-6.5, 6.5) * sin(t * PI)
+			pts.append(c + dir * (4.0 + clen * t) + perp * jit)
+		draw_polyline(pts, Color(col, 0.16 * pulse + 0.10 * frac), 3.2, true)
+		draw_polyline(pts, Color(0.85, 0.93, 1.0, (0.35 + 0.55 * frac) * pulse), 1.5, true)
+	# 3) feeder arcs: charge snapping IN from surrounding points,
+	#    flickering in more often as the strike nears
+	for i in 3:
+		var fa2 = float((sd + 140 + i * 211) % 628) / 100.0
+		var anchor = c + Vector2.from_angle(fa2) * (r + 55.0 + float((sd + i * 37) % 50))
+		var gate = fmod(time * 9.0 + float(i) * 0.37 + float(sd % 10) * 0.1, 1.0)
+		if gate > 0.25 + 0.75 * frac:
+			continue
+		var fpts = PackedVector2Array()
+		for s in 5:
+			var t2 = float(s) / 4.0
+			var p = anchor.lerp(c, t2)
+			if s > 0 and s < 4:
+				p += Vector2(randf_range(-9, 9), randf_range(-9, 9)) * (1.0 - t2)
+			fpts.append(p)
+		draw_polyline(fpts, Color(col, 0.30 + 0.35 * frac), 2.0, true)
+	# 4) static sparks: bright motes popping around the point,
+	#    more of them and wider as charge peaks
+	var sparks = 4 + int(frac * 9.0)
+	var tq = int(time * 18.0)
+	for i in sparks:
+		var sa = float((sd + i * 89 + tq * 53) % 628) / 100.0
+		var sr = float((sd + i * 29 + tq * 17) % 100) / 100.0
+		var sp = c + Vector2.from_angle(sa) * (6.0 + sr * r * (0.4 + 0.6 * frac))
+		draw_circle(sp, 1.7, Color(0.88, 0.95, 1.0, 0.35 + 0.55 * frac))
+	# 5) the painted bolt gathering above the point (kept): grows
+	#    and descends as the strike lands
+	draw_sprite("boss_lightning", c + Vector2(0, -34.0 + 20.0 * frac),
+		-PI / 2.0, lerpf(72.0, 150.0, frac),
+		Color(1, 1, 1, 0.28 + 0.62 * frac), shake_offset - cam)
 
 
 func update_boss(delta: float) -> void:
@@ -18346,9 +18417,9 @@ func draw_sector_card() -> void:
 	if selected_stage == 1:
 		text("ZONE 2 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 58), 15, Color(CYAN, a))
 		text_ink("DERELICT FLEET", Vector2(0, H / 2 - 6), 54, Color(0.55, 0.98, 0.88, a), 8)
-		text("Target: RAIJU-9  ·  Fragment: KEELSTAR", Vector2(0, H / 2 + 28), 19, Color(1, 1, 1, a))
+		text("Target: TEMPEST FANG  ·  Fragment: KEELSTAR", Vector2(0, H / 2 + 28), 19, Color(1, 1, 1, a))
 		text("JUNE PARK: \"Helion filed a claim. Wakeborn families live in those hulls. Get Keelstar first.\"", Vector2(0, H / 2 + 56), 14, Color(0.85, 0.95, 0.92, a))
-		text("RAIJU-9: \"Every wreck is mine. So is the storm.\"", Vector2(0, H / 2 + 80), 14, Color(1.0, 0.82, 0.55, a))
+		text("TEMPEST FANG: \"Every wreck is mine. So is the storm.\"", Vector2(0, H / 2 + 80), 14, Color(1.0, 0.82, 0.55, a))
 	else:
 		text("ZONE 1 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 48), 15, Color(CYAN, a))
 		text_ink("ASTEROID BELT", Vector2(0, H / 2 + 4), 54, Color(GOLD, a), 8)
@@ -19014,8 +19085,8 @@ func draw_warning() -> void:
 	draw_rect(Rect2(8, H / 2 - 84, W - 16, 168), RED, false, 4.0)
 	text_ink("警 告", Vector2(0, H / 2 + 8), 76, Color.WHITE, 10)
 	if selected_stage == 1:
-		text_ink("WARNING — RAIJU-9 APPROACHING", Vector2(0, H / 2 + 52), 30, Color(0.55, 0.98, 0.88), 7)
-		text("RAIJU-9: \"Every wreck is mine. So is the storm.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
+		text_ink("WARNING — TEMPEST FANG APPROACHING", Vector2(0, H / 2 + 52), 30, Color(0.55, 0.98, 0.88), 7)
+		text("TEMPEST FANG: \"Every wreck is mine. So is the storm.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
 	else:
 		text_ink("WARNING — DAIDARA APPROACHING", Vector2(0, H / 2 + 52), 30, GOLD, 7)
 		text("DAIDARA: \"YOU ARE STANDING ON ME.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))

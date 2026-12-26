@@ -19,7 +19,7 @@ Research base: sci-fi anime (Evangelion's Angels, Gundam, Gurren Lagann, Made in
 ## Concept drawings — the recommended eight
 
 ![Boss 1 — DAIDARA, the Mountain That Stood Up (Stoneheart, EARTH)](boss1-stoneheart.png)
-![Boss 2 — RAIJU-9, the Storm That Learned Hunger (Keelstar, LIGHTNING)](boss2-keelstar.png)
+![Boss 2 — TEMPEST FANG, the Storm That Learned Hunger (Keelstar, LIGHTNING)](boss2-keelstar.png)
 ![Boss 3 — THE VEILMOTHER (Veilfire, WATER)](boss3-veilfire.png)
 ![Boss 4 — ITZTLA, the Pale Regent (Pale Crown, ICE)](boss4-palecrown.png)
 ![Boss 5 — THE TURQUOISE LORD (Forgeheart, FIRE)](boss5-forgeheart.png)
@@ -98,7 +98,8 @@ Research base: sci-fi anime (Evangelion's Angels, Gundam, Gurren Lagann, Made in
 # BOSS 2 — Derelict Fleet · Keelstar · LIGHTNING
 *Current: Salvage Baron (gantry crane boss). Zone identity: the fleet is dead, the power never left.*
 
-### Option 1 — RAIJU-9, the Storm That Learned Hunger ⭐ RECOMMENDED
+### Option 1 — TEMPEST FANG, the Storm That Learned Hunger ⭐ RECOMMENDED
+*(Concept name: Raiju-9. Christopher chose **Tempest Fang** as the final in-game name Dec 26, 2026; the boss shipped in-game under that name.)*
 **Category:** Tech-organic hybrid · **Verdict:** replaces the Baron — his fleet becomes the beast's body.
 **Appearance:** A wolf-shaped storm beast built from derelict hull plating over muscle made of live cable: antenna horns crackling with constant arcs, a ship's reactor glowing in an open ribcage, the Keelstar grown through its chest as a jagged lightning-crystal heart. It moves like an animal and sparks like a substation.
 **Attacks:** Arc Pounce (telegraphed lightning lane, then the beast *is* the lightning and arrives); Keelstar Strikes (kept — painted lightning strikes on telegraphed rings); Pack Voltage (it sheds 2–3 cable-whelp drones); Ribcage Overcharge (the reactor core vents radial arc fans); Grounding Rod (it drives a horn into a wreck, making that wreck a lightning hazard until broken).
@@ -109,7 +110,7 @@ Research base: sci-fi anime (Evangelion's Angels, Gundam, Gurren Lagann, Made in
 **Category:** Machine life · **Verdict:** evolves the Salvage Baron.
 **Appearance:** The Baron uploaded himself into the gantry: now the crane is a torso, container-hooks are claws, and a tesla crown arcs between four mast horns; his old captain's chair sits empty at the heart, Keelstar in the headrest like a jewel in a crown.
 **Attacks:** Container throws (kept, painted); crane-claw grabs at sectors; tesla-crown chain arcs between wrecks; magnetized debris orbit shield.
-**Inspiration & reasoning:** Gundam's mobile-armor logic — a man who became his machine. Reasoning: the safest evolution of a boss players already know; loses to Raiju-9 on pure menace and novelty.
+**Inspiration & reasoning:** Gundam's mobile-armor logic — a man who became his machine. Reasoning: the safest evolution of a boss players already know; loses to Tempest Fang on pure menace and novelty.
 
 ### Option 3 — THE CHOIR OF COILS
 **Category:** Force given shape · **Verdict:** replaces.
@@ -562,7 +563,7 @@ Research base: sci-fi anime (Evangelion's Angels, Gundam, Gurren Lagann, Made in
 | # | Zone / Shard | Pick | Category | One-line concept | Key inspiration |
 |---|---|---|---|---|---|
 | 1 | Asteroid Belt · EARTH | **Boss 1, Option 1 — DAIDARA** | Monstrous alien | The asteroid belt stands up: a living mountain with a crystal heart | Daidarabotchi (Japanese giant) |
-| 2 | Derelict Fleet · LIGHTNING | **Boss 2, Option 1 — RAIJU-9** | Tech-organic hybrid | A storm-wolf built from the fleet it guards, reactor in its ribs | Raijū (Japanese lightning beast) |
+| 2 | Derelict Fleet · LIGHTNING | **Boss 2, Option 1 — TEMPEST FANG** | Tech-organic hybrid | A storm-wolf built from the fleet it guards, reactor in its ribs | Raijū (Japanese lightning beast) |
 | 3 | Nebula Shallows · WATER | **Boss 3, Option 1 — THE VEILMOTHER** | Force given shape | A faceless bell of dark water with two lights inside | Umibōzu (Japanese sea-monk) + Annihilation |
 | 4 | Ice Ring · ICE | **Boss 4, Option 1 — ITZTLA, the Pale Regent** | Machine life | A crowned duelist-machine holding court over its dead Admiral | Itztlacoliuhqui (Aztec frost god) |
 | 5 | Solar Flare Run · FIRE | **Boss 5, Option 1 — THE TURQUOISE LORD** | Tech-organic hybrid (god-engine) | A bull-horned forge-god whose furnace chest burns the shard | Xiuhtecuhtli / Tonatiuh (Aztec fire & sun) |

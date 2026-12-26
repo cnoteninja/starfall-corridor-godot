@@ -276,3 +276,12 @@ concept doc (Boss 1, Option 1 — DAIDARA):
 ## Addendum Dec 26, 2026 — no red ring telegraphs
 
 Christopher: "No red rings just do the attack." Removed the red contracting ring that warned Daidara's Spike Ring in its last 0.45s (draw_boss_defenses) — the attack now simply fires. Sweep of all boss-attack telegraphs found no other live red rings: Keelstar strike rings are blue, boulder lanes are amber lane overlays, Tempest Lash edge arcs are blue, Faultline is a crack overlay. One dead-code red target ring (retired slam bullet, never spawned) also removed. Non-boss red arcs (scrapmine blast radius, shield damage blink) are not boss attacks and were left alone. Capture: trailer/noring_spikering.png (radial_t=0.2, phase 3 — no ring).
+
+## Addendum Dec 26, 2026 — Boss 2 renamed TEMPEST FANG
+
+Christopher chose a cooler name: Boss 2 (concept name Raiju-9) is now
+**TEMPEST FANG** everywhere player-facing — BOSS_DEFS name, star map,
+zone intro target/quote, warning banner, HUD. Epithet unchanged: "the
+Storm That Learned Hunger". Internal sprite keys (`raiju_torso`,
+`boss_raiju`, etc.) and the dated addenda above keep the old name as
+historical record only.
