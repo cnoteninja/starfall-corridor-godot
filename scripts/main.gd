@@ -419,7 +419,7 @@ const SHIPS := [
 		"loadout": ".45 Ballistic Rounds + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
-		"loadout": "Prism Shot — beams out to nearby ships on hit", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
+		"loadout": "Prism Beam — beams out to nearby ships on hit", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
 ]
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
@@ -3023,6 +3023,7 @@ func prism_tower_beams(origin: Vector2, base_dmg: float, exclude: Array) -> void
 	# out SIMULTANEOUSLY to up to 3 nearby ships (40% damage, straight
 	# white beams), and each of those beams on to a weaker second tier
 	# (20% damage, max 3 total, thinner beams).
+	rebuild_enemy_grid() # instant beam can fire before this frame's rebuild
 	var hit_set: Array = []
 	for x in exclude:
 		hit_set.append(x)
@@ -3068,6 +3069,61 @@ func prism_tower_beams(origin: Vector2, base_dmg: float, exclude: Array) -> void
 			burst(target2.pos, Color.WHITE, 5, 170.0)
 			taken += 1
 			budget -= 1
+
+
+func fire_prism_beam(from: Vector2, angle: float, dmg: float, force_crit: bool) -> void:
+	# Glasswing main shot IS the beam (Christopher Dec 26, 2026): the
+	# same straight white beam that shoots off the struck ship, fired
+	# instant from the nose to the first target in line (full range on
+	# a miss) — no crystal projectile. On hit it beams out prism-tower
+	# style to nearby ships. Damage/crit match the old prism shot.
+	var dir = Vector2.from_angle(angle)
+	var origin = from + dir * 34.0
+	var beam_range = 1128.0 # old shot: 940 speed x 1.2 life
+	var beam_r = player.bullet_r * 0.9
+	var best_e = null
+	var best_d = beam_range
+	for e in enemies:
+		if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+			continue
+		var rel: Vector2 = e.pos - origin
+		var proj = rel.dot(dir)
+		if proj < 0.0 or proj > beam_range:
+			continue
+		var rr = float(e.r) + beam_r
+		var perp = absf(rel.cross(dir))
+		if perp > rr:
+			continue
+		var hit_d = maxf(0.0, proj - sqrt(maxf(0.0, rr * rr - perp * perp)))
+		if hit_d < best_d:
+			best_d = hit_d
+			best_e = e
+	var boss_d = -1.0
+	if not boss.is_empty() and state == "boss":
+		var step = 0.0
+		while step <= beam_range:
+			if boss_bullet_hit(origin + dir * step, beam_r):
+				boss_d = step
+				break
+			step += 10.0
+	var hit_boss = boss_d >= 0.0 and (best_e == null or boss_d < best_d)
+	var end_d = boss_d if hit_boss else (best_d if best_e != null else beam_range)
+	var end_pos = origin + dir * end_d
+	beams.append({"from": origin, "to": end_pos, "life": 0.16, "max": 0.16, "color": Color.WHITE, "prism": true, "prism_tier": 0})
+	if hit_boss:
+		var crit = force_crit or randf() < player.crit
+		if crit:
+			starbursts.append({"pos": end_pos, "r": 8.0, "grow": 260.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.82, 0.4)})
+			add_floater(end_pos + Vector2(0, -16), "CRIT " + str(int(dmg * player.crit_mult * 10)), Color(1.0, 0.82, 0.4), 24, 0.7)
+		else:
+			add_floater(end_pos + Vector2(0, -14), str(int(dmg * 10)), Color(0.87, 0.96, 1.0), 15, 0.65)
+		burst(end_pos, Color.WHITE, 6, 170.0)
+		damage_boss(dmg * (player.crit_mult if crit else 1.0), end_pos, false, crit, player.crit_mult, end_pos)
+		prism_tower_beams(end_pos, dmg, [])
+	elif best_e != null:
+		var struck_pos: Vector2 = best_e.pos
+		hit_enemy(best_e, dmg, end_pos, force_crit, true)
+		prism_tower_beams(struck_pos, dmg, [best_e])
 
 
 func fire_volley(from: Vector2, angle: float) -> void:
@@ -3119,6 +3175,12 @@ func fire_volley(from: Vector2, angle: float) -> void:
 				"r": player.bullet_r, "dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * (2.2 if backstab else 1.0), "pierce": player.pierce,
 				"ricochet": player.ricochet, "life": 1.4, "hit": [], "cannon": true, "force_crit": backstab,
 			})
+		elif str(player.get("ship_id", "")) == "glasswing":
+			# Prism Beam: main shot is the straight white beam itself,
+			# instant to the first target, then beams out (Dec 26, 2026).
+			var copy_mult_g = 1.0 if n == 1 else (1.0 + 0.55 * float(n - 1)) / float(n)
+			var beam_dmg = player.damage * float(player.get("ship_cannon_mult", 1.0)) * copy_mult_g * (2.2 if backstab else 1.0)
+			fire_prism_beam(from, a, beam_dmg, backstab)
 		else:
 			# Unique default fire per ship (Christopher Dec 25, 2026):
 			# each merc's main gun has its own pattern/projectile,
