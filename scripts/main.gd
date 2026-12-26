@@ -620,8 +620,10 @@ var muffle_bus = -1 # low-hull audio muffle bus index (-1 = unavailable)
 var muffle_filter = null
 var muffle_cutoff = 18000.0
 var sector_t = 0.0
-var hazard_zones: Array = [] # Baron fuel-vent fire zones {pos,r,life,max}
-var rock_slams: Array = [] # Boulder King seismic slam telegraphs {pos,r,life,max}
+var hazard_zones: Array = [] # legacy Baron fuel/rain zones — no longer spawned (Dec 26 Raiju-9 attack correction); kept as an empty array for save/harness compatibility
+var rock_slams: Array = [] # legacy array, kept for harness compat (Daidara's falling-rock slam was retired Dec 26, 2026)
+var grave_rocks: Array = [] # Daidara GRAVE OF SHIPS: drifting asteroid cover {pos,vel,r,hp,max_hp,seed,rot,spin,life}
+var faultline: Dictionary = {} # Daidara FAULTLINE (extra attack): {a,b,t,fired,spikes:[{pos,delay,age,hit}]}
 var shard_strikes: Array = [] # infused-boss magic telegraphs {pos,r,life,max,kind}
 var bolt_fx: Array = [] # lightning strike visuals {pos,life}
 var latch_count = 0 # scrap drones latched (chew damage only; NEVER slows player — Dec 24)
@@ -1934,7 +1936,7 @@ func start_run(continued: bool = false) -> void:
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0; hitstop_cd = 0.0
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
 	sing_mines.clear(); hull_bugs.clear(); solar_trail.clear(); acid_bombs.clear(); acid_clouds.clear(); pending_blasts.clear(); black_holes.clear(); cryo_bombs.clear()
-	hazard_zones.clear(); rock_slams.clear(); shard_strikes.clear(); bolt_fx.clear(); latch_count = 0; hull_groan_t = 7.0
+	hazard_zones.clear(); rock_slams.clear(); shard_strikes.clear(); bolt_fx.clear(); grave_rocks.clear(); faultline = {}; latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
 	special_charges = 3; special_flash_t = 0.0
@@ -6018,6 +6020,14 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"scrapmine": e.merge({"r": 12.0, "hp": 2.0, "speed": 0.0, "score": 100, "color": Color(1.0, 0.4, 0.3), "arm_t": 0.8})
 		"magnet": e.merge({"r": 22.0, "hp": 12.0, "speed": 44.0, "score": 500, "color": Color(0.75, 0.45, 1.0), "pulse_t": 2.5})
 		"fuelpod": e.merge({"r": 15.0, "hp": 3.0, "speed": 58.0, "score": 150, "color": Color(1.0, 0.45, 0.15)})
+		# Cable-whelp (Raiju-9's Pack Voltage, Dec 26, 2026): a storm-drone
+		# shed from the wolf's cable mass. Hunts the player and bites with
+		# a charged arc — see the "whelp" arm in update_enemies.
+		"whelp": e.merge({"r": 11.0, "hp": 3.0, "speed": 152.0, "score": 150, "color": Color(0.55, 0.8, 1.0), "bite_t": randf_range(0.7, 1.5), "bite_state": ""})
+		# Grounding-rod wreck (Raiju-9, Dec 26, 2026): a stationary wreck
+		# with his horn driven through it; calls lightning (alternating
+		# its own position / the player's) until shot apart.
+		"rodwreck": e.merge({"r": 26.0, "hp": 34.0, "speed": 0.0, "score": 200, "color": Color(0.55, 0.8, 1.0), "zap_t": 1.4, "zap_alt": false})
 		# Reactor barge (Christopher, Dec 24: carriers look/act different) —
 		# prize ship on a heavy route, never chases. Fields set at spawn.
 		"carrier": e.merge({"r": 30.0, "hp": 70.0, "speed": 34.0, "score": 900, "color": Color(1.0, 0.82, 0.4),
@@ -6054,6 +6064,8 @@ func update_enemies(delta: float) -> void:
 	for e in enemies:
 		if float(e.get("frozen_t", 0.0)) > 0.0:
 			continue # frozen in place: separation cannot shove it
+		if e.type == "rodwreck":
+			continue # planted grounding-rod wreck: never shoved
 		if e.pos.distance_squared_to(player.pos) > 810000.0: # >900px away
 			continue
 		var key = Vector2i(int(e.pos.x / 72.0), int(e.pos.y / 72.0))
@@ -6250,6 +6262,54 @@ func update_enemies(delta: float) -> void:
 					rings.append({"pos": e.pos, "r": 18.0, "grow": 300.0, "life": 0.5, "max": 0.5, "color": Color(0.75, 0.45, 1.0)})
 			"fuelpod":
 				e.vel = dir * e.speed + perp * sin(e.t * 2.2 + e.seed * 8.0) * 30.0
+			"whelp":
+				# Pack Voltage drone: hunts the player everywhere — at
+				# bite range it charges (crackle tell, 0.42s) then arcs a
+				# charged bite. Camping anywhere means a whelp is on you
+				# within seconds; kill it or keep moving.
+				var bd2 = to_player.length()
+				if e.get("bite_state", "") == "charge":
+					e.vel = Vector2.ZERO
+					e["bite_t"] = float(e.get("bite_t", 0.42)) - delta
+					if randf() < 0.75:
+						burst(e.pos + Vector2(randf_range(-9, 9), randf_range(-9, 9)), Color(0.6, 0.85, 1.0), 1, 120.0)
+					if float(e["bite_t"]) <= 0.0:
+						e["bite_state"] = ""
+						e["bite_t"] = randf_range(1.5, 2.3)
+						if bd2 < 200.0:
+							add_arc(e.pos, player.pos, Color(0.55, 0.82, 1.0), 3.5)
+							bolt_fx.append({"pos": player.pos, "life": 0.18})
+							damage_player(8.0, e)
+							if snd_z2.has("welder"):
+								play_sfx_at(snd_z2["welder"], -8.0, 1.7, e.pos)
+						e["kb"] = -dir * 150.0 # recoils off the bite
+				else:
+					e.vel = dir * e.speed + perp * sin(e.t * 6.0 + e.seed * 9.0) * 52.0
+					e["bite_t"] = float(e.get("bite_t", 1.0)) - delta
+					if float(e["bite_t"]) <= 0.0 and e.entered and bd2 < 165.0:
+						e["bite_state"] = "charge"
+						e["bite_t"] = 0.42
+			"rodwreck":
+				# Grounding-rod wreck: planted, never moves. Its strikes
+				# ALTERNATE between its own position (denial around the
+				# wreck) and the PLAYER'S lead position — the storm
+				# grounds through the rod to wherever you're camping
+				# (Dec 26, 2026 anti-camping audit). Shoot it apart.
+				e.vel = Vector2.ZERO
+				e["zap_t"] = float(e.get("zap_t", 1.4)) - delta
+				if randf() < 0.3:
+					burst(e.pos + Vector2(randf_range(-16, 16), randf_range(-16, 16)), Color(0.6, 0.85, 1.0), 1, 110.0)
+				if float(e["zap_t"]) <= 0.0 and e.entered:
+					e["zap_t"] = 2.6
+					e["zap_alt"] = not bool(e.get("zap_alt", false))
+					var zat: Vector2 = e.pos
+					if bool(e["zap_alt"]):
+						zat = player.pos + player.vel * 0.4
+						zat.x = clampf(zat.x, 70.0, W - 70.0)
+						zat.y = clampf(zat.y, 70.0, WORLD_H - 70.0)
+					shard_strikes.append({"pos": zat, "r": 100.0, "life": 0.85, "max": 0.85, "kind": "lightning"})
+					if snd_z2.has("magnet"):
+						play_sfx_at(snd_z2["magnet"], -9.0, 1.3, e.pos)
 			"carrier":
 				# Prize barge: slow heavy route across the arena, never chases.
 				# Core vents periodically; when hurt it boosts along its route
@@ -6335,12 +6395,12 @@ func update_enemies(delta: float) -> void:
 		e.pos.x = clampf(e.pos.x, WORLD_CX - half, WORLD_CX + half)
 		e.pos.y = clampf(e.pos.y, 24.0, WORLD_H - 24.0)
 		# Left far behind: recycle to a fresh spawn edge, keep pressure on
-		if not e.get("mini", false) and not e.get("latched", false) and e.type != "scrapmine" and e.pos.distance_squared_to(player.pos) > 2250000.0:
+		if not e.get("mini", false) and not e.get("latched", false) and e.type != "scrapmine" and e.type != "rodwreck" and e.pos.distance_squared_to(player.pos) > 2250000.0:
 			e.pos = spawn_point()
 			e.entered = false
 			e.grace = 0.0
 			continue
-		if e.entered and e.grace <= 0.0 and not e.get("latched", false) and e.pos.distance_squared_to(player.pos) < (e.r + player.r) * (e.r + player.r):
+		if e.entered and e.grace <= 0.0 and not e.get("latched", false) and e.type != "rodwreck" and e.pos.distance_squared_to(player.pos) < (e.r + player.r) * (e.r + player.r):
 			if e.type == "scrap" and latch_count < 3:
 				e["latched"] = true
 				e["latch_t"] = 0.0
@@ -6373,24 +6433,31 @@ func update_enemies(delta: float) -> void:
 # Future zone bosses add a BOSS_DEFS entry + attack pattern tweaks; phases,
 # add summons, per-hit cap, crit/tick resistance and the armor DPS budget
 # are shared. Boss defense is the RAGE/DEFENSIVE status cycle (Dec 26,
-# 2026 — bubble overshields and the shell gate are gone). Boulder King
+# 2026 — bubble overshields and the shell gate are gone). Daidara
 # tuning: HP 2100 (Dec 26, 2026: +50%, was 1400, originally 270),
-# fight target ~45-75s with a decent build, ~35s+ even for a triple build
-# (armor budget caps sustained DPS, adds add add-clear time). Level 1
-# stays beatable: telegraphs are fair, phase transitions clear bullets,
-# charge recovery drops frontal armor entirely (dodge = damage window).
+# fight target ~45-75s with a decent build, ~35s+ even for a triple
+# build (armor budget caps sustained DPS). Level 1 stays beatable:
+# telegraphs are fair, phase transitions clear bullets. Daidara's
+# attack set is the concept-doc set + Faultline (Dec 26, 2026) — see
+# update_boss; the Boulder King charge/fan/plasma set is retired.
 const BOSS_DEFS := {
 	"boulder_king": {"name": "DAIDARA", "hp": 2100.0, "r": 80.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26
 		"contact": 10.0, "charge_contact": 14.0, "bullet_dmg": 7.0,
 		"hit_cap_frac": 0.06, # no single hit > 6% max HP (sun orb included)
 		"armor_dps": [30.0, 36.0, 42.0, 50.0], # sustained-DPS budget by phase
 		"front_factor": [0.35, 0.45, 0.55, 0.65]}, # legacy; frontal plates are visual only
-	# Salvage Baron: COMPLETELY different stack (Christopher, Dec 24) — no
-	# frontal armor, no shell, no charge, no radial/spiral rock patterns.
-	# Anchored to a wreck spine; magnet crane + wreck throws, weld repair,
-	# welder sweep, fuel vents, debris rain. Weak points: the two reactor
-	# pods. Defense is the RAGE/DEFENSIVE status cycle (Dec 26, 2026), not
-	# a shield pool: phase breaks rage him, crane grabs brace him.
+	# Raiju-9 (redesign Dec 26, 2026; attack correction Dec 26, 2026):
+	# the storm-wolf's COMPLETE attack set is the concept set — Arc
+	# Pounce, Keelstar Strikes, Pack Voltage (cable-whelps), Ribcage
+	# Overcharge, Grounding Rod — plus one extra, Tempest Lash. Every
+	# attack is lightning-charged; there are NO plain physical attacks.
+	# All legacy Salvage Baron attacks (junk throws, overhead slam,
+	# debris rain, fuel vents, welder sweep, weld/cable re-knit) are
+	# REMOVED — Christopher: boss 2 changed, only the new attacks.
+	# Breakables: two ribcage reactor pods + two antenna horns (horns
+	# shorten Keelstar Strikes; pods gate the Overcharge). Defense is
+	# the RAGE/DEFENSIVE status cycle, not a shield pool: phase breaks
+	# rage him, crane grabs brace him.
 	"salvage_baron": {"name": "RAIJU-9", "hp": 2475.0, "r": 74.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26 (was 1650)
 		"contact": 12.0, "charge_contact": 12.0, "bullet_dmg": 8.0,
 		"hit_cap_frac": 0.055,
@@ -6525,11 +6592,23 @@ func break_boss_part(part: Dictionary) -> float:
 	if snd_sting_armor_break != null:
 		play_sfx(snd_sting_armor_break, -2.5, 1.12, 4)
 	if str(part.id) == "crane":
+		# Raiju-9's LEFT ANTENNA HORN (legacy id "crane"): breaking a horn
+		# shortens his Keelstar Strikes (concept, Dec 26, 2026) and ends
+		# his crane-grab DEFENSIVE stance source. With both horns gone he
+		# can no longer plant Grounding Rods either.
 		boss.crane_state = ""
-		boss.crane_shot_off = true # player broke it: junk throws stay weak
-		boss.throw_state = ""
-		add_floater(pp + Vector2(0, -78), "WRECK THROWS WEAKENED!", Color(0.45, 0.98, 0.88), 16, 1.3)
+		add_floater(pp + Vector2(0, -78), "HORN DOWN — STRIKES WEAKENED!", Color(0.45, 0.98, 0.88), 16, 1.3)
 		boss.vuln_t = maxf(float(boss.get("vuln_t", 0.0)), 3.0)
+	if str(part.id) == "antenna":
+		# Raiju-9's RIGHT ANTENNA HORN: same strike-weakening payoff.
+		add_floater(pp + Vector2(0, -78), "HORN DOWN — STRIKES WEAKENED!", Color(0.45, 0.98, 0.88), 16, 1.3)
+		boss.vuln_t = maxf(float(boss.get("vuln_t", 0.0)), 3.0)
+	if str(part.id) in ["pod_l", "pod_r"] and boss.get("def_id", "") == "salvage_baron":
+		# Reactor pods gate the Ribcage Overcharge: losing the second pod
+		# ends any in-progress overcharge charge-up early (concept).
+		if boss_part_broken("pod_l") and boss_part_broken("pod_r"):
+			boss.over_state = ""
+			add_floater(pp + Vector2(0, -78), "OVERCHARGE DEAD!", Color(0.45, 0.98, 0.88), 16, 1.3)
 	if str(part.id) == "crown":
 		add_floater(pp + Vector2(0, -82), "ROCK SLAMS WEAKENED!", Color(0.49, 0.98, 1.0), 16, 1.3)
 	return boss.max_hp * 0.025
@@ -6693,12 +6772,18 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		# Combat statuses (Dec 26, 2026): rage/weakened/defensive timers.
 		"rage_t": 0.0, "status_weak_t": 0.0, "def_t": 0.0, "def_cd": 0.0,
 		"rage_used": false, "fire_acc": 0.0, "status_note_t": 0.0,
-		"vuln_t": 0.0, "crane_t": 2.2, "crane_state": "", "throw_t": 2.4,
-		"throw_state": "", "throw_windup": 0.0, "throw_windup_max": 0.65, "throw_kind": "volley",
-		"throw_n": 1, "throw_count": 0, "throw_target": Vector2.ZERO, "crane_shot_off": false,
-		"weld_t": 11.0, "weld_on": 0.0, "weld_hp0": 0.0,
-		"beam_t": 6.0, "beam_state": "", "beam_a": 0.0,
-		"pod_t": 8.0, "vent_t": 5.0, "rain_t": 8.0, "rain_left": 0, "rain_tick": 0.0,
+		"vuln_t": 0.0, "crane_t": 2.2, "crane_state": "",
+		# Raiju-9 Grounding Rod + Tempest Lash state (Dec 26, 2026 attack
+		# correction). Legacy Baron throw/weld/beam/vent/rain state is
+		# gone with the attacks themselves.
+		"rod_t": 6.0, "lash_t": 8.0, "lash_state": "", "lash_t2": 0.0,
+		"lash_a": 0.0, "lash_from": 0.0, "lash_to": 0.0, "lash_sign": 1.0,
+		"lash_passes": 0, "lash_fx_t": 0.0, "lash_raise": 0.0,
+		# Storm Barrage (bullet-hell patterns, Dec 26, 2026).
+		"barrage_t": 5.0, "barrage_state": "", "barrage_t2": 0.0,
+		"barrage_pattern": 0, "barrage_cycle": 0, "barrage_step_t": 0.0,
+		"barrage_a": 0.0, "barrage_waves": 0, "barrage_dur": 0.0,
+		"pod_t": 8.0,
 		"anchor_y": 0.0, "pod_note_t": 0.0,
 		"slam_t": 5.0, "slam_left": 0, "slam_tick": 0.0, "infuse_t": 4.5,
 		"parts": boss_make_parts(def_id), "weak_t": 0.0, "weak_cd": 6.0,
@@ -6709,9 +6794,16 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		"plate_t2": 0.0, "plate_a": 0.0, "pounce_t": 5.0,
 		"pounce_state": "", "pounce_t2": 0.0, "pounce_dir": PI / 2.0,
 		"pounce_target": Vector2.ZERO, "over_t": 7.0, "over_state": "",
-		"over_t2": 0.0, "head_a": PI / 2.0, "leg_ph": 0.0, "leg_raise": 0.0}
+		"over_t2": 0.0, "head_a": PI / 2.0, "leg_ph": 0.0, "leg_raise": 0.0,
+		# Daidara concept-set state (Dec 26, 2026 attack correction):
+		# Grave of Ships timer, Faultline (extra attack), Seismic Slam
+		# windup + pending spike rings, Strata Shed count.
+		"grave_t": 5.0, "fault_t": 6.5, "fault_state": "", "fault_t2": 0.0,
+		"seismic": [], "slam_windup": 0.0, "shed": 0}
 
 
+	grave_rocks.clear()
+	faultline = {}
 	if def_id == "boulder_king":
 		boss.enter_sink = 170.0
 		boss.enter_scale = 0.55
@@ -6728,8 +6820,12 @@ func boss_adds_alive() -> int:
 	return n
 
 
-func boss_spawn_adds(n: int) -> void:
+func boss_spawn_adds(n: int, kind: String = "") -> void:
+	# kind == "whelp": Raiju-9's Pack Voltage sheds cable-whelp drones
+	# (Dec 26, 2026 concept set) instead of generic zone adds.
 	var types = ["scrap", "boarder", "welder", "scrap", "fuelpod", "tug"] if selected_stage == 1 else ["drifter", "dart", "weaver", "drifter", "dart", "bulwark"]
+	if kind != "":
+		types = [kind]
 	for i in n:
 		if enemies.size() >= int(roundf(140.0 * zone_difficulty())) or boss_adds_alive() >= 8:
 			break
@@ -6741,17 +6837,21 @@ func boss_spawn_adds(n: int) -> void:
 		e["boss_add"] = true
 		e.entered = true
 		e.grace = 0.35
-		burst(at, Color(1.0, 0.62, 0.25), 10, 240.0)
+		burst(at, Color(0.55, 0.8, 1.0) if kind == "whelp" else Color(1.0, 0.62, 0.25), 10, 240.0)
+		if kind == "whelp":
+			bolt_fx.append({"pos": at, "life": 0.22})
 
 
 func boss_enter_phase(new_phase: int) -> void:
 	boss.phase = new_phase
 	if boss.get("def_id", "") == "salvage_baron":
-		# Baron breaks differently: no shell, no summoning gate. He loses
-		# parts and overcharges instead (never announced — watch him).
-		# P2 crane arm shears off (throws scatter, shield regrab slows),
-		# P3 reactor overcharge (welder sweep + fuel vents),
-		# P4 debris rain. Bullet clear keeps every break fair.
+		# Raiju-9 breaks differently: no shell, no summoning gate. Phase
+		# breaks only intensify the concept set (never announced — watch
+		# him): P2 unlocks Ribcage Overcharge + Grounding Rod, P3 unlocks
+		# Tempest Lash, P4 doubles the overcharge fan and the lash pass.
+		# Horns/pods break ONLY when the player shoots them (concept) —
+		# the old phase-break crane shear is gone with the Baron.
+		# Bullet clear keeps every break fair.
 		ebullets.clear()
 		rock_slams.clear()
 		burst(boss.pos, Color(0.4, 0.95, 0.85), 50, 420.0)
@@ -6773,25 +6873,36 @@ func boss_enter_phase(new_phase: int) -> void:
 		# then the WEAKENED window is the burst payoff.
 		status_start_rage(boss, true)
 		boss.crane_state = ""
-		boss.throw_state = ""
-		boss.throw_t = maxf(float(boss.get("throw_t", 0.0)), 1.4)
-		boss.weld_on = 0.0
-		boss.rain_left = 0
-		boss.beam_state = ""
 		boss.crane_t = 3.5
-		var crane_part = boss_part("crane")
-		if not crane_part.is_empty() and not bool(crane_part.broken):
-			crane_part.broken = true # shears off at the break, no reward
-			crane_part.hp = 0.0
+		# In-flight concept attacks reset cleanly at the break; timers
+		# for the newly unlocked attacks start short so the new phase
+		# shows its teeth quickly.
+		boss.pounce_state = ""
+		boss.over_state = ""
+		boss.lash_state = ""
+		boss.barrage_state = ""
+		if new_phase >= 2:
+			boss.rod_t = minf(float(boss.get("rod_t", 6.0)), 2.5)
+		if new_phase >= 3:
+			boss.lash_t = minf(float(boss.get("lash_t", 8.0)), 3.0)
 		return
-	# Armor break: plate explosion, bullet clear (fair reset), then he
-	# summons adds — and RAGES (Dec 26, 2026: replaces the old invulnerable
-	# shell gate; the WEAKENED window after the rage is the burst payoff).
+	# STRATA SHED (Daidara concept, Dec 26, 2026): at every phase break
+	# he sheds a rock layer — painted strata bursts off him, he raises
+	# Grave-of-Ships cover, and he fights faster underneath (shed count
+	# feeds the pattern rate in update_boss). He also RAGES (Dec 26,
+	# 2026: replaces the old invulnerable shell gate; the WEAKENED
+	# window after the rage is the burst payoff). The old phase-break
+	# adds summon is gone with the legacy set.
 	ebullets.clear()
 	rock_slams.clear()
+	faultline = {}
+	boss.seismic = []
+	boss.slam_windup = 0.0
 	burst(boss.pos, Color(1.0, 0.82, 0.4), 55, 420.0)
 	burst(boss.pos, Color(0.85, 0.87, 0.91), 34, 360.0)
+	burst(boss.pos, Color(0.72, 0.58, 0.4), 40, 460.0) # shed strata flying off
 	spawn_debris(boss.pos, Color(0.62, 0.66, 0.74), 18, 340.0)
+	spawn_debris(boss.pos, Color(0.55, 0.46, 0.38), 22, 420.0)
 	spawn_smoke(boss.pos, 12, 80.0)
 	flashes.append({"pos": boss.pos, "r": 190.0, "life": 0.2, "max": 0.2, "color": Color(1.0, 0.8, 0.45)})
 	rings.append({"pos": boss.pos, "r": 30.0, "grow": 760.0, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.82, 0.4)})
@@ -6806,13 +6917,15 @@ func boss_enter_phase(new_phase: int) -> void:
 	# No phase announcement (Christopher Dec 23): explosion/roar/rage tell it
 	status_start_rage(boss, true)
 	boss.vuln_t = 0.0
-	boss.charge_state = ""
-	boss.charge_cd = 6.0
 	boss.radial_t = 4.6
-	boss_spawn_adds(2 + new_phase) # 4 / 5 / 6 adds by phase
+	boss.shed = new_phase - 1
+	spawn_grave_rocks(2) # the shed layer becomes arena cover
 
 
 func boss_radial_burst() -> void:
+	# SPIKE RING (Daidara concept set, Dec 26, 2026): the old generic
+	# plasma radial, re-skinned as earth — a ring of painted stone
+	# spikes erupting outward. Gap still faces the player: dodge lane.
 	var n = [0, 18, 22, 26][int(boss.phase) - 1] - (3 if boss_part_broken("spire_l") else 0) - (3 if boss_part_broken("spire_r") else 0)
 	if n <= 0:
 		return
@@ -6823,54 +6936,222 @@ func boss_radial_burst() -> void:
 		if absf(angle_difference(a, gap_a)) < 0.38:
 			continue
 		ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 74.0,
-			"vel": Vector2.from_angle(a) * 185.0, "r": 6.0, "life": 5.0,
-			"dmg": (float(boss_def().bullet_dmg) + (2.0 if boss.enraged else 0.0)) * status_out_mult(boss)})
-	burst(boss.pos, Color(1.0, 0.47, 0.28), 22, 300.0)
+			"vel": Vector2.from_angle(a) * 185.0, "r": 9.0, "life": 5.0,
+			"dmg": (float(boss_def().bullet_dmg) + (2.0 if boss.enraged else 0.0)) * status_out_mult(boss),
+			"junk_shard": true, "kind": "shard", "rot": a, "spin": 0.0})
+	burst(boss.pos, Color(0.85, 0.62, 0.4), 22, 300.0)
+	spawn_debris(boss.pos, Color(0.55, 0.46, 0.38), 8, 260.0)
 	play_sfx_at(snd_nova, -5.0, 0.72, boss.pos)
 
 
-# --- Boulder King SEISMIC ROCK SLAM (Christopher, Dec 24): new
-#     dodgeable terrain attack. Telegraph circles land on the player's
-#     lead-predicted position, rocks fall, big impact damage + stone
-#     splinters. Count escalates by phase (1/2/3/4); breaking the
-#     CROWN PLATE cuts one slam and slows the cadence. Clear tell:
-#     orange ring + shrinking inner ring + growing rock shadow.
-func update_rock_slams(delta: float) -> void:
-	if int(boss.get("slam_left", 0)) > 0:
-		boss.slam_tick = float(boss.get("slam_tick", 0.0)) - delta
-		if float(boss.slam_tick) <= 0.0:
-			boss.slam_tick = 0.42
-			boss.slam_left = int(boss.slam_left) - 1
-			var lead = player.pos + player.vel * 0.55
-			var offs = [Vector2.ZERO, Vector2(-150, 40), Vector2(150, 40), Vector2(0, 150)]
-			var at = lead + offs[int(boss.slam_left) % offs.size()] + Vector2(randf_range(-36, 36), randf_range(-28, 28))
-			at.x = clampf(at.x, 80.0, W - 80.0)
-			at.y = clampf(at.y, 80.0, WORLD_H - 80.0)
-			rock_slams.append({"pos": at, "r": 108.0, "life": 0.9, "max": 0.9})
-			play_sfx_at(snd_warn, -8.0, 0.9, at)
-	for si in range(rock_slams.size() - 1, -1, -1):
-		if si >= rock_slams.size():
-			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
-		var hz = rock_slams[si]
-		hz.life -= delta
-		if hz.life > 0.0:
+# --- Daidara SEISMIC SLAM (concept doc, Dec 26, 2026): fists down,
+#     and a ring of painted stone spikes marches outward from the
+#     mountain — then a second ring, then (late phases) a third, each
+#     rotated so the spikes interleave. Replaces the Dec 24 falling-
+#     rock slam (telegraphed circles + dropped boulders), which was a
+#     Boulder King carry-over the concept never kept. Breaking the
+#     CROWN cuts one ring and slows the cadence. The marching fronts
+#     sweep every range band in turn: stand still and a front walks
+#     over you.
+func update_seismic(delta: float) -> void:
+	if float(boss.get("slam_windup", 0.0)) > 0.0:
+		boss.slam_windup = float(boss.slam_windup) - delta
+		if float(boss.slam_windup) <= 0.0:
+			var rings_n = [2, 2, 3, 3][int(boss.phase) - 1]
+			if boss_part_broken("crown"):
+				rings_n = maxi(1, rings_n - 1)
+			var pend: Array = []
+			for ri in rings_n:
+				pend.append(float(ri) * 0.34)
+			boss.seismic = pend
+			add_shake(10.0)
+			rumble(0.5, 0.8, 0.4)
+			burst(boss.pos, Color(0.85, 0.62, 0.4), 30, 400.0)
+			spawn_debris(boss.pos, Color(0.55, 0.46, 0.38), 14, 360.0)
+			if snd_booms_big.size() > 0:
+				play_sfx_at(snd_booms_big[0], -4.0, 0.8, boss.pos)
+	var pend2: Array = boss.get("seismic", [])
+	if pend2.is_empty():
+		return
+	var ring_idx = int(boss.get("seismic_fired", 0))
+	var keep: Array = []
+	for d in pend2:
+		var nd = float(d) - delta
+		if nd <= 0.0:
+			spawn_seismic_ring(ring_idx)
+			ring_idx += 1
+		else:
+			keep.append(nd)
+	boss.seismic = keep
+	boss.seismic_fired = ring_idx
+	if keep.is_empty():
+		boss.seismic_fired = 0
+
+
+func spawn_seismic_ring(ring_idx: int) -> void:
+	var phase = int(boss.phase)
+	var n = [16, 18, 20, 22][phase - 1]
+	var start_a = float(ring_idx) * 0.19 + randf_range(-0.06, 0.06)
+	for i in n:
+		var a = start_a + TAU * float(i) / float(n)
+		ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 78.0,
+			"vel": Vector2.from_angle(a) * 225.0, "r": 9.5, "life": 2.4,
+			"dmg": (float(boss_def().bullet_dmg) + 3.0) * status_out_mult(boss),
+			"junk_shard": true, "kind": "shard", "rot": a, "spin": 0.0})
+	burst(boss.pos, Color(0.85, 0.62, 0.4), 14, 320.0)
+	rings.append({"pos": boss.pos, "r": 30.0, "grow": 700.0, "life": 0.35, "max": 0.35, "color": Color(1.0, 0.72, 0.35)})
+	if snd_booms_big.size() > 0:
+		play_sfx_at(snd_booms_big[0], -6.0, 0.66, boss.pos)
+
+
+# --- Daidara GRAVE OF SHIPS (concept doc, Dec 26, 2026): he raises
+#     slow asteroids that drift through the arena as cover for BOTH
+#     sides — they eat player fire and boss fire alike, they can be
+#     shot apart, and they shove the player out of their path without
+#     damage. Camping behind one line of fire stops working the
+#     moment a grave rock drifts across it.
+func spawn_grave_rocks(n: int) -> void:
+	for i in n:
+		if grave_rocks.size() >= 4:
+			return
+		var at = Vector2(WORLD_CX + randf_range(-380.0, 380.0),
+			clampf(boss.pos.y - randf_range(240.0, 430.0), 90.0, WORLD_H - 90.0))
+		at.x = clampf(at.x, 90.0, W - 90.0)
+		grave_rocks.append({"pos": at,
+			"vel": Vector2(randf_range(-16.0, 16.0), randf_range(15.0, 30.0)),
+			"r": randf_range(46.0, 64.0), "hp": 80.0, "max_hp": 80.0,
+			"seed": randi() % 12, "rot": randf() * TAU,
+			"spin": randf_range(-0.5, 0.5), "life": 34.0, "flash": 0.0})
+		burst(at, Color(0.85, 0.62, 0.4), 12, 260.0)
+		spawn_debris(at, Color(0.55, 0.46, 0.38), 6, 240.0)
+
+
+func update_grave_rocks(delta: float) -> void:
+	for gi in range(grave_rocks.size() - 1, -1, -1):
+		if gi >= grave_rocks.size():
 			continue
-		rock_slams.remove_at(si)
-		explosion_detail(hz.pos, 120.0, Color(1.0, 0.58, 0.25), 1.7)
-		burst(hz.pos, Color(0.85, 0.62, 0.4), 30, 400.0)
-		spawn_debris(hz.pos, Color(0.55, 0.46, 0.38), 16, 380.0)
-		spawn_smoke(hz.pos, 8, 80.0)
-		rings.append({"pos": hz.pos, "r": 22.0, "grow": 640.0, "life": 0.4, "max": 0.4, "color": Color(1.0, 0.62, 0.3)})
-		add_shake(9.0)
-		if snd_booms_big.size() > 0:
-			play_sfx_at(snd_booms_big[0], -4.0, 0.78, hz.pos)
-		if player.pos.distance_to(hz.pos) < float(hz.r):
-			damage_player(22.0, boss, hz.pos)
-		for sh in 5:
-			var sa = TAU * float(sh) / 5.0 + randf_range(-0.25, 0.25)
-			ebullets.append({"pos": hz.pos, "vel": Vector2.from_angle(sa) * randf_range(230.0, 300.0),
-				"r": 6.5, "life": 0.6, "dmg": 7.0 * status_out_mult(boss), "junk_shard": true,
-				"kind": "shard", "rot": randf() * TAU, "spin": randf_range(-9.0, 9.0)})
+		var g = grave_rocks[gi]
+		g.life = float(g.life) - delta
+		g.flash = maxf(0.0, float(g.get("flash", 0.0)) - delta * 6.0)
+		g.rot = float(g.rot) + float(g.spin) * delta
+		g.pos += Vector2(g.vel) * delta + Vector2(sin(time * 0.6 + float(g.seed) * 1.7) * 9.0, 0.0) * delta
+		# keep clear of the mountain himself
+		var bd = g.pos - boss.pos
+		var bmin = float(boss.r) + float(g.r) + 14.0
+		if bd.length() < bmin and bd.length() > 0.01:
+			g.pos = boss.pos + bd.normalized() * bmin
+		g.pos.x = clampf(g.pos.x, 60.0, W - 60.0)
+		g.pos.y = clampf(g.pos.y, 60.0, WORLD_H - 60.0)
+		# cover eats BOTH sides' fire
+		for bi in range(bullets.size() - 1, -1, -1):
+			if bi >= bullets.size():
+				continue
+			var pb = bullets[bi]
+			if pb.get("rail", false):
+				continue # rail slugs punch through rock
+			if pb.pos.distance_squared_to(g.pos) < (float(g.r) + float(pb.r)) * (float(g.r) + float(pb.r)):
+				g.hp = float(g.hp) - float(pb.get("dmg", 1.0))
+				g.flash = 1.0
+				burst(pb.pos, Color(0.85, 0.62, 0.4), 4, 180.0)
+				if pb.get("seeker", false) or float(pb.get("splash_r", 0.0)) > 0.0:
+					seeker_explode(pb, null, false)
+				bullets.erase(pb)
+		for ei in range(ebullets.size() - 1, -1, -1):
+			if ei >= ebullets.size():
+				continue
+			var eb = ebullets[ei]
+			if eb.pos.distance_squared_to(g.pos) < (float(g.r) * 0.85 + float(eb.r)) * (float(g.r) * 0.85 + float(eb.r)):
+				burst(eb.pos, Color(0.85, 0.62, 0.4), 5, 200.0)
+				ebullets.erase(eb)
+		# shoves the player out — cover, not a weapon
+		var pd = player.pos - g.pos
+		var pmin = float(g.r) + player.r
+		if pd.length() < pmin and pd.length() > 0.01:
+			player.pos = g.pos + pd.normalized() * pmin
+		if float(g.hp) <= 0.0 or float(g.life) <= 0.0:
+			burst(g.pos, Color(0.85, 0.62, 0.4), 22, 340.0)
+			spawn_debris(g.pos, Color(0.55, 0.46, 0.38), 12, 320.0)
+			spawn_smoke(g.pos, 6, 70.0)
+			add_shake(4.0)
+			grave_rocks.remove_at(gi)
+
+
+# --- Daidara FAULTLINE (EXTRA attack, designed Dec 26, 2026 — the
+#     one permitted addition beyond the concept set): both fists
+#     down, and a crack tears across the whole widened arena THROUGH
+#     the player's position. The crack is the telegraph (1.05s,
+#     overlay only); then painted stone spikes erupt one after
+#     another along it, marching from Daidara's side to the far
+#     wall, and the erupted spikes LINGER as a wall of stone for a
+#     few seconds — the arena is cut in two and your camping spot
+#     is on the wrong side of it. Earth-charged like everything he
+#     throws: stone, strata, Stoneheart amber.
+func start_faultline() -> void:
+	var dir = ((player.pos - boss.pos).angle() + randf_range(-0.45, 0.45))
+	var d = Vector2.from_angle(dir)
+	var anchor = player.pos
+	var spikes: Array = []
+	var steps = 26
+	for i in steps + 1:
+		var p = anchor + d * (float(i) - float(steps) * 0.5) * 74.0
+		if p.x < 70.0 or p.x > W - 70.0 or p.y < 70.0 or p.y > WORLD_H - 70.0:
+			continue
+		if absf(p.x - WORLD_CX) > corridor_half(p.y) + 60.0:
+			continue
+		spikes.append({"pos": p, "delay": p.distance_to(boss.pos) / 700.0,
+			"age": -1.0, "hit": false, "seed": randi() % 9})
+	if spikes.size() < 6:
+		return
+	faultline = {"a": anchor - d * 950.0, "b": anchor + d * 950.0,
+		"t": 1.05, "fired": false, "spikes": spikes}
+	add_floater(boss.pos + Vector2(0, -150), "FAULTLINE!", Color(1.0, 0.72, 0.35), 19, 1.1)
+	play_sfx_at(snd_warn, -6.0, 0.6, boss.pos)
+	if snd_boss_roar != null:
+		play_sfx_at(snd_boss_roar, -4.5, 0.9, boss.pos)
+
+
+func update_faultline(delta: float) -> void:
+	if faultline.is_empty():
+		return
+	if not bool(faultline.get("fired", false)):
+		faultline.t = float(faultline.t) - delta
+		if float(faultline.t) <= 0.0:
+			faultline.fired = true
+			add_shake(7.0)
+			rumble(0.45, 0.7, 0.35)
+		return
+	var done = true
+	for sp in faultline.spikes:
+		if float(sp.age) < 0.0:
+			sp.delay = float(sp.delay) - delta
+			if float(sp.delay) <= 0.0:
+				sp.age = 0.0
+				burst(sp.pos, Color(0.85, 0.62, 0.4), 10, 300.0)
+				spawn_debris(sp.pos, Color(0.55, 0.46, 0.38), 4, 260.0)
+				if not bool(sp.hit) and player.pos.distance_to(sp.pos) < 52.0:
+					sp.hit = true
+					damage_player(20.0 * status_out_mult(boss), boss, sp.pos)
+			else:
+				done = false
+		elif float(sp.age) < 4.0:
+			sp.age = float(sp.age) + delta
+			done = false
+			# lingering spikes are stone: they block player fire and
+			# shove the player out, like small grave rocks
+			for bi in range(bullets.size() - 1, -1, -1):
+				if bi >= bullets.size():
+					continue
+				var pb2 = bullets[bi]
+				if pb2.get("rail", false):
+					continue
+				if pb2.pos.distance_squared_to(sp.pos) < 34.0 * 34.0:
+					burst(pb2.pos, Color(0.85, 0.62, 0.4), 3, 160.0)
+					bullets.erase(pb2)
+			var pd2 = player.pos - sp.pos
+			if pd2.length() < 30.0 + player.r and pd2.length() > 0.01:
+				player.pos = sp.pos + pd2.normalized() * (30.0 + player.r)
+	if done:
+		faultline = {}
 
 
 # --- Shard-infused bosses (canon Dec 25, Christopher): every boss is
@@ -6928,7 +7209,13 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 	boss.infuse_t = ([7.6, 7.0, 6.4, 5.8] if is_baron else [8.0, 7.4, 6.8, 6.2])[phase - 1]
 	var lead = player.pos + player.vel * 0.45
 	if is_baron:
-		var count = phase + 1
+		# Concept (Dec 26, 2026): breaking Raiju-9's antenna horns
+		# shortens his Keelstar Strikes — one strike fewer per lost horn
+		# and a slower cadence while any horn is down.
+		var horns_down = (1 if boss_part_broken("crane") else 0) + (1 if boss_part_broken("antenna") else 0)
+		if horns_down > 0:
+			boss.infuse_t *= 1.3
+		var count = maxi(1, phase + 1 - horns_down)
 		for i in count:
 			var a = TAU * float(i) / float(count) + randf_range(-0.2, 0.2)
 			var at = lead + Vector2.from_angle(a) * (0.0 if i == 0 else randf_range(120.0, 165.0))
@@ -7039,7 +7326,9 @@ func update_boss(delta: float) -> void:
 	boss.t += delta
 	boss.fight_t += delta
 	update_boss_parts(delta)
-	update_rock_slams(delta)
+	update_seismic(delta)
+	update_grave_rocks(delta)
+	update_faultline(delta)
 	update_shard_infusion(delta, phase)
 	boss.flash = maxf(0.0, float(boss.flash) - delta * 5.0)
 	# armor budget refills: sustained DPS cap, burst allowance 1.6s worth
@@ -7070,71 +7359,31 @@ func update_boss(delta: float) -> void:
 		boss.enraged = true
 		if snd_boss_roar != null:
 			play_sfx(snd_boss_roar, -2.0, 0.75)
-	# facing turns toward the player slowly enough to flank (dash around
-	# him, or bait the charge and shoot his back during recovery)
-	if boss.charge_state != "charge":
-		var want_face = (player.pos - boss.pos).angle()
-		var turn = [0.55, 0.62, 0.72, 0.85][phase - 1] * delta
-		boss.face = float(boss.face) + clampf(angle_difference(float(boss.face), want_face), -turn, turn)
-	# --- movement / charge state machine
-	if boss.charge_state == "windup":
-		boss.charge_t = float(boss.charge_t) - delta
-		if randf() < 0.7:
-			burst(boss.pos + Vector2(randf_range(-50, 50), randf_range(-50, 50)),
-				Color(1.0, 0.62, 0.25), 2, 160.0)
-		if float(boss.charge_t) <= 0.0:
-			boss.charge_state = "charge"
-			boss.charge_t = 0.85
-			play_sfx_at(snd_boss_roar, -4.0, 1.15, boss.pos)
-			shake = maxf(shake, 6.0 if shake_on else 0.0)
-	elif boss.charge_state == "charge":
-		boss.charge_t = float(boss.charge_t) - delta
-		boss.pos += boss.charge_dir * 640.0 * delta
-		boss.face = boss.charge_dir.angle()
-		if particles.size() < particle_cap():
-			var tp = mk_particle(boss.pos + Vector2(randf_range(-46, 46), randf_range(-46, 46)),
-				-boss.charge_dir * 120.0, Color(1.0, 0.62, 0.25), 0.4)
-			tp.r = randf_range(4.0, 8.0)
-			add_particle(tp)
-		var hit_wall = boss.pos.x < 120.0 or boss.pos.x > W - 120.0 or boss.pos.y < 120.0 or boss.pos.y > WORLD_H - 120.0
-		boss.pos.x = clampf(boss.pos.x, 110.0, W - 110.0)
-		boss.pos.y = clampf(boss.pos.y, 110.0, WORLD_H - 110.0)
-		if float(boss.charge_t) <= 0.0 or hit_wall:
-			boss.charge_state = "recover"
-			boss.charge_t = 1.15
-			add_floater(boss.pos + Vector2(0, -84), "EXPOSED!", Color(0.49, 0.98, 1.0), 20, 1.0)
-			add_shake(11.0 if hit_wall else 8.0) # slam into wall hits harder
-			if hit_wall:
-				add_hitstop(0.045, 0.5)
-				rumble(0.55, 0.9, 0.4)
-			burst(boss.pos, Color(0.85, 0.87, 0.91), 24, 320.0)
-	elif boss.charge_state == "recover":
-		boss.charge_t = float(boss.charge_t) - delta
-		if float(boss.charge_t) <= 0.0:
-			boss.charge_state = ""
-			boss.charge_cd = (5.5 if phase >= 4 else 7.0) + (2.5 if boss_part_broken("crown") else 0.0)
-	else:
-		var hover = player.pos + Vector2(sin(boss.t * 0.45) * 185.0, -345.0 + sin(boss.t * 0.9) * 24.0)
-		hover.x = clampf(hover.x, WORLD_CX - 285.0, WORLD_CX + 285.0)
-		hover.y = clampf(hover.y, 165.0, WORLD_H - 165.0)
-		var track = [0.72, 0.8, 0.9, 1.05][phase - 1]
-		boss.pos = boss.pos.lerp(hover, minf(1.0, delta * track))
+	# facing turns toward the player slowly enough to flank
+	var want_face = (player.pos - boss.pos).angle()
+	var turn = [0.55, 0.62, 0.72, 0.85][phase - 1] * delta
+	boss.face = float(boss.face) + clampf(angle_difference(float(boss.face), want_face), -turn, turn)
+	# --- movement: the mountain hovers/stalks above the player. The
+	# Boulder King body CHARGE was a legacy carry-over (not in the
+	# Daidara concept) and was removed Dec 26, 2026 with the rest of
+	# the legacy set; his pressure is all earth projectiles now.
+	var hover = player.pos + Vector2(sin(boss.t * 0.45) * 185.0, -345.0 + sin(boss.t * 0.9) * 24.0)
+	hover.x = clampf(hover.x, WORLD_CX - 285.0, WORLD_CX + 285.0)
+	hover.y = clampf(hover.y, 165.0, WORLD_H - 165.0)
+	var track = [0.72, 0.8, 0.9, 1.05][phase - 1]
+	boss.pos = boss.pos.lerp(hover, minf(1.0, delta * track))
 	# --- Daidara arm articulation (Dec 26 quality bar): poses are
 	# targets, angles are lerped — anticipation, swing, recovery.
 	var raise = 0.0
-	if boss.charge_state == "windup":
-		raise = 0.85
-	elif boss.charge_state == "charge":
-		raise = 0.45
-	elif boss.charge_state == "recover":
-		raise = -0.25
 	for hz in shard_strikes:
 		if str(hz.kind) == "boulder_lane":
 			raise = maxf(raise, 0.8)
-	if int(boss.get("slam_left", 0)) > 0:
-		raise = maxf(raise, 0.9)
+	if float(boss.get("slam_windup", 0.0)) > 0.0:
+		raise = maxf(raise, 0.95) # both fists coming down: seismic slam
 	elif float(boss.get("slam_t", 9.0)) < 1.1:
 		raise = maxf(raise, 0.65) # winding up the seismic slam
+	if not faultline.is_empty() and not bool(faultline.get("fired", false)):
+		raise = maxf(raise, 0.9) # fists down on the faultline crack
 	var arm_rate = 3.4 if raise < float(boss.get("arm_raise", 0.0)) else 5.5
 	boss["arm_raise"] = lerpf(float(boss.get("arm_raise", 0.0)), raise, minf(1.0, delta * arm_rate))
 	var arm_r2 = float(boss.get("arm_raise", 0.0))
@@ -7167,67 +7416,79 @@ func update_boss(delta: float) -> void:
 					ebullets.append({"pos": ppos, "vel": Vector2.from_angle(aim) * 390.0, "r": 40.0, "life": 3.6, "dmg": 22.0 * status_out_mult(boss), "plate": true, "rot": randf() * TAU, "spin": randf_range(-3.0, 3.0)})
 				burst(boss.pos, Color(0.85, 0.62, 0.4), 22, 380.0)
 				add_shake(6.0)
-	# --- attacks (paused while charging)
-	if boss.charge_state == "":
-		var rate_mult = 0.8 if boss.enraged else 1.0
-		boss.fire -= delta
-		if boss.fire <= 0.0:
-			boss.fire = [1.15, 1.0, 0.9, 0.75][phase - 1] * rate_mult
-			var base: float = (player.pos - boss.pos).angle()
-			var spread = [[-0.35, -0.17, 0.0, 0.17, 0.35],
-				[-0.42, -0.28, -0.14, 0.0, 0.14, 0.28, 0.42],
-				[-0.42, -0.28, -0.14, 0.0, 0.14, 0.28, 0.42],
-				[-0.48, -0.36, -0.24, -0.12, 0.0, 0.12, 0.24, 0.36, 0.48]][phase - 1]
-			if boss_part_broken("turret_l") and spread.size() > 3:
-				spread.pop_front()
-			if boss_part_broken("turret_r") and spread.size() > 3:
-				spread.pop_back()
-			for a in spread:
-				ebullets.append({"pos": boss.pos + Vector2.from_angle(float(boss.face)) * 66.0,
-					"vel": Vector2.from_angle(base + a) * 200.0, "r": 6.0, "life": 5.0,
-					"dmg": (float(def.bullet_dmg) + (2.0 if boss.enraged else 0.0)) * status_out_mult(boss)})
-		if phase >= 2:
-			boss.radial_t = float(boss.radial_t) - delta
-			if float(boss.radial_t) <= 0.0:
-				boss.radial_t = [0.0, 4.6, 4.0, 3.4][phase - 1] * rate_mult
-				boss_radial_burst()
-		# SEISMIC ROCK SLAM (new Dec 24): telegraphed terrain impacts
-		boss.slam_t = float(boss.get("slam_t", 5.0)) - delta
-		if float(boss.slam_t) <= 0.0 and int(boss.get("slam_left", 0)) <= 0:
-			var slam_n = [1, 2, 3, 4][phase - 1]
-			if boss_part_broken("crown"):
-				slam_n = maxi(1, slam_n - 1)
-			boss.slam_left = slam_n
-			boss.slam_tick = 0.0
-			boss.slam_t = ([6.5, 5.8, 5.2, 4.6][phase - 1] + (2.2 if boss_part_broken("crown") else 0.0)) * rate_mult
-			add_floater(boss.pos + Vector2(0, -132), "ROCK SLAM!", Color(1.0, 0.62, 0.3), 19, 1.0)
-			if snd_boss_roar != null:
-				play_sfx_at(snd_boss_roar, -4.5, 0.82, boss.pos)
-		if phase >= 3:
-			boss.spiral_t = float(boss.spiral_t) - delta
-			if float(boss.spiral_t) <= 0.0:
-				boss.spiral_t = 0.14 * rate_mult
-				boss.spiral_a = float(boss.spiral_a) + 0.42
-				var arms = 3 if phase >= 4 else 2
-				for arm in arms:
-					var a = float(boss.spiral_a) + TAU * float(arm) / float(arms)
-					ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 74.0,
-						"vel": Vector2.from_angle(a) * 185.0, "r": 6.0, "life": 5.0,
-						"dmg": float(def.bullet_dmg) * status_out_mult(boss)})
-			boss.charge_cd = float(boss.charge_cd) - delta
-			if float(boss.charge_cd) <= 0.0:
-				boss.charge_state = "windup"
-				boss.charge_t = 0.8
-				boss.charge_dir = (player.pos - boss.pos).normalized()
-				boss.face = boss.charge_dir.angle()
-				add_floater(boss.pos + Vector2(0, -84), "CHARGE INCOMING", RED, 19, 0.9)
-				play_sfx_at(snd_warn, -5.0, 1.2, boss.pos)
-	# add trickle, capped alive
-	boss.spawn -= delta
-	if boss.spawn <= 0.0:
-		boss.spawn = [5.5, 5.0, 6.0, 6.5][phase - 1]
-		if boss_adds_alive() < 6:
-			boss_spawn_adds(2)
+	# --- attacks: Daidara's FINAL set (Dec 26, 2026, Christopher) --
+	# concept-doc attacks only, ALL earth projectiles (space rocks /
+	# meteors / stone spikes, painted sprites per the flat-audit SOP),
+	# bullet-hell volume, and every pattern aimed or sweeping so a
+	# stationary player gets walked over:
+	#   Meteor Fan (aimed, all phases) - Spike Ring (P2+) - Meteor
+	#   Spiral (P3+) - Boulder Barrage (shard infusion, above) -
+	#   Seismic Slam spike rings - Plate Shift (P2+, above) - Grave
+	#   of Ships (below) - Faultline (P3+, the one extra attack).
+	# The legacy plasma fan/radial/spiral bodies, the body charge,
+	# the falling-rock slam and the adds trickle are gone.
+	var rate_mult = (0.8 if boss.enraged else 1.0) * (1.0 - 0.06 * float(boss.get("shed", 0)))
+	# METEOR FAN: aimed fan of painted space rocks at the player.
+	boss.fire -= delta
+	if boss.fire <= 0.0:
+		boss.fire = [1.15, 1.0, 0.9, 0.75][phase - 1] * rate_mult
+		var base: float = (player.pos - boss.pos).angle()
+		var spread = [[-0.35, -0.17, 0.0, 0.17, 0.35],
+			[-0.42, -0.28, -0.14, 0.0, 0.14, 0.28, 0.42],
+			[-0.42, -0.28, -0.14, 0.0, 0.14, 0.28, 0.42],
+			[-0.48, -0.36, -0.24, -0.12, 0.0, 0.12, 0.24, 0.36, 0.48]][phase - 1]
+		if boss_part_broken("turret_l") and spread.size() > 3:
+			spread.pop_front()
+		if boss_part_broken("turret_r") and spread.size() > 3:
+			spread.pop_back()
+		var fi = 0
+		for a in spread:
+			ebullets.append({"pos": boss.pos + Vector2.from_angle(float(boss.face)) * 66.0,
+				"vel": Vector2.from_angle(base + a) * 205.0, "r": 7.5, "life": 5.0,
+				"dmg": (float(def.bullet_dmg) + (2.0 if boss.enraged else 0.0)) * status_out_mult(boss),
+				"rock": true, "seed": fi, "rot": randf() * TAU, "spin": randf_range(-3.0, 3.0), "trail_t": 0.0})
+			fi += 1
+	# SPIKE RING (P2+): ring of stone spikes, dodge gap at the player.
+	if phase >= 2:
+		boss.radial_t = float(boss.radial_t) - delta
+		if float(boss.radial_t) <= 0.0:
+			boss.radial_t = [0.0, 4.6, 4.0, 3.4][phase - 1] * rate_mult
+			boss_radial_burst()
+	# SEISMIC SLAM: windup (arms up), fists down, spike rings march.
+	boss.slam_t = float(boss.get("slam_t", 5.0)) - delta
+	var seis: Array = boss.get("seismic", [])
+	if float(boss.slam_t) <= 0.0 and float(boss.get("slam_windup", 0.0)) <= 0.0 and seis.is_empty():
+		boss.slam_windup = 0.55
+		boss.slam_t = ([6.5, 5.8, 5.2, 4.6][phase - 1] + (2.2 if boss_part_broken("crown") else 0.0)) * rate_mult
+		add_floater(boss.pos + Vector2(0, -132), "SEISMIC SLAM!", Color(1.0, 0.62, 0.3), 19, 1.0)
+		if snd_boss_roar != null:
+			play_sfx_at(snd_boss_roar, -4.5, 0.82, boss.pos)
+	if phase >= 3:
+		# METEOR SPIRAL: twin/triple arms of painted rocks.
+		boss.spiral_t = float(boss.spiral_t) - delta
+		if float(boss.spiral_t) <= 0.0:
+			boss.spiral_t = 0.14 * rate_mult
+			boss.spiral_a = float(boss.spiral_a) + 0.42
+			var arms = 3 if phase >= 4 else 2
+			for arm in arms:
+				var a2 = float(boss.spiral_a) + TAU * float(arm) / float(arms)
+				ebullets.append({"pos": boss.pos + Vector2.from_angle(a2) * 74.0,
+					"vel": Vector2.from_angle(a2) * 185.0, "r": 7.0, "life": 5.0,
+					"dmg": float(def.bullet_dmg) * status_out_mult(boss),
+					"rock": true, "seed": arm, "rot": randf() * TAU, "spin": randf_range(-3.0, 3.0), "trail_t": 0.0})
+		# FAULTLINE: the one extra attack (P3+).
+		boss.fault_t = float(boss.get("fault_t", 6.5)) - delta
+		if float(boss.fault_t) <= 0.0 and faultline.is_empty():
+			boss.fault_t = [0.0, 0.0, 0.0, 12.5, 10.5][phase] * rate_mult
+			start_faultline()
+	# GRAVE OF SHIPS: drifting asteroid cover on a timer (also
+	# raised at every Strata Shed phase break).
+	boss.grave_t = float(boss.get("grave_t", 5.0)) - delta
+	if float(boss.grave_t) <= 0.0:
+		boss.grave_t = [16.0, 14.0, 12.0, 10.0][phase - 1] * rate_mult
+		spawn_grave_rocks(2)
+	# (No adds trickle: Grave of Ships replaced the legacy summon
+	# trickle in the Dec 26, 2026 concept-set correction.)
 	# damage smoke + fire as phases break down
 	if boss.hp < boss.max_hp * 0.55 and randf() < 0.6:
 		var bsp = mk_particle(boss.pos + Vector2(randf_range(-55, 55), -40),
@@ -7237,7 +7498,7 @@ func update_boss(delta: float) -> void:
 		bsp.kind = "smoke"
 		add_particle(bsp)
 	if boss.pos.distance_to(player.pos) < boss.r + player.r:
-		damage_player(float(def.charge_contact) if boss.charge_state == "charge" else float(def.contact), boss)
+		damage_player(float(def.contact), boss)
 
 
 # Boss defenses, applied to every damage source:
@@ -7246,146 +7507,20 @@ func update_boss(delta: float) -> void:
 #  vulnerable +25% window > armor DPS budget. from_pos = hit origin.
 
 
-# --- Salvage Baron junk hurling (Christopher, Dec 24): "aggressively
-#     throwing space junk at you for big damage". Frequent windup ->
-#     hurl cycles: wreck plates / engine blocks in volleys, overhead
-#     container slam from phase 3. Lead-predicted but telegraphed
-#     (arc + target ring, target locks late in the windup) so a late
-#     dodge always works. Chunks splinter on impact. Throws spend
-#     debris-shield pool when he has it, but are never gated by it.
-#     Shooting the magnet crane off permanently weakens the throws
-#     (single slow chunk, no slam); the phase-2 shear alone does not —
-#     the gantry magnet takes over. No player-movement interference.
-func baron_junk_origin() -> Vector2:
-	if bool(boss.get("crane_shot_off", false)):
-		return boss.pos + Vector2(-99, 20) # hurls by weld arm: weaker
-	if int(boss.phase) < 2 and not boss_part_broken("crane"):
-		return boss_part_pos(boss_part("crane"))
-	return boss.pos + Vector2(150, -150) # gantry magnet after the shear
-
-
-func baron_junk_target(speed: float) -> Vector2:
-	var origin = baron_junk_origin()
-	var lead = clampf(origin.distance_to(player.pos) / maxf(speed, 1.0), 0.0, 1.15) * 0.62
-	var tgt = player.pos + player.vel * lead
-	tgt.x = clampf(tgt.x, 60.0, W - 60.0)
-	tgt.y = clampf(tgt.y, 60.0, WORLD_H - 60.0)
-	return tgt
-
-
-func update_baron_junk(delta: float, phase: int, rate: float) -> void:
-	var weakened = bool(boss.get("crane_shot_off", false))
-	if str(boss.get("throw_state", "")) == "windup":
-		boss.throw_windup = float(boss.throw_windup) - delta
-		# target tracks the lead early, locks for the last 0.28s:
-		# move after the lock and the junk lands where you were
-		if float(boss.throw_windup) > 0.28:
-			boss.throw_target = baron_junk_target(300.0 if str(boss.throw_kind) == "slam" else 390.0)
-		if float(boss.throw_windup) <= 0.0:
-			baron_launch_junk(phase, weakened)
-			boss.throw_state = ""
-			var cd = [2.7, 2.35, 2.05, 1.8][phase - 1]
-			if weakened:
-				cd *= 1.8
-			boss.throw_t = cd * rate
-		return
-	boss.throw_t = float(boss.get("throw_t", 2.4)) - delta
-	if float(boss.throw_t) > 0.0 or float(boss.get("weld_on", 0.0)) > 0.0:
-		return # never hurls mid-weld: the interrupt race stays readable
-	boss.throw_count = int(boss.get("throw_count", 0)) + 1
-	var count = int(boss.throw_count)
-	boss.throw_kind = "slam" if phase >= 3 and not weakened and count % 3 == 0 else "volley"
-	if weakened:
-		boss.throw_n = 1
-	elif phase == 1:
-		boss.throw_n = 1
-	elif phase == 2:
-		boss.throw_n = 2 if count % 3 == 0 else 3
-	elif phase == 3:
-		boss.throw_n = 3
-	else:
-		boss.throw_n = 5
-	boss.throw_windup_max = 0.8 if str(boss.throw_kind) == "slam" else 0.62
-	boss.throw_windup = float(boss.throw_windup_max)
-	boss.throw_target = baron_junk_target(300.0 if str(boss.throw_kind) == "slam" else 390.0)
-	boss.throw_state = "windup"
-	if snd_z2.has("magnet"):
-		play_sfx_at(snd_z2["magnet"], -4.0, 1.15, boss.pos)
-	if str(boss.throw_kind) == "slam":
-		add_floater(boss.pos + Vector2(0, -150), "OVERHEAD SLAM!", Color(1.0, 0.55, 0.3), 18, 1.0)
-
-
-func baron_launch_junk(phase: int, weakened: bool) -> void:
-	var origin = baron_junk_origin()
-	var target: Vector2 = boss.throw_target
-	var slam = str(boss.throw_kind) == "slam"
-	# junk is hauled straight out of the arena debris (no shield pool
-	# to spend since Dec 26, 2026 — overshields removed).
-	burst(origin, Color(0.85, 0.6, 0.4), 18, 300.0)
-	spawn_debris(origin, Color(0.6, 0.48, 0.38), 8, 260.0)
-	if snd_z2.has("baron_throw"):
-		play_sfx_at(snd_z2["baron_throw"], -2.5, 0.82 if slam else 1.0, boss.pos, 2)
-	add_shake(5.0 if slam else 3.0)
-	if slam:
-		var sdir = (target - origin).normalized()
-		var dist = origin.distance_to(target)
-		ebullets.append({"pos": origin, "vel": sdir * 305.0, "r": 30.0,
-			"life": dist / 305.0, "dmg": 26.0 * status_out_mult(boss), "junk": true, "slam": true,
-			"kind": "container", "target": target, "rot": randf() * TAU,
-			"spin": randf_range(-1.6, 1.6)})
-		return
-	var n = int(boss.throw_n)
-	var base_a = (target - origin).angle()
-	var kinds = ["plate", "engine", "plate", "engine", "container"]
-	for ti in n:
-		var kind = kinds[(ti + int(boss.throw_count)) % kinds.size()]
-		if weakened:
-			kind = "plate"
-		var speed = 330.0 if weakened else (375.0 + float(phase) * 18.0)
-		if kind == "engine":
-			speed *= 0.92
-		if kind == "container":
-			speed *= 0.85
-		var ta = base_a + (float(ti) - float(n - 1) * 0.5) * 0.17
-		var vel = Vector2.from_angle(ta) * speed * randf_range(0.95, 1.05)
-		var dmg = (14.0 if weakened else (19.0 if kind == "engine" else (22.0 if kind == "container" else 16.0))) * status_out_mult(boss)
-		var jr = 17.0 if kind == "plate" else (20.0 if kind == "engine" else 24.0)
-		ebullets.append({"pos": origin, "vel": vel, "r": jr,
-			"life": origin.distance_to(target) / speed + 0.5, "dmg": dmg,
-			"junk": true, "slam": false, "kind": kind, "target": target,
-			"rot": randf() * TAU, "spin": randf_range(-4.2, 4.2)})
-
-
-func junk_splinter(b: Dictionary, n: int, spread: float) -> void:
-	# impact splinters: fast shards in a cone (volley) or ring (slam)
-	burst(b.pos, Color(0.9, 0.62, 0.35), 20, 340.0)
-	spawn_debris(b.pos, Color(0.62, 0.48, 0.36), 10, 320.0)
-	spawn_smoke(b.pos, 4, 60.0)
-	var base_a = b.vel.angle() if b.vel.length_squared() > 1.0 else 0.0
-	for si in n:
-		var sa = base_a + (TAU * float(si) / float(n) if spread >= TAU else randf_range(-spread, spread))
-		ebullets.append({"pos": b.pos, "vel": Vector2.from_angle(sa) * randf_range(240.0, 320.0),
-			"r": 6.5, "life": 0.6, "dmg": 7.0 * status_out_mult(boss), "junk_shard": true,
-			"kind": "shard", "rot": randf() * TAU, "spin": randf_range(-9.0, 9.0)})
-
-
-func junk_slam_impact(b: Dictionary) -> void:
-	explosion_detail(b.pos, 125.0, Color(1.0, 0.58, 0.25), 1.8)
-	rings.append({"pos": b.pos, "r": 24.0, "grow": 680.0, "life": 0.42, "max": 0.42, "color": Color(1.0, 0.62, 0.3)})
-	add_shake(10.0)
-	if snd_z2.has("baron_clank"):
-		play_sfx_at(snd_z2["baron_clank"], -2.0, 0.62, b.pos, 3)
-	if player.pos.distance_to(b.pos) < 118.0:
-		damage_player(26.0, boss, b.pos)
-	junk_splinter(b, 6, TAU)
-
-
 func update_baron(delta: float) -> void:
-	# Salvage Baron — anchored salvage mech on a wreck spine. He does not
-	# chase, charge, or summon shells. He works the graveyard: crane,
-	# weld repair, welder, vents, debris rain. Counterplay: ride out his
-	# RAGE, burst the WEAKENED window, shoot reactor pods, interrupt the
-	# weld, dodge rain. His crane grab is his DEFENSIVE stance.
+	# Raiju-9, the Storm That Learned Hunger — a wolf of hull plating and
+	# live cable, prowling the widened arena. COMPLETE attack set (Dec 26,
+	# 2026 correction — concept set + Tempest Lash, ALL lightning-charged,
+	# no plain physical attacks, no legacy Baron attacks):
+	#   Arc Pounce (all phases) · Keelstar Strikes (shard infusion,
+	#   below) · Pack Voltage whelps (all phases) · Storm Barrage
+	#   bullet-hell patterns (all phases, pool grows) · Ribcage
+	#   Overcharge (P2+) · Grounding Rod (P2+) · Tempest Lash (P3+).
+	# Counterplay: ride out his RAGE, burst the WEAKENED window, shoot
+	# the reactor pods to kill the Overcharge, shoot the antenna horns
+	# to shorten his Strikes and stop new Grounding Rods. His crane grab
+	# is his DEFENSIVE stance (kept from the Baron — a stance, not an
+	# attack).
 	var def = boss_def()
 	var phase = int(boss.phase)
 	boss.t += delta
@@ -7416,10 +7551,9 @@ func update_baron(delta: float) -> void:
 		if snd_z2.has("baron_clank"):
 			play_sfx(snd_z2["baron_clank"], -2.0, 0.7, 3)
 	var rate = 0.75 if boss.enraged else 1.0
-	# anchored movement: slides along the wreck spine, keeps his distance
-	if str(boss.get("pounce_state", "")) == "":
-		# Raiju-9 prowls the widened arena: stalks wide of the
-		# player, always moving (Dec 26 redesign).
+	# Prowl movement: stalks wide of the player, always moving (Dec 26
+	# redesign). Holds position while pouncing or lashing.
+	if str(boss.get("pounce_state", "")) == "" and str(boss.get("lash_state", "")) == "":
 		var anchor = Vector2(WORLD_CX + sin(boss.t * 0.5) * 265.0,
 			clampf(player.pos.y - 335.0 + sin(boss.t * 0.83) * 34.0, 175.0, WORLD_H - 165.0))
 		boss.pos = boss.pos.lerp(anchor, minf(1.0, delta * 1.2))
@@ -7430,6 +7564,9 @@ func update_baron(delta: float) -> void:
 	boss.leg_ph = float(boss.get("leg_ph", 0.0)) + delta * (7.0 if str(boss.get("pounce_state", "")) == "pounce" else 3.2)
 	var lr_t = 1.0 if str(boss.get("pounce_state", "")) == "tell" else (0.35 if str(boss.get("pounce_state", "")) == "pounce" else 0.0)
 	boss["leg_raise"] = lerpf(float(boss.get("leg_raise", 0.0)), lr_t, minf(1.0, delta * 7.0))
+	# Tail raise for the Tempest Lash tell (lerped — no snapping).
+	var lash_lr = 1.0 if str(boss.get("lash_state", "")) == "tell" else 0.0
+	boss["lash_raise"] = lerpf(float(boss.get("lash_raise", 0.0)), lash_lr, minf(1.0, delta * 6.0))
 	# --- magnet crane: hauls a wreck plate up as his DEFENSIVE stance
 	# (Dec 26, 2026 — replaces the old debris shield pool). The grab only
 	# braces him when the 45s status cooldown is ready and he is not
@@ -7449,94 +7586,115 @@ func update_baron(delta: float) -> void:
 		spawn_debris(boss.pos, Color(0.6, 0.48, 0.38), 12, 260.0)
 		if snd_z2.has("baron_clank"):
 			play_sfx_at(snd_z2["baron_clank"], -3.0, 1.0, boss.pos, 2)
-	# --- aggressive junk hurling (Christopher, Dec 24): his signature
-	#     attack now — frequent telegraphed wreckage, big damage.
-	update_baron_junk(delta, phase, rate)
+	# --- KEELSTAR STRIKES (concept): telegraphed painted lightning on
+	# the player's lead position, ticked by the shard-infusion system.
 	update_shard_infusion(delta, phase)
-	# --- WELD REPAIR (new Dec 24, replaces harpoon): Baron welds himself
-	#     back together. Telegraphed channel; interrupt by dealing 70
-	#     damage during it (reactor pods count extra via weak-point bonus).
-	#     No player pull, no control loss — a DPS race, not a leash.
-	boss.weld_t = float(boss.weld_t) - delta
-	if float(boss.weld_on) > 0.0:
-		boss.weld_on = float(boss.weld_on) - delta
-		boss.hp = minf(boss.max_hp, boss.hp + 16.0 * delta * (0.65 if boss_part_broken("pod_l") else 1.0) * (0.65 if boss_part_broken("pod_r") else 1.0))
-		if randf() < 0.85:
-			burst(boss.pos + Vector2(randf_range(-70, 70), randf_range(-30, 50)),
-				Color(1.0, 0.8, 0.3), 2, 190.0)
-		if float(boss.weld_hp0) - boss.hp > 70.0:
-			boss.weld_on = 0.0
-			boss.weld_t = 13.0 * rate
-			add_floater(boss.pos + Vector2(0, -120), "WELD INTERRUPTED!",
-				Color(0.35, 0.95, 0.85), 17, 1.1)
-			burst(boss.pos, Color(1.0, 0.65, 0.25), 26, 320.0)
-		elif float(boss.weld_on) <= 0.0:
-			boss.weld_t = 13.0 * rate
-	elif float(boss.weld_t) <= 0.0 and boss.hp < boss.max_hp * 0.92 and not boss_part_broken("weld_arm"):
-		boss.weld_on = 3.2
-		boss.weld_hp0 = boss.hp
-		add_floater(boss.pos + Vector2(0, -120), "RAIJU-9 IS RE-KNITTING CABLE — BURN IT!",
-			Color(1.0, 0.65, 0.4), 16, 1.2)
-		if snd_z2.has("welder"):
-			play_sfx_at(snd_z2["welder"], -4.0, 0.9, boss.pos, 2)
-	# --- welder sweep (reactor overcharge, phase 3+)
-	if phase >= 3 and not boss_part_broken("welder"):
-		boss.beam_t = float(boss.beam_t) - delta
-		if boss.beam_state == "" and float(boss.beam_t) <= 0.0:
-			boss.beam_state = "sweep"
-			boss.beam_t = 2.3
-			boss.beam_a = (player.pos - boss.pos).angle() - 0.85
-			if snd_z2.has("welder"):
-				play_sfx_at(snd_z2["welder"], -4.0, 0.75, boss.pos, 2)
-		elif boss.beam_state == "sweep":
-			boss.beam_a = float(boss.beam_a) + delta * 0.78
-			var bdir = Vector2.from_angle(float(boss.beam_a))
-			var rel2 = player.pos - boss.pos
-			var along2 = rel2.dot(bdir)
-			var side2 = absf(rel2.dot(bdir.orthogonal()))
-			if along2 > 0.0 and along2 < 620.0 and side2 < 30.0:
-				damage_player(7.0, boss)
-			if randf() < 0.85:
-				burst(boss.pos + bdir * randf_range(80.0, 560.0), Color(1.0, 0.85, 0.3), 2, 160.0)
-			if float(boss.beam_t) <= 0.0:
-				boss.beam_state = ""
-				boss.beam_t = 7.5 * rate
-	# --- fuel vents (phase 3+): burning zones deny ground
-	if phase >= 3:
-		boss.vent_t = float(boss.vent_t) - delta
-		if float(boss.vent_t) <= 0.0:
-			boss.vent_t = 6.5 * rate
-			for vi in (1 if boss_part_broken("tank") else 3):
-				var vp = player.pos + Vector2(randf_range(-260, 260), randf_range(-200, 200))
-				vp.x = clampf(vp.x, 70.0, W - 70.0)
-				vp.y = clampf(vp.y, 70.0, WORLD_H - 70.0)
-				hazard_zones.append({"pos": vp, "r": 86.0, "life": 5.0, "max": 5.0})
-			if snd_z2.has("fuel"):
-				play_sfx_at(snd_z2["fuel"], -6.0, 0.85, boss.pos)
-	# --- DEBRIS RAIN (new Dec 24, replaces vortex, phase 4): crane
-	#     shakes the wreck spine; telegraphed wreckage impacts rain down.
-	#     Arena hazard only — never drags the player.
-	if phase >= 4:
-		boss.rain_t = float(boss.rain_t) - delta
-		if float(boss.rain_t) <= 0.0 and int(boss.rain_left) <= 0:
-			boss.rain_left = 6 if boss_part_broken("tank") else 9
-			boss.rain_tick = 0.0
-			boss.rain_t = 11.0 * rate
-			add_floater(boss.pos + Vector2(0, -120), "DEBRIS RAIN!",
-				Color(1.0, 0.65, 0.4), 16, 1.0)
-			if snd_z2.has("baron_clank"):
-				play_sfx_at(snd_z2["baron_clank"], -4.0, 0.85, boss.pos, 2)
-	if int(boss.get("rain_left", 0)) > 0:
-		boss.rain_tick = float(boss.rain_tick) - delta
-		if float(boss.rain_tick) <= 0.0:
-			boss.rain_tick = 0.34
-			boss.rain_left = int(boss.rain_left) - 1
-			var rp = player.pos + Vector2(randf_range(-300, 300),
-				randf_range(-240, 240))
-			rp.x = clampf(rp.x, 70.0, W - 70.0)
-			rp.y = clampf(rp.y, 70.0, WORLD_H - 70.0)
-			hazard_zones.append({"pos": rp, "r": 74.0, "life": 0.85,
-				"max": 0.85, "rain": true})
+	# --- STORM BARRAGE (Raiju-9, Dec 26, 2026 — Christopher: bullet
+	# hell is good too): dense CHARGED-orb patterns layered between his
+	# signature attacks. Three patterns cycle, pool grows by phase
+	# (P1 fans, P2 +spiral, P3 +wall), every pattern telegraphed by a
+	# 0.5s crackle tell and built to force movement:
+	#   FAN WAVES — 7-orb fans RE-AIMED at the player every wave, so
+	#     camping walks the next fan straight onto you.
+	#   SPIRAL — twin-arm rotating spiral; you surf the moving gaps.
+	#   GAP WALL — full-width orb rows descend; the gap shifts every
+	#     row, so you must track it or eat the wall.
+	if str(boss.get("barrage_state", "")) == "tell":
+		boss.barrage_t2 = float(boss.get("barrage_t2", 0.0)) - delta
+		if randf() < 0.8:
+			burst(boss.pos + Vector2(randf_range(-80, 80), randf_range(-60, 60)), Color(0.65, 0.85, 1.0), 2, 240.0)
+		if float(boss.barrage_t2) <= 0.0:
+			boss.barrage_state = "fire"
+			boss.barrage_step_t = 0.0
+			boss.barrage_a = randf() * TAU
+			match int(boss.get("barrage_pattern", 0)):
+				0: boss.barrage_waves = 3 + (1 if phase >= 4 else 0)
+				1: boss.barrage_dur = 2.3
+				2: boss.barrage_waves = 4
+	elif str(boss.get("barrage_state", "")) == "fire":
+		boss.barrage_step_t = float(boss.get("barrage_step_t", 0.0)) - delta
+		var pat = int(boss.get("barrage_pattern", 0))
+		if pat == 1:
+			# SPIRAL: continuous twin-arm emission
+			boss.barrage_dur = float(boss.get("barrage_dur", 0.0)) - delta
+			if float(boss.barrage_step_t) <= 0.0:
+				boss.barrage_step_t = 0.085
+				boss.barrage_a = float(boss.get("barrage_a", 0.0)) + 0.42
+				for arm in 2:
+					var sa = float(boss.barrage_a) + PI * float(arm)
+					ebullets.append({"pos": boss.pos + Vector2.from_angle(sa) * 66.0, "vel": Vector2.from_angle(sa) * 165.0, "r": 6.0, "life": 5.5, "dmg": float(def.bullet_dmg) * status_out_mult(boss), "charged": true})
+			if float(boss.barrage_dur) <= 0.0:
+				boss.barrage_state = ""
+				boss.barrage_t = 6.5 * rate
+		elif float(boss.barrage_step_t) <= 0.0:
+			if int(boss.get("barrage_waves", 0)) <= 0:
+				boss.barrage_state = ""
+				boss.barrage_t = 6.5 * rate
+			else:
+				boss.barrage_waves = int(boss.barrage_waves) - 1
+				if pat == 0:
+					# FAN WAVE: re-aimed at the player THIS wave
+					boss.barrage_step_t = 0.55
+					var aim = (player.pos - boss.pos).angle()
+					for fi in 7:
+						var fa = aim + (float(fi) - 3.0) * 0.12
+						ebullets.append({"pos": boss.pos + Vector2.from_angle(fa) * 66.0, "vel": Vector2.from_angle(fa) * 185.0, "r": 6.0, "life": 5.0, "dmg": float(def.bullet_dmg) * status_out_mult(boss), "charged": true})
+					play_sfx_at(snd_enemy_shot, -7.0, 0.8, boss.pos)
+				else:
+					# GAP WALL: a full-width row drops; the gap moves
+					boss.barrage_step_t = 0.8
+					var gap_x = randf_range(180.0, W - 180.0)
+					var wx = 92.0
+					while wx < W - 80.0:
+						if absf(wx - gap_x) > 82.0:
+							ebullets.append({"pos": Vector2(wx, boss.pos.y + 120.0), "vel": Vector2(0, 155.0), "r": 6.0, "life": 6.0, "dmg": float(def.bullet_dmg) * status_out_mult(boss), "charged": true})
+						wx += 46.0
+					play_sfx_at(snd_enemy_shot, -7.0, 0.7, boss.pos)
+	else:
+		boss.barrage_t = float(boss.get("barrage_t", 5.0)) - delta
+		if float(boss.barrage_t) <= 0.0 and str(boss.get("pounce_state", "")) == "" and str(boss.get("lash_state", "")) == "":
+			var pool = [0] if phase == 1 else ([0, 1] if phase == 2 else [0, 1, 2])
+			boss.barrage_cycle = int(boss.get("barrage_cycle", 0)) + 1
+			boss.barrage_pattern = pool[(int(boss.barrage_cycle) - 1) % pool.size()]
+			boss.barrage_state = "tell"
+			boss.barrage_t2 = 0.5
+			add_floater(boss.pos + Vector2(0, -140), "STORM BARRAGE!", Color(0.65, 0.85, 1.0), 18, 0.9)
+			play_sfx_at(snd_warn, -6.0, 1.35, boss.pos)
+	# --- GROUNDING ROD (Raiju-9, Dec 26 concept): he rears and drives
+	# an antenna horn into a wreck hull; the wreck becomes a live
+	# lightning hazard, calling Keelstar strikes on its own position
+	# until the player shoots it apart (it is a "rodwreck" enemy).
+	# Needs at least one horn: shoot both horns off and no new rods.
+	if phase >= 2:
+		boss.rod_t = float(boss.get("rod_t", 6.0)) - delta
+		var rods_out = 0
+		for e in enemies:
+			if e.type == "rodwreck" and not e.get("dead", false):
+				rods_out += 1
+		var rod_cap = 3 if phase >= 4 else 2
+		if float(boss.rod_t) <= 0.0 and rods_out < rod_cap \
+				and not (boss_part_broken("crane") and boss_part_broken("antenna")) \
+				and str(boss.get("pounce_state", "")) == "" and str(boss.get("lash_state", "")) == "":
+			boss.rod_t = 13.0 * rate
+			var plant = boss.pos + Vector2.from_angle(randf() * TAU) * randf_range(240.0, 380.0)
+			plant.x = clampf(plant.x, 80.0, W - 80.0)
+			plant.y = clampf(plant.y, 80.0, WORLD_H - 80.0)
+			if plant.distance_to(player.pos) < 210.0:
+				plant = boss.pos + (boss.pos - player.pos).normalized() * 320.0
+				plant.x = clampf(plant.x, 80.0, W - 80.0)
+				plant.y = clampf(plant.y, 80.0, WORLD_H - 80.0)
+			var rod = spawn_enemy("rodwreck", plant)
+			rod.entered = true
+			rod.grace = 0.0
+			# the horn strike that plants it: arc from his head, bolt
+			# impact, and a first strike telegraph already falling
+			add_arc(boss.pos + Vector2.from_angle(boss.face) * 120.0, plant, Color(0.55, 0.8, 1.0), 4.0)
+			bolt_fx.append({"pos": plant, "life": 0.28})
+			burst(plant, Color(0.65, 0.8, 1.0), 22, 360.0)
+			spawn_debris(plant, Color(0.55, 0.5, 0.45), 8, 280.0)
+			add_shake(5.0)
+			add_floater(boss.pos + Vector2(0, -140), "GROUNDING ROD!", Color(0.65, 0.85, 1.0), 18, 0.95)
+			play_sfx_at(snd_warn, -6.0, 1.6, boss.pos)
 	# --- ARC POUNCE (Raiju-9 signature, Dec 26 concept): the wolf
 	# IS the lightning — telegraph lane, then it arrives along it.
 	var pst = str(boss.get("pounce_state", ""))
@@ -7556,22 +7714,27 @@ func update_baron(delta: float) -> void:
 		boss.pos.y = clampf(boss.pos.y, 90.0, WORLD_H - 90.0)
 		if randf() < 0.9:
 			burst(boss.pos - pd * 60.0, Color(0.65, 0.8, 1.0), 2, 240.0)
+		if randf() < 0.55:
+			# the wolf IS the lightning: painted bolt bodies trail him
+			bolt_fx.append({"pos": boss.pos - pd * 50.0, "life": 0.22})
 		if float(boss.pounce_t2) <= 0.0 or boss.pos.distance_to(Vector2(boss.get("pounce_target", boss.pos))) < 46.0:
 			boss.pounce_state = "recover"
 			boss.pounce_t2 = 0.85
 			burst(boss.pos, Color(0.65, 0.8, 1.0), 30, 430.0)
 			spawn_debris(boss.pos, Color(0.55, 0.5, 0.45), 8, 320.0)
 			add_shake(9.0)
+			# landing strike: a real lightning strike where he arrives
 			shard_strikes.append({"pos": boss.pos + pd * 90.0, "r": 58.0, "life": 0.5, "max": 0.5, "kind": "lightning"})
+			bolt_fx.append({"pos": boss.pos + pd * 90.0, "life": 0.26})
 			play_sfx_at(snd_warn, -6.0, 1.5, boss.pos)
 	elif pst == "recover":
 		boss.pounce_t2 = float(boss.get("pounce_t2", 0.0)) - delta
 		if float(boss.pounce_t2) <= 0.0:
 			boss.pounce_state = ""
-			boss.pounce_t = ([9.5, 8.5, 7.5, 6.5][phase - 1] + (3.0 if bool(boss.get("crane_shot_off", false)) else 0.0)) * rate
+			boss.pounce_t = [9.5, 8.5, 7.5, 6.5][phase - 1] * rate
 	else:
 		boss.pounce_t = float(boss.get("pounce_t", 5.0)) - delta
-		if float(boss.pounce_t) <= 0.0 and float(boss.get("weld_on", 0.0)) <= 0.0:
+		if float(boss.pounce_t) <= 0.0 and str(boss.get("lash_state", "")) == "":
 			boss.pounce_state = "tell"
 			boss.pounce_t2 = 0.75
 			boss.pounce_target = player.pos + player.vel * 0.3
@@ -7579,7 +7742,10 @@ func update_baron(delta: float) -> void:
 			add_floater(boss.pos + Vector2(0, -140), "ARC POUNCE!", Color(0.65, 0.85, 1.0), 18, 0.9)
 			play_sfx_at(snd_warn, -6.0, 1.5, boss.pos)
 	# --- RIBCAGE OVERCHARGE (Raiju-9, Dec 26 concept): the reactor
-	# vents a radial arc fan across the arena. Dies with both pods.
+	# vents a radial fan of CHARGED arc bolts across the arena (every
+	# bolt crackles — see draw_ebullet's "charged" body). Dies with
+	# both pods; losing the second pod mid-charge cancels it (see
+	# break_boss_part). Phase 4 vents a second, offset fan.
 	if phase >= 2 and not (boss_part_broken("pod_l") and boss_part_broken("pod_r")):
 		if str(boss.get("over_state", "")) == "charge":
 			boss.over_t2 = float(boss.get("over_t2", 0.0)) - delta
@@ -7588,13 +7754,21 @@ func update_baron(delta: float) -> void:
 			if float(boss.over_t2) <= 0.0:
 				boss.over_state = ""
 				boss.over_t = 8.5 * rate
-				var gap_a = (player.pos - boss.pos).angle()
 				var start_a = randf() * TAU
-				for i in 16:
-					var a = start_a + TAU * float(i) / 16.0
-					if absf(angle_difference(a, gap_a)) < 0.34:
-						continue
-					ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 70.0, "vel": Vector2.from_angle(a) * 195.0, "r": 6.0, "life": 5.0, "dmg": float(def.bullet_dmg) * status_out_mult(boss)})
+				var fans = 2 if phase >= 4 else 1
+				for fan in fans:
+					var fan_off = start_a + (TAU / 32.0 if fan == 1 else 0.0)
+					var fan_speed = 195.0 * (0.92 if fan == 1 else 1.0)
+					# Anti-camping (Christopher, Dec 26, 2026): the fan's
+					# gap is at a RANDOM angle, never aimed at the player —
+					# sitting still in last fan's gap gets you hit; you
+					# must move to find this fan's opening.
+					var gap_a = fan_off + randf() * TAU
+					for i in 16:
+						var a = fan_off + TAU * float(i) / 16.0
+						if absf(angle_difference(a, gap_a)) < 0.34:
+							continue
+						ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 70.0, "vel": Vector2.from_angle(a) * fan_speed, "r": 6.0, "life": 5.0, "dmg": float(def.bullet_dmg) * status_out_mult(boss), "charged": true})
 				bolt_fx.append({"pos": boss.pos + Vector2(0, 30.0), "life": 0.28})
 				burst(boss.pos, Color(0.65, 0.85, 1.0), 34, 430.0)
 				add_shake(7.0)
@@ -7606,36 +7780,78 @@ func update_baron(delta: float) -> void:
 				boss.over_t2 = 0.65
 				add_floater(boss.pos + Vector2(0, -140), "RIBCAGE OVERCHARGE!", Color(0.65, 0.85, 1.0), 18, 0.95)
 				play_sfx_at(snd_warn, -6.0, 1.3, boss.pos)
-	# --- pod deployment: working crew, not a shell gate
+	# --- TEMPEST LASH (Raiju-9 EXTRA attack, Dec 26, 2026 — the one
+	# designed addition beyond the concept set): his cable tail whips a
+	# crackling arc band in a wide sweep CENTERED ON THE PLAYER'S
+	# position at the tell — the band crosses where you were standing,
+	# so you must move radially (inside 95 / beyond 475) or outrun the
+	# sweep angle. Painted lightning bodies chained along the band;
+	# phase 4 whips back for a return pass. Full design note in
+	# BOSS-ATTACKS-AUDIT.md.
+	if phase >= 3:
+		var lst = str(boss.get("lash_state", ""))
+		if lst == "tell":
+			boss.lash_t2 = float(boss.get("lash_t2", 0.0)) - delta
+			if randf() < 0.7:
+				burst(boss.pos - Vector2.from_angle(boss.face) * 120.0, Color(0.65, 0.85, 1.0), 2, 200.0)
+			if float(boss.lash_t2) <= 0.0:
+				boss.lash_state = "sweep"
+				boss.lash_t2 = 1.5 if int(boss.get("lash_passes", 1)) <= 1 else 1.3
+				boss.lash_fx_t = 0.0
+				if snd_z2.has("welder"):
+					play_sfx_at(snd_z2["welder"], -4.0, 0.7, boss.pos, 2)
+		elif lst == "sweep":
+			boss.lash_t2 = float(boss.get("lash_t2", 0.0)) - delta
+			var sweep_dur = 1.5 if int(boss.get("lash_passes", 1)) <= 1 else 1.3
+			var sfrac = 1.0 - clampf(float(boss.lash_t2) / sweep_dur, 0.0, 1.0)
+			boss.lash_a = lerpf(float(boss.get("lash_from", 0.0)), float(boss.get("lash_to", 0.0)), sfrac)
+			# damage lives in the band the tail is crossing right now
+			var prel = player.pos - boss.pos
+			var pdist = prel.length()
+			if pdist > 95.0 and pdist < 475.0 and absf(angle_difference(prel.angle(), float(boss.lash_a))) < 0.17:
+				damage_player(7.0 * status_out_mult(boss), boss)
+			boss.lash_fx_t = float(boss.get("lash_fx_t", 0.0)) - delta
+			if float(boss.lash_fx_t) <= 0.0:
+				boss.lash_fx_t = 0.05
+				var tip = boss.pos + Vector2.from_angle(float(boss.lash_a)) * randf_range(150.0, 430.0)
+				bolt_fx.append({"pos": tip, "life": 0.2})
+				burst(tip, Color(0.65, 0.85, 1.0), 2, 220.0)
+			if float(boss.lash_t2) <= 0.0:
+				if int(boss.get("lash_passes", 1)) > 1:
+					# phase 4: the tail whips BACK across the same arc
+					boss.lash_passes = int(boss.lash_passes) - 1
+					var swap_a = float(boss.lash_from)
+					boss.lash_from = float(boss.lash_to)
+					boss.lash_to = swap_a
+					boss.lash_t2 = 1.3
+				else:
+					boss.lash_state = ""
+					boss.lash_t = 9.5 * rate
+		else:
+			boss.lash_t = float(boss.get("lash_t", 8.0)) - delta
+			if float(boss.lash_t) <= 0.0 and str(boss.get("pounce_state", "")) == "":
+				boss.lash_state = "tell"
+				boss.lash_t2 = 0.8
+				boss.lash_passes = 2 if phase >= 4 else 1
+				# sweep centered on where the player IS — camping in
+				# that spot means the band crosses you mid-sweep
+				var pa = (player.pos - boss.pos).angle()
+				var sgn = 1.0 if randf() < 0.5 else -1.0
+				boss.lash_sign = sgn
+				boss.lash_from = pa - 2.0 * sgn
+				boss.lash_to = pa + 2.0 * sgn
+				boss.lash_a = float(boss.lash_from)
+				add_floater(boss.pos + Vector2(0, -140), "TEMPEST LASH!", Color(0.65, 0.85, 1.0), 18, 0.95)
+				play_sfx_at(snd_warn, -6.0, 1.2, boss.pos)
+	# --- PACK VOLTAGE (Raiju-9, Dec 26 concept): he sheds cable-whelp
+	# drones — they hunt the player and bite with charged arcs, so
+	# there is no safe corner while they live. Kill them or keep moving.
 	boss.pod_t = float(boss.pod_t) - delta
 	if float(boss.pod_t) <= 0.0:
 		boss.pod_t = (15.0 if boss_part_broken("antenna") else 10.5) * rate
 		if boss_adds_alive() < 6:
-			boss_spawn_adds(2)
+			boss_spawn_adds(3 if phase >= 3 else 2, "whelp")
 			add_floater(boss.pos + Vector2(0, -140), "PACK VOLTAGE!", Color(0.65, 0.85, 1.0), 16, 1.0)
-	# hazard zones tick
-	for hi in range(hazard_zones.size() - 1, -1, -1):
-		if hi >= hazard_zones.size():
-			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
-		var hz = hazard_zones[hi]
-		hz.life -= delta
-		if hz.get("rain", false):
-			if hz.life <= 0.0:
-				burst(hz.pos, Color(0.85, 0.55, 0.3), 22, 330.0)
-				if snd_z2.has("baron_throw"):
-					play_sfx_at(snd_z2["baron_throw"], -7.0, 1.15, hz.pos)
-				if player.pos.distance_to(hz.pos) < float(hz.r):
-					damage_player(9.0, boss, hz.pos)
-				hazard_zones.remove_at(hi)
-			continue
-		if hz.life <= 0.0:
-			hazard_zones.remove_at(hi)
-			continue
-		if player.pos.distance_to(hz.pos) < float(hz.r):
-			damage_player(5.0, boss, hz.pos)
-		if randf() < 0.5:
-			burst(hz.pos + Vector2(randf_range(-60, 60), randf_range(-40, 40)),
-				Color(1.0, 0.5, 0.18), 2, 130.0)
 	if boss.hp < boss.max_hp * 0.55 and randf() < 0.6:
 		var bsp = mk_particle(boss.pos + Vector2(randf_range(-55, 55), -40),
 			Vector2(randf_range(-15, 15), randf_range(-120, -70)),
@@ -8362,8 +8578,14 @@ func update_bullets(delta: float) -> void:
 		var b = ebullets[bi]
 		b.life -= delta
 		b.pos += b.vel * delta
-		if b.get("junk", false) or b.get("junk_shard", false) or b.get("boulder", false) or b.get("plate", false):
+		if b.get("junk", false) or b.get("junk_shard", false) or b.get("boulder", false) or b.get("plate", false) or b.get("rock", false):
 			b["rot"] = float(b.get("rot", 0.0)) + float(b.get("spin", 3.0)) * delta
+		if b.get("rock", false):
+			b["trail_t"] = float(b.get("trail_t", 0.0)) - delta
+			if float(b["trail_t"]) <= 0.0:
+				b["trail_t"] = 0.09
+				spawn_debris(b.pos - b.vel.normalized() * 14.0,
+					Color(0.55, 0.46, 0.38), 1, 50.0)
 		if b.get("boulder", false):
 			b["trail_t"] = float(b.get("trail_t", 0.0)) - delta
 			if float(b["trail_t"]) <= 0.0:
@@ -8371,14 +8593,9 @@ func update_bullets(delta: float) -> void:
 				spawn_debris(b.pos - b.vel.normalized() * 26.0,
 					Color(0.55, 0.46, 0.38), 1, 70.0)
 				spawn_smoke(b.pos - b.vel.normalized() * 30.0, 1, 26.0)
-		if b.get("junk", false) and b.get("slam", false) and (b.life <= 0.05 or b.pos.distance_to(b.get("target", b.pos)) < 30.0):
-			junk_slam_impact(b)
-			ebullets.erase(b)
-			continue
-		if b.get("junk", false) and not b.get("slam", false) and b.life <= 0.0:
-			junk_splinter(b, 4, 0.55)
-			ebullets.erase(b)
-			continue
+		if b.get("charged", false) and randf() < 0.4:
+			# Raiju-9's charged arc bolts shed crackle sparks in flight
+			burst(b.pos, Color(0.6, 0.82, 1.0), 1, 90.0)
 		if b.get("wreck", false):
 			b["split_t"] = float(b.get("split_t", 1.15)) - delta
 			if float(b["split_t"]) <= 0.0:
@@ -8406,7 +8623,7 @@ func update_bullets(delta: float) -> void:
 			pass # Ghost Step: bullet passes through, not consumed
 		elif b.pos.distance_squared_to(player.pos) < (b.r + player.r * 0.8) * (b.r + player.r * 0.8):
 			ebullets.erase(b)
-			if b.get("junk", false) or b.get("boulder", false) or b.get("plate", false):
+			if b.get("junk", false) or b.get("boulder", false) or b.get("plate", false) or b.get("rock", false):
 				burst(b.pos, Color(0.95, 0.62, 0.32), 26, 380.0)
 				spawn_debris(b.pos, Color(0.62, 0.48, 0.36), 12, 340.0)
 				add_shake(7.0)
@@ -8930,7 +9147,7 @@ func repulser_params() -> Dictionary:
 func reflect_ebullet(b: Dictionary) -> void:
 	# Enemy fire bounces off the bubble back the way it came, faster,
 	# now damaging enemies. Heavy junk/boulders shatter instead.
-	if b.get("junk", false) or b.get("boulder", false) or b.get("junk_shard", false):
+	if b.get("junk", false) or b.get("boulder", false) or b.get("junk_shard", false) or b.get("rock", false):
 		burst(b.pos, Color(0.85, 0.62, 0.4), 12, 300.0)
 		spawn_debris(b.pos, Color(0.6, 0.48, 0.36), 5, 260.0)
 		return
@@ -14972,6 +15189,8 @@ func enemy_sprite_len(type: String, r: float, reactor: bool) -> float:
 		"magnet": return 58.0 * r / 22.0
 		"fuelpod": return 48.0 * r / 15.0
 		"scrapmine": return 46.0 * r / 12.0
+		"whelp": return 46.0 * r / 11.0
+		"rodwreck": return 62.0 * r / 26.0
 	return r * 3.4
 
 
@@ -15388,7 +15607,60 @@ func draw_lancer_slow_overlay(pos: Vector2, r: float, slow_t: float) -> void:
 	draw_arc(pos, r + 10.0, time * 5.0, time * 5.0 + PI * 1.25, 28, Color(0.85, 0.96, 1.0, 0.75), 1.6, true)
 
 
+func draw_whelp(e: Dictionary) -> void:
+	# Cable-whelp (Raiju-9's Pack Voltage): the painted drone hull
+	# re-crewed by the storm — electric tint, painted lightning crackle
+	# crawling the hull, and a converging charge tell before the bite.
+	var pos: Vector2 = e.pos
+	var ang = (player.pos - pos).angle()
+	var tint = Color(0.72, 0.88, 1.25)
+	if e.flash > 0.0:
+		tint = tint.lerp(Color(2.4, 2.4, 2.4), clampf(e.flash, 0.0, 1.0) * 0.85)
+	glow_disc(self, pos, 34.0, Color(0.45, 0.7, 1.0), 0.4)
+	if not draw_sprite("drone", pos, ang, 46.0, tint, shake_offset - cam):
+		draw_circle(pos, e.r, Color(0.55, 0.8, 1.0))
+	if int(time * 7.0 + e.seed * 40.0) % 3 == 0 and quality != 2:
+		var ca = e.t * 3.1
+		draw_sprite("boss_lightning", pos + Vector2.from_angle(ca) * 12.0, ca, 40.0, Color(1, 1, 1, 0.75), shake_offset - cam)
+	if e.get("bite_state", "") == "charge":
+		# bite tell: the arc line to the player brightens as it charges
+		var frac = 1.0 - clampf(float(e.get("bite_t", 0.42)) / 0.42, 0.0, 1.0)
+		draw_line(pos, player.pos, Color(0.55, 0.82, 1.0, 0.25 + 0.45 * frac), 2.0, true)
+		glow_disc(self, pos, 26.0 + 14.0 * frac, Color(0.55, 0.82, 1.0), 0.7)
+
+
+func draw_rodwreck(e: Dictionary) -> void:
+	# Grounding-rod wreck: a painted wreck chunk with Raiju-9's horn
+	# driven through it, storm charge crawling the hull. Its strike
+	# telegraphs are the shared shard-strike rings; shoot it apart.
+	var pos: Vector2 = e.pos
+	glow_disc(self, pos, 52.0, Color(0.45, 0.7, 1.0), 0.35 + 0.15 * sin(time * 6.0 + e.seed * 9.0))
+	draw_junk_chunk(pos, 26.0, "engine", e.seed * TAU)
+	# the horn: bright plating spike driven down through the wreck
+	var tip = pos + Vector2(0, -36)
+	draw_line(pos + Vector2(-7, 8), tip, Color(0.75, 0.85, 0.95), 5.0, true)
+	draw_line(pos + Vector2(7, 8), tip, Color(0.5, 0.62, 0.78), 5.0, true)
+	draw_circle(tip, 3.2, Color(0.85, 0.95, 1.0))
+	if int(time * 6.0 + e.seed * 30.0) % 3 == 0 and quality != 2:
+		draw_sprite("boss_lightning", pos + Vector2(sin(e.seed * 40.0 + time * 3.0) * 14.0, -10.0), e.seed * TAU + time, 52.0, Color(1, 1, 1, 0.8), shake_offset - cam)
+	if e.flash > 0.0:
+		draw_circle(pos, 30.0, Color(1, 1, 1, e.flash * 0.2))
+	if e.hp < e.max_hp:
+		draw_rect(Rect2(pos.x - 26, pos.y - 54, 52, 6), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(pos.x - 25, pos.y - 53, 50.0 * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), Color(0.55, 0.82, 1.0))
+		draw_rect(Rect2(pos.x - 26, pos.y - 54, 52, 6), INK, false, 1.0)
+
+
 func draw_enemy(e: Dictionary) -> void:
+	if e.type == "whelp" or e.type == "rodwreck":
+		if e.type == "whelp":
+			draw_whelp(e)
+		else:
+			draw_rodwreck(e)
+		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
+		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
+		draw_shield_overlay(e)
+		return
 	if e.type == "carrier":
 		draw_carrier(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
@@ -16140,56 +16412,18 @@ func draw_boss_defenses() -> void:
 	var c: Vector2 = boss.pos
 	var face = float(boss.get("face", PI / 2.0))
 	var phase = int(boss.get("phase", 1))
-	# charge telegraph lane
-	if boss.get("charge_state", "") == "windup":
-		var dir: Vector2 = boss.charge_dir
-		var perp = dir.orthogonal()
-		var blink = 0.10 + 0.08 * sin(time * 22.0)
-		# painted chevrons down the charge lane (was flat red polygon);
-		# translucent lane wash + edges remain as timing telegraph only
-		draw_line(c, c + dir * 720.0, Color(1.0, 0.15, 0.2, blink), 172.0, true)
-		draw_line(c + perp * 86.0, c + dir * 720.0 + perp * 86.0,
-			Color(1.0, 0.3, 0.3, 0.8), 3.0, true)
-		draw_line(c - perp * 86.0, c + dir * 720.0 - perp * 86.0,
-			Color(1.0, 0.3, 0.3, 0.8), 3.0, true)
-		for k in 7:
-			var d0 = 110.0 + fmod(float(k) * 104.0 + time * 260.0, 650.0)
-			draw_sprite("boss_chevron", c + dir * d0, dir.angle() - PI / 2.0,
-				96.0, Color(1, 1, 1, 0.82), shake_offset - cam)
-	# seismic rock slam telegraphs: ring + shrinking inner + falling rock
-	for hz in rock_slams:
-		var sfrac = 1.0 - clampf(float(hz.life) / float(hz.max), 0.0, 1.0)
-		# painted boulder shadow growing on the impact point (was flat disc)
-		draw_sprite_scaled("asteroid1", hz.pos, hz.pos.x * 0.01,
-			float(hz.r) * lerpf(1.15, 2.05, sfrac),
-			Color(0.05, 0.04, 0.05, 0.34 + 0.3 * sfrac), shake_offset - cam, 1.0, 0.62)
-		draw_arc(hz.pos, float(hz.r), 0, TAU, 44, Color(1.0, 0.45, 0.22, 0.95), 4.0, true)
-		draw_arc(hz.pos, float(hz.r) * (1.0 - sfrac * 0.72), 0, TAU, 44, Color(1.0, 0.8, 0.45, 0.95), 3.0, true)
-		for tk in 4:
-			var ta4 = TAU * float(tk) / 4.0 + PI / 4.0
-			draw_line(hz.pos + Vector2.from_angle(ta4) * (float(hz.r) - 14.0),
-				hz.pos + Vector2.from_angle(ta4) * (float(hz.r) + 8.0), Color(1.0, 0.5, 0.25, 0.95), 3.6, true)
-		var rock_p = hz.pos + Vector2(0, -190.0 * (1.0 - sfrac))
-		var rock_r = lerpf(16.0, 44.0, sfrac)
-		# painted boulder falling in (was flat polygon, Dec 25 fix)
-		var sname = "asteroid1"
-		if not draw_sprite(sname, rock_p, time * 2.2, rock_r * 2.2,
-				Color(1.08, 0.94, 0.82), shake_offset - cam):
-			draw_asteroid(rock_p, rock_r, int(hz.pos.x) % 14)
-		glow_disc(self, rock_p, rock_r * 0.9, Color(1.0, 0.62, 0.28), 0.4)
+	# Grave of Ships cover + Faultline crack/eruption (Dec 26, 2026)
+	draw_grave_rocks()
+	draw_faultline()
 	if float(boss.get("vuln_t", 0.0)) > 0.0:
 		for seg in 10:
 			var va0 = -time * 2.0 + TAU * float(seg) / 10.0
 			draw_arc(c, boss.r + 30.0, va0, va0 + TAU / 10.0 - 0.2, 14,
 				Color(1.0, 0.82, 0.4, 0.85), 4.0, true) # VULNERABLE gold ring
-	if boss.get("charge_state", "") == "recover":
-		# exposed: pulsing cyan ring during charge recovery
-		draw_arc(c, boss.r + 26.0, 0, TAU, 48,
-			Color(0.49, 0.98, 1.0, 0.55 + 0.35 * sin(time * 14.0)), 4.0, true)
 	# combat status FX (crimson rage / weakened dim / guard brackets)
 	draw_status_fx(boss, boss_visual_radius())
-	# radial burst warning: ring contracts onto the boss in the last 0.45s
-	if phase >= 2 and boss.get("charge_state", "") == "":
+	# spike ring warning: ring contracts onto the boss in the last 0.45s
+	if phase >= 2:
 		var rt = float(boss.get("radial_t", 9.0))
 		if rt < 0.45:
 			var rr2 = lerpf(boss.r + 95.0, boss.r + 34.0, 1.0 - rt / 0.45)
@@ -16197,6 +16431,54 @@ func draw_boss_defenses() -> void:
 	# hit flash
 	if float(boss.get("flash", 0.0)) > 0.0:
 		draw_circle(c, boss.r + 8.0, Color(1, 1, 1, float(boss.flash) * 0.18))
+
+
+func draw_grave_rocks() -> void:
+	# Painted drifting asteroids (same bodies as his barrage rocks,
+	# bigger): cover for both sides. Crack tint deepens as they break.
+	for g in grave_rocks:
+		var frac = clampf(float(g.hp) / maxf(1.0, float(g.max_hp)), 0.0, 1.0)
+		var tint = Color(0.75, 0.68, 0.6).lerp(Color(1.05, 0.96, 0.85), frac)
+		if float(g.get("flash", 0.0)) > 0.0:
+			tint = tint.lerp(Color(1.4, 1.3, 1.2), float(g.flash) * 0.5)
+		var gname = "asteroid" + str(1 + int(g.seed) % 3)
+		if not draw_sprite(gname, g.pos, float(g.rot), float(g.r) * 2.15, tint, shake_offset - cam):
+			draw_asteroid(g.pos, float(g.r), int(g.seed))
+
+
+func draw_faultline() -> void:
+	if faultline.is_empty():
+		return
+	var a: Vector2 = faultline.a
+	var b: Vector2 = faultline.b
+	var fired = bool(faultline.get("fired", false))
+	# jagged crack: dark split with a Stoneheart-amber edge — the
+	# telegraph overlay (crack + timing blink), never an attack body.
+	var segs = 28
+	var prev = a
+	var blink = 0.55 + 0.45 * sin(time * (10.0 if not fired else 3.0))
+	for si in segs + 1:
+		var t = float(si) / float(segs)
+		var p = a.lerp(b, t)
+		if si > 0 and si < segs:
+			p += (b - a).normalized().orthogonal() * (lvl_hash(si * 31 + 7) - 0.5) * 26.0
+		if si > 0:
+			draw_line(prev, p, Color(0.05, 0.03, 0.02, 0.85), 7.0, true)
+			draw_line(prev, p, Color(1.0, 0.62, 0.2, (0.35 if fired else 0.75) * blink), 2.2, true)
+		prev = p
+	# erupted spikes: painted stone shard bodies, erupting then
+	# lingering as a wall of stone
+	for sp in faultline.spikes:
+		var age = float(sp.age)
+		if age < 0.0:
+			continue
+		var grow = clampf(age / 0.16, 0.0, 1.0)
+		var fade = clampf((4.0 - age) / 0.8, 0.0, 1.0)
+		var ssize = lerpf(20.0, 62.0, grow) * (0.6 + 0.4 * fade)
+		if not draw_sprite("boss_junk_shard", sp.pos + Vector2(0, lerpf(16.0, 0.0, grow)),
+				float(sp.seed) * 0.7 - 0.9 - PI / 2.0, ssize * 1.9,
+				Color(1.05, 0.95, 0.85, fade), shake_offset - cam):
+			draw_asteroid(sp.pos, ssize * 0.4, int(sp.seed))
 
 
 func fragment_glow_color() -> Color:
@@ -16498,38 +16780,25 @@ func draw_boss_procedural() -> void:
 
 
 func draw_baron_defenses() -> void:
-	# Baron telegraphs: weld channel, welder sweep, fuel vent zones,
-	# debris-rain warning rings. No armor plates, no shell.
+	# Raiju-9 telegraphs + status FX. Legacy Baron telegraphs (fuel
+	# zones, debris-rain rings, junk arc, weld ring, welder beam) were
+	# removed with the attacks themselves (Dec 26, 2026 correction).
 	var c: Vector2 = boss.pos
-	for hz in hazard_zones:
-		var fade = clampf(float(hz.life) / float(hz.max), 0.0, 1.0)
-		if hz.get("rain", false):
-			# painted debris falling onto the ring (was flat shadow disc)
-			draw_sprite_scaled("boss_debris", hz.pos, hz.pos.x * 0.01,
-				lerpf(150.0, 62.0, fade), Color(0.05, 0.04, 0.05, 0.42),
-				shake_offset - cam, 1.0, 0.55)
-			draw_sprite("boss_debris", hz.pos + Vector2(0, -205.0 * fade),
-				hz.pos.x * 0.01 + (1.0 - fade) * 2.4, lerpf(118.0, 58.0, fade),
-				Color.WHITE, shake_offset - cam)
-			draw_arc(hz.pos, float(hz.r), 0, TAU, 40,
-				Color(1.0, 0.45, 0.25, 0.85), 3.0, true)
-			draw_arc(hz.pos, float(hz.r) * fade, 0, TAU, 40,
-				Color(1.0, 0.75, 0.4, 0.9), 2.4, true)
-			continue
-		# Painted burning fuel pool + volumetric flame puffs (Dec 26 flat
-		# audit; was layered flat polygons + triangle flame tongues).
-		var flick = 0.94 + 0.08 * sin(time * 9.0 + hz.pos.x * 0.03)
-		if not draw_sprite("boss_fuel_pool", hz.pos, hz.pos.x * 0.01,
-				float(hz.r) * 2.45 * flick, Color(1, 1, 1, 0.96 * fade),
-				shake_offset - cam):
-			draw_circle(hz.pos, float(hz.r), Color(0.42, 0.16, 0.05, 0.9 * fade))
-		for fi in 5:
-			var fa = time * 1.7 + TAU * float(fi) / 5.0 + hz.pos.x * 0.02
-			var fp2 = hz.pos + Vector2.from_angle(fa) * float(hz.r) * 0.46
-			draw_sprite("flame_cloud", fp2, fa + time * 0.8,
-				float(hz.r) * (0.78 + 0.16 * sin(time * 11.0 + fi * 2.0)),
-				Color(1.05, 0.9, 0.75, 0.55 * fade), shake_offset - cam)
-		draw_arc(hz.pos, float(hz.r), 0, TAU, 44, Color(1.0, 0.62, 0.22, 0.9 * fade), 3.4, true)
+	# --- TEMPEST LASH: painted lightning bodies chained along the arc
+	# band the tail is crossing; thin edge arcs are timing overlay only.
+	if str(boss.get("lash_state", "")) == "sweep":
+		var la = float(boss.get("lash_a", 0.0))
+		for si in 9:
+			var lp = c + Vector2.from_angle(la) * (130.0 + float(si) * 42.0)
+			draw_sprite("boss_lightning", lp, la - PI / 2.0, 120.0, Color(1.15, 1.05, 1.0, 0.85), shake_offset - cam)
+		draw_arc(c, 95.0, la - 0.17, la + 0.17, 12, Color(0.65, 0.85, 1.0, 0.5), 3.0, true)
+		draw_arc(c, 475.0, la - 0.17, la + 0.17, 24, Color(0.65, 0.85, 1.0, 0.5), 3.0, true)
+		glow_disc(self, c + Vector2.from_angle(la) * 280.0, 90.0, Color(0.5, 0.72, 1.0), 0.30)
+	elif str(boss.get("lash_state", "")) == "tell":
+		# tell: the band's start edge flickers where the whip will begin
+		var la0 = float(boss.get("lash_from", 0.0))
+		var blink = 0.35 + 0.3 * sin(time * 22.0)
+		draw_arc(c, 280.0, la0 - 0.17, la0 + 0.17, 20, Color(0.65, 0.85, 1.0, blink), 5.0, true)
 	if float(boss.get("vuln_t", 0.0)) > 0.0:
 		for seg in 10:
 			var va0 = -time * 2.0 + TAU * float(seg) / 10.0
@@ -16540,58 +16809,6 @@ func draw_baron_defenses() -> void:
 	if boss.get("crane_state", "") == "grab":
 		draw_arc(c, boss.r + 52.0, -time * 2.0, -time * 2.0 + TAU * 0.7, 40,
 			Color(0.35, 0.95, 0.85, 0.85), 3.0, true)
-	if str(boss.get("throw_state", "")) == "windup":
-		# junk telegraph: dashed arc to the locked target + shrinking
-		# ring + the chunk shaking in the magnet. Dodge after the lock.
-		var origin = baron_junk_origin()
-		var tgt: Vector2 = boss.throw_target
-		var wfrac = 1.0 - clampf(float(boss.throw_windup) / maxf(0.01, float(boss.throw_windup_max)), 0.0, 1.0)
-		var locked = float(boss.throw_windup) <= 0.28
-		var tcol = Color(1.0, 0.32, 0.2) if locked else Color(1.0, 0.62, 0.25)
-		var ctrl = origin.lerp(tgt, 0.5) + Vector2(0, -90.0)
-		for seg in 16:
-			if seg % 2 == 1:
-				continue
-			var t0 = float(seg) / 16.0
-			var t1 = float(seg + 1) / 16.0
-			var p0 = origin.lerp(ctrl, t0).lerp(ctrl.lerp(tgt, t0), t0)
-			var p1 = origin.lerp(ctrl, t1).lerp(ctrl.lerp(tgt, t1), t1)
-			draw_line(p0, p1, Color(tcol, 0.35 + 0.45 * wfrac), 3.0, true)
-		var ring_r = lerpf(96.0, 118.0 if str(boss.throw_kind) == "slam" else 52.0, wfrac)
-		draw_arc(tgt, ring_r, 0, TAU, 44, Color(tcol, 0.9), 3.6, true)
-		draw_arc(tgt, ring_r * (1.0 - wfrac * 0.55), 0, TAU, 44, Color(1, 1, 1, 0.75), 2.2, true)
-		for tk in 4:
-			var ta2 = TAU * float(tk) / 4.0 + PI / 4.0
-			draw_line(tgt + Vector2.from_angle(ta2) * (ring_r - 12.0),
-				tgt + Vector2.from_angle(ta2) * (ring_r + 6.0), Color(tcol, 0.95), 3.4, true)
-		draw_sprite("boss_chevron", tgt, PI / 2.0, 30.0 + wfrac * 14.0,
-			Color(1, 1, 1, 0.95), shake_offset - cam)
-		var held_r = lerpf(14.0, 30.0 if str(boss.throw_kind) == "slam" else 21.0, wfrac)
-		var shake_p = origin + Vector2(randf_range(-3, 3), randf_range(-3, 3)) * wfrac
-		glow_disc(self, shake_p, held_r * 2.0, Color(0.75, 0.45, 1.0), 0.5)
-		draw_junk_chunk(shake_p, held_r, "container" if str(boss.throw_kind) == "slam" else "engine", time * 3.0)
-	if float(boss.get("weld_on", 0.0)) > 0.0:
-		# welding arcs + shrinking channel ring
-		draw_arc(c, boss.r + 26.0, -PI / 2.0,
-			-PI / 2.0 + TAU * clampf(float(boss.weld_on) / 3.2, 0.0, 1.0),
-			44, Color(0.45, 1.0, 0.55, 0.9), 4.0, true)
-		for wi in 3:
-			var wa = time * 9.0 + TAU * float(wi) / 3.0
-			var wp = c + Vector2.from_angle(wa) * (boss.r * 0.72)
-			glow_disc(self, wp, 26.0, Color(1.0, 0.85, 0.35), 0.9)
-			draw_sprite("boss_lightning", wp + Vector2.from_angle(wa + 2.4) * 17.0,
-				wa + 2.4 - PI / 2.0, 58.0, Color(1.2, 1.05, 0.75, 0.95),
-				shake_offset - cam)
-	if boss.get("beam_state", "") == "sweep":
-		var bd = Vector2.from_angle(float(boss.beam_a))
-		# painted lightning/flame beam body (was flat lines), core line
-		# kept only as a thin readability spine inside the painted beam
-		draw_sprite_stretched("boss_lightning", c + bd * 310.0,
-			float(boss.beam_a) + PI / 2.0, 92.0, 620.0, Color(1.25, 1.0, 0.72, 0.92))
-		draw_sprite_stretched("flame_cloud", c + bd * 310.0,
-			float(boss.beam_a), 620.0, 74.0, Color(1.1, 0.82, 0.55, 0.5))
-		draw_line(c, c + bd * 620.0, Color(1.0, 0.95, 0.75, 0.85), 3.0, true)
-		glow_disc(self, c + bd * 70.0, 30.0, Color(1.0, 0.85, 0.3), 0.8)
 	if float(boss.get("flash", 0.0)) > 0.0:
 		draw_circle(c, boss.r + 10.0, Color(1, 1, 1, float(boss.flash) * 0.18))
 
@@ -16758,9 +16975,18 @@ func draw_raiju() -> void:
 	var es = float(boss.get("enter_scale", 1.0))
 	var btint = Color.WHITE.lerp(Color(1.2, 0.75, 0.6), (1.0 - frac) * 0.45)
 	var face = float(boss.face)
-	# Cable tail sways behind the body (faster when enraged).
+	# Cable tail sways behind the body (faster when enraged). For the
+	# Tempest Lash it rears up on the tell, then extends along the
+	# sweep angle — the tail IS the lash.
 	var tail_sway = sin(boss.t * 2.1) * 0.28 * (1.6 if boss.enraged else 1.0)
-	draw_part("raiju_tail", c - Vector2.from_angle(face) * 132.0 * es, face + PI + tail_sway, 262.0 * es, btint, Vector2(0.30, 0.02))
+	var tail_ang = face + PI + tail_sway
+	var tail_len = 262.0 * es
+	if str(boss.get("lash_state", "")) == "tell":
+		tail_ang += float(boss.get("lash_raise", 0.0)) * 0.9
+	elif str(boss.get("lash_state", "")) == "sweep":
+		tail_ang = float(boss.get("lash_a", face)) + PI
+		tail_len = 430.0 * es
+	draw_part("raiju_tail", c - Vector2.from_angle(face) * 132.0 * es, tail_ang, tail_len, btint, Vector2(0.30, 0.02))
 	# Four plated legs on body-space pivots; forelegs raise for the
 	# pounce (leg_raise is lerped in update_baron — no snapping).
 	var leg_ph = float(boss.get("leg_ph", 0.0))
@@ -16789,7 +17015,7 @@ func draw_raiju() -> void:
 	var head_a = float(boss.get("head_a", face))
 	draw_part("raiju_head", neck, head_a, 252.0 * es, btint, Vector2(0.5, 0.97))
 	# Horn arcs crawl while the storm builds.
-	if str(boss.get("pounce_state", "")) == "tell" or str(boss.get("over_state", "")) == "charge" or randf() < 0.25:
+	if str(boss.get("pounce_state", "")) == "tell" or str(boss.get("over_state", "")) == "charge" or str(boss.get("lash_state", "")) == "tell" or randf() < 0.25:
 		for s in [-1.0, 1.0]:
 			var hp2 = neck + Vector2.from_angle(head_a) * 205.0 * es + Vector2.from_angle(head_a + PI / 2.0) * s * 34.0
 			draw_sprite("boss_lightning", hp2, head_a - PI / 2.0, 74.0, Color(1, 1, 1, 0.5), shake_offset - cam)
@@ -17614,9 +17840,9 @@ func draw_fx_layer(ci) -> void:
 	# enemy bullet halos
 	for b in ebullets:
 		glow_disc(ci, b.pos, b.r * (1.5 if b.get("boulder", false) else 2.4),
-			Color(1.0, 0.55, 0.25) if b.get("junk", false) or b.get("boulder", false) else PINK,
+			Color(0.45, 0.7, 1.0) if b.get("charged", false) else (Color(1.0, 0.55, 0.25) if b.get("junk", false) or b.get("boulder", false) or b.get("rock", false) else PINK),
 			0.22 if b.get("boulder", false) else 0.4)
-		if not b.get("wreck", false) and not b.get("junk", false) and not b.get("junk_shard", false) and not b.get("boulder", false):
+		if not b.get("wreck", false) and not b.get("junk", false) and not b.get("junk_shard", false) and not b.get("boulder", false) and not b.get("charged", false) and not b.get("rock", false):
 			var edir = b.vel.normalized()
 			ci.draw_line(b.pos - edir * b.r * 3.2, b.pos, Color(1.0, 0.3, 0.55, 0.35), b.r * 0.9, true)
 			ci.draw_arc(b.pos, b.r * 1.45, time * 7.0 + b.pos.x * 0.02, time * 7.0 + b.pos.x * 0.02 + PI * 1.2, 18, Color(1.0, 0.55, 0.75, 0.55), 1.8, true)
@@ -17786,6 +18012,14 @@ func draw_junk_chunk(pos: Vector2, r: float, kind: String, rot: float) -> void:
 
 
 func draw_ebullet(b: Dictionary) -> void:
+	if b.get("rock", false):
+		# Daidara's meteor/rock shot (fan + spiral): painted asteroid
+		# body, tumbling — earth projectile, never an energy orb.
+		var rname = "asteroid" + str(1 + int(b.get("seed", 0)) % 3)
+		if not draw_sprite(rname, b.pos, float(b.get("rot", 0.0)),
+				float(b.r) * 2.3, Color(1.08, 0.97, 0.86), shake_offset - cam):
+			draw_asteroid(b.pos, float(b.r), int(b.get("seed", 0)))
+		return
 	if b.get("plate", false):
 		# Daidara's hurled shoulder plate: the painted part itself.
 		if not draw_sprite("daidara_plate", b.pos, float(b.get("rot", 0.0)), float(b.r) * 3.4, Color(1.05, 0.95, 0.85), shake_offset - cam):
@@ -17815,6 +18049,24 @@ func draw_ebullet(b: Dictionary) -> void:
 		if not draw_sprite("boss_debris", b.pos, time * 2.6 + b.pos.x * 0.01,
 				float(b.r) * 3.6, Color.WHITE, shake_offset - cam):
 			draw_junk_chunk(b.pos, float(b.r), "plate", time * 2.6)
+		return
+	if b.get("charged", false):
+		# Raiju-9's charged arc orb (Overcharge / Storm Barrage): the
+		# body IS painted lightning — two crossed bolt sprites spinning
+		# around a white-hot core in a blue glow. (The pink plasma orb
+		# multiplied by a blue tint still read magenta — rejected in the
+		# Dec 26 capture review; charged must read electric blue-white.)
+		var cpulse = 1.0 + sin(time * 22.0 + b.pos.x) * 0.12
+		glow_disc(self, b.pos, float(b.r) * 3.0, Color(0.45, 0.7, 1.0), 0.55)
+		if draw_sprite("boss_lightning", b.pos, time * 4.0 + b.pos.x * 0.02,
+				float(b.r) * 6.2 * cpulse, Color(1.1, 1.1, 1.15), shake_offset - cam):
+			draw_sprite("boss_lightning", b.pos, -time * 3.1 + b.pos.y * 0.03 + 1.9,
+				float(b.r) * 4.6 * cpulse, Color(0.9, 0.95, 1.0, 0.8), shake_offset - cam)
+			draw_circle(b.pos, float(b.r) * 0.5, Color(0.85, 0.95, 1.0, 0.9))
+			draw_circle(b.pos, float(b.r) * 0.26, Color.WHITE)
+			return
+		draw_circle(b.pos, float(b.r), Color(0.6, 0.82, 1.0))
+		draw_circle(b.pos, float(b.r) * 0.34, Color.WHITE)
 		return
 	# Painted spiked plasma orb (Dec 26 flat audit; was triangles+discs).
 	# Boss fan/radial/spiral and enemy shots share this body.

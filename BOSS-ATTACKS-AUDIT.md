@@ -93,9 +93,12 @@ New/changed attacks, all painted bodies:
 - Raiju-9 ARC POUNCE: the wolf's own painted body travels the lane
   (telegraph = lane wash + chevrons, timing overlay only).
 - Raiju-9 RIBCAGE OVERCHARGE: radial fan of painted boss_plasma.
-- Kept: boulder barrage/slam/charge/fan/radial/spiral (Daidara),
-  junk throws, Keelstar strikes, weld re-knit, fuel vents, debris
-  rain/shield (Raiju-9).
+- Kept at redesign time: boulder barrage/slam/charge/fan/radial/spiral
+  (Daidara), junk throws, Keelstar strikes, weld re-knit, fuel vents,
+  debris rain/shield (Raiju-9). **Superseded later Dec 26, 2026:** both
+  bosses were corrected to concept-only sets (see the two addenda at
+  the end of this file) — Daidara's charge/falling-rock slam/adds and
+  Raiju-9's junk/fuel/weld/rain are all retired.
 
 Boss entrances are in-engine and signature per boss, sequenced
 (1) warning banner/klaxon, (2) corridor destruction (Daidara bursts
@@ -108,3 +111,164 @@ Verification: `trailer/boss_redesign_check.gd` captures entrances,
 arena framing, arm/leg motion sequences, plate orbit/throw, pounce
 tell/flight/landing, overcharge. Sheets:
 `trailer/boss_redesign_contact.png`, `trailer/boss_motion_sheet.png`.
+
+## Addendum — Raiju-9 attack correction (Dec 26, 2026, Christopher)
+
+Christopher playtested the redesign and caught space junk still being
+thrown at him: the redesign had kept the Salvage Baron's whole legacy
+attack stack under the new wolf art. **Rule (now standing SOP): a
+redesigned boss uses ONLY its concept-doc attacks + one designed
+extra; every attack is elementally charged like the boss; and every
+attack must force the player to move — no camping.**
+
+### Removed from Raiju-9 (legacy Baron attacks, all gone)
+- Junk throws (plate/engine/container volleys) and the overhead
+  container slam, incl. splinter shards and the windup telegraph.
+- Weld repair / cable re-knit self-heal (the concept set has no heal).
+- Welder sweep beam (phase 3+).
+- Fuel vents (burning ground zones) and debris rain (phase 4).
+- The phase-break crane shear (horns now break only when shot).
+- Crane-grab shield regrab (already gone Dec 26); the crane grab
+  remains ONLY as the trigger for his DEFENSIVE stance.
+
+### Raiju-9 final attack set (complete)
+1. **Arc Pounce** (concept, all phases) — telegraphed lane, the wolf
+   IS the lightning: painted bolt bodies trail the pounce and a real
+   lightning strike lands where he arrives. Aimed at the player's
+   lead position — standing still gets pounced.
+2. **Keelstar Strikes** (concept, all phases) — telegraphed painted
+   lightning on the player's lead position. Breaking an antenna horn
+   removes one strike per volley and slows the cadence (concept
+   breakable payoff, now actually wired).
+3. **Pack Voltage** (concept, all phases) — now sheds real
+   cable-whelp drones (new enemy type): they hunt the player and bite
+   with a charged arc after a 0.42s crackle tell. No safe corner
+   while they live. (Before this fix it spawned generic zone adds.)
+4. **Ribcage Overcharge** (concept, P2+) — radial fan of CHARGED arc
+   orbs (body = two crossed painted lightning sprites spinning around
+   a white-hot core in a blue glow, crackle spark trails; a blue tint
+   over the pink plasma orb still read magenta in captures and was
+   rejected). The fan's gap is
+   at a RANDOM angle every fan — never aimed at the player — so the
+   previous fan's camping spot gets hit; you move or eat bolts.
+   Phase 4 vents a second, offset fan. Dies with both reactor pods;
+   losing the second pod mid-charge cancels the charge.
+5. **Grounding Rod** (concept, P2+, NEW — was never implemented) —
+   he drives an antenna horn into a wreck (arc from his head, bolt
+   impact); the wreck ("rodwreck" enemy) calls lightning every 2.6s,
+   ALTERNATING between its own position (denial around the wreck) and
+   the player's lead position (the storm grounds through the rod to
+   wherever you're camping). Shoot it apart to stop it. Needs a horn:
+   both horns shot off = no new rods. Cap 2 active (3 in P4).
+6. **Tempest Lash** (EXTRA designed attack, P3+) — the cable tail
+   whips a crackling arc band (painted lightning bodies chained along
+   the band, radius 95–475) in a wide sweep CENTERED ON THE PLAYER'S
+   position at the tell: the band crosses where you were standing, so
+   you must dive inside 95, out beyond 475, or outrun the sweep.
+   0.8s tell (tail rears, band start edge flickers). Phase 4 whips
+   back for a return pass.
+7. **Storm Barrage** (bullet-hell patterns, all phases, pool grows —
+   Christopher: "bullet hell is good too") — dense charged-orb
+   patterns on a ~6.5s cycle with a 0.5s crackle tell:
+   - FAN WAVES (all phases): 7-orb fans RE-AIMED at the player every
+     wave (3 waves, 4 in P4) — camping walks the next fan onto you.
+   - SPIRAL (P2+): twin-arm rotating spiral for 2.3s — surf the
+     moving gaps.
+   - GAP WALL (P3+): full-width orb rows descend every 0.8s; the
+     ~165px gap shifts every row — track it or eat the wall.
+
+### Elemental charge pass
+Every Raiju-9 attack is visibly/mechanically lightning: pounce bolt
+trails + landing strike, strikes, whelp arc bites (add_arc), charged
+overcharge/barrage orbs (crossed painted-lightning body + white core
++ blue additive halo + spark trails), rod arcs/strikes, lash
+band of painted lightning. No plain physical attacks remain. Boss
+RAGE/DEFENSIVE statuses unchanged (rage at phase breaks; defensive
+via crane-grab plate stance).
+
+### Verification
+- `trailer/boss_attack_check.gd`: Baron scenes replaced with Raiju-9
+  scenes (pounce tell, overcharge charged fan, keelstar strikes,
+  pack + rod, tempest lash, storm barrage spiral) — 10/10 captured,
+  zero script errors. Contact sheet:
+  `trailer/raiju_attack_contact.png`.
+- `trailer/boss_redesign_check.gd`: 13/13 scenes, zero script errors
+  (legacy timer pins removed).
+- `trailer/baron_stress.gd`: full autopilot fight soak vs the new set.
+
+## Addendum — Daidara attack correction (Dec 26, 2026, Christopher)
+
+Same disease as Raiju-9: the redesign kept Boulder King's whole
+attack stack under Daidara's new body. Audit of what he had vs the
+concept doc (Boss 1, Option 1 — DAIDARA):
+
+| Attack (pre-fix) | Class | Verdict |
+|---|---|---|
+| Aimed fan (plain plasma orbs) | legacy Boulder King, NOT in concept, generic energy body | CONVERTED → Meteor Fan |
+| Radial burst (plain plasma orbs, P2+) | legacy, NOT in concept | CONVERTED → Spike Ring |
+| Spiral (plain plasma orbs, P3+) | legacy, NOT in concept | CONVERTED → Meteor Spiral |
+| Body charge + EXPOSED recovery (P3+) | legacy, NOT in concept | REMOVED |
+| Seismic Rock Slam (rocks fall on lead-predicted points + splinters) | legacy name-check only — concept's Seismic Slam is fists-down + stone spike rings, not falling rocks | REPLACED with the concept form |
+| Boulder Barrage (painted boulders, telegraphed lanes) | concept — "kept" explicitly | KEPT unchanged |
+| Plate Shift (plates orbit, then hurled) | concept | KEPT unchanged |
+| Strata Shed (phase breaks shed a layer, faster underneath) | concept — was NOT implemented (phase breaks just raged + summoned adds) | IMPLEMENTED |
+| Grave of Ships (drifting asteroid cover) | concept — was NOT implemented (generic adds trickle instead) | IMPLEMENTED |
+| Phase-break adds summon (4/5/6) + adds trickle | legacy summon system, NOT in concept | REMOVED (Grave of Ships replaces it) |
+
+### Daidara's FINAL set (all earth — rocks / meteors / stone spikes)
+1. **Meteor Fan** (all phases) — the old aimed fan's cadence and
+   spread, but the bullets are painted tumbling asteroids with dust
+   trails. Aimed at the player; broken shoulder plates narrow it.
+2. **Boulder Barrage** (concept, all phases) — painted boulders down
+   telegraphed lanes aimed at the player's lead position.
+3. **Spike Ring** (P2+) — the old radial's cadence, body swapped to
+   painted stone spikes; dodge gap still faces the player; broken
+   crystal spires thin the ring.
+4. **Seismic Slam** (concept form) — 0.55s two-fist windup, fists
+   down, then 2 (P1–2) or 3 (P3–4) rings of painted stone spikes
+   march outward, rings rotated so spikes interleave. Crown break
+   cuts a ring and slows the cadence.
+5. **Plate Shift** (concept, P2+) — unchanged.
+6. **Meteor Spiral** (P3+) — the old spiral's cadence, bullets are
+   painted rocks; 2 arms, 3 in P4.
+7. **Grave of Ships** (concept) — every ~10–16s (and at every Strata
+   Shed) he raises 2 big painted asteroids that drift across the
+   arena as cover for BOTH sides: they eat player fire and boss
+   fire, can be shot apart (80 HP), shove the player out without
+   damage, crumble after ~34s. Cap 4.
+8. **Faultline** (EXTRA designed attack, P3+) — both fists down and
+   a crack tears across the whole widened arena THROUGH the
+   player's position (1.05s telegraph, crack overlay only); painted
+   stone spikes then erupt sequentially along it, marching from
+   Daidara's side (20 dmg on eruption), and LINGER ~4s as a wall of
+   stone that blocks player fire and shoves the player out — the
+   arena is cut in two.
+9. **Strata Shed** (concept, phase breaks) — strata bursts off him
+   in painted debris, he raises 2 Grave rocks, and every shed makes
+   his patterns permanently ~6% faster. RAGE at phase breaks and the
+   sustained-fire DEFENSIVE brace are unchanged (bosses-only status
+   system).
+
+### Movement audit (standing rule: no camping)
+- Meteor Fan / Boulder Barrage / hurled plates are AIMED at the
+  player or their lead position — standing still eats them.
+- Spike Ring + Seismic Slam rings sweep every range band; a fixed
+  orbit or a fixed range gets walked over by the next front.
+- Meteor Spiral's gaps rotate — you surf them or get hit.
+- Faultline is drawn through where you're standing and then walls
+  off that ground for ~4s.
+- Grave of Ships drifts across firing lines: the safe camping spot
+  behind (or in front of) a rock stops existing, and his own rocks
+  block his own fire too, so repositioning is constant.
+- Strata Shed speeds the whole set up each phase — late-fight
+  camping windows shrink.
+
+### Verification
+- `trailer/boss_attack_check.gd`: Daidara scenes replaced
+  (meteor patterns, faultline, seismic + grave; barrage kept) —
+  10/10 scenes captured (incl. Raiju-9's), zero script errors.
+  Contact sheet: `trailer/daidara_new_set_contact.png`.
+- `trailer/boss_redesign_check.gd`: 13/13 scenes, zero script errors.
+- `trailer/boss_kill_check.gd`: Daidara killed through the real
+  damage path — win, debrief rendered, zoom restored, continued
+  into Zone 2. failures=0.
