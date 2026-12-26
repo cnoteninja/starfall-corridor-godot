@@ -1489,7 +1489,7 @@ func ship_stat_bars(id: String) -> Array:
 		"lancer": [75.0, 1.18, 1.0, 1.0, 0.15],
 		"bastion": [150.0, 0.78, 1.0, 1.0, 0.05],
 		"wraith": [70.0, 1.12, 1.1, 1.0, 0.05],
-		"carrier": [90.0, 0.95, 0.75, 1.0, 0.05],
+		"carrier": [90.0, 0.95, 0.75, 0.67, 0.05], # fire bar: missile rate -33%
 		"pyre": [80.0, 1.0, 1.1, 0.9, 0.05],
 		"scavenger_ship": [90.0, 1.0, 0.9, 1.0, 0.05],
 		"glasswing": [45.0, 1.08, 1.55, 1.0, 0.20],
@@ -2934,7 +2934,10 @@ func update_player(delta: float) -> void:
 		var heat_mult = 1.0 + 0.9 * player.heat if player.get("overdrive", 0) > 0 else 1.0
 		if upgrades.get("bloodengine", 0) > 0:
 			heat_mult *= 1.0 + 0.6 * player.blood_heat
-		player.fire_timer = 1.0 / (player.fire_rate * heat_mult)
+		# Carrier missiles (Christopher Dec 26, 2026): fire rate -33%
+		# (interval x1.5) for dual unguided missiles only; Ion unaffected.
+		var carrier_missile_mult = 1.5 if str(player.get("ship_id", "")) == "carrier" and int(player.get("ion", 0)) <= 0 else 1.0
+		player.fire_timer = carrier_missile_mult / (player.fire_rate * heat_mult)
 		if int(player.get("ion", 0)) <= 0:
 			fire_volley(player.pos, player.angle) # Ion Cannon replaces main cannons
 		if int(player.get("ion", 0)) <= 0 and time - last_shoot_sfx > 0.05:
@@ -2974,8 +2977,10 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 			# missile drops from each wing and burns straight ahead,
 			# accelerating, smoke trail, light splash on impact
 			# (Christopher Dec 26, 2026). Unguided: no homing, ever.
-			return [{"dmg": 0.62, "speed": 430.0, "r_mult": 1.0, "off": -30.0},
-				{"dmg": 0.62, "speed": 430.0, "r_mult": 1.0, "off": 30.0}]
+			# Slower, stronger (Dec 26, 2026): interval x1.5 (rate -33%),
+			# per-missile damage 0.62 -> 1.02 (+65%), net DPS ~+10%.
+			return [{"dmg": 1.02, "speed": 430.0, "r_mult": 1.0, "off": -30.0},
+				{"dmg": 1.02, "speed": 430.0, "r_mult": 1.0, "off": 30.0}]
 		"pyre": # Overheated Rounds: molten slug; overheated state burns hard
 			return [{"dmg": 1.0, "speed": 620.0, "r_mult": 1.45}]
 		"scavenger_ship": # Ballistic Autocannon: old outdated tech, physical tracer rounds (Christopher Dec 26, 2026)
