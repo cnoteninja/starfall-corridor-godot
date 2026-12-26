@@ -395,3 +395,15 @@ III, or another LV3 superweapon — superweapons can also be the
 sacrifice, stripping components + surges). Old LV4-5 superweapons
 normalize down to LV3 with excess surge stats reversed. Cards/pips
 read LV x / 3 (LV4 / 4 when overclocked).
+
+## Afterburner resolution (Dec 25, 2026 — Christopher)
+Ricochet Rounds replaced by Afterburner: dash faster/farther per level
+(speed x1.18/1.32/1.5, dash time 0.21/0.24/0.28s, recharge x0.88/level;
+LV4 overclock x1.75 / 0.34s / x0.75 recharge), leaving a solar fire
+trail (life 1.6/2.2/3.0s, radius 34/42/52, burn DPS x2.2/3.2/4.6 of
+player.damage, tick 0.25s + lingering burn). Recipes updated: Solar Fan
+(Split+Afterburner), Afterburn Storm (Rapid+Afterburner), SWARM
+SOVEREIGN (Drone+Split+Afterburner). Generic fusion trait lays solar
+fire + recharges dash; Rapid/Split partner volleys ignite on hit.
+Painted icon assets/icon_afterburner.png. Bullet 'ricochet' field is now
+inert (always 0; parked bounce code unreachable).

@@ -92,7 +92,7 @@ procedural synthesis remains as fallback if a file is missing.
   Cannon, **Nova Blaster**, Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
   Hullborer Hive, Sub-Zero, Black Hole**) + **11 accessories** (Overclocked Cannons, Split Shot,
-  Ricochet Rounds, Orbit Drone, Reactor Core, Crit Core,
+  Afterburner, Orbit Drone, Reactor Core, Crit Core,
   **Scavenger Core, Detonator Rounds, Salvage Collector, Dash Capacitor,
   Repulser Shield**).
   Reactor Core is the damage accessory, Overclocked Cannons the fire-rate
@@ -114,14 +114,14 @@ procedural synthesis remains as fallback if a file is missing.
   Ion+Nova Blaster+Tesla, HULLBREAKER PROTOCOL Ion+Flak+Hullborer, ABSOLUTE
   ZERO Tesla+Chain+Hullborer; **5 accessory forms**: GLASS STAR
   Reactor+Crit+Rapid, SLIPSTREAM SOVEREIGN Dash+Collector+Rapid, CARRION GOD
-  Scavenger+Detonator+Collector, SWARM SOVEREIGN Drone+Split+Ricochet,
+  Scavenger+Detonator+Collector, SWARM SOVEREIGN Drone+Split+Afterburner,
   BLOOD ENGINE Scavenger+Rapid+Detonator — consumes all 3),
   **Weapon Ascend** (11 weapon+weapon pairs: Tempest Beam, Storm Field,
   Homing Sun, Cluster Sun, Skyfall Swarm, Razor Storm, Judgement Storm,
   Minefield Barrage, Grinder Field, Lance of Dawn),
   **Accessory Ascend** (12 accessory+accessory pairs: Glass Cannon,
-  Harvest Field, Pinball Barrage, Carrier Wing, Overdrive, Slipstream, Hive
-  Carrier, Bullet Storm, Cluster Rounds, Phase Assassin, Tractor Wing,
+  Harvest Field, Solar Fan, Carrier Wing, Overdrive, Slipstream, Hive
+  Carrier, Afterburn Storm, Cluster Rounds, Phase Assassin, Tractor Wing,
   Shockwave Protocol) — **separate tracks, never cross-mixed** (Christopher, Dec 23,
   2026; cross recipes like Godslug/Tempest Engine removed, code parked).
   Ascending **consumes both components**, slots freed, evolved form keeps
