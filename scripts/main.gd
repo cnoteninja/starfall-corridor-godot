@@ -411,7 +411,7 @@ const SHIPS := [
 		"loadout": "Twin Cannons + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Helion Combine", "faction_id": "helion", "faction_short": "HELION", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
-		"loadout": "Solar Embers + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
+		"loadout": "Overheated Rounds + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds gun heat, full heat fires overheated burn rounds", "weak": "Hull 80 · stop firing to cool the main gun.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "JACKAL", "faction": "The Cartel", "faction_id": "cartel", "faction_short": "CARTEL", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
 		"loadout": "Ballistic Autocannon + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
@@ -1192,7 +1192,7 @@ func reset_player() -> void:
 		"ship_id": selected_ship, "ship_salvage_mult": 1.0, "ship_drone_mult": 1.0,
 		"ship_flak_mult": 1.0, "ship_hullborer_mult": 1.0, "cloak_t": 0.0, "backstab_t": 0.0,
 		"ship_base_hp": 100.0, "ship_cannon_mult": 1.0,
-		"pyre_heat": 0.0, "pyre_overheat_t": 0.0, "asc_nova": 0, "asc_nova_t": 0.0,
+		"pyre_heat": 0.0, "pyre_overheat_t": 0.0, "pyre_overheated": false, "asc_nova": 0, "asc_nova_t": 0.0,
 	}
 
 
@@ -2838,20 +2838,30 @@ func update_player(delta: float) -> void:
 	else:
 		player.engineer_t = 0.0
 	if player.get("ship_id", "") == "pyre":
-		if firing and player.pyre_overheat_t <= 0.0:
-			player.pyre_heat = minf(1.0, float(player.pyre_heat) + delta / 3.2)
-			if player.pyre_heat >= 1.0:
-				player.pyre_heat = 0.0
-				player.pyre_overheat_t = 2.0
-				add_floater(player.pos + Vector2(0, -46), "PYRE OVERHEAT!", Color(1.0, 0.47, 0.28), 18, 1.0)
+		# Overheated Rounds (Christopher Dec 26, 2026): firing builds
+		# gun heat; at full heat the main gun fires overheated rounds
+		# that burn enemies hard, until enough time passes for the gun
+		# to cool. Stopping fire cools it much faster.
+		if bool(player.get("pyre_overheated", false)):
+			player.pyre_heat = maxf(0.0, float(player.pyre_heat) - delta * (0.28 if firing else 0.65))
+			if float(player.pyre_heat) <= 0.0:
+				player.pyre_overheated = false
+				add_floater(player.pos + Vector2(0, -46), "GUN COOLED", Color(0.85, 0.9, 1.0), 15, 0.8)
+				spawn_smoke(player.pos + Vector2.from_angle(player.angle) * 34.0, 4, 26.0)
+		elif firing and int(player.get("ion", 0)) <= 0:
+			player.pyre_heat = minf(1.0, float(player.pyre_heat) + delta / 4.0)
+			if float(player.pyre_heat) >= 1.0:
+				player.pyre_overheated = true
+				add_floater(player.pos + Vector2(0, -46), "OVERHEATED ROUNDS!", Color(1.0, 0.47, 0.28), 18, 1.0)
 				burst(player.pos, Color(1.0, 0.47, 0.28), 28, 300.0)
+				play_sfx(snd_nova, -6.0, 1.3)
 		else:
-			player.pyre_heat = maxf(0.0, float(player.pyre_heat) - delta * 0.55)
+			player.pyre_heat = maxf(0.0, float(player.pyre_heat) - delta * 0.45)
 	if firing and player.fire_timer <= 0.0:
 		var heat_mult = 1.0 + 0.9 * player.heat if player.get("overdrive", 0) > 0 else 1.0
 		if upgrades.get("bloodengine", 0) > 0:
 			heat_mult *= 1.0 + 0.6 * player.blood_heat
-		player.fire_timer = 1.0 / (player.fire_rate * heat_mult * (0.5 if float(player.get("pyre_overheat_t", 0.0)) > 0.0 else 1.0))
+		player.fire_timer = 1.0 / (player.fire_rate * heat_mult)
 		if int(player.get("ion", 0)) <= 0:
 			fire_volley(player.pos, player.angle) # Ion Cannon replaces main cannons
 		if int(player.get("ion", 0)) <= 0 and time - last_shoot_sfx > 0.05:
@@ -2889,7 +2899,7 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 			# painted cannon mounts (Christopher Dec 26, 2026)
 			return [{"dmg": 0.62, "speed": 720.0, "r_mult": 1.1, "off": -24.0},
 				{"dmg": 0.62, "speed": 720.0, "r_mult": 1.1, "off": 24.0}]
-		"pyre": # Solar Ember: slow molten slug that ignites
+		"pyre": # Overheated Rounds: molten slug; overheated state burns hard
 			return [{"dmg": 1.0, "speed": 620.0, "r_mult": 1.45}]
 		"scavenger_ship": # Ballistic Autocannon: old outdated tech, physical tracer rounds (Christopher Dec 26, 2026)
 			return [{"dmg": 0.55, "speed": 880.0, "r_mult": 0.8, "off": -8.0, "spread": -0.035},
@@ -2958,6 +2968,7 @@ func fire_volley(from: Vector2, angle: float) -> void:
 			# each merc's main gun has its own pattern/projectile,
 			# normalized to ~base cannon DPS. Ion replaces all.
 			var gun = str(player.get("ship_id", "standard07"))
+			var pyre_hot = gun == "pyre" and bool(player.get("pyre_overheated", false))
 			var pellets = ship_gun_pellets(gun, shot_no)
 			var copy_mult = 1.0 if n == 1 else (1.0 + 0.55 * float(n - 1)) / float(n)
 			var perp = Vector2.from_angle(a).orthogonal()
@@ -2968,17 +2979,19 @@ func fire_volley(from: Vector2, angle: float) -> void:
 				bullets.append({
 					"pos": from + Vector2.from_angle(a) * 18.0 + perp * float(pel.get("off", 0.0)),
 					"vel": Vector2.from_angle(pa) * float(pel.get("speed", 720.0)),
-					"r": player.bullet_r * float(pel.get("r_mult", 1.0)),
+					"r": player.bullet_r * float(pel.get("r_mult", 1.0)) * (1.25 if pyre_hot else 1.0),
 					"dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * float(pel.get("dmg", 1.0)) * copy_mult * (2.2 if backstab else 1.0),
 					"pierce": player.pierce + int(pel.get("pierce", 0)),
 					"ricochet": player.ricochet, "life": float(pel.get("life", 1.4)), "hit": [], "cannon": true, "force_crit": backstab,
-					"gun": gun, "burn": gun == "pyre", "burn_mult": 0.25, "light": gun == "bastion",
+					"gun": gun, "burn": gun == "pyre", "burn_mult": (0.85 if pyre_hot else 0.1), "burn_time": (2.2 if pyre_hot else 1.2), "overheated": pyre_hot, "light": gun == "bastion",
 				})
 	var nose = from + Vector2.from_angle(angle) * 38.0
 	var ballistic = str(player.get("ship_id", "")) == "scavenger_ship" and int(player.get("ion", 0)) <= 0
 	var dawnlight = str(player.get("ship_id", "")) == "bastion" and int(player.get("ion", 0)) <= 0
 	var twin_cannons = str(player.get("ship_id", "")) == "carrier" and int(player.get("ion", 0)) <= 0 and not slug_volley
-	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(1.0, 0.72, 0.3) if ballistic else (Color(1.0, 0.85, 0.45) if dawnlight else (Color(0.3, 0.95, 0.85) if twin_cannons else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0)))))
+	var pyre_gun = str(player.get("ship_id", "")) == "pyre" and int(player.get("ion", 0)) <= 0 and not slug_volley
+	var pyre_hot_flash = pyre_gun and bool(player.get("pyre_overheated", false))
+	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(1.0, 0.72, 0.3) if ballistic else (Color(1.0, 0.85, 0.45) if dawnlight else (Color(0.3, 0.95, 0.85) if twin_cannons else (Color(1.0, 0.42, 0.16) if pyre_hot_flash else (Color(1.0, 0.62, 0.25) if pyre_gun else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0)))))))
 	if twin_cannons:
 		# One muzzle flash per cannon mount so the twin cannons read
 		# as two guns, not one center gun (Christopher Dec 26, 2026).
@@ -6475,6 +6488,13 @@ func draw_shard_strikes() -> void:
 func update_boss(delta: float) -> void:
 	if boss.is_empty():
 		return
+	if float(boss.get("burn_t", 0.0)) > 0.0:
+		boss["burn_t"] = maxf(0.0, float(boss.burn_t) - delta)
+		boss["burn_tick"] = float(boss.get("burn_tick", 0.0)) - delta
+		if float(boss.burn_tick) <= 0.0:
+			boss["burn_tick"] = 0.3
+			damage_boss(float(boss.get("burn_dps", 0.0)) * 0.3, boss.pos, true)
+			burst(boss.pos + Vector2(randf_range(-40, 40), randf_range(-30, 30)), Color(1.0, 0.5, 0.2), 4, 160.0)
 	tick_boss_cryo(delta)
 	if float(boss.get("frozen_t", 0.0)) > 0.0:
 		return # boss resisted freeze: brief full stop, no move/attacks
@@ -7093,6 +7113,7 @@ func use_special() -> void:
 			special_flash(Color(1.0, 0.55, 0.25))
 			special_ring(player.pos, ORANGE)
 			player.pyre_heat = 0.0
+			player.pyre_overheated = false
 			for e in enemies.duplicate():
 				if not on_screen(e.pos, 60.0):
 					continue
@@ -7583,9 +7604,11 @@ func update_bullets(delta: float) -> void:
 				if b.get("light", false):
 					burst(e.pos, Color(1.0, 0.85, 0.45), 8, 240.0) # dawnlight impact
 				if b.get("burn", false):
-					e["saw_burn_t"] = 1.6
-					e["saw_burn_dps"] = player.damage * 2.4 * float(b.get("burn_mult", 1.0))
-					burst(e.pos, Color(1.0, 0.62, 0.25), 6, 200.0)
+					var burn_dps = player.damage * 2.4 * float(b.get("burn_mult", 1.0))
+					if float(e.get("saw_burn_t", 0.0)) <= 0.0 or burn_dps >= float(e.get("saw_burn_dps", 0.0)):
+						e["saw_burn_dps"] = burn_dps
+					e["saw_burn_t"] = maxf(float(e.get("saw_burn_t", 0.0)), float(b.get("burn_time", 1.6)))
+					burst(e.pos, Color(1.0, 0.42, 0.16) if b.get("overheated", false) else Color(1.0, 0.62, 0.25), 10 if b.get("overheated", false) else 6, 220.0 if b.get("overheated", false) else 200.0)
 				hit_enemy(e, b.dmg, b.pos, b.get("god", false) or b.get("force_crit", false), b.get("cannon", false))
 				if b.get("light", false) and e.get("dead", false) and player.hp > 0.0 and player.hp < player.max_hp:
 					player.hp = minf(player.max_hp, player.hp + 0.25) # light mends a little on a kill
@@ -7650,6 +7673,12 @@ func update_bullets(delta: float) -> void:
 				burst(b.pos, Color(0.49, 0.98, 1.0), 6, 170.0)
 				if b.get("cryo", false):
 					apply_cryo_boss(b.pos)
+				if b.get("burn", false):
+					var boss_burn_dps = player.damage * 2.4 * float(b.get("burn_mult", 1.0))
+					if float(boss.get("burn_t", 0.0)) <= 0.0 or boss_burn_dps >= float(boss.get("burn_dps", 0.0)):
+						boss["burn_dps"] = boss_burn_dps
+					boss["burn_t"] = maxf(float(boss.get("burn_t", 0.0)), float(b.get("burn_time", 1.6)))
+					burst(b.pos, Color(1.0, 0.42, 0.16), 8, 200.0)
 				damage_boss(boss.max_hp * 0.002 if b.get("lance", false) else b.dmg * (player.crit_mult if crit else 1.0), b.pos, false, crit and not b.get("lance", false), player.crit_mult, b.pos)
 				if b.get("seeker", false):
 					seeker_explode(b, null, true)
@@ -15961,6 +15990,11 @@ func draw_fx_layer(ci) -> void:
 				var s1 = player.pos + Vector2.from_angle(sa + randf_range(-0.14, 0.14)) * radius * randf_range(1.12, 1.34)
 				var smid = s0.lerp(s1, 0.5) + Vector2(randf_range(-14, 14), randf_range(-14, 14))
 				ci.draw_polyline(PackedVector2Array([s0, smid, s1]), Color(1.0, 0.72, 0.35, 0.95), 3.4, true)
+	# Pyre gun heat glow: nose heats up, white-hot while overheated
+	if str(player.get("ship_id", "")) == "pyre" and alive and float(player.get("pyre_heat", 0.0)) > 0.04:
+		var pyre_nose = player.pos + Vector2.from_angle(player.angle) * 34.0
+		var pyre_hot_glow = bool(player.get("pyre_overheated", false))
+		glow_disc(ci, pyre_nose, (30.0 if pyre_hot_glow else 12.0 + 16.0 * float(player.pyre_heat)), Color(1.0, 0.42, 0.16) if pyre_hot_glow else ORANGE, 0.75 if pyre_hot_glow else 0.3 + 0.4 * float(player.pyre_heat))
 	# Overdrive heat glow on ship/cannons
 	if player.get("overdrive", 0) > 0 and alive and player.heat > 0.04:
 		glow_disc(ci, player.pos, 34.0 + 34.0 * player.heat, ORANGE, 0.25 + 0.55 * player.heat)
@@ -16871,7 +16905,8 @@ func draw_hud() -> void:
 		text("OVERHEAL %d" % int(player.overheal), Vector2(130, 76), 15, GREEN, HORIZONTAL_ALIGNMENT_LEFT, 180.0)
 	text("SHIP  " + str(ship_def(str(player.get("ship_id", selected_ship))).name), Vector2(18, 96), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 240.0)
 	if player.get("ship_id", "") == "pyre":
-		text("HEAT %d%%" % int(float(player.get("pyre_heat", 0.0)) * 100.0), Vector2(150, 96), 13, ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 110.0)
+		var pyre_hot_hud = bool(player.get("pyre_overheated", false))
+		text("OVERHEATED!" if pyre_hot_hud else "GUN HEAT %d%%" % int(float(player.get("pyre_heat", 0.0)) * 100.0), Vector2(150, 96), 13, Color(1.0, 0.42, 0.16) if pyre_hot_hud else ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 110.0)
 	# dash bar + ready glow
 	draw_rect(Rect2(18, H - 26, 90, 8), Color(0, 0, 0, 0.55))
 	var dash_f = 1.0 - player.dash_cd / player.dash_cd_max
@@ -16885,6 +16920,16 @@ func draw_hud() -> void:
 		draw_rect(Rect2(19, H - 49, 138.0 * heat_f, 8), heat_col)
 		draw_rect(Rect2(18, H - 50, 140, 10), INK, false, 1.2)
 		text("HEAT — RELEASE TO VENT" if heat_f > 0.15 else "HEAT", Vector2(164, H - 41), 12, heat_col, HORIZONTAL_ALIGNMENT_LEFT, 190.0)
+	elif player.get("ship_id", "") == "pyre":
+		var pyre_f: float = clampf(float(player.get("pyre_heat", 0.0)), 0.0, 1.0)
+		var pyre_hot_bar = bool(player.get("pyre_overheated", false))
+		draw_rect(Rect2(18, H - 50, 140, 10), Color(0, 0, 0, 0.55))
+		var pyre_col = Color(1.0, 0.82, 0.4).lerp(Color(1.0, 0.3, 0.12), pyre_f)
+		if pyre_hot_bar and int(time * 10.0) % 2 == 0:
+			pyre_col = Color.WHITE
+		draw_rect(Rect2(19, H - 49, 138.0 * pyre_f, 8), pyre_col)
+		draw_rect(Rect2(18, H - 50, 140, 10), INK, false, 1.2)
+		text("OVERHEATED ROUNDS — STOP FIRING TO COOL" if pyre_hot_bar else ("GUN COOLING..." if pyre_f > 0.02 and not player.was_firing else "GUN HEAT"), Vector2(164, H - 41), 12, pyre_col, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 	var spec_ship = ship_def(str(player.get("ship_id", selected_ship)))
 	text("%s  [Q]" % str(spec_ship.get("special", "SPECIAL")), Vector2(18, H - 62), 13,
 		GOLD if special_charges > 0 else Color(0.55, 0.5, 0.45), HORIZONTAL_ALIGNMENT_LEFT, 230.0)
@@ -17625,7 +17670,7 @@ func draw_weapon_bodies() -> void:
 			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_light",
 				"wraith": "proj_void", "carrier": "proj_wing", "pyre": "proj_solar",
 				"scavenger_ship": "proj_ballistic", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
-			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, (72.0 if str(b.gun) == "bastion" else (96.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (68.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0)
+			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (96.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (68.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
 	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
 	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
 	# and black-hole cores) out to blobs that did not match the icons.
