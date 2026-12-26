@@ -402,7 +402,7 @@ const SHIPS := [
 		"loadout": "Energy Javelin — piercing rounds", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound", "faction_id": "dawnbound", "faction_short": "DAWNBOUND", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
-		"loadout": "Cathedral Bells + Dash/Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": true, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
+		"loadout": "Dawnlight Bolts — light-infused shots + Dash/Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": true, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
 	{"id": "wraith", "name": "WRAITH", "faction": "The Listener", "faction_id": "listener", "faction_short": "LISTENER", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
 		"loadout": "Void Needles — twin parallel needles", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
@@ -766,7 +766,7 @@ func _setup_graphics() -> void:
 			"weapon_subzero", "weapon_ion", "weapon_orbital",
 			"weapon_seeker", "weapon_flak", "weapon_chain",
 			"weapon_blackhole", "weapon_acidbomb", "acid_cloud",
-			"proj_ember", "proj_lance", "proj_bell", "proj_void",
+			"proj_ember", "proj_lance", "proj_light", "proj_void",
 			"proj_wing", "proj_solar", "proj_ballistic", "proj_prism",
 			"boss_witch", "boss_admiral", "boss_tyrant",
 			"boss_dockmaster", "boss_reaper", "boss_listener"]:
@@ -2878,10 +2878,10 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 	match gun:
 		"lancer": # Energy Javelin: like the default shot, longer + pierces (Christopher Dec 26, 2026)
 			return [{"dmg": 1.0, "speed": 720.0, "r_mult": 0.9, "pierce": 2, "life": 1.4}]
-		"bastion": # Cathedral Bells: 3 heavy golden slugs, wide
-			return [{"dmg": 0.35, "speed": 560.0, "r_mult": 1.6, "off": -14.0, "spread": -0.13},
-				{"dmg": 0.35, "speed": 560.0, "r_mult": 1.6},
-				{"dmg": 0.35, "speed": 560.0, "r_mult": 1.6, "off": 14.0, "spread": 0.13}]
+		"bastion": # Dawnlight Bolts: attacks infused with light (Christopher Dec 26, 2026)
+			return [{"dmg": 0.34, "speed": 780.0, "r_mult": 1.15, "off": -12.0, "spread": -0.09},
+				{"dmg": 0.34, "speed": 780.0, "r_mult": 1.15},
+				{"dmg": 0.34, "speed": 780.0, "r_mult": 1.15, "off": 12.0, "spread": 0.09}]
 		"wraith": # Void Needles: twin parallel, fast and thin
 			return [{"dmg": 0.5, "speed": 920.0, "r_mult": 0.75, "off": -7.0},
 				{"dmg": 0.5, "speed": 920.0, "r_mult": 0.75, "off": 7.0}]
@@ -2971,11 +2971,12 @@ func fire_volley(from: Vector2, angle: float) -> void:
 					"dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * float(pel.get("dmg", 1.0)) * copy_mult * (2.2 if backstab else 1.0),
 					"pierce": player.pierce + int(pel.get("pierce", 0)),
 					"ricochet": player.ricochet, "life": float(pel.get("life", 1.4)), "hit": [], "cannon": true, "force_crit": backstab,
-					"gun": gun, "burn": gun == "pyre", "burn_mult": 0.25,
+					"gun": gun, "burn": gun == "pyre", "burn_mult": 0.25, "light": gun == "bastion",
 				})
 	var nose = from + Vector2.from_angle(angle) * 38.0
 	var ballistic = str(player.get("ship_id", "")) == "scavenger_ship" and int(player.get("ion", 0)) <= 0
-	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(1.0, 0.72, 0.3) if ballistic else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0)))
+	var dawnlight = str(player.get("ship_id", "")) == "bastion" and int(player.get("ion", 0)) <= 0
+	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(1.0, 0.72, 0.3) if ballistic else (Color(1.0, 0.85, 0.45) if dawnlight else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0))))
 	flashes.append({"pos": nose, "r": (34.0 if slug_volley else (28.0 if ballistic else 20.0)) + 3.0 * float(n), "life": 0.07, "max": 0.07, "color": flash_col})
 	burst(nose, flash_col, 10 if slug_volley else (7 if ballistic else 3), 220.0 if slug_volley else (190.0 if ballistic else 120.0))
 	starbursts.append({"pos": nose, "r": 6.0, "grow": 340.0 if slug_volley else (300.0 if ballistic else 230.0), "life": 0.09, "max": 0.09, "color": flash_col})
@@ -7567,11 +7568,16 @@ func update_bullets(delta: float) -> void:
 					continue
 				if b.get("cryo", false):
 					apply_cryo_enemy(e, 1)
+				if b.get("light", false):
+					burst(e.pos, Color(1.0, 0.85, 0.45), 8, 240.0) # dawnlight impact
 				if b.get("burn", false):
 					e["saw_burn_t"] = 1.6
 					e["saw_burn_dps"] = player.damage * 2.4 * float(b.get("burn_mult", 1.0))
 					burst(e.pos, Color(1.0, 0.62, 0.25), 6, 200.0)
 				hit_enemy(e, b.dmg, b.pos, b.get("god", false) or b.get("force_crit", false), b.get("cannon", false))
+				if b.get("light", false) and e.get("dead", false) and player.hp > 0.0 and player.hp < player.max_hp:
+					player.hp = minf(player.max_hp, player.hp + 0.25) # light mends a little on a kill
+					burst(player.pos, Color(1.0, 0.88, 0.5), 5, 130.0)
 				if b.get("rail", false) and int(b.get("rail_level", 1)) >= 3:
 					# fully-upgraded orb detonates energy off everything it touches
 					burst(e.pos, rail_shell_color(b.get("unstable", false), b.get("god", false)), 12, 320.0)
@@ -17604,10 +17610,10 @@ func draw_weapon_bodies() -> void:
 	# Ship-gun painted projectiles (solid, not additive-washed)
 	for b in bullets:
 		if str(b.get("gun", "")) != "" and float(b.get("delay", 0.0)) <= 0.0:
-			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_bell",
+			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_light",
 				"wraith": "proj_void", "carrier": "proj_wing", "pyre": "proj_solar",
 				"scavenger_ship": "proj_ballistic", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
-			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, (34.0 if str(b.gun) == "bastion" else (96.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else 54.0))) + b.r * 5.0)
+			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, (72.0 if str(b.gun) == "bastion" else (96.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else 54.0))) + b.r * 5.0)
 	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
 	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
 	# and black-hole cores) out to blobs that did not match the icons.
