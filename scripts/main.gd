@@ -79,7 +79,7 @@ const UPGRADES := [
 	{"id": "singmines", "cat": "WEAPON", "name": "Singularity Mines", "desc": "Drops mines behind you. They pull rogues in, then explode."},
 	{"id": "hullborer", "cat": "WEAPON", "name": "Hullborer Hive", "desc": "Launches little drone bugs that latch onto hulls and chew over time. Bugs chew overshields first, stack on one ship, and spread to a new ship when their host dies."},
 	{"id": "blackhole", "cat": "WEAPON", "name": "Black Hole", "desc": "Every few seconds, fires a slow gravity round in your aim direction. It pulls nearby enemy ships in and instantly deletes the first normal ship it touches (2 ships at LV3). Elites, mini-bosses and reactor barges resist deletion and take huge damage instead. Bosses take a heavy chunk; aim it at the weak point."},
-	{"id": "subzero", "cat": "WEAPON", "name": "Sub-Zero", "desc": "Fires ice shards every few seconds. Hits chill and weaken ships: chilled ships slow down, take bonus damage, and freeze solid at 3 stacks. Frozen ships shatter for bonus damage when hit hard or killed. Frost coats overshields; weaken bonus applies to hull after the shield breaks."},
+	{"id": "subzero", "cat": "WEAPON", "name": "Sub-Zero", "desc": "Fires ice shards that freeze enemies in place. Frozen ships cannot move or attack for 1.4s (1.8s LV2, 2.2s LV3) Damage while frozen shatters the ice for bonus AoE shard damage; killing a frozen ship chains the shatter. Elites freeze shorter; bosses resist and only stop briefly."},
 	{"id": "acidbomb", "cat": "WEAPON", "name": "Acid Bomb", "desc": "Lobs corrosive bombs that burst into a lingering acidic aerosol cloud. Ships inside melt over time and their armor softens: melted ships take bonus damage from everything. Higher levels: more bombs, bigger longer clouds."},
 	{"id": "rapid", "cat": "PASSIVE", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. Fire rate, pure and simple."},
 	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan. With Ion Cannon, splits the beam into extra beams instead."},
@@ -147,7 +147,7 @@ const TRIPLE_ASCENSIONS := [
 	["solar", "SOLAR ECLIPSE", "railgun", "seeker", "flak", "A miniature sun: colossal always-crit Nova Blaster orb that detonates on contact, missile swarm and bomblet flak behind it.", "WEAPON"],
 	["horizon", "EVENT HORIZON", "ion", "railgun", "tesla", "A walking singularity: unstable Nova Blaster orb, LV4 beam, and gravity pulses that drag rogues in and crush them.", "WEAPON"],
 	["skyfall", "HULLBREAKER PROTOCOL", "ion", "flak", "hullborer", "LV4 ion beam, rapid bomblet flak, and periodic drone-bug barrages that infest the whole screen.", "WEAPON"],
-	["abszero", "ABSOLUTE ZERO", "subzero", "tesla", "chain", "Frozen storm: max Sub-Zero shards, LV4 Tesla bubble, chain lightning, and frost novas that slow everything nearby.", "WEAPON"],
+	["abszero", "ABSOLUTE ZERO", "subzero", "tesla", "chain", "Frozen storm: max Sub-Zero shards, LV4 Tesla bubble, chain lightning, and frost novas that freeze nearby ships in place.", "WEAPON"],
 	["frozenhorizon", "FROZEN HORIZON", "blackhole", "singmines", "subzero", "Gravity mines and black holes drag ships into a freezing core that chills and crushes them.", "WEAPON"],
 	["grindercat", "GRINDER CATHEDRAL", "saw", "singmines", "tesla", "Mines pull ships into a huge saw-and-Tesla grinder around your ship.", "WEAPON"],
 	["staticswarm", "STATIC SWARM", "seeker", "hullborer", "chain", "Missiles and drone bugs arc lightning between ships; the swarm is wired together.", "WEAPON"],
@@ -173,7 +173,7 @@ const OVERCLOCK_DESC := {
 	"singmines": "LV4: rapid drops, enormous pull radius, crushing blasts.",
 	"hullborer": "LV4: six bugs per volley, faster chewing, longer latch, hosts can hold 8 bugs.",
 	"blackhole": "LV4: a round every 4s, huge pull, deletes 3 ships, resisting ships take even more damage.",
-	"subzero": "LV4: six ice shards about every second, longer freeze, weakened ships take +28% hull damage.",
+	"subzero": "LV4: six ice shards about every second, freezes ships in place for 2.8s, weakened ships take +28% hull damage.",
 	"acidbomb": "LV4: UNSTABLE — three huge bombs, enormous long-lived clouds that melt armor fast.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
@@ -251,7 +251,7 @@ const ASC_PLAIN_DESC := {
 	"solar": "Nova Blaster + Seekers + Flak: giant always-crit orb that explodes, missile swarm, bomblet flak.",
 	"horizon": "Ion + Nova Blaster + Tesla: max beam and orb, gravity pulses pull enemies in and crush them.",
 	"skyfall": "Ion + Flak + Hullborer Hive: max beam, rapid bomblet flak, and bug barrages infest nearby ships.",
-	"abszero": "Sub-Zero + Tesla + Chain Lightning: max ice shards, max electric bubble, chain arcs, and frost novas that slow nearby enemies.",
+	"abszero": "Sub-Zero + Tesla + Chain Lightning: max ice shards, max electric bubble, chain arcs, and frost novas that freeze nearby ships in place.",
 	"corrosionbarrage": "Acid Bomb + Flak Cannon: wider acid clouds, and flak bomblets splash acid into the melt.",
 	"meltingbrood": "Acid Bomb + Hullborer Hive: bugs chew melted hulls harder, acid clouds hatch bugs on ships inside.",
 	"meltdown": "Acid Bomb + Flak + Singularity Mines: mines pull ships into huge acid clouds under bomblet rain.",
@@ -3100,7 +3100,7 @@ func trait_word(id: String) -> String:
 	var words = {"ion": "beam hits", "railgun": "orb blasts", "seeker": "homing missiles",
 		"tesla": "electric bubble shocks", "chain": "lightning arcs", "flak": "bomblet blasts",
 		"saw": "saw cuts", "singmines": "gravity mines", "hullborer": "drone bugs",
-		"blackhole": "gravity pull", "subzero": "freezing chill", "acidbomb": "acid aerosol clouds", "rapid": "rapid volleys",
+		"blackhole": "gravity pull", "subzero": "freeze in place", "acidbomb": "acid aerosol clouds", "rapid": "rapid volleys",
 		"split": "split shots", "afterburner": "solar fire trail", "drone": "drone shots",
 		"reactor": "reactor bursts", "crit": "crit bursts", "scavenger": "healing",
 		"detonator": "kill explosions", "magnet": "pickup pull", "dash": "dash shockwaves",
@@ -4277,18 +4277,20 @@ func subzero_params() -> Dictionary:
 	return {"lvl": lvl, "interval": [1.65, 1.45, 1.25, 0.95][lvl - 1] * (0.85 if storm else 1.0),
 		"shards": [2, 3, 4, 6][lvl - 1] + (2 if storm else 0),
 		"dmg_mult": [1.5, 1.8, 2.2, 3.1][lvl - 1],
-		"freeze": [0.85, 1.05, 1.25, 1.6][lvl - 1] + (0.35 if storm else 0.0),
+		"freeze": [1.4, 1.8, 2.2, 2.8][lvl - 1] + (0.4 if storm else 0.0), "boss_freeze": [0.35, 0.45, 0.55, 0.75][lvl - 1],
 		"weaken": [0.12, 0.16, 0.20, 0.28][lvl - 1] + (0.06 if storm else 0.0),
 		"weaken_dur": [3.5, 4.0, 4.5, 5.5][lvl - 1],
 		"chill_dur": [3.4, 3.8, 4.2, 5.0][lvl - 1]}
 
 
 func cryo_freeze_threshold(e: Dictionary) -> int:
+	# Christopher Dec 25: Sub-Zero freezes enemies in place on hit.
+	# Normal ships freeze from one shard; tough ships need a second.
 	if e.type == "carrier":
-		return 6
+		return 3
 	if e.get("elite", false) or e.get("mini", false) or e.get("reactor", false):
-		return 5
-	return 3
+		return 2
+	return 1
 
 
 func apply_cryo_enemy(e: Dictionary, stacks: int = 1) -> void:
@@ -4304,11 +4306,12 @@ func apply_cryo_enemy(e: Dictionary, stacks: int = 1) -> void:
 	burst(e.pos, Color(0.68, 0.97, 1.0), 7, 210.0)
 	if int(e.cryo_stacks) >= threshold and float(e.get("frozen_t", 0.0)) <= 0.0 and float(e.get("cryo_immune_t", 0.0)) <= 0.0:
 		var dur = float(cp.freeze)
-		if threshold >= 5:
+		if threshold >= 2:
 			dur *= 0.55
 		if e.type == "carrier":
 			dur *= 0.8
 		e["frozen_t"] = dur
+		e["cryo_fresh_t"] = 0.35 # freezing hit itself does not shatter
 		e["cryo_immune_t"] = dur + 2.4 # diminishing: no permanent freeze lock
 		e["cryo_stacks"] = 0
 		e.vel = Vector2.ZERO
@@ -4331,13 +4334,18 @@ func cryo_shatter_enemy(e: Dictionary, killed: bool = false) -> float:
 	rings.append({"pos": e.pos, "r": e.r + 6.0, "grow": radius / 0.22, "life": 0.34, "max": 0.34, "color": Color(0.68, 0.97, 1.0)})
 	add_floater(e.pos + Vector2(0, -e.r - 20), "SHATTER!", Color(0.85, 0.98, 1.0), 17, 0.95)
 	play_sfx_at(snd_subzero, -4.5, randf_range(1.15, 1.35), e.pos)
+	# Ice shards fly out: AoE damage + freeze, kills chain the shatter.
+	for i in 8:
+		var sa = TAU * float(i) / 8.0 + float(e.get("seed", 0.0))
+		bullets.append({"pos": e.pos, "vel": Vector2.from_angle(sa) * 520.0, "r": 5.5,
+			"dmg": player.damage * (1.2 if killed else 0.9), "pierce": 1, "ricochet": 0,
+			"life": 0.42, "hit": [e], "cryo": true, "shatter_shard": true})
 	for other in enemies_near(e.pos, radius + 44.0).duplicate():
 		if other == e or other.get("dead", false) or not other.get("entered", true):
 			continue
 		if other.pos.distance_to(e.pos) < radius + other.r:
 			apply_cryo_enemy(other, 2 if storm else 1)
-			if killed:
-				damage_enemy(other, player.damage * (1.5 if storm else 1.1), true, false, 1, e.pos)
+			damage_enemy(other, player.damage * (1.5 if storm else 1.1) * (1.35 if killed else 1.0), true, false, 1, e.pos)
 	return player.damage * (1.4 + 0.35 * float(cp.lvl)) * (1.35 if storm else 1.0)
 
 
@@ -4350,6 +4358,13 @@ func apply_cryo_boss(hit_pos: Vector2) -> void:
 	boss["weaken_pct"] = maxf(float(boss.get("weaken_pct", 0.0)), float(cp.weaken))
 	# Diminishing chill: stacks decay with cryo_t, cadence factor caps.
 	boss["cryo_stacks"] = mini(8, int(boss.get("cryo_stacks", 0)) + 1)
+	# Bosses resist: brief full stop only, then immunity prevents lock.
+	if float(boss.get("frozen_t", 0.0)) <= 0.0 and float(boss.get("cryo_immune_t", 0.0)) <= 0.0 and int(boss.cryo_stacks) >= 3:
+		boss["frozen_t"] = float(cp.boss_freeze)
+		boss["cryo_fresh_t"] = 0.35
+		boss["cryo_immune_t"] = float(cp.boss_freeze) + 4.0
+		boss["cryo_stacks"] = 0
+		add_floater(boss.pos + Vector2(0, -float(boss.r) - 24), "FROZEN!", Color(0.68, 0.97, 1.0), 18, 0.9)
 	# Frost the hit part too, so part breaks/weak points benefit.
 	var best_part: Dictionary = {}
 	var best_d = 1e9
@@ -4517,6 +4532,9 @@ func boss_chill_factor() -> float:
 func tick_boss_cryo(delta: float) -> void:
 	if boss.is_empty():
 		return
+	boss["frozen_t"] = maxf(0.0, float(boss.get("frozen_t", 0.0)) - delta)
+	boss["cryo_fresh_t"] = maxf(0.0, float(boss.get("cryo_fresh_t", 0.0)) - delta)
+	boss["cryo_immune_t"] = maxf(0.0, float(boss.get("cryo_immune_t", 0.0)) - delta)
 	boss["cryo_t"] = maxf(0.0, float(boss.get("cryo_t", 0.0)) - delta)
 	boss["weaken_t"] = maxf(0.0, float(boss.get("weaken_t", 0.0)) - delta)
 	if float(boss.cryo_t) <= 0.0:
@@ -5543,6 +5561,8 @@ func update_enemies(delta: float) -> void:
 	# Only near the player: far off-screen stacking is invisible, skip it.
 	rebuild_enemy_grid()
 	for e in enemies:
+		if float(e.get("frozen_t", 0.0)) > 0.0:
+			continue # frozen in place: separation cannot shove it
 		if e.pos.distance_squared_to(player.pos) > 810000.0: # >900px away
 			continue
 		var key = Vector2i(int(e.pos.x / 72.0), int(e.pos.y / 72.0))
@@ -5564,7 +5584,8 @@ func update_enemies(delta: float) -> void:
 		if e.get("dead", false):
 			enemies.erase(e)
 			continue
-		e.t += delta
+		if float(e.get("frozen_t", 0.0)) <= 0.0:
+			e.t += delta # frozen ships do not animate/attack/move
 		e.flash = maxf(0.0, e.flash - delta * 11.0)
 		e["shield_flash"] = maxf(0.0, float(e.get("shield_flash", 0.0)) - delta * 6.0)
 		e["vuln_t"] = maxf(0.0, float(e.get("vuln_t", 0.0)) - delta)
@@ -5577,6 +5598,7 @@ func update_enemies(delta: float) -> void:
 		e["cryo_t"] = maxf(0.0, float(e.get("cryo_t", 0.0)) - delta)
 		e["weaken_t"] = maxf(0.0, float(e.get("weaken_t", 0.0)) - delta)
 		e["cryo_immune_t"] = maxf(0.0, float(e.get("cryo_immune_t", 0.0)) - delta)
+		e["cryo_fresh_t"] = maxf(0.0, float(e.get("cryo_fresh_t", 0.0)) - delta)
 		if float(e.cryo_t) <= 0.0:
 			e["cryo_stacks"] = 0
 		if float(e.weaken_t) <= 0.0:
@@ -6371,7 +6393,9 @@ func update_boss(delta: float) -> void:
 	if boss.is_empty():
 		return
 	tick_boss_cryo(delta)
-	var chill_delta = delta * boss_chill_factor() # chill slows attack cadence, never freezes boss
+	if float(boss.get("frozen_t", 0.0)) > 0.0:
+		return # boss resisted freeze: brief full stop, no move/attacks
+	var chill_delta = delta * boss_chill_factor()
 	if boss.get("def_id", "") == "salvage_baron":
 		update_baron(chill_delta)
 		return
@@ -7082,6 +7106,12 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 			Color(0.68, 0.97, 1.0), 3, 200.0)
 		return
 	var dmg = amount
+	if float(boss.get("frozen_t", 0.0)) > 0.0 and float(boss.get("cryo_fresh_t", 0.0)) <= 0.0:
+		boss["frozen_t"] = 0.0
+		dmg += player.damage * 6.0 # shatter bonus vs boss
+		burst(boss.pos, Color(0.85, 0.98, 1.0), 34, 420.0)
+		add_floater(boss.pos + Vector2(0, -float(boss.r) - 24), "SHATTER!", Color(0.85, 0.98, 1.0), 19, 0.95)
+		play_sfx_at(snd_subzero, -4.0, 1.25, boss.pos)
 	var src = player.pos if from_pos == Vector2.INF else from_pos
 	var hit_at = src if hit_pos == Vector2.INF else hit_pos
 	var to_src = (src - boss.pos).normalized()
@@ -7732,7 +7762,7 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		dmg *= 1.0 + float(e.get("weaken_pct", 0.0)) # Sub-Zero weakened hull
 	if float(e.get("acid_t", 0.0)) > 0.0:
 		dmg *= 1.0 + 0.08 * float(clampi(int(e.get("acid_stacks", 0)), 0, 5)) # Acid Bomb melted armor
-	if float(e.get("frozen_t", 0.0)) > 0.0 and dmg >= player.damage * 2.2 and not e.get("cryo_shattering", false):
+	if float(e.get("frozen_t", 0.0)) > 0.0 and dmg > 0.0 and float(e.get("cryo_fresh_t", 0.0)) <= 0.0 and not e.get("cryo_shattering", false): # any damage shatters frozen ice
 		e["cryo_shattering"] = true
 		e["frozen_t"] = 0.0
 		e["cryo_stacks"] = 0
@@ -13992,6 +14022,10 @@ func draw_reactor_markers() -> void:
 func draw_cryo_overlay(pos: Vector2, r: float, stacks: int, frozen: bool, seed_v: float = 0.0) -> void:
 	if stacks <= 0 and not frozen:
 		return
+	if frozen:
+		# Painted ice encasing the whole ship (Sub-Zero crystal art).
+		draw_sprite("weapon_subzero", pos, seed_v, minf(r * 3.6, 128.0), Color(0.9, 1.0, 1.0, 0.96), shake_offset - cam)
+		draw_sprite("fragment_palecrown", pos, -seed_v, minf(r * 2.9, 104.0), Color(0.8, 0.97, 1.0, 0.72), shake_offset - cam)
 	var n = 7 if frozen else mini(6, 2 + stacks)
 	# Frost shell: solid ice facets on the hull, not a translucent blob.
 	draw_arc(pos, r + (5.0 if frozen else 2.5), seed_v, seed_v + TAU * (0.95 if frozen else 0.45 + 0.12 * float(stacks)), 28, Color(0.68, 0.97, 1.0, 0.95), 3.2 if frozen else 2.2, true)
@@ -14011,12 +14045,10 @@ func draw_enemy(e: Dictionary) -> void:
 	if e.type == "carrier":
 		draw_carrier(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
-		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
 		draw_shield_overlay(e)
 		return
 	if e.type in Z2_TYPES and not e.get("reactor", false):
 		draw_enemy_z2(e)
-		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
 		draw_shield_overlay(e)
 		return
@@ -14663,7 +14695,7 @@ func draw_boss_parts() -> void:
 	if boss.is_empty():
 		return
 	var c: Vector2 = boss.pos
-	draw_cryo_overlay(c, float(boss.r) * 0.9, int(boss.get("cryo_stacks", 0)), false, 0.7)
+	draw_cryo_overlay(c, float(boss.r) * 0.9, int(boss.get("cryo_stacks", 0)), float(boss.get("frozen_t", 0.0)) > 0.0, 0.7)
 	for part in boss.get("parts", []):
 		var pp = boss_part_pos(part)
 		var pid = str(part.id)
