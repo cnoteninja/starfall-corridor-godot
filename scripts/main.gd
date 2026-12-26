@@ -6194,13 +6194,13 @@ func update_enemies(delta: float) -> void:
 # ... give these end level bosses some challenge, some defense against us").
 # Future zone bosses add a BOSS_DEFS entry + attack pattern tweaks; phases,
 # frontal armor, shell summons, per-hit cap, crit/tick resistance and the
-# armor DPS budget are shared. Boulder King tuning: HP 1400 (was 270),
+# armor DPS budget are shared. Boulder King tuning: HP 2100 (Dec 26, 2026: +50%, was 1400, originally 270),
 # fight target ~45-75s with a decent build, ~35s+ even for a triple build
 # (armor budget caps sustained DPS, shells add add-clear time). Level 1
 # stays beatable: telegraphs are fair, phase transitions clear bullets,
 # charge recovery drops frontal armor entirely (dodge = damage window).
 const BOSS_DEFS := {
-	"boulder_king": {"name": "BOULDER KING", "hp": 1400.0, "r": 80.0, # scaled up Dec 24: parts easier to notice/hit
+	"boulder_king": {"name": "BOULDER KING", "hp": 2100.0, "r": 80.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26
 		"contact": 10.0, "charge_contact": 14.0, "bullet_dmg": 7.0,
 		"hit_cap_frac": 0.06, # no single hit > 6% max HP (sun orb included)
 		"armor_dps": [30.0, 36.0, 42.0, 50.0], # sustained-DPS budget by phase
@@ -6211,7 +6211,7 @@ const BOSS_DEFS := {
 	# Anchored to a wreck spine; magnet crane debris shield + wreck throws,
 	# weld repair, welder sweep, fuel vents, debris rain. Weak points:
 	# the two reactor pods. Defense is the debris shield pool, not armor.
-	"salvage_baron": {"name": "SALVAGE BARON", "hp": 1650.0, "r": 74.0, # scaled up Dec 24: parts easier to notice/hit
+	"salvage_baron": {"name": "SALVAGE BARON", "hp": 2475.0, "r": 74.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26 (was 1650)
 		"contact": 12.0, "charge_contact": 12.0, "bullet_dmg": 8.0,
 		"hit_cap_frac": 0.055,
 		"armor_dps": [34.0, 40.0, 47.0, 56.0],
@@ -14799,26 +14799,41 @@ func draw_reactor_markers() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, 120.0)
 
 
-func draw_cryo_overlay(pos: Vector2, r: float, stacks: int, frozen: bool, seed_v: float = 0.0) -> void:
+func cryo_ice_len(e: Dictionary) -> float:
+	# Frozen ice draw length for an enemy: sized from the ship's FULL
+	# painted-sprite extent + margin — never just the hit radius and
+	# never capped (Christopher Dec 26: the ice only covered the middle
+	# of the bigger ships; same lesson as the overshield bubbles).
+	return maxf(float(e.r) * 3.6, enemy_visual_radius(e) * 2.0 + 28.0)
+
+
+func draw_cryo_overlay(pos: Vector2, r: float, stacks: int, frozen: bool, seed_v: float = 0.0, vr: float = -1.0) -> void:
 	if stacks <= 0 and not frozen:
 		return
+	# Coverage radius: the ship's visual extent when the caller knows
+	# it, so the ice/frost hug the WHOLE hull, not the hit circle.
+	var cov = maxf(r, vr)
 	if frozen:
-		# Painted ice encasing the whole ship (Sub-Zero crystal art).
-		draw_sprite("weapon_subzero", pos, seed_v, minf(r * 3.6, 128.0), Color(0.9, 1.0, 1.0, 0.96), shake_offset - cam)
-		draw_sprite("fragment_palecrown", pos, -seed_v, minf(r * 2.9, 104.0), Color(0.8, 0.97, 1.0, 0.72), shake_offset - cam)
+		# Painted ice encasing the whole ship (Sub-Zero crystal art):
+		# two crossed crystal layers sized from the full sprite extent
+		# + margin, uncapped — the second layer is turned 90° so its
+		# long axis covers the first layer's narrow axis.
+		var ice = maxf(r * 3.6, cov * 2.0 + 28.0)
+		draw_sprite("weapon_subzero", pos, seed_v, ice, Color(0.9, 1.0, 1.0, 0.96), shake_offset - cam)
+		draw_sprite("fragment_palecrown", pos, -seed_v + PI / 2.0, ice * 0.94, Color(0.8, 0.97, 1.0, 0.72), shake_offset - cam)
 	var n = 7 if frozen else mini(6, 2 + stacks)
 	# Frost shell: solid ice facets on the hull, not a translucent blob.
-	draw_arc(pos, r + (5.0 if frozen else 2.5), seed_v, seed_v + TAU * (0.95 if frozen else 0.45 + 0.12 * float(stacks)), 28, Color(0.68, 0.97, 1.0, 0.95), 3.2 if frozen else 2.2, true)
+	draw_arc(pos, cov + (6.0 if frozen else 3.0), seed_v, seed_v + TAU * (0.95 if frozen else 0.45 + 0.12 * float(stacks)), 28, Color(0.68, 0.97, 1.0, 0.95), 3.2 if frozen else 2.2, true)
 	for i in n:
 		var a = seed_v + TAU * float(i) / float(n) + sin(time * 1.7 + float(i)) * 0.05
-		var base = pos + Vector2.from_angle(a) * r * 0.72
-		var tip = pos + Vector2.from_angle(a) * (r + (15.0 if frozen else 8.0 + float(stacks) * 1.6))
+		var base = pos + Vector2.from_angle(a) * cov * 0.8
+		var tip = pos + Vector2.from_angle(a) * (cov + (18.0 if frozen else 8.0 + float(stacks) * 1.6))
 		var side = Vector2.from_angle(a).orthogonal() * (5.0 if frozen else 3.6)
 		draw_colored_polygon(PackedVector2Array([base + side, tip, base - side]), Color(0.72, 0.97, 1.0))
 		draw_line(base, tip, Color.WHITE, 1.5, true)
 	if stacks > 0 and not frozen:
 		for i in stacks:
-			draw_circle(pos + Vector2((float(i) - float(stacks - 1) * 0.5) * 9.0, -r - 12.0), 3.0, Color(0.68, 0.97, 1.0))
+			draw_circle(pos + Vector2((float(i) - float(stacks - 1) * 0.5) * 9.0, -cov - 12.0), 3.0, Color(0.68, 0.97, 1.0))
 
 
 func draw_lancer_slow_overlay(pos: Vector2, r: float, slow_t: float) -> void:
@@ -14837,13 +14852,13 @@ func draw_lancer_slow_overlay(pos: Vector2, r: float, slow_t: float) -> void:
 func draw_enemy(e: Dictionary) -> void:
 	if e.type == "carrier":
 		draw_carrier(e)
-		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
+		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
 		return
 	if e.type in Z2_TYPES and not e.get("reactor", false):
 		draw_enemy_z2(e)
-		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
+		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
 		return
@@ -14876,12 +14891,12 @@ func draw_enemy(e: Dictionary) -> void:
 			for i in 12:
 				ring.append(pos + Vector2.from_angle(e.t * 4.0 + TAU * float(i) / 12.0) * (e.r + 3.0))
 			outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
-		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
+		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
 		return
 	draw_enemy_procedural(e)
-	draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
+	draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 	draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 	draw_shield_overlay(e)
 
@@ -15492,7 +15507,7 @@ func draw_boss_parts() -> void:
 	if boss.is_empty():
 		return
 	var c: Vector2 = boss.pos
-	draw_cryo_overlay(c, float(boss.r) * 0.9, int(boss.get("cryo_stacks", 0)), float(boss.get("frozen_t", 0.0)) > 0.0, 0.7)
+	draw_cryo_overlay(c, float(boss.r) * 0.9, int(boss.get("cryo_stacks", 0)), float(boss.get("frozen_t", 0.0)) > 0.0, 0.7, boss_visual_radius())
 	draw_lancer_slow_overlay(c, float(boss.r) * 0.95, float(boss.get("lancer_slow_t", 0.0)))
 	for part in boss.get("parts", []):
 		var pp = boss_part_pos(part)

@@ -12,6 +12,12 @@ the cap, so Ascended and Triple builds kill bosses barely faster than a plain go
 The fantasy "I built a monster, now melt the boss" is capped out. This is the #1 fix.
 
 TTK model (hull only, perfect uptime):
+- **Dec 26, 2026 update:** boss HP raised +50% at Christopher's direction (Boulder King
+  1400→2100, Salvage Baron 1650→2475). Armor DPS budgets were left unchanged, so the
+  budget-limited stretch of each fight simply lasts ~50% longer — that longer fight is
+  the intent. Floors below scale accordingly (BK ≈ 55s, Baron ≈ 57s hull-only). Per-hit
+  caps are % of max HP, so they scale too (BK 84→126 dmg, Baron 91→136 dmg). Phase
+  thresholds are %-based and unchanged.
 - Boulder King 1400 HP: phase HP 350 each ÷ caps ≈ 11.7+9.7+8.3+7.0 ≈ **37s floor**,
   plus 3 shell gates (adds + up to 6s invulnerable each) and frontal shield pools
   70/55/40/30 if not flanked → realistic **45–60s** strong build, **60–90s** weak build.
