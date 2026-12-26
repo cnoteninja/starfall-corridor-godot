@@ -358,3 +358,18 @@ warning on pair cards, sacrificing an Ascension strips bonus+surges,
 Overdrive renamed Heat Slug. Verified by trailer/fusion_check.gd:
 all 42 authored forms, all 55 weapon-pair generic fuses, accessory/
 cross samples, on-hit carry, tier/sacrifice/subset checks — 0 failures.
+
+## Accessory fusion resolution (Dec 25, 2026)
+Generic accessory fuses now interact by partner modification, not just
+two traits firing side by side: split widens rapid volleys, ricochet
+makes fusion shots bounce, crit makes them always crit, reactor heats
+them, detonator makes fusion shots explode on hit (splash-on-hit added
+to bullet handling), magnet drags ships into the partner's blast and
+pulls pickups, scavenger heals (thorn pulse with repulser/dash),
+dash/repulser pulses gain rings/clusters/crit arcs, drone volleys arc
+with chain/tesla and crit-strike with crit. synergy_desc names the
+accessory side in plain words. Verified trailer/acc_fusion_check.gd:
+204 PASS, 0 failures — all 55 accessory pairs (36 distinct observable
+signatures), all 121 accessory×weapon cross pairs, 14 authored
+accessory Ascensions + 6 accessory Triples, partner-modifier asserts.
+Original fusion_check regression: 114 PASS.

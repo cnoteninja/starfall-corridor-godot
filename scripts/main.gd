@@ -3083,7 +3083,20 @@ func synergy_desc(comps: Array) -> String:
 	var parts: Array = []
 	for cid in comps:
 		parts.append(trait_word(cid))
-	return " + ".join(PackedStringArray(parts)) + " interact: hits carry both effects, plus a combined pulse."
+	var mods = {"rapid": "extra rapid shots", "split": "extra split shots",
+		"ricochet": "shots bounce between ships", "drone": "drones join the volley",
+		"reactor": "blasts hit harder", "crit": "fusion shots always crit",
+		"scavenger": "fusion hits heal you", "detonator": "fusion hits explode",
+		"magnet": "pickups and ships get pulled in", "dash": "dash recharges with a shockwave",
+		"repulser": "a shockwave shoves ships back and clears bullets"}
+	var extra: Array = []
+	for cid in comps:
+		if mods.has(cid):
+			extra.append(mods[cid])
+	var tail = " interact: hits carry both effects, plus a combined pulse."
+	if not extra.is_empty():
+		tail += " Accessory side: " + ", ".join(PackedStringArray(extra)) + "."
+	return " + ".join(PackedStringArray(parts)) + tail
 
 
 func fusion_targets(n: int, max_range: float = 680.0) -> Array:
@@ -3301,44 +3314,122 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 				damage_enemy(target, player.damage * 1.2, true, true, 0, player.pos)
 			fusion_fx(pos, Color(0.68, 0.97, 1.0), 90.0)
 		"rapid":
-			for i in 3:
-				var a = (pos - player.pos).angle() + (float(i) - 1.0) * 0.09
+			# Partner accessories change the volley: split widens it,
+			# ricochet makes it bounce, crit makes it always crit,
+			# reactor heats it, detonator makes shots explode.
+			var rn = 3 + (3 if "split" in comps else 0)
+			for i in rn:
+				var a = (pos - player.pos).angle() + (float(i) - float(rn - 1) / 2.0) * 0.09
 				bullets.append({"pos": player.pos, "vel": Vector2.from_angle(a) * 760.0, "r": player.bullet_r,
-					"dmg": player.damage * 0.9, "pierce": 0, "ricochet": player.ricochet, "life": 1.1, "hit": [], "cannon": true})
+					"dmg": player.damage * 0.9 * (1.45 if "reactor" in comps else 1.0), "pierce": 0,
+					"ricochet": maxi(player.ricochet, 3 if "ricochet" in comps else 0), "life": 1.1, "hit": [], "cannon": true,
+					"force_crit": "crit" in comps, "splash_r": 75.0 if "detonator" in comps else 0.0, "splash_frac": 0.6})
+			if "scavenger" in comps: heal_player(0.8, false)
+			if "magnet" in comps: fusion_pull_pickups()
 		"split":
-			for i in 5:
-				var a = (pos - player.pos).angle() + (float(i) - 2.0) * 0.16
+			var sn = 5 + (4 if "rapid" in comps else 0)
+			for i in sn:
+				var a = (pos - player.pos).angle() + (float(i) - float(sn - 1) / 2.0) * 0.16
 				bullets.append({"pos": player.pos, "vel": Vector2.from_angle(a) * 720.0, "r": player.bullet_r,
-					"dmg": player.damage * 0.8, "pierce": 0, "ricochet": player.ricochet, "life": 1.1, "hit": [], "cannon": true})
+					"dmg": player.damage * 0.8 * (1.45 if "reactor" in comps else 1.0), "pierce": 0,
+					"ricochet": maxi(player.ricochet, 3 if "ricochet" in comps else 0), "life": 1.1, "hit": [], "cannon": true,
+					"force_crit": "crit" in comps, "splash_r": 75.0 if "detonator" in comps else 0.0, "splash_frac": 0.6})
+			if "drone" in comps: fusion_drone_volley("trait_split_drone", "chain" in comps or "tesla" in comps)
+			if "scavenger" in comps: heal_player(0.8, false)
 		"ricochet":
-			fusion_ring_bullets("trait_ricochet", 6, 0.9, maxi(2, player.ricochet))
+			var kn = 6 + (4 if "split" in comps else 0) + (4 if "rapid" in comps else 0)
+			fusion_ring_bullets("trait_ricochet", kn, 0.9 * (1.45 if "reactor" in comps else 1.0), maxi(3, player.ricochet), "crit" in comps)
+			if "detonator" in comps: fusion_cluster("trait_ricochet_boom", 95.0, 2.0, Color(1.0, 0.47, 0.28))
+			if "magnet" in comps: fusion_pull_pickups()
 		"drone":
 			fusion_drone_volley("trait_drone", "chain" in comps or "tesla" in comps)
+			if "crit" in comps and target != null:
+				add_arc(drone_pos(0), pos, GOLD, 4.5)
+				damage_enemy(target, player.damage * player.crit_mult, true, true, 0, drone_pos(0))
+			if "ricochet" in comps: fusion_ring_bullets("trait_drone_ring", 6, 0.9, 3, false)
+			if "magnet" in comps: fusion_pull_pickups()
+			if "scavenger" in comps: heal_player(0.8, false)
 		"reactor":
-			fusion_fx(pos, Color(1.0, 0.62, 0.25), 100.0)
-			if target != null: damage_enemy(target, player.damage * 2.4, true, true, 0, player.pos)
+			var rr = 100.0 + (60.0 if "detonator" in comps else 0.0)
+			fusion_fx(pos, Color(1.0, 0.62, 0.25), rr)
+			for e in enemies.duplicate():
+				if not e.get("dead", false) and e.get("entered", true) and e.pos.distance_to(pos) < rr + e.r:
+					if "subzero" in comps: apply_cryo_enemy(e, 2)
+					damage_enemy(e, player.damage * (2.4 * player.crit_mult if "crit" in comps else 2.4), true, true, 0, player.pos)
+			if "chain" in comps or "tesla" in comps:
+				for e in fusion_targets(3):
+					if e != target:
+						add_arc(pos, e.pos, Color(0.49, 0.98, 1.0), 4.0)
+						damage_enemy(e, player.damage * 1.4, true, true, 0, pos)
+			if "scavenger" in comps: heal_player(1.2, false)
+			if "magnet" in comps: fusion_pull_pickups()
 		"crit":
 			starbursts.append({"pos": pos, "r": 12.0, "grow": 420.0, "life": 0.28, "max": 0.28, "color": GOLD})
-			if target != null: damage_enemy(target, player.damage * player.crit_mult, true, true, 0, player.pos)
+			if target != null: damage_enemy(target, player.damage * player.crit_mult * (1.45 if "reactor" in comps else 1.0), true, true, 0, player.pos)
+			if "split" in comps or "ricochet" in comps or "rapid" in comps:
+				fusion_ring_bullets("trait_crit_ring", 8, 1.1, 3 if "ricochet" in comps else 0, true)
+			if "detonator" in comps: fusion_cluster("trait_crit_boom", 105.0, 2.2, Color(1.0, 0.47, 0.28))
+			if "dash" in comps: player.dash_charges = mini(int(player.dash_max_charges), int(player.dash_charges) + 1)
+			if "scavenger" in comps: heal_player(1.2, false)
 		"scavenger":
-			heal_player(1.5, false)
+			heal_player(1.5 + (1.5 if "magnet" in comps else 0.0), false)
 			burst(player.pos, GREEN, 8, 160.0)
-			if target != null: damage_enemy(target, player.damage * 0.8, true, true, 0, player.pos)
+			if "repulser" in comps or "dash" in comps:
+				# Thorn pulse: the heal comes with teeth.
+				fusion_pulse("trait_scav_thorn", 230.0, 1.3, GREEN, 0.6, 420.0, 0.0, 0.8)
+			elif target != null:
+				damage_enemy(target, player.damage * 0.8, true, true, 0, player.pos)
+			if "magnet" in comps: fusion_pull_pickups()
+			if "detonator" in comps: fusion_cluster("trait_scav_boom", 95.0, 1.8, GREEN)
 		"detonator":
+			if "magnet" in comps or "blackhole" in comps or "repulser" in comps:
+				# Drag ships into the blast first, then it goes off.
+				for e in enemies:
+					if not e.get("dead", false) and e.get("entered", true) and e.pos.distance_to(pos) < 300.0 + e.r:
+						e.pos = e.pos.lerp(pos, 0.3)
 			fusion_fx(pos, Color(1.0, 0.47, 0.28), 105.0)
 			for e in enemies.duplicate():
 				if not e.get("dead", false) and e.get("entered", true) and e.pos.distance_to(pos) < 105.0 + e.r:
-					damage_enemy(e, player.damage * 2.0, true, true, 1, pos)
+					if "subzero" in comps: apply_cryo_enemy(e, 2)
+					damage_enemy(e, player.damage * (2.0 * player.crit_mult if "crit" in comps else 2.0), true, true, 1, pos)
+			if "chain" in comps:
+				for e in fusion_targets(3):
+					add_arc(pos, e.pos, Color(0.49, 0.98, 1.0), 4.0)
+					damage_enemy(e, player.damage * 1.2, true, true, 0, pos)
+			if "scavenger" in comps: heal_player(1.0, false)
 		"magnet":
 			fusion_pull_pickups()
 			fusion_fx(player.pos, GOLD, 180.0)
+			# The collector field drags ships too, into whatever the
+			# partner does at the target point.
+			for e in enemies:
+				if not e.get("dead", false) and e.get("entered", true) and e.pos.distance_to(pos) < 320.0 + e.r and e.pos.distance_to(pos) > 24.0:
+					e.pos = e.pos.lerp(pos, 0.22)
 			if target != null: damage_enemy(target, player.damage * 0.8, true, true, 0, player.pos)
+			if "scavenger" in comps: heal_player(1.5, false)
+			if "detonator" in comps: fusion_cluster("trait_magnet_boom", 110.0, 2.2, Color(1.0, 0.47, 0.28))
+			if "ricochet" in comps: fusion_ring_bullets("trait_magnet_ring", 6, 0.9, 3, "crit" in comps)
 		"dash":
-			fusion_pulse("trait_dash", 190.0, 1.4, Color(0.49, 0.98, 1.0), 0.0, 380.0)
+			fusion_pulse("trait_dash", 190.0, 1.4, Color(0.49, 0.98, 1.0), 0.0, 380.0, 0.0, 0.8 if "scavenger" in comps else 0.0)
 			player.dash_charges = mini(int(player.dash_max_charges), int(player.dash_charges) + 1)
+			if "split" in comps or "ricochet" in comps:
+				fusion_ring_bullets("trait_dash_ring", 8, 1.0, 3 if "ricochet" in comps else 0, "crit" in comps)
+			if "crit" in comps and target != null:
+				add_arc(player.pos, pos, GOLD, 5.0)
+				damage_enemy(target, player.damage * player.crit_mult, true, true, 0, player.pos)
+			if "detonator" in comps: fusion_cluster("trait_dash_boom", 105.0, 2.0, Color(1.0, 0.47, 0.28))
+			if "magnet" in comps: fusion_pull_pickups()
 		"repulser":
-			fusion_pulse("trait_repulser", 240.0, 1.2, Color(0.55, 0.95, 1.0), 0.6, 520.0)
+			fusion_pulse("trait_repulser", 240.0, 1.2, Color(0.55, 0.95, 1.0), 0.6, 520.0, 0.0, 1.0 if "scavenger" in comps else 0.0)
 			ebullets = ebullets.filter(func(b): return b.pos.distance_to(player.pos) > 220.0)
+			if "detonator" in comps: fusion_cluster("trait_repulser_boom", 130.0, 2.2, Color(1.0, 0.47, 0.28))
+			if "split" in comps or "ricochet" in comps:
+				fusion_ring_bullets("trait_repulser_ring", 8, 1.0, 3 if "ricochet" in comps else 0, "crit" in comps)
+			if "crit" in comps and target != null:
+				add_arc(player.pos, pos, GOLD, 5.0)
+				damage_enemy(target, player.damage * player.crit_mult, true, true, 0, player.pos)
+			if "magnet" in comps: fusion_pull_pickups()
+			if "dash" in comps: player.dash_charges = mini(int(player.dash_max_charges), int(player.dash_charges) + 1)
 
 
 func fusion_deliver(comps: Array, source_id: String) -> void:
@@ -7105,6 +7196,8 @@ func update_bullets(delta: float) -> void:
 							"color": rail_shell_color(b.get("unstable", false), b.get("god", false))})
 				if b.get("seeker", false):
 					seeker_explode(b, e)
+				elif float(b.get("splash_r", 0.0)) > 0.0:
+					seeker_explode(b, e) # detonator-fused shots explode on hit
 				if b.get("rail", false):
 					continue # pierces EVERYTHING, full damage, no falloff
 				if upgrades.get("pinball", 0) > 0 and b.ricochet > 0 and int(b.get("pinball_bounces", 0)) < 6 and not b.get("seeker", false) and not b.get("shrapnel", false):
@@ -7151,6 +7244,8 @@ func update_bullets(delta: float) -> void:
 					apply_cryo_boss(b.pos)
 				damage_boss(boss.max_hp * 0.002 if b.get("lance", false) else b.dmg * (player.crit_mult if crit else 1.0), b.pos, false, crit and not b.get("lance", false), player.crit_mult, b.pos)
 				if b.get("seeker", false):
+					seeker_explode(b, null, true)
+				elif float(b.get("splash_r", 0.0)) > 0.0:
 					seeker_explode(b, null, true)
 				if b.get("rail", false):
 					b.boss_hit = true # slug keeps going through the boss
