@@ -405,7 +405,7 @@ const SHIPS := [
 		"loadout": "Dawnlight Bolts — light-infused shots + Dash/Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": true, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
 	{"id": "wraith", "name": "WRAITH", "faction": "The Listener", "faction_id": "listener", "faction_short": "LISTENER", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
-		"loadout": "Void Needles — twin parallel needles", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
+		"loadout": "Void Needles — deletes ships it kills", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
 	{"id": "carrier", "name": "CARRIER", "faction": "Wakeborn Fleet", "faction_id": "wakeborn", "faction_short": "WAKEBORN", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
 		"loadout": "Twin Cannons + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
@@ -595,6 +595,7 @@ var death_ghosts: Array = []
 var last_boom_sfx = -1.0
 var last_hit_sfx = -1.0
 var last_zap_sfx = -1.0
+var last_void_delete_sfx = -1.0
 var tesla_ring_t = 0.0
 var snd_booms: Array = []
 var snd_booms_big: Array = []
@@ -1460,7 +1461,7 @@ func ship_stat_bars(id: String) -> Array:
 		"standard07": [100.0, 1.0, 1.0, 1.0, 0.05],
 		"lancer": [75.0, 1.18, 1.0, 1.0, 0.15],
 		"bastion": [150.0, 0.78, 1.0, 1.0, 0.05],
-		"wraith": [70.0, 1.12, 1.0, 1.0, 0.05],
+		"wraith": [70.0, 1.12, 1.1, 1.0, 0.05],
 		"carrier": [90.0, 0.95, 0.75, 1.0, 0.05],
 		"pyre": [80.0, 1.0, 1.1, 0.9, 0.05],
 		"scavenger_ship": [90.0, 1.0, 0.9, 1.0, 0.05],
@@ -2892,9 +2893,11 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 			return [{"dmg": 0.34, "speed": 780.0, "r_mult": 1.15, "off": -12.0, "spread": -0.09},
 				{"dmg": 0.34, "speed": 780.0, "r_mult": 1.15},
 				{"dmg": 0.34, "speed": 780.0, "r_mult": 1.15, "off": 12.0, "spread": 0.09}]
-		"wraith": # Void Needles: twin parallel, fast and thin
-			return [{"dmg": 0.5, "speed": 920.0, "r_mult": 0.75, "off": -7.0},
-				{"dmg": 0.5, "speed": 920.0, "r_mult": 0.75, "off": 7.0}]
+		"wraith": # Void Needles: twin parallel, fast and thin; kills delete
+			# the ship instead of exploding it. Mild +10% volley damage
+			# (Christopher Dec 26, 2026): 0.55 + 0.55 vs the old 0.5 + 0.5.
+			return [{"dmg": 0.55, "speed": 920.0, "r_mult": 0.75, "off": -7.0},
+				{"dmg": 0.55, "speed": 920.0, "r_mult": 0.75, "off": 7.0}]
 		"carrier": # Twin Cannons: simultaneous parallel bolts from both
 			# painted cannon mounts (Christopher Dec 26, 2026)
 			return [{"dmg": 0.62, "speed": 720.0, "r_mult": 1.1, "off": -24.0},
@@ -2979,7 +2982,7 @@ func fire_volley(from: Vector2, angle: float) -> void:
 					"dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * float(pel.get("dmg", 1.0)) * copy_mult * (2.2 if backstab else 1.0),
 					"pierce": player.pierce + int(pel.get("pierce", 0)),
 					"ricochet": player.ricochet, "life": float(pel.get("life", 1.4)), "hit": [], "cannon": true, "force_crit": backstab,
-					"gun": gun, "prism": gun == "glasswing", "prism_bounces": 3 if gun == "glasswing" else 0, "burn": gun == "pyre", "burn_mult": (0.85 if pyre_hot else 0.1), "burn_time": (2.2 if pyre_hot else 1.2), "overheated": pyre_hot, "light": gun == "bastion",
+					"gun": gun, "void_delete": gun == "wraith", "prism": gun == "glasswing", "prism_bounces": 3 if gun == "glasswing" else 0, "burn": gun == "pyre", "burn_mult": (0.85 if pyre_hot else 0.1), "burn_time": (2.2 if pyre_hot else 1.2), "overheated": pyre_hot, "light": gun == "bastion",
 				})
 	var nose = from + Vector2.from_angle(angle) * 38.0
 	var ballistic = str(player.get("ship_id", "")) == "scavenger_ship" and int(player.get("ion", 0)) <= 0
@@ -4206,14 +4209,15 @@ func update_weapons(delta: float) -> void:
 # Scavenger budget / Detonator window. Params key off effective_level()
 # so plain levels, fusion hybrids (hybrid level), Ascension-consumed
 # components (LV3) and Overclock LV4 all drive the same tables.
-func aoe_damage(pos: Vector2, radius: float, dmg: float, force_crit: bool = false, depth: int = 0, freeze: bool = false, allow_crit: bool = true) -> int:
+func aoe_damage(pos: Vector2, radius: float, dmg: float, force_crit: bool = false, depth: int = 0, freeze: bool = false, allow_crit: bool = true, void_delete: bool = false) -> int:
 	# One crit roll per explosion (not per enemy): readable, no floater spam.
 	var total = dmg
 	var aoe_crit = allow_crit and (force_crit or randf() < player.crit)
 	if aoe_crit:
 		total = dmg * player.crit_mult
-		starbursts.append({"pos": pos, "r": 10.0, "grow": 300.0, "life": 0.24, "max": 0.24, "color": Color(1.0, 0.82, 0.4)})
-		add_floater(pos + Vector2(0, -20), "CRIT " + str(int(total * 10)), Color(1.0, 0.82, 0.4), 22, 0.7)
+		if not void_delete:
+			starbursts.append({"pos": pos, "r": 10.0, "grow": 300.0, "life": 0.24, "max": 0.24, "color": Color(1.0, 0.82, 0.4)})
+		add_floater(pos + Vector2(0, -20), "CRIT " + str(int(total * 10)), Color(0.85, 0.7, 1.0) if void_delete else Color(1.0, 0.82, 0.4), 22, 0.7)
 		if time - last_crit_sfx > 0.18:
 			last_crit_sfx = time
 			play_sfx(snd_crit, -7.0)
@@ -4226,7 +4230,7 @@ func aoe_damage(pos: Vector2, radius: float, dmg: float, force_crit: bool = fals
 			if freeze:
 				e["tesla_slow_t"] = 1.6
 				e["tesla_slow_factor"] = 0.35
-			damage_enemy(e, total, true, true, depth, pos)
+			damage_enemy(e, total, true, true, depth, pos, void_delete)
 	if not boss.is_empty() and state == "boss" and boss.pos.distance_to(pos) < radius + boss.r:
 		hits += 1
 		damage_boss(total, pos, false, aoe_crit, player.crit_mult)
@@ -4415,11 +4419,13 @@ func apply_cryo_enemy(e: Dictionary, stacks: int = 1) -> void:
 			play_sfx_at(snd_subzero, -6.0, randf_range(0.82, 0.95), e.pos)
 
 
-func cryo_shatter_enemy(e: Dictionary, killed: bool = false) -> float:
+func cryo_shatter_enemy(e: Dictionary, killed: bool = false, silent: bool = false) -> float:
 	# Returns bonus hull damage for a hard hit; on kill, damages/chills
 	# neighbours instead. Cryo Storm shatters bigger and chills wider.
 	var cp = subzero_params()
 	var storm = upgrades.get("cryostorm", 0) > 0
+	if silent: # Void Needle deletion: keep the bonus, skip shatter FX/AoE
+		return player.damage * (1.4 + 0.35 * float(cp.lvl)) * (1.35 if storm else 1.0)
 	var radius = 118.0 if storm else 82.0
 	burst(e.pos, Color(0.85, 0.98, 1.0), 26, 360.0)
 	spawn_debris(e.pos, Color(0.68, 0.97, 1.0), 12, 320.0)
@@ -7605,7 +7611,7 @@ func update_bullets(delta: float) -> void:
 						e["saw_burn_dps"] = burn_dps
 					e["saw_burn_t"] = maxf(float(e.get("saw_burn_t", 0.0)), float(b.get("burn_time", 1.6)))
 					burst(e.pos, Color(1.0, 0.42, 0.16) if b.get("overheated", false) else Color(1.0, 0.62, 0.25), 10 if b.get("overheated", false) else 6, 220.0 if b.get("overheated", false) else 200.0)
-				hit_enemy(e, b.dmg, b.pos, b.get("god", false) or b.get("force_crit", false), b.get("cannon", false))
+				hit_enemy(e, b.dmg, b.pos, b.get("god", false) or b.get("force_crit", false), b.get("cannon", false), b.get("void_delete", false))
 				if b.get("light", false) and e.get("dead", false) and player.hp > 0.0 and player.hp < player.max_hp:
 					player.hp = minf(player.max_hp, player.hp + 0.25) # light mends a little on a kill
 					burst(player.pos, Color(1.0, 0.88, 0.5), 5, 130.0)
@@ -7783,28 +7789,34 @@ func update_bullets(delta: float) -> void:
 	enforce_seeker_wait_cap() # delay-expired / target-died this frame
 
 
-func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false, from_cannon: bool = false) -> void:
+func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false, from_cannon: bool = false, void_delete: bool = false) -> void:
 	if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 		return
 	var crit = force_crit or randf() < player.crit
 	var total = dmg * (player.crit_mult if crit else 1.0)
 	if crit:
-		add_floater(at + Vector2(0, -16), "CRIT " + str(int(total * 10)), Color(1.0, 0.82, 0.4), 24, 0.7)
-		starbursts.append({"pos": at, "r": 8.0, "grow": 260.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.82, 0.4)})
-		burst(at, Color(1.0, 0.82, 0.4), 16, 260.0)
-		impact_detail(at, (at - player.pos).normalized(), Color(1.0, 0.82, 0.4), 1.8)
+		add_floater(at + Vector2(0, -16), "CRIT " + str(int(total * 10)), Color(0.85, 0.7, 1.0) if void_delete else Color(1.0, 0.82, 0.4), 24, 0.7)
+		if void_delete:
+			void_delete_fx(e.pos, maxf(38.0, e.r * 1.9), false, false)
+		else:
+			starbursts.append({"pos": at, "r": 8.0, "grow": 260.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.82, 0.4)})
+			burst(at, Color(1.0, 0.82, 0.4), 16, 260.0)
+			impact_detail(at, (at - player.pos).normalized(), Color(1.0, 0.82, 0.4), 1.8)
 		# no per-crit hitstop: at high fire rates it read as constant stutter
 		if time - last_crit_sfx > 0.18:
 			last_crit_sfx = time
 			play_sfx(snd_crit, -7.0)
 		last_hit_sfx = time
 	else:
-		add_floater(at + Vector2(0, -14), str(int(total * 10)), Color(0.87, 0.96, 1.0), 15, 0.65)
-		burst(at, Color(0.49, 0.98, 1.0), 6, 170.0)
-		impact_detail(at, (at - player.pos).normalized(), Color(0.49, 0.98, 1.0), 0.8)
+		add_floater(at + Vector2(0, -14), str(int(total * 10)), Color(0.85, 0.7, 1.0) if void_delete else Color(0.87, 0.96, 1.0), 15, 0.65)
+		if void_delete:
+			void_delete_fx(e.pos, maxf(34.0, e.r * 1.7), false, false)
+		else:
+			burst(at, Color(0.49, 0.98, 1.0), 6, 170.0)
+			impact_detail(at, (at - player.pos).normalized(), Color(0.49, 0.98, 1.0), 0.8)
 		if time - last_hit_sfx > 0.055:
 			last_hit_sfx = time
-			play_sfx_at(snd_enemy_hits[randi() % snd_enemy_hits.size()], -5.0, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05), e.pos)
+			play_sfx_at(snd_enemy_hits[randi() % snd_enemy_hits.size()], -5.0, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05) * (1.28 if void_delete else 1.0), e.pos)
 	if player.chain > 0:
 		# Tempest Engine: cannon hits arc further, prefer fresh targets, then
 		# RE-HIT already-arced enemies — the storm feeds itself. Arc cap per
@@ -7839,9 +7851,12 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 			if best == null:
 				break
 			add_arc(from, best.pos, Color(0.88, 0.78, 1.0) if tempest else Color(0.35, 0.65, 1.0), 4.6 if tempest else (6.5 if oc("chain") else 3.5))
-			rings.append({"pos": best.pos, "r": 6.0, "grow": 190.0, "life": 0.25, "max": 0.25, "color": Color(0.78, 0.57, 1.0)})
-			burst(best.pos, Color(0.85, 0.72, 1.0) if tempest else Color(0.78, 0.57, 1.0), 10, 200.0)
-			starbursts.append({"pos": best.pos, "r": 7.0, "grow": 300.0, "life": 0.2, "max": 0.2, "color": Color(0.85, 0.72, 1.0)})
+			if void_delete:
+				void_delete_fx(best.pos, maxf(34.0, best.r * 1.7), false, false)
+			else:
+				rings.append({"pos": best.pos, "r": 6.0, "grow": 190.0, "life": 0.25, "max": 0.25, "color": Color(0.78, 0.57, 1.0)})
+				burst(best.pos, Color(0.85, 0.72, 1.0) if tempest else Color(0.78, 0.57, 1.0), 10, 200.0)
+				starbursts.append({"pos": best.pos, "r": 7.0, "grow": 300.0, "life": 0.2, "max": 0.2, "color": Color(0.85, 0.72, 1.0)})
 			if time - last_zap_sfx > 0.09:
 				last_zap_sfx = time
 				play_sfx_at(snd_zaps[randi() % snd_zaps.size()], -4.5 if oc("chain") or tempest else -6.0, randf_range(1.15, 1.45) if tempest else (randf_range(1.1, 1.4) if oc("chain") else randf_range(0.8, 1.0)), e.pos)
@@ -7849,25 +7864,28 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 				visited.append(best)
 			current = best
 			from = best.pos
-			damage_enemy(best, total * (0.4 if revisit else (0.6 if tempest else 0.8)), true)
+			damage_enemy(best, total * (0.4 if revisit else (0.6 if tempest else 0.8)), true, false, 0, Vector2.INF, void_delete)
 	if player.explosive > 0:
 		var radius = 55.0 + player.explosive * 28.0
-		play_sfx(snd_nova, -4.0 if oc("explosive") or oc("torpedo") else -6.0, randf_range(0.72, 0.9) if oc("explosive") or oc("torpedo") else randf_range(0.9, 1.1))
-		burst(at, Color(1.0, 0.47, 0.28), 44, 420.0)
-		burst(at, Color(1.0, 0.82, 0.4), 22, 300.0)
-		flashes.append({"pos": at, "r": radius * 0.55, "life": 0.12, "max": 0.12, "color": Color(1.0, 0.7, 0.28)})
-		rings.append({"pos": at, "r": 14.0, "grow": radius / 0.2, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.82, 0.4)})
-		rings.append({"pos": at, "r": 10.0, "grow": radius / 0.28, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.47, 0.28)})
-		spawn_smoke(at, 6, 55.0)
-		spawn_embers(at, 10, Color(1.0, 0.62, 0.25))
+		if void_delete:
+			void_delete_fx(at, radius, true, false)
+		else:
+			play_sfx(snd_nova, -4.0 if oc("explosive") or oc("torpedo") else -6.0, randf_range(0.72, 0.9) if oc("explosive") or oc("torpedo") else randf_range(0.9, 1.1))
+			burst(at, Color(1.0, 0.47, 0.28), 44, 420.0)
+			burst(at, Color(1.0, 0.82, 0.4), 22, 300.0)
+			flashes.append({"pos": at, "r": radius * 0.55, "life": 0.12, "max": 0.12, "color": Color(1.0, 0.7, 0.28)})
+			rings.append({"pos": at, "r": 14.0, "grow": radius / 0.2, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.82, 0.4)})
+			rings.append({"pos": at, "r": 10.0, "grow": radius / 0.28, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.47, 0.28)})
+			spawn_smoke(at, 6, 55.0)
+			spawn_embers(at, 10, Color(1.0, 0.62, 0.25))
 		for other in enemies.duplicate():
 			if other != e and not other.get("dead", false) and other.pos.distance_to(at) < radius + other.r:
-				damage_enemy(other, total * 0.6, true)
+				damage_enemy(other, total * 0.6, true, false, 0, Vector2.INF, void_delete)
 				if player.storm_nova > 0 and randf() < 0.5:
 					add_arc(at, other.pos, Color(0.35, 0.65, 1.0), 2.5)
-	damage_enemy(e, total, false)
+	damage_enemy(e, total, false, false, 0, Vector2.INF, void_delete)
 
-func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: bool = false, deton_depth: int = 0, from_pos: Vector2 = Vector2.INF) -> void:
+func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: bool = false, deton_depth: int = 0, from_pos: Vector2 = Vector2.INF, void_delete: bool = false) -> void:
 	if e.get("dead", false):
 		return
 	if not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
@@ -7911,14 +7929,14 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		e["cryo_shattering"] = true
 		e["frozen_t"] = 0.0
 		e["cryo_stacks"] = 0
-		dmg += cryo_shatter_enemy(e, false)
+		dmg += cryo_shatter_enemy(e, false, void_delete)
 		e["cryo_shattering"] = false
 	if show_number:
 		add_floater(e.pos + Vector2(0, -e.r - 6), str(int(dmg * 10)), Color(0.87, 0.96, 1.0), 14, 0.6)
 	e.hp -= dmg
 	e.flash = 1.0
 	fusion_on_hit(e)
-	if show_number and randf() < 0.4:
+	if show_number and not void_delete and randf() < 0.4:
 		impact_detail(e.pos, (e.pos - player.pos).normalized(), Color(1.0, 0.85, 0.6), 0.7)
 	if e.get("mini", false) and e.hp > 0.0 and int(e.get("phase", 1)) == 1 and e.hp <= e.max_hp * 0.5:
 		# mini phase 2 at 50%: armor cracks, speed + radial bursts, fresh
@@ -7935,10 +7953,34 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 			"color": Color(1.0, 0.82, 0.4)})
 		play_sfx_at(snd_nova, -5.0, 0.8, e.pos)
 	if e.hp <= 0.0:
-		kill_enemy(e, deton_depth)
+		kill_enemy(e, deton_depth, void_delete)
 
-func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
-	if float(e.get("frozen_t", 0.0)) > 0.0 and not e.get("cryo_shattering", false):
+func void_delete_fx(pos: Vector2, outer_radius: float, big: bool = false, play_sound: bool = true) -> void:
+	# Void Needles delete a ship (Christopher Dec 26, 2026): violet
+	# particles and rings collapse inward. No fireball, debris, smoke,
+	# outward shockwave, shake, or explosion boom.
+	var outer = clampf(outer_radius, 30.0, 150.0)
+	rings.append({"pos": pos, "r": outer, "grow": -outer / 0.28, "life": 0.28, "max": 0.28, "color": Color(0.68, 0.45, 1.0)})
+	rings.append({"pos": pos, "r": outer * 0.68, "grow": -outer * 0.68 / 0.22, "life": 0.22, "max": 0.22, "color": Color(0.91, 0.84, 1.0)})
+	var n = maxi(1, int(round(clampf(outer * (0.34 if big else 0.27), 10.0, 36.0) * fx_scale())))
+	n = mini(n, maxi(0, particle_cap() - particles.size()))
+	for i in n:
+		var a = randf() * TAU
+		var dist = outer * randf_range(0.55, 1.05)
+		var start = pos + Vector2.from_angle(a) * dist
+		var vel = (pos - start).normalized() * (dist / 0.22) * randf_range(0.85, 1.15)
+		vel += Vector2.from_angle(a + PI / 2.0) * randf_range(-42.0, 42.0)
+		var col = Color(0.68, 0.45, 1.0) if randf() < 0.55 else (Color(0.91, 0.84, 1.0) if randf() < 0.65 else Color.WHITE)
+		var p = mk_particle(start, vel, col, 0.32)
+		p.r = randf_range(1.7, 3.6 if big else 3.0)
+		add_particle(p)
+	if play_sound and snd_blackhole != null and (big or time - last_void_delete_sfx > 0.07):
+		last_void_delete_sfx = time
+		play_sfx_at(snd_blackhole, -4.5 if big else -7.0, randf_range(1.18, 1.32) if big else randf_range(1.38, 1.58), pos, 2 if big else 1)
+
+
+func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) -> void:
+	if not void_delete and float(e.get("frozen_t", 0.0)) > 0.0 and not e.get("cryo_shattering", false):
 		e["cryo_shattering"] = true
 		e["frozen_t"] = 0.0
 		cryo_shatter_enemy(e, true) # frozen kill shatters into neighbours
@@ -7957,62 +7999,74 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 		banner_t = 1.8
 		play_sfx(snd_streak, -7.0, 1.0 + minf(float(streak), 200.0) / 2000.0)
 	var big: bool = e.type in ["bulwark", "tug", "magnet", "carrier"]
-	# Kill pitch ladder: booms climb with the streak, trackable through noise
-	var ladder = 0.92 + minf(float(streak), 48.0) * 0.014
-	if big or time - last_boom_sfx > 0.07:
-		last_boom_sfx = time
-		if big and snd_booms_big.size() > 0:
-			play_sfx_at(snd_booms_big[randi() % snd_booms_big.size()], -2.0, ladder * randf_range(0.82, 0.9), e.pos, 2)
-			duck_music(2.5)
-		elif snd_booms.size() > 0:
-			play_sfx_at(snd_booms[randi() % snd_booms.size()], -2.5, ladder * randf_range(0.98, 1.04), e.pos)
-		else:
-			play_sfx(snd_boom_big if big else snd_boom, -1.4)
-	flashes.append({"pos": e.pos, "r": 70.0 if big else 44.0, "life": 0.14, "max": 0.14, "color": Color(1.0, 0.95, 0.85)})
-	if death_ghosts.size() < [24, 16, 10][quality]:
-		death_ghosts.append({"pos": e.pos, "angle": (player.pos - e.pos).angle(), "type": e.type,
-			"r": e.r, "reactor": e.reactor, "life": 0.32, "max": 0.32})
-	burst(e.pos, Color(1.0, 0.95, 0.69), 26 if big else 14, 340.0 if big else 260.0)
-	spawn_crystal_shards(e.pos, 4 if big else 2, 260.0 if big else 200.0) # Dec 24 tune: was 9/5, read as shard spam at density
-	burst(e.pos, Color(1.0, 0.47, 0.28), 34 if big else 18, 300.0 if big else 230.0)
-	burst(e.pos, e.color, 44 if big else 24, 380.0 if big else 300.0)
-	burst(e.pos, Color.WHITE, 16 if big else 10, 200.0)
-	spawn_debris(e.pos, e.color, 10 if big else 5, 240.0 if big else 180.0)
-	spawn_smoke(e.pos, 8 if big else 4, 70.0)
-	rings.append({"pos": e.pos, "r": 26.0 if big else 16.0, "grow": 720.0 if big else 520.0, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.82, 0.4)})
-	rings.append({"pos": e.pos, "r": 8.0, "grow": 480.0 if big else 340.0, "life": 0.42, "max": 0.42, "color": Color(1.0, 0.47, 0.28)})
-	explosion_detail(e.pos, (120.0 if big else 74.0) * clampf(e.r / 24.0, 0.7, 1.8), e.color, 1.6 if big else 0.85)
-	if e.get("elite", false) or e.get("mini", false) or e.get("reactor", false):
-		starbursts.append({"pos": e.pos, "r": 16.0, "grow": 620.0, "life": 0.36, "max": 0.36, "color": GOLD})
-		rings.append({"pos": e.pos, "r": 20.0, "grow": 860.0, "life": 0.55, "max": 0.55, "color": GOLD})
 	var is_mini: bool = e.get("mini", false) or e.get("reactor", false)
 	var is_elite: bool = e.get("elite", false)
-	add_shake(10.0 if (big or is_mini) else (6.0 if is_elite else 2.2))
-	if is_mini:
-		add_hitstop(0.09, 0.6) # mini-boss down: the big beat
-		rumble(0.55, 0.9, 0.4)
-	elif is_elite:
-		add_hitstop(0.04, 0.45) # elite micro-freeze, capped vs density
-		rumble(0.35, 0.6, 0.22)
-	elif big:
-		add_hitstop(0.07, 0.5) # small kills: no hitstop (stutter at density)
-		rumble(0.4, 0.65, 0.25)
+	if void_delete:
+		void_delete_fx(e.pos, clampf(e.r * 2.5, 48.0, 125.0), big or is_mini or is_elite)
+		if death_ghosts.size() < [24, 16, 10][quality]:
+			death_ghosts.append({"pos": e.pos, "angle": (player.pos - e.pos).angle(), "type": e.type,
+				"r": e.r, "reactor": e.reactor, "life": 0.34, "max": 0.34, "void": true})
+	else:
+		# Kill pitch ladder: booms climb with the streak, trackable through noise
+		var ladder = 0.92 + minf(float(streak), 48.0) * 0.014
+		if big or time - last_boom_sfx > 0.07:
+			last_boom_sfx = time
+			if big and snd_booms_big.size() > 0:
+				play_sfx_at(snd_booms_big[randi() % snd_booms_big.size()], -2.0, ladder * randf_range(0.82, 0.9), e.pos, 2)
+				duck_music(2.5)
+			elif snd_booms.size() > 0:
+				play_sfx_at(snd_booms[randi() % snd_booms.size()], -2.5, ladder * randf_range(0.98, 1.04), e.pos)
+			else:
+				play_sfx(snd_boom_big if big else snd_boom, -1.4)
+		flashes.append({"pos": e.pos, "r": 70.0 if big else 44.0, "life": 0.14, "max": 0.14, "color": Color(1.0, 0.95, 0.85)})
+		if death_ghosts.size() < [24, 16, 10][quality]:
+			death_ghosts.append({"pos": e.pos, "angle": (player.pos - e.pos).angle(), "type": e.type,
+				"r": e.r, "reactor": e.reactor, "life": 0.32, "max": 0.32})
+		burst(e.pos, Color(1.0, 0.95, 0.69), 26 if big else 14, 340.0 if big else 260.0)
+		spawn_crystal_shards(e.pos, 4 if big else 2, 260.0 if big else 200.0) # Dec 24 tune: was 9/5, read as shard spam at density
+		burst(e.pos, Color(1.0, 0.47, 0.28), 34 if big else 18, 300.0 if big else 230.0)
+		burst(e.pos, e.color, 44 if big else 24, 380.0 if big else 300.0)
+		burst(e.pos, Color.WHITE, 16 if big else 10, 200.0)
+		spawn_debris(e.pos, e.color, 10 if big else 5, 240.0 if big else 180.0)
+		spawn_smoke(e.pos, 8 if big else 4, 70.0)
+		rings.append({"pos": e.pos, "r": 26.0 if big else 16.0, "grow": 720.0 if big else 520.0, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.82, 0.4)})
+		rings.append({"pos": e.pos, "r": 8.0, "grow": 480.0 if big else 340.0, "life": 0.42, "max": 0.42, "color": Color(1.0, 0.47, 0.28)})
+		explosion_detail(e.pos, (120.0 if big else 74.0) * clampf(e.r / 24.0, 0.7, 1.8), e.color, 1.6 if big else 0.85)
+		if e.get("elite", false) or e.get("mini", false) or e.get("reactor", false):
+			starbursts.append({"pos": e.pos, "r": 16.0, "grow": 620.0, "life": 0.36, "max": 0.36, "color": GOLD})
+			rings.append({"pos": e.pos, "r": 20.0, "grow": 860.0, "life": 0.55, "max": 0.55, "color": GOLD})
+		add_shake(10.0 if (big or is_mini) else (6.0 if is_elite else 2.2))
+		if is_mini:
+			add_hitstop(0.09, 0.6) # mini-boss down: the big beat
+			rumble(0.55, 0.9, 0.4)
+		elif is_elite:
+			add_hitstop(0.04, 0.45) # elite micro-freeze, capped vs density
+			rumble(0.35, 0.6, 0.22)
+		elif big:
+			add_hitstop(0.07, 0.5) # small kills: no hitstop (stutter at density)
+			rumble(0.4, 0.65, 0.25)
 	if e.type == "fuelpod":
-		# Fuel pods cook off: hurts rogues around it (chain them), not you
-		# unless you are point blank when it goes.
-		aoe_damage(e.pos, 95.0, player.damage * 1.5, false, deton_depth + 1, false, false)
-		if e.pos.distance_to(player.pos) < 80.0:
-			damage_player(8.0, e)
-		if snd_z2.has("fuel"):
-			play_sfx_at(snd_z2["fuel"], -4.0, randf_range(0.92, 1.05), e.pos)
+		if void_delete:
+			# Deleted before cook-off: implosion still hurts nearby rogues,
+			# but there is no fuel explosion and no point-blank player damage.
+			aoe_damage(e.pos, 95.0, player.damage * 1.5, false, deton_depth + 1, false, false, true)
+		else:
+			# Fuel pods cook off: hurts rogues around it (chain them), not you
+			# unless you are point blank when it goes.
+			aoe_damage(e.pos, 95.0, player.damage * 1.5, false, deton_depth + 1, false, false)
+			if e.pos.distance_to(player.pos) < 80.0:
+				damage_player(8.0, e)
+			if snd_z2.has("fuel"):
+				play_sfx_at(snd_z2["fuel"], -4.0, randf_range(0.92, 1.05), e.pos)
 	score += int(e.score * multiplier)
 	shards += 8 if big else 1
 	multiplier = minf(9.0, multiplier + 0.25)
 	mult_timer = 3.0
 	if e.reactor:
-		if e.type == "carrier": # prize-ship death ceremony
+		if e.type == "carrier" and not void_delete: # prize-ship death ceremony
 			rings.append({"pos": e.pos, "r": 20.0, "grow": 900.0, "life": 0.6, "max": 0.6, "color": Color(0.78, 0.57, 1.0)})
 			burst(e.pos, Color(0.78, 0.57, 1.0), 42, 380.0)
+		if e.type == "carrier":
 			add_floater(e.pos + Vector2(0, -56), "◆ REACTOR CORE DROPPED", Color(0.85, 0.7, 1.0), 17, 1.5)
 			if snd_reactor != null:
 				play_sfx_at(snd_reactor, -4.0, 1.0, e.pos)
@@ -8054,19 +8108,22 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 		var ddmg = player.damage * [1.6, 2.4, 3.4, 5.5][clampi(deton_lvl, 1, 4) - 1]
 		if upgrades.get("clusterrounds", 0) > 0 or upgrades.get("carriongod", 0) > 0 or upgrades.get("bloodengine", 0) > 0:
 			dr *= 1.35; ddmg *= 1.5
-		play_sfx_at(snd_nova, -7.5, randf_range(0.95, 1.1), e.pos)
-		burst(e.pos, Color(1.0, 0.47, 0.28), 20, 340.0)
-		spawn_embers(e.pos, 10, Color(1.0, 0.55, 0.25))
-		spawn_debris(e.pos, Color(1.0, 0.62, 0.3), 4, 320.0)
-		flashes.append({"pos": e.pos, "r": dr * 0.55, "life": 0.11, "max": 0.11, "color": Color(1.0, 0.6, 0.3)})
-		rings.append({"pos": e.pos, "r": 10.0, "grow": dr / 0.18, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.47, 0.28)})
-		aoe_damage(e.pos, dr, ddmg, false, deton_depth + 1, false, false)
+		if void_delete:
+			void_delete_fx(e.pos, dr, true, false)
+		else:
+			play_sfx_at(snd_nova, -7.5, randf_range(0.95, 1.1), e.pos)
+			burst(e.pos, Color(1.0, 0.47, 0.28), 20, 340.0)
+			spawn_embers(e.pos, 10, Color(1.0, 0.55, 0.25))
+			spawn_debris(e.pos, Color(1.0, 0.62, 0.3), 4, 320.0)
+			flashes.append({"pos": e.pos, "r": dr * 0.55, "life": 0.11, "max": 0.11, "color": Color(1.0, 0.6, 0.3)})
+			rings.append({"pos": e.pos, "r": 10.0, "grow": dr / 0.18, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.47, 0.28)})
+		aoe_damage(e.pos, dr, ddmg, false, deton_depth + 1, false, false, void_delete)
 		if upgrades.get("clusterrounds", 0) > 0 and deton_depth == 0:
 			for i in 6: # Cluster Rounds shrapnel spray
 				var sa = TAU * float(i) / 6.0 + randf_range(-0.2, 0.2)
 				bullets.append({"pos": e.pos, "vel": Vector2.from_angle(sa) * 620.0,
 					"r": 3.2, "dmg": player.damage * 0.6, "pierce": 0, "ricochet": player.ricochet,
-					"life": 0.4, "hit": [], "shrapnel": true})
+					"life": 0.4, "hit": [], "shrapnel": true, "void_delete": void_delete})
 		if upgrades.get("chainreaction", 0) > 0:
 			var arc_n = 0
 			for other in enemies_near(e.pos, 254.0):
@@ -8077,7 +8134,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0) -> void:
 				if other.pos.distance_to(e.pos) > dr and other.pos.distance_to(e.pos) < 210.0:
 					add_arc(e.pos, other.pos, Color(0.35, 0.65, 1.0), 3.8)
 					burst(other.pos, Color(0.85, 0.72, 1.0), 8, 200.0)
-					damage_enemy(other, ddmg * 0.6, true, true, deton_depth + 1)
+					damage_enemy(other, ddmg * 0.6, true, true, deton_depth + 1, Vector2.INF, void_delete)
 					arc_n += 1
 	if state in ["playing", "warning"]:
 		kills += 1
@@ -11612,16 +11669,19 @@ func _draw() -> void:
 	for g in (death_ghosts if fx_live else []):
 		if on_screen(g.pos, 100.0):
 			var ga = clampf(g.life / g.max, 0.0, 1.0)
+			var void_ghost: bool = g.get("void", false)
+			var ghost_scale = (0.12 + 0.88 * ga) if void_ghost else (1.0 + (1.0 - ga) * 0.35)
+			var ghost_tint = Color(0.72, 0.5, 1.25, ga * 0.9) if void_ghost else Color(2.2, 2.0, 1.8, ga * 0.75)
 			if g.type in Z2_TYPES and not g.reactor and sprites.has("z2_" + g.type):
 				# painted death ghost, same as Zone 1 (art SOP Dec 24)
 				draw_sprite("z2_" + g.type, g.pos, g.angle,
-					enemy_sprite_len(g.type, g.r, false) * (1.0 + (1.0 - ga) * 0.35),
-					Color(2.2, 2.0, 1.8, ga * 0.75), shake_offset - cam)
+					enemy_sprite_len(g.type, g.r, false) * ghost_scale,
+					ghost_tint, shake_offset - cam)
 			else:
 				var gname = "miniboss" if g.reactor else g.type
-				var glen = enemy_sprite_len(g.type, g.r, g.reactor) * (1.0 + (1.0 - ga) * 0.35)
+				var glen = enemy_sprite_len(g.type, g.r, g.reactor) * ghost_scale
 				draw_sprite(gname, g.pos, g.angle, glen,
-					Color(2.2, 2.0, 1.8, ga * 0.75), shake_offset - cam)
+					ghost_tint, shake_offset - cam)
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
 		draw_fragment_seep()
 		draw_boss()
