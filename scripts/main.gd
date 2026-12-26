@@ -27,7 +27,8 @@ extends Node2D
 ## Fusion Reactors spread across the run (Christopher, Dec 24: 1-2 more,
 ## earlier — 6/run. Dec 26, 2026 rebalance: zones ~25% longer and the
 ## six reactor sources now spawn at even fractions of the run
-## (13/25/37/49/61/73% of boss time or kill goal) instead of absolute
+## (13/25/37/49/61/73% of boss time or kill goal; later that day 8/run —
+## barges 13/25/31/49/73%, minis 37/61/67%) instead of absolute
 ## gates whose kill thresholds all tripped in the final minute, and
 ## reactor offers pause at most once per REACTOR_PAUSE_GAP seconds):
 ## Ascend an authored LV3
@@ -46,17 +47,23 @@ extends Node2D
 
 const W := 960.0
 const H := 640.0
-const GOAL := 690 # kill gate for boss (5:00 timer also guarantees it)
-const BOSS_TIME := 300.0 # boss guaranteed by 5:00 (Dec 26, 2026: zones
-# ~25% longer so reactor spawns/fusion offers spread across the run)
+const GOAL := 920 # kill gate for boss (6:40 timer also guarantees it)
+const BOSS_TIME := 400.0 # boss guaranteed by 6:40 (Dec 26, 2026: zones
+# ~33% longer again — Christopher playtest: level end came too fast and
+# Ascensions were hard to reach; longer run + more picks, below)
 # Draft pacing (Dec 25, 2026, Christopher: too fast/too many, constant
 # pausing late): first draft at 10 kills, then intervals widen every
-# draft (28, 34, 40 ... capped 80) so late game breathes. ~11 picks in
-# a full zone instead of ~19. Plus a minimum gap between draft pauses.
+# draft so late game breathes. Plus a minimum gap between draft pauses.
+# Dec 26, 2026 rebalance: intervals tightened (18, 22, 26 ... capped 56)
+# so the longer zones present ~14-15 drafts instead of ~11-12 — a focused
+# build can realistically complete an Ascension pair before the boss.
+# (Ascension sim, Zone 1: 13 drafts + 3 reactors presented at base 20 —
+# the 20s pause gap + 45s runway cap how many offers fit in a zone, so
+# thresholds earn slightly ahead of presentation and the queue feeds it.)
 const FIRST_UPGRADE_AT := 10 # first draft very early, build starts assembling fast
-const DRAFT_INTERVAL_BASE := 28
-const DRAFT_INTERVAL_GROWTH := 6
-const DRAFT_INTERVAL_MAX := 80
+const DRAFT_INTERVAL_BASE := 18
+const DRAFT_INTERVAL_GROWTH := 4
+const DRAFT_INTERVAL_MAX := 56
 const DRAFT_PAUSE_GAP := 20.0 # seconds of play between draft pauses
 # (Dec 26, 2026: raised 14 -> 20. In human-paced runs the kill-based
 # thresholds compress in TIME late — build snowball + denser waves trip
@@ -66,6 +73,11 @@ const BOSS_RUNWAY := 45.0 # final seconds before the boss: NO new offer
 # pauses at all. Queued drafts/reactors stay held and auto-convert to
 # Power Shards when the boss dies (boss-death conversion), so nothing
 # is lost — the pre-boss queue dump is gone (Dec 26, 2026).
+const RUNWAY_KILL_MARGIN := 130 # the runway ALSO engages this many kills
+# short of the kill goal: a fast run reaches the boss by kills long
+# before the timer runway, and offers presented in its last seconds
+# were landing inside the boss's real final 45s (human pacing sim,
+# Zone 1: boss by kills at t=174 of a 400s zone, 2 offers in final 45s).
 const REACTOR_PAUSE_GAP := 20.0 # seconds of play between reactor pauses
 const REACTOR_SPAWN_GAP := 25.0 # min seconds between reactor-source
 # spawns: fraction gates alone still cluster on very fast runs (kill
@@ -373,8 +385,8 @@ var fusion_count = 0
 var rerolls = 1
 var banishes = 1
 var banished = {}
-var mini_done = [false, false] # mini-boss squadrons at 37% / 61% of the run
-var carrier_done = [false, false, false, false] # reactor barges at 13/25/49/73%
+var mini_done = [false, false, false] # mini-boss squadrons at 37% / 61% / 67% of the run
+var carrier_done = [false, false, false, false, false] # reactor barges at 13/25/49/73% + 31%
 # --- contract unlocks (Dec 25, 2026 redesign, Christopher): three
 # playstyle branches -- CAPTAIN (cybernetics/implants/tools), SHIP
 # (black-market mods), CREW (hire contracts). Merc Shardworks is a
@@ -1676,11 +1688,11 @@ func zone_unlocked(i: int) -> bool:
 
 
 func zone_goal() -> int:
-	return 775 if selected_stage == 1 else GOAL
+	return 1030 if selected_stage == 1 else GOAL
 
 
 func zone_boss_time() -> float:
-	return 320.0 if selected_stage == 1 else BOSS_TIME
+	return 425.0 if selected_stage == 1 else BOSS_TIME
 
 
 func zone_difficulty() -> float:
@@ -1948,7 +1960,7 @@ func start_run(continued: bool = false) -> void:
 		contract_active = contract_on
 		contract_date = today_key()
 		contract_id = str(daily_contract().id) if contract_active else ""
-	mini_done = [false, false]; carrier_done = [false, false, false, false]; rush_done = [false, false]; list_mode = ""; surge_timer = 118.0
+	mini_done = [false, false, false]; carrier_done = [false, false, false, false, false]; rush_done = [false, false]; list_mode = ""; surge_timer = 118.0
 	run_time = 0.0; multiplier = 1.0; mult_timer = 0.0
 	if continued:
 		score = int(keep.score); shards = int(keep.shards)
@@ -2895,8 +2907,12 @@ func _process(delta: float) -> void:
 				if state == "playing":
 					update_spawning(delta)
 					# Fusion Reactors (Christopher, Dec 24: 1-2 more, earlier —
-					# 6/run. Dec 26, 2026: gates are now FRACTIONS of the run —
-					# barges 13/25/49/73%, mini squadrons 37/61% of boss time
+					# 6/run. Dec 26, 2026 later: 8/run — ascension sims showed
+					# reactor availability gating Ascensions (a focused pair
+					# hit LV3/LV3 with no reactor left to present), so a 5th
+					# barge (31%) and a 3rd mini squadron (67%) joined.
+					# Gates are FRACTIONS of the run —
+					# barges 13/25/31/49/73%, mini squadrons 37/61/67% of boss time
 					# OR the same fraction of the kill goal, whichever first.
 					# The old absolute kill gates (330/430/500) all tripped
 					# inside the final minute once the build snowballed, so
@@ -2914,6 +2930,10 @@ func _process(delta: float) -> void:
 						carrier_done[1] = true
 						reactor_spawn_cd = REACTOR_SPAWN_GAP
 						spawn_reactor_carrier(75.0, 20.0)
+					if reactor_spawn_cd <= 0.0 and not carrier_done[4] and (run_time >= bt * 0.31 or kills >= int(kg * 0.31)):
+						carrier_done[4] = true
+						reactor_spawn_cd = REACTOR_SPAWN_GAP
+						spawn_reactor_carrier(90.0, 22.0)
 					if reactor_spawn_cd <= 0.0 and not carrier_done[2] and (run_time >= bt * 0.49 or kills >= int(kg * 0.49)):
 						carrier_done[2] = true
 						reactor_spawn_cd = REACTOR_SPAWN_GAP
@@ -2937,6 +2957,10 @@ func _process(delta: float) -> void:
 						spawn_miniboss_squadron()
 					if reactor_spawn_cd <= 0.0 and not mini_done[1] and (run_time >= bt * 0.61 or kills >= int(kg * 0.61)):
 						mini_done[1] = true
+						reactor_spawn_cd = REACTOR_SPAWN_GAP
+						spawn_miniboss_squadron()
+					if reactor_spawn_cd <= 0.0 and not mini_done[2] and (run_time >= bt * 0.67 or kills >= int(kg * 0.67)):
+						mini_done[2] = true
 						reactor_spawn_cd = REACTOR_SPAWN_GAP
 						spawn_miniboss_squadron()
 					if run_time >= zone_boss_time():
@@ -5864,9 +5888,16 @@ func zone_ramp(t: float, difficulty := ZONE_DIFFICULTY) -> Dictionary:
 		"surge_ok": t >= 85.0,
 		"surge_size": mini(8 + int(maxf(t - 85.0, 0.0) / 12.0), int(roundf(30.0 * difficulty))), # 8 -> 20 at L1
 		"elite_chance": 0.0 if t < 95.0 else lerpf(0.015, 0.06 * difficulty + 0.005, f),
-		"hp_scale": lerpf(0.8, 2.2, clampf(t / BOSS_TIME, 0.0, 1.0)),
+		"hp_scale": lerpf(0.8, 2.2, clampf(t / zone_boss_time(), 0.0, 1.0)),
 		"speed_scale": lerpf(0.85, 1.0, smoothstep(0.0, 100.0, t)),
 	}
+	# Late-run density (Dec 26, 2026): zones are ~33% longer, so the
+	# final third thickens modestly instead of stretching the same
+	# content thin — cap +14, surge +4, spawn interval -12% at the boss.
+	var late = smoothstep(0.68 * zone_boss_time(), zone_boss_time(), t)
+	ramp.cap = int(ramp.cap) + int(roundf(14.0 * late))
+	ramp.surge_size = int(ramp.surge_size) + int(roundf(4.0 * late))
+	ramp.interval = float(ramp.interval) * (1.0 - 0.12 * late)
 	if contract_active:
 		match contract_id:
 			"double_elites":
@@ -9102,14 +9133,16 @@ func update_pickups(delta: float) -> void:
 						shards += 1 # Salvage Collector bonus shard
 						if randf() < 0.35:
 							add_floater(player.pos + Vector2(0, -42), "COLLECTOR +1◆", GOLD, 14, 0.8)
-		elif p.reactor and d > 450.0:
-			# Reactor cores home from mid-range (Dec 26, 2026): at the
-			# old 850 threshold a core could drift uncollected for ~50s,
-			# then vacuum in together with the next one — a big cause
-			# of the end-of-level fusion pile-up. Prompt collection
-			# keeps each offer near its carrier kill, now spread out.
+		elif p.reactor and d > magnet_r:
+			# Reactor cores home from ANY range past the magnet radius
+			# (Dec 26, 2026): the earlier 450 threshold left a dead band
+			# between magnet_r (~110-190) and 450 where a core neither
+			# homed nor vacuumed — it stranded where its carrier died.
+			# Ascension sims caught it: 8 sources spawned, 1 core ever
+			# collected. Prompt collection keeps each offer near its
+			# carrier kill, now spread out.
 			p.vel = (player.pos - p.pos).normalized() * 320.0
-		elif repair_amt > 0.0 and d > 850.0:
+		elif repair_amt > 0.0 and d > magnet_r:
 			p.vel = (player.pos - p.pos).normalized() * 320.0 # repair never gets lost
 		elif not p.reactor and repair_amt <= 0.0 and d > 1300.0:
 			pickups.remove_at(pi)
@@ -9713,9 +9746,11 @@ func banish_selected() -> void:
 
 func boss_runway() -> bool:
 	# True in the final stretch before the boss (last BOSS_RUNWAY
-	# seconds of zone time, or once the boss is queued by kill goal).
+	# seconds of zone time, once the boss is queued, or within
+	# RUNWAY_KILL_MARGIN kills of the kill goal).
 	# No offer pauses present during the runway; see BOSS_RUNWAY.
-	return pending_boss or run_time >= zone_boss_time() - BOSS_RUNWAY
+	return pending_boss or run_time >= zone_boss_time() - BOSS_RUNWAY \
+		or kills >= zone_goal() - RUNWAY_KILL_MARGIN
 
 
 func present_pending_offers() -> bool:
