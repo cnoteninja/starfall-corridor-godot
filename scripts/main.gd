@@ -2979,8 +2979,10 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 			# (Christopher Dec 26, 2026). Unguided: no homing, ever.
 			# Slower, stronger (Dec 26, 2026): interval x1.5 (rate -33%),
 			# per-missile damage 0.62 -> 1.02 (+65%), net DPS ~+10%.
-			return [{"dmg": 1.02, "speed": 430.0, "r_mult": 1.0, "off": -30.0},
-				{"dmg": 1.02, "speed": 430.0, "r_mult": 1.0, "off": 30.0}]
+			# Missile size reduced ~45% (Christopher Dec 26, 2026):
+			# draw 72px -> ~40px, hitbox r_mult 1.0 -> 0.6.
+			return [{"dmg": 1.02, "speed": 430.0, "r_mult": 0.6, "off": -30.0},
+				{"dmg": 1.02, "speed": 430.0, "r_mult": 0.6, "off": 30.0}]
 		"pyre": # Overheated Rounds: molten slug; overheated state burns hard
 			return [{"dmg": 1.0, "speed": 620.0, "r_mult": 1.45}]
 		"scavenger_ship": # Ballistic Autocannon: old outdated tech, physical tracer rounds (Christopher Dec 26, 2026)
@@ -3094,7 +3096,7 @@ func fire_volley(from: Vector2, angle: float) -> void:
 		var fwd = Vector2.from_angle(angle)
 		for side in [-1.0, 1.0]:
 			var rail = from + fwd * 2.0 + fwd.orthogonal() * side * 30.0
-			flashes.append({"pos": rail - fwd * 14.0, "r": 13.0 + 2.0 * float(n), "life": 0.08, "max": 0.08, "color": flash_col})
+			flashes.append({"pos": rail - fwd * 10.0, "r": 9.0 + 1.5 * float(n), "life": 0.08, "max": 0.08, "color": flash_col})
 			burst(rail - fwd * 16.0, flash_col, 4, 130.0)
 			spawn_smoke(rail - fwd * 18.0, 3, 16.0)
 	else:
@@ -7676,12 +7678,12 @@ func update_bullets(delta: float) -> void:
 			b["smoke_t"] = float(b.get("smoke_t", 0.0)) - delta
 			if float(b["smoke_t"]) <= 0.0 and particles.size() < particle_cap():
 				b["smoke_t"] = 0.028
-				var tail = b.pos - mdir * 24.0
+				var tail = b.pos - mdir * 13.0
 				var sm3 = mk_particle(tail, -mdir * 55.0 + Vector2(randf_range(-16, 16), randf_range(-16, 16)), Color(0.78, 0.78, 0.84, 0.72), randf_range(0.55, 0.9))
-				sm3.r = randf_range(4.5, 7.5); sm3.kind = "smoke"
+				sm3.r = randf_range(2.5, 4.2); sm3.kind = "smoke"
 				add_particle(sm3)
 				var fp4 = mk_particle(tail, -mdir * 130.0 + Vector2(randf_range(-26, 26), randf_range(-26, 26)), Color(1.0, 0.62, 0.25) if randf() < 0.6 else Color(1.0, 0.85, 0.45), 0.22)
-				fp4.r = randf_range(2.2, 3.8)
+				fp4.r = randf_range(1.4, 2.4)
 				add_particle(fp4)
 		b.pos += b.vel * delta
 		if b.get("flak", false):
@@ -16541,8 +16543,8 @@ func draw_fx_layer(ci) -> void:
 			if str(b.gun) == "carrier":
 				# Unguided missile: exhaust flame glow at the tail only;
 				# the smoke trail is particles, no energy comet.
-				glow_disc(ci, gpos - dir * 24.0, 15.0, Color(1.0, 0.62, 0.25), 0.75)
-				ci.draw_circle(gpos - dir * 25.0, 3.4, Color(1.0, 0.88, 0.55))
+				glow_disc(ci, gpos - dir * 13.0, 8.0, Color(1.0, 0.62, 0.25), 0.75)
+				ci.draw_circle(gpos - dir * 14.0, 2.0, Color(1.0, 0.88, 0.55))
 				continue
 			# Lancer bolts stay discrete: short trail, no steady stream.
 			var trail_len = 24.0 if str(b.gun) == "lancer" else 44.0
@@ -17910,7 +17912,7 @@ func draw_weapon_bodies() -> void:
 			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_light",
 				"wraith": "proj_void", "carrier": "proj_missile", "pyre": "proj_solar",
 				"scavenger_ship": "proj_ballistic", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
-			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (54.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (52.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
+			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (54.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (28.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
 	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
 	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
 	# and black-hole cores) out to blobs that did not match the icons.
