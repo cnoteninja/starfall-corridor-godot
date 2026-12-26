@@ -11712,9 +11712,23 @@ func desired_music_variant() -> int:
 	var i = music_intensity
 	if selected_stage == 1:
 		# Derelict Fleet set: 7 sparse -> 8 groove -> 10 surge.
-		if i >= 0.55:
+		# Hysteresis (Dec 26, 2026 audio pass): Zone 1's branch sticks
+		# (motif hold, keep-bands) but this branch flipped on the raw
+		# smoothed intensity, so a hover near 0.16/0.55 re-switched
+		# every few bars — every switch is a 1-2 bar crossfade of two
+		# different club arrangements (their 808 patterns sum = beat
+		# smear) plus a pre-bar filter sweep, which read as volume
+		# fluctuation and beat disruption in Zone 2 only. Enter high,
+		# exit low, mirroring Zone 1's keep-bands.
+		if music_variant == 10:
+			return 10 if i >= 0.46 else (8 if i >= 0.11 else 7)
+		if music_variant == 8:
+			if i >= 0.58:
+				return 10
+			return 8 if i >= 0.11 else 7
+		if i >= 0.58:
 			return 10
-		if i >= 0.16:
+		if i >= 0.19:
 			return 8
 		return 7
 	if music_variant == 3 and i > 0.52:
