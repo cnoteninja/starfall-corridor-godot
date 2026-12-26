@@ -419,7 +419,7 @@ const SHIPS := [
 		"loadout": ".45 Ballistic Rounds + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
-		"loadout": "Prism Beam — beams out to nearby ships on hit", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
+		"loadout": "Prism Repeater — beam pulses beam out to nearby ships on hit", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
 ]
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
@@ -2993,9 +2993,11 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 			# with only a subtle tracer (Christopher Dec 26, 2026).
 			return [{"dmg": 0.55, "speed": 880.0, "r_mult": 0.85, "off": -10.0, "spread": -0.03},
 				{"dmg": 0.55, "speed": 880.0, "r_mult": 0.85, "off": 10.0, "spread": 0.03}]
-		"glasswing": # Prism Shot (prism tower, Christopher Dec 26, 2026):
-			# on hit, beams out to nearby ships at once, less damage
-			return [{"dmg": 1.0, "speed": 940.0, "r_mult": 0.9, "life": 1.2}]
+		"glasswing": # Prism Repeater (Christopher Dec 26, 2026): NOT a
+			# solid beam — discrete white beam-segment pulses at normal
+			# weapon cadence, gaps between pulses; on hit, beams out
+			# prism-tower style to nearby ships at once, less damage.
+			return [{"dmg": 1.0, "speed": 780.0, "r_mult": 0.9, "life": 1.45}]
 		_: # Ember Runner: original cannon (Christopher Dec 26, 2026)
 			return [{"dmg": 1.0, "speed": 720.0}]
 
@@ -3039,7 +3041,7 @@ func prism_tower_beams(origin: Vector2, base_dmg: float, exclude: Array) -> void
 		return
 	for target in primary:
 		hit_set.append(target)
-		beams.append({"from": origin, "to": target.pos, "life": 0.22, "max": 0.22, "color": Color.WHITE, "prism": true, "prism_tier": 1})
+		beams.append({"from": origin, "to": target.pos, "life": 0.10, "max": 0.10, "color": Color.WHITE, "prism": true, "prism_tier": 1})
 		damage_enemy(target, base_dmg * 0.40, true, true)
 		burst(target.pos, Color.WHITE, 7, 200.0)
 	burst(origin, Color.WHITE, 12, 240.0)
@@ -3064,66 +3066,11 @@ func prism_tower_beams(origin: Vector2, base_dmg: float, exclude: Array) -> void
 			if taken >= 2 or budget <= 0:
 				break
 			hit_set.append(target2)
-			beams.append({"from": src_pos, "to": target2.pos, "life": 0.18, "max": 0.18, "color": Color.WHITE, "prism": true, "prism_tier": 2})
+			beams.append({"from": src_pos, "to": target2.pos, "life": 0.08, "max": 0.08, "color": Color.WHITE, "prism": true, "prism_tier": 2})
 			damage_enemy(target2, base_dmg * 0.20, true, true)
 			burst(target2.pos, Color.WHITE, 5, 170.0)
 			taken += 1
 			budget -= 1
-
-
-func fire_prism_beam(from: Vector2, angle: float, dmg: float, force_crit: bool) -> void:
-	# Glasswing main shot IS the beam (Christopher Dec 26, 2026): the
-	# same straight white beam that shoots off the struck ship, fired
-	# instant from the nose to the first target in line (full range on
-	# a miss) — no crystal projectile. On hit it beams out prism-tower
-	# style to nearby ships. Damage/crit match the old prism shot.
-	var dir = Vector2.from_angle(angle)
-	var origin = from + dir * 34.0
-	var beam_range = 1128.0 # old shot: 940 speed x 1.2 life
-	var beam_r = player.bullet_r * 0.9
-	var best_e = null
-	var best_d = beam_range
-	for e in enemies:
-		if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
-			continue
-		var rel: Vector2 = e.pos - origin
-		var proj = rel.dot(dir)
-		if proj < 0.0 or proj > beam_range:
-			continue
-		var rr = float(e.r) + beam_r
-		var perp = absf(rel.cross(dir))
-		if perp > rr:
-			continue
-		var hit_d = maxf(0.0, proj - sqrt(maxf(0.0, rr * rr - perp * perp)))
-		if hit_d < best_d:
-			best_d = hit_d
-			best_e = e
-	var boss_d = -1.0
-	if not boss.is_empty() and state == "boss":
-		var step = 0.0
-		while step <= beam_range:
-			if boss_bullet_hit(origin + dir * step, beam_r):
-				boss_d = step
-				break
-			step += 10.0
-	var hit_boss = boss_d >= 0.0 and (best_e == null or boss_d < best_d)
-	var end_d = boss_d if hit_boss else (best_d if best_e != null else beam_range)
-	var end_pos = origin + dir * end_d
-	beams.append({"from": origin, "to": end_pos, "life": 0.16, "max": 0.16, "color": Color.WHITE, "prism": true, "prism_tier": 0})
-	if hit_boss:
-		var crit = force_crit or randf() < player.crit
-		if crit:
-			starbursts.append({"pos": end_pos, "r": 8.0, "grow": 260.0, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.82, 0.4)})
-			add_floater(end_pos + Vector2(0, -16), "CRIT " + str(int(dmg * player.crit_mult * 10)), Color(1.0, 0.82, 0.4), 24, 0.7)
-		else:
-			add_floater(end_pos + Vector2(0, -14), str(int(dmg * 10)), Color(0.87, 0.96, 1.0), 15, 0.65)
-		burst(end_pos, Color.WHITE, 6, 170.0)
-		damage_boss(dmg * (player.crit_mult if crit else 1.0), end_pos, false, crit, player.crit_mult, end_pos)
-		prism_tower_beams(end_pos, dmg, [])
-	elif best_e != null:
-		var struck_pos: Vector2 = best_e.pos
-		hit_enemy(best_e, dmg, end_pos, force_crit, true)
-		prism_tower_beams(struck_pos, dmg, [best_e])
 
 
 func fire_volley(from: Vector2, angle: float) -> void:
@@ -3175,12 +3122,6 @@ func fire_volley(from: Vector2, angle: float) -> void:
 				"r": player.bullet_r, "dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * (2.2 if backstab else 1.0), "pierce": player.pierce,
 				"ricochet": player.ricochet, "life": 1.4, "hit": [], "cannon": true, "force_crit": backstab,
 			})
-		elif str(player.get("ship_id", "")) == "glasswing":
-			# Prism Beam: main shot is the straight white beam itself,
-			# instant to the first target, then beams out (Dec 26, 2026).
-			var copy_mult_g = 1.0 if n == 1 else (1.0 + 0.55 * float(n - 1)) / float(n)
-			var beam_dmg = player.damage * float(player.get("ship_cannon_mult", 1.0)) * copy_mult_g * (2.2 if backstab else 1.0)
-			fire_prism_beam(from, a, beam_dmg, backstab)
 		else:
 			# Unique default fire per ship (Christopher Dec 25, 2026):
 			# each merc's main gun has its own pattern/projectile,
@@ -16658,6 +16599,19 @@ func draw_fx_layer(ci) -> void:
 				"bastion": Color(1.0, 0.82, 0.4), "wraith": Color(0.72, 0.45, 1.0),
 				"carrier": Color(0.3, 0.95, 0.85), "pyre": Color(1.0, 0.5, 0.16),
 				"scavenger_ship": Color(1.0, 0.62, 0.25), "glasswing": Color.WHITE}.get(str(b.gun), Color.WHITE)
+			if str(b.gun) == "glasswing":
+				# Prism Repeater pulse: one short straight white beam
+				# segment per shot, clear gap before the next pulse —
+				# a repeater like the normal weapons, never a solid beam
+				# (Christopher Dec 26, 2026). Same beam that shoots off
+				# the struck ship, just in discrete pulses.
+				var seg_tail = gpos - dir * 64.0
+				var seg_head = gpos + dir * 6.0
+				ci.draw_line(seg_tail, seg_head, Color(1, 1, 1, 0.16), 11.0, true)
+				ci.draw_line(seg_tail, seg_head, Color(1, 1, 1, 0.55), 5.0, true)
+				ci.draw_line(seg_tail, seg_head, Color(1, 1, 1, 1.0), 2.4, true)
+				glow_disc(ci, seg_head, 13.0, Color.WHITE, 0.55)
+				continue
 			if str(b.gun) == "carrier":
 				# Unguided missile: exhaust flame glow at the tail only;
 				# the smoke trail is particles, no energy comet.
@@ -18040,7 +17994,7 @@ func weapon_sprite(ci, name: String, pos: Vector2, rot: float, size: float,
 func draw_weapon_bodies() -> void:
 	# Ship-gun painted projectiles (solid, not additive-washed)
 	for b in bullets:
-		if str(b.get("gun", "")) != "" and float(b.get("delay", 0.0)) <= 0.0:
+		if str(b.get("gun", "")) != "" and str(b.get("gun", "")) != "glasswing" and float(b.get("delay", 0.0)) <= 0.0: # glasswing pulse is the beam segment itself, no crystal body
 			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_light",
 				"wraith": "proj_void", "carrier": "proj_missile", "pyre": "proj_solar",
 				"scavenger_ship": "proj_ballistic", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
