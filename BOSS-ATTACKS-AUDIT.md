@@ -305,6 +305,15 @@ Storm That Learned Hunger". Internal sprite keys (`raiju_torso`,
 `boss_raiju`, etc.) and the dated addenda above keep the old name as
 historical record only.
 
+## Addendum Dec 26, 2026 — Boss 1 renamed STONEHEART TITAN
+
+Christopher chose a cooler name: Boss 1 (concept name Daidara) is now
+**STONEHEART TITAN** everywhere player-facing — BOSS_DEFS name, star
+map, zone intro target/quote, warning banner, HUD. Epithet unchanged:
+"the Mountain That Stood Up". Internal sprite keys (`daidara_body`,
+`boss_daidara`, etc.), save keys, and the dated addenda in this file
+keep the old name as historical record only.
+
 ## Addendum Dec 26, 2026 — Keelstar strike telegraph redone (no circle)
 
 Christopher: "There was another attack with a lightning bolt and a circle — redo that as something better." The Keelstar Strikes telegraph (painted bolt inside a blue target circle + white contracting ring, drawn in `draw_shard_strikes`) is replaced by a charge-gathering telegraph in the new `draw_keelstar_telegraph`: a charge glow swells at the strike point, hair-thin arcs crawl outward across the ground (reaching ~the strike radius at full charge, so the danger zone still reads), feeder arcs snap in from the surrounding air/wreckage, static spark particles pop off the point faster as the strike peaks, and the painted bolt still gathers above and falls. No circle, ring, or disc marker anywhere in the telegraph. Timing (0.85s), radius (58), and damage (18) unchanged; grounding-rod strikes (r=100) use the same telegraph, scaled. This supersedes the "Keelstar strike rings are blue" note in the no-red-rings addendum above — there are no Keelstar rings now. Captures: `trailer/keelstar_before.png` (bolt in circle + contracting ring) vs `trailer/keelstar_after.png` (charge arcs, no circles).
