@@ -743,6 +743,8 @@ func _setup_graphics() -> void:
 		sprites["menu_keyart"] = load("res://assets/menu_keyart.jpg")
 	if ResourceLoader.exists("res://assets/intro_reactor_ring.jpg"):
 		sprites["intro_reactor_ring"] = load("res://assets/intro_reactor_ring.jpg")
+	if ResourceLoader.exists("res://assets/intro_sun_shatter.jpg"):
+		sprites["intro_sun_shatter"] = load("res://assets/intro_sun_shatter.jpg")
 	# Slight ambient darkening so pooled point lights pop (HUD included, mild).
 	var cm = CanvasModulate.new()
 	cm.color = Color(0.9, 0.91, 0.99)
@@ -15560,20 +15562,70 @@ func draw_intro_visual() -> void:
 			draw_rect(Rect2(24, 380, 302, 30), Color(GOLD, 0.55), false, 1.2)
 			text("PLANETFALL SOLAR REACTORS", Vector2(24, 400), 12,
 				Color(GOLD, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 302.0)
-		1: # realistic shattered sun, eight shards, Vespera freezing
-			var sun = Vector2(330, 198)
-			glow_disc(self, sun, 176.0, Color(1.0, 0.62, 0.24), 0.78)
-			intro_painted("shattered_sun", sun, 330.0)
-			for i in 8:
-				var a = -0.72 + float(i) * 0.19
-				var dist = 196.0 + clampf(bt / 3.6, 0.0, 1.0) * (54.0 + float(i % 3) * 22.0)
-				var sp = sun + Vector2(cos(a), sin(a)) * dist
-				glow_disc(self, sp, 25.0, Color(1.0, 0.7, 0.3), 0.58)
-				intro_painted(fragment_icon(i), sp, 42.0)
-			intro_painted("vespera", Vector2(742, 272), 176.0,
-				Color(0.72, 0.82, 1.0, 0.96))
-			text("VESPERA", Vector2(662, 382), 12, Color(ICE, 0.9),
-				HORIZONTAL_ALIGNMENT_CENTER, 160.0)
+		1: # Catastrophic shatter (Dec 25, Christopher): same reactor
+			# ring as beat 1, sun cracking/exploding, ring burning and
+			# breaking apart, then the eight great shards disperse
+			# outward down the corridor with trails, spreading to
+			# their zones. Painted backdrop + animated shard icons.
+			var sun = Vector2(596, 222)
+			if sprites.has("intro_sun_shatter"):
+				var shake = clampf(1.0 - bt / 1.6, 0.0, 1.0)
+				var jx = sin(time * 47.0) * 3.0 * shake
+				var jy = cos(time * 39.0) * 2.4 * shake
+				var zoom2 = 1.06 - clampf(bt / 4.4, 0.0, 1.0) * 0.06
+				var bw2 = W * zoom2
+				var bh2 = 384.0 * zoom2
+				draw_texture_rect(sprites["intro_sun_shatter"],
+					Rect2((W - bw2) * 0.5 + jx, 46.0 - (bh2 - 384.0) * 0.5 + jy,
+						bw2, bh2), false)
+				# Flash + shockwave ring tearing outward early on.
+				var flash = clampf(1.0 - bt / 0.7, 0.0, 1.0)
+				if flash > 0.0:
+					glow_disc(self, sun, 300.0, Color(1.0, 0.8, 0.45),
+						0.5 * flash)
+				var wave = clampf(bt / 2.6, 0.0, 1.0)
+				if wave > 0.0 and wave < 1.0:
+					draw_arc(sun, 90.0 + wave * 560.0, 0.0, TAU, 96,
+						Color(1.0, 0.72, 0.34, 0.4 * (1.0 - wave)),
+						3.0 + 5.0 * (1.0 - wave))
+				# Eight shards disperse: burst from the sun, ease out
+				# along fanned paths to spread endpoints (their zones),
+				# shrinking slightly as they fall down the corridor.
+				var ends = [Vector2(92, 118), Vector2(244, 92),
+					Vector2(424, 104), Vector2(884, 100),
+					Vector2(900, 224), Vector2(846, 348),
+					Vector2(566, 380), Vector2(158, 356)]
+				for i in 8:
+					var delay = 0.35 + float(i) * 0.09
+					var k = clampf((bt - delay) / 3.1, 0.0, 1.0)
+					if k <= 0.0:
+						continue
+					var ease = 1.0 - pow(1.0 - k, 3.0)
+					var endp: Vector2 = ends[i]
+					var sp = sun.lerp(endp, ease)
+					sp.y -= sin(ease * PI) * 26.0
+					# Fiery trail back along the path travelled.
+					for tstep in 7:
+						var tk = clampf(ease - float(tstep + 1) * 0.045,
+							0.0, 1.0)
+						var tp = sun.lerp(endp, tk)
+						tp.y -= sin(tk * PI) * 26.0
+						glow_disc(self, tp, 26.0 - float(tstep) * 2.8,
+							Color(1.0, 0.62, 0.24),
+							0.5 * (1.0 - float(tstep) / 7.0) * k)
+					var ssize = lerpf(72.0, 52.0, ease)
+					glow_disc(self, sp, 40.0, Color(1.0, 0.7, 0.3), 0.8)
+					intro_painted(fragment_icon(i), sp, ssize,
+						Color(1, 1, 1, clampf(k * 3.0, 0.0, 1.0)))
+			else:
+				glow_disc(self, sun, 176.0, Color(1.0, 0.62, 0.24), 0.78)
+				intro_painted("shattered_sun", sun, 330.0)
+				for i in 8:
+					var a = -0.72 + float(i) * 0.19
+					var dist = 196.0 + clampf(bt / 3.6, 0.0, 1.0) * (54.0 + float(i % 3) * 22.0)
+					var sp2 = sun + Vector2(cos(a), sin(a)) * dist
+					glow_disc(self, sp2, 25.0, Color(1.0, 0.7, 0.3), 0.58)
+					intro_painted(fragment_icon(i), sp2, 42.0)
 		2: # one shard close: power, maybe magic, resisting change
 			var pulse = 1.0 + sin(time * 2.6) * 0.035
 			glow_disc(self, c, 196.0 * pulse, Color(1.0, 0.62, 0.22), 0.72)
@@ -15673,7 +15725,7 @@ func draw_intro_visual() -> void:
 func draw_intro() -> void:
 	# Painted beats over a dimmed backdrop; clean typewriter panel below.
 	draw_menu_backdrop(0.88)
-	var dark = [0.34, 0.3, 0.24, 0.3, 0.22, 0.24, 0.16][intro_beat]
+	var dark = [0.34, 0.12, 0.24, 0.3, 0.22, 0.24, 0.16][intro_beat]
 	draw_rect(Rect2(0, 0, W, H), Color(0.0, 0.0, 0.02, dark))
 	draw_intro_visual()
 	# Letterbox bars animate in.
