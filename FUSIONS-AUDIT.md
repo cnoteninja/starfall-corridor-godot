@@ -1,0 +1,360 @@
+# Starfall Corridor — Fusions Audit
+
+Audit only, no code changed. Source: `scripts/main.gd` at commit `03c5154`
+(roster `UPGRADES`, `EVOLUTIONS`, `TRIPLE_ASCENSIONS`, `OVERCLOCK_DESC`,
+`ASC_PLAIN_DESC`, `apply_upgrade`, `apply_fusion`, `apply_overclock`,
+`apply_ascension_surge`, reactor/draft code). Power ratings are code-read
+judgments (bonus package + merged LV3s + tier scaling), not playtest DPS.
+
+## Verdict in one paragraph
+
+The authored menu is **24 pair Ascensions (12 weapon + 12 accessory) +
+10 Triples (5 + 5)**, plus generic **Fuse** (any two LV3+ powers) and
+**Overclock** (22 LV3→LV4 forms, plus Ascended III→IV). Coverage is
+lopsided: Ion Cannon, Tesla Shield and Overclocked Cannons each appear in
+6 recipes, while **Black Hole, Sub-Zero and Repulser Shield appear in
+exactly 1 pair and 0 Triples** — the three newest powers are the three
+least connected. The biggest balance issue is not any single recipe: it is
+that **drafting Ascension II and III re-applies the whole bonus package
+again** on top of the tier surge, so recipes whose bonus is a stat
+multiplier (Glass Cannon/GLASS STAR, Pinball, Bullet Storm) scale
+multiplicatively while flag-only recipes (Overdrive, Storm Field,
+Minefield, Shockwave) barely scale at all. Two naming traps:
+**ABSOLUTE ZERO does not contain Sub-Zero**, and **Carrier Wing vs Hive
+Carrier** are near-duplicates. Two exploits: sacrificing/fusing an
+Ascension does not remove its bonus fields, and Overclocking an Ascended
+III re-applies its bonus a fourth time.
+
+## How the system actually works (from code)
+
+- **Slots:** 3 weapons + 3 accessories. An Ascension, Triple or hybrid
+  occupies **one** slot in its category (`owned_count`). Ascending
+  consumes both/all LV3 components and frees their slots; consumed powers
+  can never be re-drafted (`ascended_components`).
+- **Separate tracks:** pair/Triple Ascensions are weapon+weapon or
+  accessory+accessory only. Generic Fuse is the only cross-category route.
+- **Reactors:** 6 per run (barges ~0:40/1:10/2:20/3:30, mini-boss
+  squadrons ~1:45/2:55; kill gates pull them forward; REACTOR RUSH adds 2).
+  Reactor menu: Triple Ascend → Weapon Ascend → Accessory Ascend → Fuse →
+  Overclock → Surge. A reactor with no meaningful choice auto-converts to
+  salvage instead of pausing.
+- **Draft economy:** ~11 draft picks per zone. A pair Ascension costs
+  6 picks (two LV3s), a Triple costs 9 picks — i.e. a Triple is nearly the
+  whole zone's draft budget on one track, before any accessory/weapon
+  support on the other track. Triples are therefore *late, rare* by
+  construction; pair Ascensions are the realistic payoff.
+- **Tier scaling (the big one):** Ascensions/Triples draft I→II→III
+  (cap 3). Each tier draft calls `apply_upgrade(id)` again, which
+  **re-applies the full bonus package** and then the surge:
+  - Pair II/III surge each: damage ×1.5, fire rate ×1.14, +0.8 bullet
+    radius, +5% crit; II unlocks Ascension Nova, III adds chain-nova
+    arcs, +1 projectile, +1 chain jump.
+  - Triple II/III surge each: damage ×1.85, fire rate ×1.22, +1.2 bullet
+    radius, +8% crit, +1 chain; Nova starts stronger.
+  - So by III, surge alone is ×2.25 damage (pair) / ×3.42 (Triple),
+    **before** the bonus package having been applied three times.
+  - Overclocking an Ascended III→IV applies the bonus a **fourth** time,
+    a surge at ×1.35, plus damage ×1.25 / fire rate ×1.10.
+- **Ascension Nova** (all Ascensions II+, Triples effectively from I):
+  periodic gold nova, radius ~235–370, damage 4–8.5× player damage,
+  chain arcs at Nova level 3+. This is shared, so it does not
+  differentiate recipes — it raises all of them.
+- **Boss caveat:** boss armor DPS budget (see `BOSS-WEAPONS-AUDIT.md`)
+  caps sustained boss DPS, so the wildest multipliers mostly show against
+  trash/elites, not boss TTK.
+
+## Coverage: who is in how many recipes
+
+| Power | Track | Pairs | Triples | Total |
+|---|---|---:|---:|---:|
+| Ion Cannon | Weapon | 3 | 3 | **6** |
+| Tesla Shield | Weapon | 3 | 3 | **6** |
+| Orbital Blaster | Weapon | 3 | 2 | 5 |
+| Chain Lightning | Weapon | 2 | 2 | 4 |
+| Flak Cannon | Weapon | 2 | 2 | 4 |
+| Hullborer Hive | Weapon | 2 | 2 | 4 |
+| Seeker Missiles | Weapon | 2 | 1 | 3 |
+| Singularity Mines | Weapon | 3 | 0 | 3 |
+| Plasma Saw | Weapon | 2 | 0 | 2 |
+| Black Hole | Weapon | 1 | 0 | **1** |
+| Sub-Zero | Weapon | 1 | 0 | **1** |
+| Overclocked Cannons | Accessory | 3 | 3 | **6** |
+| Split Shot | Accessory | 3 | 1 | 4 |
+| Orbit Drone | Accessory | 3 | 1 | 4 |
+| Reactor Core | Accessory | 3 | 1 | 4 |
+| Dash Capacitor | Accessory | 3 | 1 | 4 |
+| Salvage Collector | Accessory | 2 | 2 | 4 |
+| Ricochet Rounds | Accessory | 2 | 1 | 3 |
+| Crit Core | Accessory | 2 | 1 | 3 |
+| Scavenger Core | Accessory | 1 | 2 | 3 |
+| Detonator Rounds | Accessory | 1 | 2 | 3 |
+| Repulser Shield | Accessory | 1 | 0 | **1** |
+
+Authored pairs are 12 of 55 possible per track; Triples 5 of 165 per
+track. That selectivity is fine — the problem is distribution, not count.
+Every power has at least one pair (no true orphans), but Black Hole,
+Sub-Zero and Repulser each have exactly one door, and none of the three
+can ever be part of a Triple. Plasma Saw and Singularity Mines also have
+no Triple.
+
+## Weapon pair Ascensions, ranked
+
+All keep both merged LV3 effects; "bonus" is the extra package applied at
+I, and re-applied at II and III.
+
+| Rank | Name | Ingredients | Plain effect | Bonus package (per tier) | Notes |
+|---|---|---|---|---|---|
+| S | Lance of Dawn | Ion + Orbital Blaster | Max beam and max orb, crits 5x | Ion LV4, Orb LV4, crit_mult ≥5, damage ×1.25 | Only pair that LV4s two weapons. Best boss pair on paper. |
+| S | Homing Sun | Orbital Blaster + Seekers | Huge always-crit orb, +2 stronger missiles | Seekers +2, crit_mult ≥6, damage ×1.2; seeker cooldown ×0.7, seeker damage ×1.3 | Orb itself is not LV4 (Lance/Solar do that); always-crit + 6x carries it. |
+| A | Tempest Beam | Ion + Chain Lightning | Max beam, beam hits arc lightning | Ion LV4, chain +2, tempest flag, damage ×1.15 | Chain +2 re-applies per tier (+6 by III). |
+| A | Cluster Sun | Orbital Blaster + Flak | Orb crits 5x, flak bomblets re-detonate | crit_mult ≥5, damage ×1.2, bomblet flag | Bomblets are flag-only; tiers only add ×1.2 damage + surge. |
+| A | Locust Escort | Seekers + Hullborer Hive | +3 missiles, +2 bugs per volley | Seekers +3, damage ×1.15, seeker cooldown ×0.7, +2 bugs | Seekers +3 per tier = +9 by III. Swarm scaling. |
+| A | Twin Singularities | Black Hole + Singularity Mines | Faster/wider gravity rounds delete +1 ship; mines pull harder | Damage ×1.12, faster Black Hole timer, mine/blackhole params | Black Hole's only recipe. Strong control, weaker raw DPS. |
+| B | Storm Field | Ion + Tesla Shield | Max beam inside huge electric bubble | Ion LV4, damage ×1.1, Tesla radius ×1.7 | Radius flag does not stack per tier; weakest Ion pair. |
+| B | Razor Storm | Tesla Shield + Plasma Saw | Extra faster blade in stronger bubble | Damage ×1.1, Tesla radius ×1.7, tick damage ×1.6, extra blade | Same radius flag as Storm Field; defensive melee. |
+| B | Cryo Storm | Sub-Zero + Tesla Shield | +2 faster ice shards, frost-nova shatters, harder bubble | Damage ×1.12, faster Sub-Zero timer, Tesla radius ×1.3, tick ×1.4 | Sub-Zero's only recipe. Control > damage. |
+| B | Static Brood | Chain Lightning + Hullborer Hive | Bugs hunt elites/boss parts, chew harder there; arcs jump further | Chain +2, crit +5%, judge flag | Name in code id is `judgementstorm`; display name is clear. Boss-part niche. |
+| C | Minefield Barrage | Flak + Singularity Mines | Bomblet flak over armored creeping mines | Damage ×1.15, bomblet + creeping-mine flags | Flag-only bonus; tiers add little beyond surge. |
+| C | Grinder Field | Plasma Saw + Singularity Mines | Faster saw halo, mines pull enemies in | Damage ×1.15, creeping-mine flag | Near-twin of Minefield (same mines, saw instead of flak). |
+
+## Accessory pair Ascensions, ranked
+
+| Rank | Name | Ingredients | Plain effect | Bonus package (per tier) | Notes |
+|---|---|---|---|---|---|
+| S | Glass Cannon | Reactor Core + Crit Core | Much more damage/crit, max hull capped low | Damage ×1.6, crit +20%, crit_mult +1.5, fire ×1.15, hull cap −40 (min 60) | By III: damage ×4.1 from bonus alone, crit +60%. Hull cap is the only brake. |
+| S | Pinball Barrage | Split Shot + Ricochet Rounds | Shots bounce enemy-to-enemy, gaining damage | Ricochet +3, damage ×1.4 | By III: +9 bounces, damage ×2.74 from bonus. |
+| A | Bullet Storm | Overclocked Cannons + Ricochet | +35% fire rate, +2 bounces, bounces harder | Fire ×1.35, ricochet +2, damage ×1.2 | Everything stacks per tier. |
+| A | Hive Carrier | Orbit Drone + Reactor Core | +2 drones, split drone shots, +15% fire rate | Drones +2, drone_split, fire ×1.15 | See duplicate note vs Carrier Wing. |
+| A | Carrier Wing | Split Shot + Orbit Drone | +2 drones firing split shots | Drones +2, drone_split | Same drone package as Hive Carrier; kept Split LV3 (+3 projectiles) is its edge. |
+| A | Phase Assassin | Dash Capacitor + Crit Core | Dash-through heavy damage, post-dash shots always crit | Crit +15%, crit_mult +1.0, dash damage ×1.8 | Crit stacks per tier; playstyle-gated. |
+| B | Cluster Rounds | Detonator Rounds + Split Shot | +1 projectile, bigger shrapnel kill explosions | Projectiles +1, damage ×1.1, explosion flag | Detonator's only pair. |
+| B | Slipstream | Dash Capacitor + Overclocked Cannons | Dash far faster/harder, cannons +15% | Dash cooldown ×0.7, fire ×1.15 | Mobility, modest damage. |
+| B | Harvest Field | Salvage Collector + Scavenger Core | Huge pickup field, kills heal more, overheal shield | Magnet +220, damage ×1.1, overheal/repair flags | Sustain; overheal cap flag does not stack. |
+| B | Tractor Wing | Salvage Collector + Orbit Drone | +1 drone, huge collector field | Drones +1, magnet +200, damage ×1.1 | Strictly smaller drone package than Carrier/Hive; QoL pick. |
+| C | Shockwave Protocol | Repulser Shield + Dash Capacitor | Bigger damaging shockwave, dash resets cooldown | Damage ×1.1, repulser params, dash-reset flag | Repulser's only recipe. Defensive; bonus barely stacks. |
+| C | Overdrive | Overclocked Cannons + Reactor Core | Holding fire builds heat; every 10th shot a huge slug | Heat flag only (slug + heat damage scaling in firing code) | Only pair whose bonus package is a pure flag with **zero** stat — II/III add surge only. Weakest scaling in the game. |
+
+## Triples, ranked
+
+| Rank | Name | Ingredients | Plain effect | Bonus package (per tier) | Notes |
+|---|---|---|---|---|---|
+| S | GLASS STAR | Reactor + Crit + Rapid | Huge damage/crit/fire rate, hull capped 70 | Damage ×2.0, crit +25%, crit_mult +2.0, fire ×1.5, bullet +2, hull cap 70 | By III bonus alone: damage ×8, fire ×3.375 — ×27 damage with surge. Strongest thing in the game vs trash; hull 70 + boss armor cap are the brakes. |
+| S | ZEUS PROTOCOL | Ion + Chain + Tesla | Max beam, huge bubble, screen lightning strikes | Ion LV4, chain +4, damage ×1.25; strikes: 6 targets × 7x damage every 0.65s; Tesla radius ×1.6, tick ×2.2 | Strike DPS alone is enormous and auto-aimed. |
+| S | SOLAR ECLIPSE | Orbital Blaster + Seekers + Flak | Giant always-crit exploding orb, missile swarm, bomblet flak | Orb LV4, seekers +3, crit_mult ≥6, damage ×1.3, seeker cooldown ×0.55, seeker damage ×1.5 | Best boss-flavored Triple. |
+| A | EVENT HORIZON | Ion + Orbital Blaster + Tesla | Max beam/orb, gravity pulses pull and crush | Ion LV4, Orb LV4, damage ×1.3, magnet +240; pulse 10x damage, 320 radius, every 2.0s, drags enemies | Pull moves enemies, never the player (rule-safe). |
+| A | SWARM SOVEREIGN | Drone + Split + Ricochet | Drone fleet, split ricochet shots everywhere | Drones +4, drone_split, projectiles +2, ricochet +3, damage ×1.2 | All stacks per tier: +12 drones by III. |
+| A | HULLBREAKER PROTOCOL | Ion + Flak + Hullborer | Max beam, rapid bomblet flak, bug barrages | Ion LV4, damage ×1.25, bomblets, 6 bugs every 2.4s | Only weapon Triple containing no pair Ascension as a subset. |
+| B | BLOOD ENGINE | Scavenger + Rapid + Detonator | Kill chains heal, explode, speed cannons | Damage ×1.25, blood-heat momentum (fire scaling), explosion flag | Momentum-gated; no subset pair either. |
+| B | CARRION GOD | Scavenger + Detonator + Salvage Collector | Kills heal/explode/overheal shield, pickups fly in | Magnet +260, damage ×1.15, overheal/explosion flags | Sustain Triple; damage package is small. |
+| B | SLIPSTREAM SOVEREIGN | Dash + Salvage Collector + Rapid | Near-constant shockwave dash, vacuum field, faster cannons | Dash cooldown ×0.45, magnet +320, fire ×1.35, damage ×1.2, dash damage ×2.2 | Mobility fantasy; dash cooldown ×0.09 by III. |
+| C | ABSOLUTE ZERO | Tesla + Chain + Hullborer | Max bubble, bugs slow hosts, frost novas slow nearby | Tesla LV4, chain +3, damage ×1.2; frost nova 3x damage/310 radius/3.0s, slow 0.35 | **Contains no Sub-Zero** — name promises ice, recipe is storm+bugs. Weakest Triple package; control only. |
+
+Triple subset overlap: 8 of 10 Triples contain one or two pair Ascensions
+as subsets (e.g. ZEUS = Tempest Beam/Storm Field ingredients +1). That
+creates a real decision trap: ascending the pair first **locks** those
+components, so the Triple becomes unreachable that run. Only HULLBREAKER
+and BLOOD ENGINE have no subset pair. The draft cards label partners, but
+nothing warns "ascending this pair kills your Triple."
+
+## Overclock (LV3 → LV4, sacrifice another LV3+)
+
+All 22 base powers have an authored LV4. Ranked by delta size:
+
+| Tier | Power | LV4 delta |
+|---|---|---|
+| Huge | Overclocked Cannons | Fire rate ×1.9 again (on top of LV3's ×3.72) |
+| Huge | Black Hole | Round every ~4s, huge pull, deletes 3 ships |
+| Huge | Sub-Zero | 6 shards ~every second, longer freeze, +28% hull damage taken |
+| Huge | Hullborer Hive | 6 bugs/volley, faster chew, 8-bug host cap |
+| Huge | Split Shot | +2 projectiles (5 total before other sources) |
+| Huge | Orbit Drone | +2 drones |
+| Strong | Ion Cannon | LV4 unstable beam, arcs to nearby rogue |
+| Strong | Orbital Blaster | LV4 faster charge, massive orb |
+| Strong | Tesla Shield | LV4 huge bubble (235 radius), heavy tick |
+| Strong | Flak Cannon | Triple shells, huge blast, shrapnel storm |
+| Strong | Plasma Saw | Dual huge blades, wide fast orbit |
+| Strong | Singularity Mines | Rapid drops, enormous pull, crushing blasts |
+| Strong | Seeker Missiles | +2 missiles, huge splash |
+| Strong | Chain Lightning | +2 jumps, thicker branching arcs |
+| Strong | Ricochet Rounds | +2 bounces, +70% damage per bounce |
+| Strong | Crit Core | Crit +15%, crit_mult +1.2 |
+| Strong | Dash Capacitor | Cooldown ×0.55, lance dash damage |
+| Strong | Repulser Shield | 3s cooldown, huge bullet-clearing shockwave |
+| Modest | Reactor Core | Damage ×1.30, fire ×1.10 |
+| Modest | Detonator Rounds | Huge chaining kill explosions |
+| Modest | Scavenger Core | 1.5 hull/kill, up to 8 hull/sec |
+| Modest | Salvage Collector | Enormous field, bonus shard every 2, repairs +120% |
+
+Overclock cost is steep: sacrifice a whole LV3 (3 draft picks) to push
+another. It competes with Ascend (keeps both) and Fuse (keeps both,
+restarts). Overclock is only clearly correct when the sacrifice is a
+dead-end power (Black Hole/Sub-Zero/Repulser builds, or a power with no
+available partner) or late-run when slots are full. **Ascended III→IV
+Overclock is the strongest single reactor pick in the game** (bonus
+re-applied a 4th time + ×1.35 surge + ×1.25 damage) — and the sacrifice
+can be another Ascension whose bonus fields are not actually removed
+(see exploits).
+
+## Generic Fuse (hybrid)
+
+- Any two LV3+ entries: plain powers (cross-category allowed), LV3
+  hybrids (chain fusion), or Ascensions/Triples at tier III+.
+- Plain pair: restarts at **LV1** in one slot, drafts to LV5. Each hybrid
+  level re-applies every component once, so hybrid LV3 = both powers at
+  LV3 in one slot; LV4/LV5 add a surge each (damage ×1.16, fire ×1.05,
+  +0.4 bullet, +2% crit, Ascension Nova). Name is literally
+  "Power A + Power B" — clear, zero flavor.
+- Category: WEAPON if any component is a weapon, else accessory. A
+  weapon+accessory fuse eats a weapon slot and frees an accessory slot.
+- Ascended+Ascended (4–6 components) starts at LV3 with two hybrid
+  surges, and **ascension bonus fields carry over** (they are never
+  stripped). But components are re-applied only once, so stat-style
+  components (projectiles, fire rate multipliers, drones) sit at LV1
+  strength while parameter-table weapons read effective level 3 — an
+  inconsistent hybrid strength depending on component type.
+- Fuse vs Ascend: Fuse is the universal fallback (any pair works), so no
+  LV3 pair is ever truly dead. But plain Fuse's LV1 restart makes it feel
+  like a downgrade next to Ascend's "already beyond LV3" — by design, but
+  it means Fuse is mostly a slot-fixing tool, not a power fantasy, until
+  LV4–5.
+
+## Duplicates and overlap
+
+1. **Carrier Wing vs Hive Carrier** — same +2 drones + split drone shots.
+   Difference is only the kept component (Split LV3 vs Reactor LV3) and
+   Hive's +15% fire rate. Two names, one fantasy. Tractor Wing is the
+   same fantasy smaller (+1 drone).
+2. **Minefield Barrage vs Grinder Field** — same armored creeping mines,
+   flak vs saw on top. Both C-tier.
+3. **Storm Field vs Razor Storm** — same Tesla radius ×1.7 flag.
+4. **Glass Cannon → GLASS STAR** — intentional escalation, but GLASS STAR
+   contains Glass Cannon's ingredients; ascending Glass Cannon first
+   locks GLASS STAR out.
+5. **Slipstream → SLIPSTREAM SOVEREIGN**, **Harvest Field → CARRION GOD**,
+   **Pinball/Carrier → SWARM SOVEREIGN** — same subset-lock trap.
+6. Drone fantasy appears 4 times (Carrier, Hive, Tractor, SWARM
+   SOVEREIGN); dash fantasy 3 times (Slipstream, Phase Assassin,
+   SLIPSTREAM SOVEREIGN) plus Shockwave; magnet/sustain 4 times
+   (Harvest, Tractor, CARRION GOD, SLIPSTREAM SOVEREIGN).
+
+## Naming clarity
+
+- **ABSOLUTE ZERO** (Tesla+Chain+Hullborer) — worst offender. No ice
+  power in it; icon is even the Sub-Zero icon. Either rename (e.g.
+  STATIC BROOD's bigger sibling) or change recipe to include Sub-Zero.
+- **Locust Escort** / **Static Brood** — display names are fine; internal
+  ids (`skyfallswarm`, `judgementstorm`) are stale but invisible.
+- **Carrier Wing vs Hive Carrier** — indistinguishable at a glance.
+- **Overdrive vs Overclocked Cannons vs Overclock** — three similar words
+  for a pair Ascension, a base accessory, and a reactor verb. Confusing
+  on cards.
+- **HULLBREAKER PROTOCOL / ZEUS PROTOCOL** vs plain names elsewhere —
+  inconsistent casing is deliberate Triple flavor; fine.
+- Generic hybrids ("Ion Cannon + Dash Capacitor") — plain and clear,
+  matches Christopher's plain-language rule, but no payoff name.
+- Header comment in code says "11 weapon+weapon" — actually 12. Stale
+  comment only.
+
+## Unreachable / too strong / too weak
+
+**Effectively unreachable in a normal zone:**
+- Any Triple + meaningful support: 9 of ~11 picks on one track.
+- Ascended+Ascended Fuse and Ascended III→IV Overclock: need a tier-III
+  Ascension (6 picks + 2 tier drafts) plus a second LV3+/Ascension to
+  fuse/sacrifice, inside one zone. These are continue-to-next-zone /
+  endless content, not zone-1 content. (Upgrades do not carry between
+  zones, so currently they are near-unreachable, period.)
+- Hybrid LV5: Fuse (2 LV3s) + 4 more drafts of the same hybrid.
+
+**Too strong (code-read):**
+- GLASS STAR III (×27 damage from bonus+surge, fire ×5) and Glass
+  Cannon III (crit +60% from bonus alone).
+- ZEUS PROTOCOL strikes (6×7x auto-aimed every 0.65s, before beam/bubble).
+- Ascended III→IV Overclock, especially on Glass/Pinball/Bullet Storm.
+- Pinball III (+9 bounces, ×2.74 bonus damage) with Split projectiles.
+
+**Too weak (code-read):**
+- Overdrive (flag-only bonus; tiers add nothing of its own).
+- Minefield/Grinder (flag-only, C-tier, duplicate mines).
+- ABSOLUTE ZERO (weakest Triple; control package, misleading name).
+- Tractor Wing and Shockwave Protocol (small packages, QoL/defense).
+- Plain Fuse at LV1–2 (restart cost) vs Ascend.
+
+**Exploits / inconsistencies to decide on:**
+1. Sacrificing an Ascension for Overclock removes its components but
+   **not its bonus fields** (damage multipliers, +drones, crit, magnet
+   stay forever). Same when fusing an Ascension — there it is documented
+   "bonus carries," but for sacrifice it reads as a bug.
+2. Tier drafts re-applying the bonus package makes stat-bonus recipes
+   scale ~3x faster than flag-bonus recipes. If intended, flag recipes
+   need per-tier growth; if not intended, bonus should apply once and
+   surge carries tiers.
+3. Ascended+Ascended hybrid: stat components re-applied once (LV1
+   strength), table-driven weapons read LV3. Inconsistent.
+4. Ascending a subset pair silently locks the Triple; no warning.
+
+## Missing combos worth adding (recommendations, not in code)
+
+Priority is giving Black Hole, Sub-Zero and Repulser a second door and a
+Triple route, and giving Plasma Saw/Singularity Mines a Triple:
+
+1. **Black Hole + Sub-Zero** pair — freeze-then-delete / frozen singularity.
+   Fixes both 1-door weapons at once.
+2. **Sub-Zero + Chain Lightning** or **Sub-Zero + Hullborer** — and/or
+   rebuild **ABSOLUTE ZERO as Sub-Zero + Tesla + Chain** so the name is
+   true and Sub-Zero gets a Triple.
+3. **Black Hole + Ion** or **Black Hole + Orbital Blaster** Triple route
+   (gravity + beam/orb), e.g. Black Hole + Singularity Mines + Sub-Zero
+   as a control Triple.
+4. **Repulser + Tesla** is cross-track (not allowed); within accessories:
+   **Repulser + Scavenger** (thorns sustain) or **Repulser + Detonator**
+   (shockwave detonates kills), plus a Repulser Triple
+   (Repulser + Dash + Scavenger).
+5. **Plasma Saw + Hullborer** pair (blades + bugs, both orbit/latch) and a
+   Saw/Mines Triple (Saw + Singularity Mines + Tesla).
+6. **Detonator + Ricochet** and **Scavenger + Dash** — both currently
+   1-pair accessories on the pair track (their Triples save them).
+7. A **Seeker Triple alternative** not requiring Orbital Blaster
+   (Seeker + Hullborer + Chain) — Seeker has only 1 Triple and it shares
+   ingredients with two pairs.
+
+## Recommendations, ranked
+
+1. **Decide the tier-scaling rule.** Either bonus applies once (surge
+   carries II/III) or flag-bonus recipes (Overdrive, Storm Field,
+   Minefield, Grinder, Shockwave, Cluster Sun) get per-tier growth.
+   This one decision fixes most of the S-vs-C spread.
+2. **Fix ABSOLUTE ZERO** — put Sub-Zero in it or rename it. Cheapest
+   clarity win in the system.
+3. **Give Black Hole / Sub-Zero / Repulser a second pair each** (above),
+   and at least one Triple route each.
+4. **Warn on subset lock:** when a pair Ascension would lock a Triple
+   whose third ingredient is owned/draftable, say so on the card.
+5. **Merge or differentiate Carrier Wing / Hive Carrier** (e.g. Carrier =
+   more drones, Hive = drones inherit your crit/detonator).
+6. **Strip ascension bonus fields on sacrifice** (keep "bonus carries"
+   only for Fuse, where it is the advertised deal).
+7. **Rename Overdrive** to break the Overdrive/Overclocked/Overclock
+   pile-up, and give it a stat so its tiers matter.
+8. **Make Fuse LV1 restart gentler or clearer** — e.g. start plain hybrids
+   at LV2, or label the card "restarts LV1, drafts to LV5" (currently
+   only "drafts to LV5" is on the reactor card).
+9. Update the stale header comment (12 weapon pairs, not 11).
+
+
+## Resolution (Dec 25, 2026 — Christopher: all fusions must work)
+
+Implemented: generic Fuse is separate from Ascension — ANY two fused
+powers interact via trait delivery (periodic combined pulse + every
+8th hit carries both effects; Chain+Hullborer bugs arc lightning
+between latched ships even without the recipe). Every authored pair
+(28) and Triple (14) has a distinct visible combined mechanic.
+ABSOLUTE ZERO is now Sub-Zero+Tesla+Chain. New routes: Frozen
+Singularity (Black Hole+Sub-Zero), Brood Lightning (Chain+Saw),
+Blastwave (Repulser+Detonator), Thorn Harvest (Repulser+Scavenger);
+Triples FROZEN HORIZON, GRINDER CATHEDRAL, STATIC SWARM, THORN
+SOVEREIGN. Tier bonus applies once (II/III/IV surge only), subset-lock
+warning on pair cards, sacrificing an Ascension strips bonus+surges,
+Overdrive renamed Heat Slug. Verified by trailer/fusion_check.gd:
+all 42 authored forms, all 55 weapon-pair generic fuses, accessory/
+cross samples, on-hit carry, tier/sacrifice/subset checks — 0 failures.
