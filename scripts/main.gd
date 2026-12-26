@@ -419,7 +419,7 @@ const SHIPS := [
 		"loadout": ".45 Ballistic Rounds + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
-		"loadout": "Prism Shot — bounces to nearby ships", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
+		"loadout": "Prism Shot — straight white beam bounces to nearby ships", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
 ]
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
@@ -3094,7 +3094,7 @@ func fire_volley(from: Vector2, angle: float) -> void:
 	var twin_missiles = str(player.get("ship_id", "")) == "carrier" and int(player.get("ion", 0)) <= 0 and not slug_volley
 	var pyre_gun = str(player.get("ship_id", "")) == "pyre" and int(player.get("ion", 0)) <= 0 and not slug_volley
 	var pyre_hot_flash = pyre_gun and bool(player.get("pyre_overheated", false))
-	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(1.0, 0.72, 0.3) if ballistic else (Color(1.0, 0.85, 0.45) if dawnlight else (Color(1.0, 0.62, 0.25) if twin_missiles else (Color(1.0, 0.42, 0.16) if pyre_hot_flash else (Color(1.0, 0.62, 0.25) if pyre_gun else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0)))))))
+	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(1.0, 0.72, 0.3) if ballistic else (Color(1.0, 0.85, 0.45) if dawnlight else (Color(1.0, 0.62, 0.25) if twin_missiles else (Color(1.0, 0.42, 0.16) if pyre_hot_flash else (Color(1.0, 0.62, 0.25) if pyre_gun else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color.WHITE if str(player.get("ship_id", "")) == "glasswing" and int(player.get("ion", 0)) <= 0 else Color(0.68, 0.97, 1.0)))))))
 	if twin_missiles:
 		# Fighter-jet launch: a smoke puff + exhaust flash under each
 		# wing as the unguided missiles drop and ignite.
@@ -7778,11 +7778,12 @@ func update_bullets(delta: float) -> void:
 					if pr_target != null:
 						b["prism_bounces"] = int(b.get("prism_bounces", 0)) - 1
 						b.dmg *= 0.65
-						add_arc(b.pos, pr_target.pos, Color(0.72, 0.96, 1.0), 3.2)
-						beams.append({"from": b.pos, "to": pr_target.pos, "life": 0.16, "max": 0.16, "color": Color(0.85, 0.75, 1.0)})
+						# Straight white beam segment, no lightning arc
+						# (Christopher Dec 26, 2026: not chain lightning).
+						beams.append({"from": b.pos, "to": pr_target.pos, "life": 0.16, "max": 0.16, "color": Color.WHITE, "prism": true})
 						b.vel = (pr_target.pos - b.pos).normalized() * 940.0
 						b.life = maxf(b.life, 0.6)
-						burst(b.pos, Color(0.72, 0.96, 1.0), 10, 220.0)
+						burst(b.pos, Color.WHITE, 10, 220.0)
 						play_sfx_at(snd_ricochet, -8.0, randf_range(1.35, 1.6), b.pos)
 						break # refracted: not consumed
 				if upgrades.get("pinball", 0) > 0 and b.ricochet > 0 and int(b.get("pinball_bounces", 0)) < 6 and not b.get("seeker", false) and not b.get("shrapnel", false):
@@ -7844,7 +7845,7 @@ func update_bullets(delta: float) -> void:
 							break
 						if other.get("dead", false) or not other.get("entered", true):
 							continue
-						add_arc(b.pos, other.pos, Color(0.72, 0.96, 1.0), 3.2)
+						beams.append({"from": b.pos, "to": other.pos, "life": 0.16, "max": 0.16, "color": Color.WHITE, "prism": true})
 						damage_enemy(other, b.dmg * 0.5, true, true)
 						pr_hits += 1
 				if b.get("seeker", false):
@@ -16563,7 +16564,7 @@ func draw_fx_layer(ci) -> void:
 			var gcol = {"standard07": Color(1.0, 0.62, 0.25), "lancer": Color(0.45, 0.8, 1.0),
 				"bastion": Color(1.0, 0.82, 0.4), "wraith": Color(0.72, 0.45, 1.0),
 				"carrier": Color(0.3, 0.95, 0.85), "pyre": Color(1.0, 0.5, 0.16),
-				"scavenger_ship": Color(1.0, 0.62, 0.25), "glasswing": Color(0.75, 0.97, 1.0)}.get(str(b.gun), Color.WHITE)
+				"scavenger_ship": Color(1.0, 0.62, 0.25), "glasswing": Color.WHITE}.get(str(b.gun), Color.WHITE)
 			if str(b.gun) == "carrier":
 				# Unguided missile: exhaust flame glow at the tail only;
 				# the smoke trail is particles, no energy comet.
@@ -16709,6 +16710,16 @@ func draw_fx_layer(ci) -> void:
 	# drone beams: layered core, crackle segments, endpoint starbursts
 	for bm in beams:
 		var alpha = clampf(bm.life / bm.max, 0.0, 1.0)
+		if bm.get("prism", false):
+			# Glasswing Prism: perfectly straight white beam segment,
+			# no crackle, no jitter, no lightning branches
+			# (Christopher Dec 26, 2026).
+			ci.draw_line(bm.from, bm.to, Color(1, 1, 1, alpha * 0.16), 11.0, true)
+			ci.draw_line(bm.from, bm.to, Color(1, 1, 1, alpha * 0.55), 5.0, true)
+			ci.draw_line(bm.from, bm.to, Color(1, 1, 1, alpha), 2.4, true)
+			glow_disc(ci, bm.from, 16.0, Color.WHITE, 0.55 * alpha)
+			glow_disc(ci, bm.to, 16.0, Color.WHITE, 0.55 * alpha)
+			continue
 		var bcol = ORANGE if oc("drone") else bm.color
 		ci.draw_line(bm.from, bm.to, Color(bcol, alpha * 0.28), 18.0 if oc("drone") else 12.0, true)
 		ci.draw_line(bm.from, bm.to, Color(bcol, alpha * 0.85), 8.0 if oc("drone") else 5.5, true)
