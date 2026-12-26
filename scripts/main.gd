@@ -408,7 +408,7 @@ const SHIPS := [
 		"loadout": "Void Needles — twin parallel needles", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
 	{"id": "carrier", "name": "CARRIER", "faction": "Wakeborn Fleet", "faction_id": "wakeborn", "faction_short": "WAKEBORN", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
-		"loadout": "Wingmate Tracers + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
+		"loadout": "Twin Cannons + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Helion Combine", "faction_id": "helion", "faction_short": "HELION", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
 		"loadout": "Solar Embers + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
@@ -2885,9 +2885,10 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 		"wraith": # Void Needles: twin parallel, fast and thin
 			return [{"dmg": 0.5, "speed": 920.0, "r_mult": 0.75, "off": -7.0},
 				{"dmg": 0.5, "speed": 920.0, "r_mult": 0.75, "off": 7.0}]
-		"carrier": # Wingmate Tracers: twin bolts converge on aim
-			return [{"dmg": 0.62, "speed": 700.0, "off": -16.0, "spread": 0.045},
-				{"dmg": 0.62, "speed": 700.0, "off": 16.0, "spread": -0.045}]
+		"carrier": # Twin Cannons: simultaneous parallel bolts from both
+			# painted cannon mounts (Christopher Dec 26, 2026)
+			return [{"dmg": 0.62, "speed": 720.0, "r_mult": 1.1, "off": -24.0},
+				{"dmg": 0.62, "speed": 720.0, "r_mult": 1.1, "off": 24.0}]
 		"pyre": # Solar Ember: slow molten slug that ignites
 			return [{"dmg": 1.0, "speed": 620.0, "r_mult": 1.45}]
 		"scavenger_ship": # Ballistic Autocannon: old outdated tech, physical tracer rounds (Christopher Dec 26, 2026)
@@ -2976,10 +2977,21 @@ func fire_volley(from: Vector2, angle: float) -> void:
 	var nose = from + Vector2.from_angle(angle) * 38.0
 	var ballistic = str(player.get("ship_id", "")) == "scavenger_ship" and int(player.get("ion", 0)) <= 0
 	var dawnlight = str(player.get("ship_id", "")) == "bastion" and int(player.get("ion", 0)) <= 0
-	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(1.0, 0.72, 0.3) if ballistic else (Color(1.0, 0.85, 0.45) if dawnlight else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0))))
-	flashes.append({"pos": nose, "r": (34.0 if slug_volley else (28.0 if ballistic else 20.0)) + 3.0 * float(n), "life": 0.07, "max": 0.07, "color": flash_col})
-	burst(nose, flash_col, 10 if slug_volley else (7 if ballistic else 3), 220.0 if slug_volley else (190.0 if ballistic else 120.0))
-	starbursts.append({"pos": nose, "r": 6.0, "grow": 340.0 if slug_volley else (300.0 if ballistic else 230.0), "life": 0.09, "max": 0.09, "color": flash_col})
+	var twin_cannons = str(player.get("ship_id", "")) == "carrier" and int(player.get("ion", 0)) <= 0 and not slug_volley
+	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(1.0, 0.72, 0.3) if ballistic else (Color(1.0, 0.85, 0.45) if dawnlight else (Color(0.3, 0.95, 0.85) if twin_cannons else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0)))))
+	if twin_cannons:
+		# One muzzle flash per cannon mount so the twin cannons read
+		# as two guns, not one center gun (Christopher Dec 26, 2026).
+		var fwd = Vector2.from_angle(angle)
+		for side in [-1.0, 1.0]:
+			var muzzle = from + fwd * 24.0 + fwd.orthogonal() * side * 24.0
+			flashes.append({"pos": muzzle, "r": 17.0 + 2.0 * float(n), "life": 0.07, "max": 0.07, "color": flash_col})
+			burst(muzzle, flash_col, 3, 120.0)
+			starbursts.append({"pos": muzzle, "r": 5.0, "grow": 210.0, "life": 0.09, "max": 0.09, "color": flash_col})
+	else:
+		flashes.append({"pos": nose, "r": (34.0 if slug_volley else (28.0 if ballistic else 20.0)) + 3.0 * float(n), "life": 0.07, "max": 0.07, "color": flash_col})
+		burst(nose, flash_col, 10 if slug_volley else (7 if ballistic else 3), 220.0 if slug_volley else (190.0 if ballistic else 120.0))
+		starbursts.append({"pos": nose, "r": 6.0, "grow": 340.0 if slug_volley else (300.0 if ballistic else 230.0), "life": 0.09, "max": 0.09, "color": flash_col})
 	if ballistic: # physical rounds eject brass; energy guns do not
 		spawn_casing(from + Vector2.from_angle(angle) * 10.0, angle)
 		spawn_casing(from + Vector2.from_angle(angle) * 10.0, angle)
@@ -17613,7 +17625,7 @@ func draw_weapon_bodies() -> void:
 			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_light",
 				"wraith": "proj_void", "carrier": "proj_wing", "pyre": "proj_solar",
 				"scavenger_ship": "proj_ballistic", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
-			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, (72.0 if str(b.gun) == "bastion" else (96.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else 54.0))) + b.r * 5.0)
+			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, (72.0 if str(b.gun) == "bastion" else (96.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (68.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0)
 	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
 	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
 	# and black-hole cores) out to blobs that did not match the icons.
