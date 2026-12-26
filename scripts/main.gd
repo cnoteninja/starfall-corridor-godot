@@ -277,6 +277,8 @@ func asc_plain_desc(id: String) -> String:
 
 var state = "title" # title / playing / upgrade / warning / boss / dead / win
 var paused = false
+var pause_sel = 0 # 0 resume 1 restart 2 quit title 3 quit game
+var pause_confirm = -1 # armed quit button awaiting second press
 var player = {}
 var bullets: Array = []
 var ebullets: Array = []
@@ -1322,6 +1324,31 @@ func handle_ship_click(mp: Vector2) -> bool:
 	return false
 
 
+func pause_button_rect(i: int) -> Rect2:
+	return Rect2(92 + i * 198, 486, 186, 44)
+
+
+func pause_activate(i: int) -> void:
+	pause_sel = clampi(i, 0, 3)
+	if pause_sel >= 2 and pause_confirm != pause_sel:
+		pause_confirm = pause_sel # first press arms, second confirms
+		play_sfx(snd_ui_hover, -4.0, 0.8)
+		return
+	pause_confirm = -1
+	play_sfx(snd_ui_confirm, -4.0)
+	match pause_sel:
+		0:
+			paused = false
+		1:
+			paused = false
+			start_run()
+		2:
+			paused = false
+			state = "title"
+		3:
+			get_tree().quit()
+
+
 func title_menu_rect(i: int) -> Rect2:
 	return Rect2(318, 292 + i * 43, 324, 37)
 
@@ -2092,9 +2119,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			banish_selected()
 		elif state == "upgrade" and k >= KEY_1 and k <= KEY_6:
 			choose_upgrade(k - KEY_1)
+		elif paused and state in ["playing", "boss", "warning"] and (k == KEY_LEFT or k == KEY_A):
+			pause_sel = (pause_sel + 3) % 4
+			pause_confirm = -1
+		elif paused and state in ["playing", "boss", "warning"] and (k == KEY_RIGHT or k == KEY_D):
+			pause_sel = (pause_sel + 1) % 4
+			pause_confirm = -1
+		elif paused and state in ["playing", "boss", "warning"] and (k == KEY_ENTER or k == KEY_SPACE):
+			pause_activate(pause_sel)
 		elif k == KEY_P or k == KEY_ESCAPE:
 			if state in ["playing", "boss", "warning"]:
-				paused = not paused
+				if paused and pause_confirm >= 0:
+					pause_confirm = -1 # ESC cancels armed quit first
+				else:
+					paused = not paused
+					if paused:
+						pause_sel = 0
+						pause_confirm = -1
 		elif k == KEY_Q:
 			use_special()
 		elif k == KEY_F:
@@ -2122,6 +2163,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if state == "upgrade" and overclock_step > 0:
 			pad_active = false
 			overclock_back()
+	if event is InputEventMouseMotion and paused:
+		var pmp: Vector2 = get_global_mouse_position()
+		for i in 4:
+			if pause_button_rect(i).has_point(pmp):
+				if pause_sel != i:
+					pause_confirm = -1
+				pause_sel = i
+				break
 	if event is InputEventMouseMotion and state == "title":
 		var tmp: Vector2 = get_global_mouse_position()
 		for i in 6:
@@ -2157,7 +2206,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		pad_active = false
 		var mp: Vector2 = get_global_mouse_position()
-		if state == "intro":
+		if paused:
+			for i in 4:
+				if pause_button_rect(i).has_point(mp):
+					pause_activate(i)
+					break
+		elif state == "intro":
 			intro_advance() # click: complete line, then next beat
 		elif state == "records":
 			state = "title"
@@ -2305,12 +2359,30 @@ func pad_poll() -> void:
 	if y and state in ["playing", "boss", "warning"]:
 		autofire = not autofire
 	if start and state in ["playing", "boss", "warning"]:
-		paused = not paused
-	elif paused and (b or a):
-		# A resumes, B resumes too (back); restart is Back/Select
-		paused = false
-		dash_prev = true # resume A held != dash
+		if paused and pause_confirm >= 0:
+			pause_confirm = -1
+		else:
+			paused = not paused
+			if paused:
+				pause_sel = 0
+				pause_confirm = -1
+	elif paused:
+		if dl:
+			pause_sel = (pause_sel + 3) % 4
+			pause_confirm = -1
+		elif dr:
+			pause_sel = (pause_sel + 1) % 4
+			pause_confirm = -1
+		elif a:
+			pause_activate(pause_sel)
+			dash_prev = true # resume A held != dash
+		elif b:
+			if pause_confirm >= 0:
+				pause_confirm = -1
+			else:
+				paused = false
 	if pad_pressed(JOY_BUTTON_BACK) and paused:
+		paused = false
 		start_run()
 	match state:
 		"intro":
@@ -19048,7 +19120,7 @@ func draw_meta() -> void:
 func draw_pause() -> void:
 	draw_menu_backdrop(0.88) # same deep veil as the draft
 	text_ink("PAUSED", Vector2(0, 62), 40, GOLD, 8)
-	text("Start / A resume    Back restart" if pad_active else "P / ESC resume    R restart", Vector2(0, 90), 16, Color(0.87, 0.96, 1.0))
+	text("D-pad choose    A select    B / Start resume    Back restart" if pad_active else "Arrows / A D choose    Enter select    P / ESC resume    R restart", Vector2(0, 90), 16, Color(0.87, 0.96, 1.0))
 	text("Music (M): %s    SFX (V): %s    Autofire (F): %s    Shake (X): %s" % [
 		"ON" if music_on else "OFF", "ON" if sfx_on else "OFF",
 		"ON" if autofire else "OFF", "ON" if shake_on else "OFF"], Vector2(0, 114), 14, Color(0.75, 0.78, 0.9))
@@ -19121,18 +19193,36 @@ func draw_pause() -> void:
 				need.append(power_name(tr[ci]))
 		if have >= 1 and have < 3:
 			recipes.append("★★★ %s: need %s" % [tr[1], ", ".join(PackedStringArray(need))])
-	var ry = panel.position.y + 72 + int(ceil(float(maxi(1, entries.size())) / 3.0)) * 44 + 14
+	var ry = 72 + int(ceil(float(maxi(1, entries.size())) / 3.0)) * 44 + 14 # panel-relative
 	text("ASCENSION PATHS", panel.position + Vector2(20, ry), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
-	if recipes.is_empty():
-		text("Draft a power to reveal its Ascension partners.", panel.position + Vector2(20, ry + 22), 12,
+	var max_lines = clampi(int((panel.size.y - 14 - (ry + 20)) / 16.0) + 1, 0, 4)
+	if recipes.is_empty() and max_lines > 0:
+		text("Draft a power to reveal its Ascension partners.", panel.position + Vector2(20, ry + 20), 12,
 			Color(0.6, 0.68, 0.82), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
-	for i in mini(4, recipes.size()):
-		text(recipes[i], panel.position + Vector2(20, ry + 22 + i * 18), 12, Color(0.85, 0.9, 0.98),
+	var shown = mini(max_lines, recipes.size())
+	for i in shown:
+		var line: String = recipes[i]
+		if i == shown - 1 and recipes.size() > shown:
+			line = "+%d more Ascension paths" % (recipes.size() - shown + 1)
+		text(line, panel.position + Vector2(20, ry + 20 + i * 16), 12, Color(0.85, 0.9, 0.98),
 			HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
 	text("Score %d · Kills %d · Time %s · F3 FPS · Quality Q%d" % [score, run_kills, fmt_time(total_run_time + run_time), quality],
-		Vector2(0, 470), 15, GOLD)
+		Vector2(0, 456), 15, GOLD)
+	var pause_labels = ["RESUME", "RESTART RUN", "QUIT TO TITLE", "QUIT GAME"]
+	for i in 4:
+		var br = pause_button_rect(i)
+		var armed = pause_confirm == i
+		var sel = pause_sel == i
+		var edge = RED if armed else (GOLD if sel else Color(CYAN, 0.45))
+		ink_poly(self, rounded_pts(br, 9.0), Color(0.35, 0.05, 0.08, 0.96) if armed else (Color(0.08, 0.1, 0.2, 0.96) if sel else Color(0.02, 0.03, 0.1, 0.92)), 2.2 if sel or armed else 1.4, edge)
+		if sel:
+			draw_corner_brackets(br.grow(3.0), Color(GOLD, 0.85), 13.0, 2.0)
+		text("CONFIRM QUIT?" if armed else pause_labels[i], br.position + Vector2(0, 28), 15 if not armed else 14,
+			Color.WHITE if sel or armed else Color(0.75, 0.85, 0.97), HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
+	text("Quit ends this run. Press a quit button twice to confirm." if pause_confirm < 0 else "Press again to confirm — ESC / B cancels.",
+		Vector2(0, 552), 13, Color(1.0, 0.65, 0.6) if pause_confirm >= 0 else Color(0.6, 0.68, 0.82))
 	if contract_active:
-		text("DAILY CONTRACT ACTIVE: %s" % str(daily_contract().name), Vector2(0, 496), 14, Color(1.0, 0.82, 0.4))
+		text("DAILY CONTRACT ACTIVE: %s" % str(daily_contract().name), Vector2(0, 578), 14, Color(1.0, 0.82, 0.4))
 
 
 func draw_end(won: bool) -> void:
