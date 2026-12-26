@@ -416,7 +416,7 @@ const SHIPS := [
 		"loadout": "Overheated Rounds + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds gun heat, full heat fires overheated burn rounds", "weak": "Hull 80 · stop firing to cool the main gun.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "JACKAL", "faction": "The Cartel", "faction_id": "cartel", "faction_short": "CARTEL", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
-		"loadout": "Ballistic Autocannon + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
+		"loadout": ".45 Ballistic Rounds + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
 		"loadout": "Prism Shot — bounces to nearby ships", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
@@ -2985,9 +2985,11 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 				{"dmg": 1.02, "speed": 430.0, "r_mult": 0.6, "off": 30.0}]
 		"pyre": # Overheated Rounds: molten slug; overheated state burns hard
 			return [{"dmg": 1.0, "speed": 620.0, "r_mult": 1.45}]
-		"scavenger_ship": # Ballistic Autocannon: old outdated tech, physical tracer rounds (Christopher Dec 26, 2026)
-			return [{"dmg": 0.55, "speed": 880.0, "r_mult": 0.8, "off": -8.0, "spread": -0.035},
-				{"dmg": 0.55, "speed": 880.0, "r_mult": 0.8, "off": 8.0, "spread": 0.035}]
+		"scavenger_ship": # .45 ballistic rounds: old outdated tech;
+			# stubby copper-jacket/lead-tip bullets, sized to the ship
+			# with only a subtle tracer (Christopher Dec 26, 2026).
+			return [{"dmg": 0.55, "speed": 880.0, "r_mult": 0.85, "off": -10.0, "spread": -0.03},
+				{"dmg": 0.55, "speed": 880.0, "r_mult": 0.85, "off": 10.0, "spread": 0.03}]
 		"glasswing": # Prism Shot: bounces off target to nearby ships, less damage each bounce (Christopher Dec 26, 2026)
 			return [{"dmg": 1.0, "speed": 940.0, "r_mult": 0.9, "life": 1.2}]
 		_: # Ember Runner: original cannon (Christopher Dec 26, 2026)
@@ -16558,19 +16560,22 @@ func draw_fx_layer(ci) -> void:
 			var gcol = {"standard07": Color(1.0, 0.62, 0.25), "lancer": Color(0.45, 0.8, 1.0),
 				"bastion": Color(1.0, 0.82, 0.4), "wraith": Color(0.72, 0.45, 1.0),
 				"carrier": Color(0.3, 0.95, 0.85), "pyre": Color(1.0, 0.5, 0.16),
-				"scavenger_ship": Color(0.65, 0.9, 0.4), "glasswing": Color(0.75, 0.97, 1.0)}.get(str(b.gun), Color.WHITE)
+				"scavenger_ship": Color(1.0, 0.62, 0.25), "glasswing": Color(0.75, 0.97, 1.0)}.get(str(b.gun), Color.WHITE)
 			if str(b.gun) == "carrier":
 				# Unguided missile: exhaust flame glow at the tail only;
 				# the smoke trail is particles, no energy comet.
 				glow_disc(ci, gpos - dir * 16.0, 10.0, Color(1.0, 0.62, 0.25), 0.75)
 				ci.draw_circle(gpos - dir * 17.0, 2.4, Color(1.0, 0.88, 0.55))
 				continue
-			# Lancer bolts stay discrete: short trail, no steady stream.
-			var trail_len = 24.0 if str(b.gun) == "lancer" else 44.0
-			ci.draw_line(gpos - dir * trail_len, gpos, Color(gcol, 0.32), b.r * 1.1, true)
-			glow_disc(ci, gpos, b.r * (2.2 if str(b.gun) == "lancer" else 3.0), gcol, 0.55)
+			# Lancer bolts stay discrete; Jackal .45 rounds get only a
+			# short, subtle amber tracer behind the physical bullet.
+			var jackal_round = str(b.gun) == "scavenger_ship"
+			var trail_len = 24.0 if str(b.gun) == "lancer" else (22.0 if jackal_round else 44.0)
+			ci.draw_line(gpos - dir * trail_len, gpos - dir * 10.0, Color(gcol, 0.20 if jackal_round else 0.32), b.r * (0.75 if jackal_round else 1.1), true)
+			glow_disc(ci, gpos, b.r * (2.2 if str(b.gun) == "lancer" else (1.45 if jackal_round else 3.0)), gcol, 0.32 if jackal_round else 0.55)
 			# painted body drawn solid in draw_weapon_bodies
-			ci.draw_circle(gpos + dir * b.r, 2.2, Color.WHITE)
+			if not jackal_round:
+				ci.draw_circle(gpos + dir * b.r, 2.2, Color.WHITE)
 			continue
 		if b.get("seeker", false):
 			var mpos: Vector2 = b.pos
@@ -17931,7 +17936,7 @@ func draw_weapon_bodies() -> void:
 			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_light",
 				"wraith": "proj_void", "carrier": "proj_missile", "pyre": "proj_solar",
 				"scavenger_ship": "proj_ballistic", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
-			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (54.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (36.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
+			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (54.0 if str(b.gun) == "lancer" else (16.0 if str(b.gun) == "scavenger_ship" else (36.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
 	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
 	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
 	# and black-hole cores) out to blobs that did not match the icons.
