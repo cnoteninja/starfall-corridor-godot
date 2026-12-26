@@ -1040,7 +1040,8 @@ func update_graphics_nodes() -> void:
 	if alive and not player.is_empty():
 		var dir = Vector2.from_angle(player.angle)
 		idx = _set_light(idx, player.pos - dir * 30.0, 72.0, Color(0.45, 0.72, 1.0), 0.55)
-		idx = _set_light(idx, player.pos, 92.0, Color(1.0, 0.45, 0.8), 0.16)
+		# Dec 25, 2026 (Christopher): no red/pink glow around player
+		# ships — engine light only.
 		if player.get("tesla", 0) > 0:
 			var oc_t = oc("tesla")
 			idx = _set_light(idx, player.pos, tesla_radius() * 1.15,
@@ -15102,15 +15103,15 @@ func draw_fx_layer(ci) -> void:
 		glow_disc(ci, boss.pos + Vector2(0, -52), 110.0, Color(1.0, 0.47, 0.24), 0.42)
 		var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 		glow_disc(ci, boss.pos + Vector2(0, 2), 58.0, Color(1.0, 0.24, 0.35), 0.5 + (1.0 - frac) * 0.3)
-	# player aura + engine wash
+	# engine wash only — Dec 25, 2026 (Christopher): no red/magenta
+	# aura glow around player ships (all 8). Engine trails stay.
 	if alive and state != "upgrade":
 		if any_overclock():
-			# overclocked hardware barely holding together: orange flicker + sparks
-			glow_disc(ci, player.pos, randf_range(55.0, 85.0), ORANGE, randf_range(0.15, 0.3))
+			# overclocked hardware barely holding together: sparks only,
+			# no orange/red halo disc around the hull
 			for k in 5:
 				var sp = player.pos + Vector2(randf_range(-34, 34), randf_range(-30, 30))
 				ci.draw_line(sp, sp + Vector2(randf_range(-16, 16), randf_range(-16, 16)), Color(1.0, 0.75, 0.3, randf_range(0.4, 0.95)), 2.0, true)
-		glow_disc(ci, player.pos, 62.0, MAGENTA, 0.16)
 		var dir = Vector2.from_angle(player.angle)
 		glow_disc(ci, player.pos - dir * 34.0, 36.0, Color(0.55, 0.78, 1.0), 0.28)
 	# engine trail ribbon (tapered segments)
