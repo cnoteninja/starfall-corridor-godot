@@ -67,3 +67,35 @@ lightning bolt, burning fuel pool, debris cluster, hazard chevron.
   `trailer/boss_attack_contact.png`; sprite sheet:
   `trailer/boss_attack_sprites.png`.
 - Capture run asserts all nine painted sprites loaded; no script errors.
+
+## Addendum — Boss redesign (Dec 26, 2026, Christopher)
+
+Boulder King → **Daidara** (living mountain, Stoneheart/earth) and
+Salvage Baron → **Raiju-9** (storm-wolf of wreck plating, Keelstar/
+lightning), per `boss-concepts/BOSS-REDESIGN-CONCEPTS.md` picks.
+Both bosses are now ARTICULATED painted rigs, not single sprites:
+Daidara = body + 2 tectonic arms + 2 shoulder plates + crown crest;
+Raiju-9 = torso + head (neck pivot) + 4 legs + cable tail. All poses
+are lerped targets (anticipation / swing / recovery) — no snapping.
+
+New/changed attacks, all painted bodies:
+- Daidara PLATE SHIFT: shoulder plates orbit as a shield, then are
+  hurled as the painted plate sprites themselves (ebullet "plate").
+- Raiju-9 ARC POUNCE: the wolf's own painted body travels the lane
+  (telegraph = lane wash + chevrons, timing overlay only).
+- Raiju-9 RIBCAGE OVERCHARGE: radial fan of painted boss_plasma.
+- Kept: boulder barrage/slam/charge/fan/radial/spiral (Daidara),
+  junk throws, Keelstar strikes, weld re-knit, fuel vents, debris
+  rain/shield (Raiju-9).
+
+Boss entrances are in-engine and signature per boss, sequenced
+(1) warning banner/klaxon, (2) corridor destruction (Daidara bursts
+up through the belt rock; Raiju-9's lightning tears the wreck wall
+open and it pounces through), (3) camera pull-back to zoom 0.76 and
+the corridor widens (half-width 470→548) with painted rubble along
+the breach for the whole fight, easing back after the win.
+
+Verification: `trailer/boss_redesign_check.gd` captures entrances,
+arena framing, arm/leg motion sequences, plate orbit/throw, pounce
+tell/flight/landing, overcharge. Sheets:
+`trailer/boss_redesign_contact.png`, `trailer/boss_motion_sheet.png`.

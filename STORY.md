@@ -271,8 +271,8 @@ by one, or been hired to keep everyone else away from it.
 
 | Zone | Boss | Fragment | Faction pressure |
 |---|---|---|---|
-| 1. Asteroid Belt | **Boulder King** | **Stoneheart** | Independent claim. Planetfall Command sends the player; every rival faction detects the recovery. |
-| 2. Derelict Fleet | **Salvage Baron** | **Keelstar** | Helion salvage claim; Wakeborn families also live among the wrecks. |
+| 1. Asteroid Belt | **Daidara, the Mountain That Stood Up** | **Stoneheart** | Independent claim. Planetfall Command sends the player; every rival faction detects the recovery. |
+| 2. Derelict Fleet | **Raiju-9, the Storm That Learned Hunger** | **Keelstar** | Helion salvage claim; Wakeborn families also live among the wrecks. |
 | 3. Nebula Shallows | **Nebula Witch** | **Veilfire** | Dawnbound sacred site; the Witch may be prophet, exile, or fraud. |
 | 4. Ice Ring | **Frost Admiral** | **Pale Crown** | Iron Concord naval blockade around a fragment that radiates cold fire. |
 | 5. Solar Flare Run | **Forge Tyrant** | **Forgeheart** | Dravos foundry-ship trying to industrialize a fragment before anyone can steal it. |
@@ -287,14 +287,25 @@ Gilded Seed **time**, Widow's Eye **death/void**,
 First Light **light**.
 
 **Bosses are infused by their shard** (canon Dec 25, 2026): each boss
-gains attacks of its shard's magic type. Boulder King earth (
-boulder barrage), Salvage Baron lightning (lightning strikes), Nebula Witch
+gains attacks of its shard's magic type. Daidara earth (boulder
+barrage, seismic slam, plate shift), Raiju-9 lightning (lightning
+strikes, arc pounce, ribcage overcharge), Nebula Witch
 water, Frost Admiral ice, Forge Tyrant fire, Dockmaster time,
 Void Reaper death, The Listener light. Final magic types: fire,
 lightning, water, ice, earth, time, death, light.
 
-Boss and fragment names are **rename candidates**, except Boulder King and
-Gatekeeper Door, which are already established in the game.
+Boss and fragment names are **rename candidates**, except Daidara and
+Raiju-9 (redesigned and renamed Dec 26, 2026 — see
+`boss-concepts/BOSS-REDESIGN-CONCEPTS.md`) and Gatekeeper Door, which
+are already established in the game.
+
+**Boss arenas (Dec 26, 2026, Christopher):** a boss never fights in
+the corridor. The warning comes first; then the boss destroys the
+corridor in its own signature way — Daidara bursts up through the
+belt rock, Raiju-9 tears in through the wreck wall on a lightning
+strike — and the camera pulls back to a wider field of battle for
+the whole fight. Bosses are built from articulated painted parts
+(arms, plates, head, legs, tail), never one static sprite.
 
 ## Ships
 
@@ -461,8 +472,10 @@ Zone 7, betrayal stays possible at Zone 8.
 
 ### Boss motivations tied to plans
 
-Bosses are plan-holders or plan-blockers, never random: the Boulder King
-hoards a sun he calls his; the Salvage Baron prices one; the Nebula Witch
+Bosses are plan-holders or plan-blockers, never random: Daidara, a
+living mountain, hoards a sun it calls its own — you are standing on
+it; Raiju-9, the storm-wolf grown through the wrecks, claims every
+hull in the fleet, Keelstar included; the Nebula Witch
 preaches over one; the Frost Admiral blockades one for the forge; the
 Forge Tyrant is building the Concord plan; the Dockmaster auctions one;
 the Void Reaper guards the grave of all plans; the Gatekeeper serves the
@@ -513,8 +526,8 @@ Zone 1 demo slice:
   eight bosses shadowed and mysterious, no name labels, Listener
   largest center-back — Dec 25, 2026, Christopher), eight
   faction logos, eight merc ships, launch toward sunrise.
-- Zone 1 contract card: Asteroid Belt, Boulder King, Stoneheart;
-- boss warning line from the Boulder King;
+- Zone 1 contract card: Asteroid Belt, Daidara, Stoneheart;
+- boss warning line from Daidara;
 - death screen contract-insurance line;
 - win screen fragment recovery, Planetfall Command comm, and plural rival
   signals from the Iron Concord, Dawnbound, Helion Combine, and Wakeborn;
@@ -539,12 +552,16 @@ completely different stack of abilities."
   telegraph), sniper skiffs (long aim line, fast bolt), tug drones
   (debris shield plate), mine-layers (drop armed scrap mines), magnet
   haulers (steal shards with a theft field; never drag you), fuel pods (cook off, chain them).
-- **Salvage Baron — completely different stack from Boulder King:** no
+- **Raiju-9 — completely different stack from Daidara:** no
   frontal armor, no summoning shell, no charge, no radial/spiral rock
-  patterns. Anchored to a wreck spine. Magnet crane grabs debris into a
-  shield pool and throws splitting wreckage; **weld repair** channel
-  heals him unless interrupted by 70 damage (new Dec 24, replaces
-  harpoon — Christopher: "come up with something new for the baron"); reactor pods are the weak points. Phase breaks are
+  patterns. A storm-wolf of wreck plating and live cable that prowls
+  the arena. It tears debris from the wrecks into a shield pool and
+  throws splitting wreckage; **cable re-knit** channel
+  heals it unless interrupted by 70 damage (new Dec 24, replaces
+  harpoon — Christopher: "come up with something new for the baron"); reactor pods (its ribcage) are the weak points. Dec 26 redesign
+  adds the **arc pounce** (the wolf becomes the lightning down a
+  telegraphed lane), **ribcage overcharge** (radial arc fan) and
+  **pack voltage** (cable-whelp drones). Phase breaks are
   never announced: crane arm shears off (throws scatter, regrab slows),
   reactor overcharge adds welder sweep + fuel-vent fire zones, final
   phase adds **debris rain** — 9 telegraphed wreckage impacts

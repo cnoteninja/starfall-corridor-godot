@@ -75,7 +75,8 @@ const SEEKER_FLYOFF_TIME := 0.7 # boosted exit, then despawn
 const ENEMY_CAP := 95 # level-1 peak cap (140 saved for later zones via ZONE_DIFFICULTY)
 const GRID_OFFS := [-1, 0, 1] # Dec 26 optimization: shared spatial-hash neighbour offsets (no per-enemy Array literals)
 const ZONE_DIFFICULTY := 0.68 # 1.0 = old 140-cap flood; level 1 runs thinner
-const WORLD_H := 2000.0 # corridor length (was one 640 screen)
+const WORLD_H := 2000.0
+const BOSS_ZOOM := 0.76 # arena pull-back: ~1263x842 world visible # corridor length (was one 640 screen)
 const WORLD_CX := 480.0 # corridor center x (== W/2)
 
 # Parked Dec 23, 2026 at Christopher's word: Gravity Well ("remove this one for now") + Nova Torpedoes ("remove 6")
@@ -326,6 +327,10 @@ var cam = Vector2.ZERO # world coord of viewport top-left
 var banner_text = ""
 var banner_t = 0.0
 var warning_t = 0.0
+var warning_dur = 2.6 # full boss-intro length (warning + entrance)
+var view_zoom = 1.0 # boss arena pull-back (Dec 26 redesign)
+var arena_open = 0.0 # 0 = corridor, 1 = boss arena widened
+var arena_rubble: Array = []
 var hurt_flash = 0.0
 var shake = 0.0
 var shake_on = true
@@ -449,8 +454,8 @@ var special_flash_col = Color.WHITE # where ship-select Back goes: title or stag
 # Stage select (Christopher, Dec 23): title -> stage select -> ship select.
 # Demo: Zone 1 playable, Zones 2-8 locked previews of the full campaign.
 const STAGES := [
-	{"name": "ASTEROID BELT", "boss": "Boulder King", "fragment": "STONEHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall reactors cracked the sun here", "lore": "Core heat is rationed and the sky stays black. Planetfall wants its sunrise back. Every faction is listening.", "taunt": "MY ROCK. MY SUN. COME AND FREEZE."},
-	{"name": "DERELICT FLEET", "boss": "Salvage Baron", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Cartel salvage claim · Wakeborn wrecks", "lore": "The Cartel claims every wreck here, Keelstar included. Wakeborn families in the hulls need that shard for a home.", "taunt": "Every wreck here has a price. So do you."},
+	{"name": "ASTEROID BELT", "boss": "Daidara", "fragment": "STONEHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall reactors cracked the sun here", "lore": "Core heat is rationed and the sky stays black. Planetfall wants its sunrise back. Every faction is listening.", "taunt": "YOU ARE STANDING ON ME."},
+	{"name": "DERELICT FLEET", "boss": "Raiju-9", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Cartel salvage claim · Wakeborn wrecks", "lore": "The Cartel claims every wreck here, Keelstar included. Wakeborn families in the hulls need that shard for a home.", "taunt": "Every wreck is mine. So is the storm."},
 	{"name": "NEBULA SHALLOWS", "boss": "Nebula Witch", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false, "pos": Vector2(348, 388), "threat": 2, "faction": "Dawnbound sacred site", "lore": "To the Dawnbound, Veilfire is a piece of their dead god. Their plan is resurrection, not repair.", "taunt": "The god is scattered. Come and kneel in the pieces."},
 	{"name": "ICE RING", "boss": "Frost Admiral", "fragment": "PALE CROWN", "note": "What Vespera becomes, if you fail.", "unlocked": false, "pos": Vector2(428, 282), "threat": 3, "faction": "Iron Concord naval blockade", "lore": "The Concord rings cold fire with guns. Their plan: a forged sun no fleet would dare challenge.", "taunt": "Turn back, mercenary. Winter has a fleet now."},
 	{"name": "SOLAR FLARE RUN", "boss": "Forge Tyrant", "fragment": "FORGEHEART", "note": "The Iron Concord forge never cools.", "unlocked": false, "pos": Vector2(518, 338), "threat": 4, "faction": "Dravos foundry-ship", "lore": "Forgeheart is the Concord plan made metal: a sun with a throttle, a foundry, and a threat.", "taunt": "Bring me the heart. I will give it work."},
@@ -807,6 +812,9 @@ func _setup_graphics() -> void:
 			"boss_junk_shard", "boss_plasma", "boss_lightning",
 			"boss_fuel_pool", "boss_debris", "boss_chevron",
 			"boss_witch", "boss_admiral", "boss_tyrant",
+			"boss_daidara", "boss_raiju", "daidara_body", "daidara_arm",
+			"daidara_plate", "daidara_crown", "raiju_torso", "raiju_head",
+			"raiju_leg", "raiju_tail",
 			"boss_dockmaster", "boss_reaper", "boss_listener"]:
 		var path = "res://assets/" + n + ".png"
 		if ResourceLoader.exists(path):
@@ -1081,7 +1089,7 @@ func _set_light(idx: int, world_pos: Vector2, radius: float, col: Color, energy:
 	if idx >= mini(max_lights, light_pool.size()):
 		return idx
 	var li = light_pool[idx]
-	li.position = world_pos - cam + shake_offset
+	li.position = w2s(world_pos)
 	li.texture_scale = radius / 128.0
 	li.color = col
 	li.energy = energy
@@ -1159,7 +1167,7 @@ func update_graphics_nodes() -> void:
 		engine_fx.emitting = alive and not paused
 		if alive and not player.is_empty():
 			var dir2 = Vector2.from_angle(player.angle)
-			engine_fx.position = player.pos - dir2 * 34.0 - cam + shake_offset
+			engine_fx.position = w2s(player.pos - dir2 * 34.0)
 			engine_fx.rotation = player.angle + PI
 			engine_fx.amount_ratio = (1.0 if player.dash_time > 0.0 else 0.55) * [1.0, 0.65, 0.4][quality]
 
@@ -1170,8 +1178,8 @@ func _update_bubble(poly, show: bool, radius: float, col: Color, strength: float
 	poly.visible = show and radius > 1.0
 	if not poly.visible:
 		return
-	poly.position = player.pos - cam + shake_offset
-	poly.scale = Vector2(radius, radius) # unit polygon cached at setup
+	poly.position = w2s(player.pos)
+	poly.scale = Vector2(radius, radius) * view_zoom # unit polygon cached at setup
 	if poly.material != null:
 		poly.material.set_shader_parameter("tint", col)
 		poly.material.set_shader_parameter("strength", strength)
@@ -1185,6 +1193,11 @@ func draw_sprite(name: String, pos: Vector2, angle: float, length: float, tint: 
 		return false
 	var ts = tex.get_size()
 	var sc = length / ts.y
+	if absf(view_zoom - 1.0) >= 0.0005:
+		draw_set_transform(wbase() + view_zoom * pos, angle + PI / 2.0, Vector2(sc, sc) * view_zoom)
+		draw_texture(tex, -ts * 0.5, tint)
+		draw_set_transform(wbase(), 0.0, wzoomv())
+		return true
 	draw_set_transform(pos + base, angle + PI / 2.0, Vector2(sc, sc))
 	draw_texture(tex, -ts * 0.5, tint)
 	draw_set_transform(base, 0.0, Vector2.ONE)
@@ -1197,6 +1210,11 @@ func draw_sprite_scaled(name: String, pos: Vector2, angle: float, length: float,
 		return false
 	var ts = tex.get_size()
 	var sc = length / ts.y
+	if absf(view_zoom - 1.0) >= 0.0005:
+		draw_set_transform(wbase() + view_zoom * pos, angle + PI / 2.0, Vector2(sc * sy, sc * sx) * view_zoom)
+		draw_texture(tex, -ts * 0.5, tint)
+		draw_set_transform(wbase(), 0.0, wzoomv())
+		return true
 	draw_set_transform(pos + base, angle + PI / 2.0, Vector2(sc * sy, sc * sx))
 	draw_texture(tex, -ts * 0.5, tint)
 	draw_set_transform(base, 0.0, Vector2.ONE)
@@ -1215,11 +1233,39 @@ func draw_sprite_stretched(name: String, pos: Vector2, rot: float,
 	var sx = length / ts.x
 	var sy = width / ts.y
 	draw_set_transform_matrix(Transform2D(
-		Vector2(cos(rot), sin(rot)) * sx,
-		Vector2(-sin(rot), cos(rot)) * sy,
-		pos + shake_offset - cam))
+		Vector2(cos(rot), sin(rot)) * sx * view_zoom,
+		Vector2(-sin(rot), cos(rot)) * sy * view_zoom,
+		wbase() + view_zoom * pos))
 	draw_texture(tex, -ts * 0.5, tint)
-	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
+	draw_set_transform(wbase(), 0.0, wzoomv())
+	return true
+
+
+# Articulated painted part (boss redesign, Dec 26): the texture's far
+# end points along point_dir; pivot sits at pivot_frac of the texture.
+# flip mirrors the part (left/right limbs share one painting).
+func draw_part(pname: String, pivot: Vector2, point_dir: float, length: float, tint: Color, pivot_frac: Vector2, flip: bool = false) -> bool:
+	var tex = sprites.get(pname, null)
+	if tex == null:
+		return false
+	var ts = tex.get_size()
+	var sc = length / ts.y
+	var rot = point_dir - PI / 2.0
+	var sgn = -1.0 if flip else 1.0
+	var bx = Vector2(cos(rot), sin(rot)) * (sc * sgn * view_zoom)
+	var by = Vector2(-sin(rot), cos(rot)) * (sc * view_zoom)
+	var org = wbase() + view_zoom * pivot
+	if absf(view_zoom - 1.0) < 0.0005:
+		org = pivot + shake_offset - cam
+	draw_set_transform_matrix(Transform2D(bx, by, org))
+	var pf = pivot_frac
+	if flip:
+		pf.x = 1.0 - pf.x
+	draw_texture(tex, -ts * pf, tint)
+	if absf(view_zoom - 1.0) < 0.0005:
+		draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
+	else:
+		draw_set_transform(wbase(), 0.0, wzoomv())
 	return true
 
 
@@ -1841,6 +1887,9 @@ func summary_activate(i: int) -> void:
 
 
 func start_run(continued: bool = false) -> void:
+	arena_rubble.clear()
+	view_zoom = 1.0
+	arena_open = 0.0
 	# continued = next zone after victory: fresh build/ship stats/drafts,
 	# but run totals, banked deltas, and the daily contract carry over.
 	var keep = {}
@@ -1921,22 +1970,57 @@ func start_run(continued: bool = false) -> void:
 
 
 func corridor_half(y: float) -> float:
-	return 470.0 + sin(y * 0.004 + time * 0.25) * 50.0
+	# Boss fights blow the corridor open (arena_open 0->1, Dec 26).
+	return lerpf(470.0 + sin(y * 0.004 + time * 0.25) * 50.0, 548.0, arena_open)
+
+
+# World->screen transform honoring the boss-arena zoom. At zoom 1
+# these are exactly the legacy shake_offset - cam expressions.
+func wbase() -> Vector2:
+	return Vector2(W, H) * 0.5 * (1.0 - view_zoom) + (shake_offset - cam) * view_zoom
+
+
+func wzoomv() -> Vector2:
+	return Vector2(view_zoom, view_zoom)
+
+
+func w2s(p: Vector2) -> Vector2:
+	return wbase() + view_zoom * p
 
 
 func on_screen(pos: Vector2, margin: float = 0.0) -> bool:
-	return pos.x > cam.x - margin and pos.x < cam.x + W + margin and pos.y > cam.y - margin and pos.y < cam.y + H + margin
+	var vw = W / view_zoom * 0.5 + margin
+	var vh = H / view_zoom * 0.5 + margin
+	var cc = cam + Vector2(W, H) * 0.5
+	return absf(pos.x - cc.x) < vw and absf(pos.y - cc.y) < vh
 
 
 func update_camera(delta: float, snap: bool = false) -> void:
 	var look = Vector2.from_angle(player.angle) * 64.0 + player.vel * 0.16
 	var target = player.pos + look - Vector2(W, H) * 0.5
+	if state == "warning" and not boss.is_empty():
+		# Boss intro: drift the camera toward the boss so the
+		# destruction and pull-back read as one reveal.
+		var bt = boss.pos - Vector2(W, H) * 0.5
+		bt.x = clampf(bt.x, -110.0, 110.0)
+		bt.y = clampf(bt.y, 0.0, WORLD_H - H)
+		target = target.lerp(bt, 0.5)
 	target.x = clampf(target.x, -110.0, 110.0)
 	target.y = clampf(target.y, 0.0, WORLD_H - H)
 	if snap:
 		cam = target
 	else:
-		cam = cam.lerp(target, minf(1.0, delta * 5.5))
+		cam = cam.lerp(target, minf(1.0, delta * 5.0))
+	if delta > 0.0:
+		# Christopher's sequence: warning first, THEN the pull-back.
+		var zt = 1.0
+		if state == "boss":
+			zt = BOSS_ZOOM
+		elif state == "warning" and warning_dur - warning_t > 2.4:
+			zt = BOSS_ZOOM
+		view_zoom = lerpf(view_zoom, zt, minf(1.0, delta * 1.05))
+		var at = 1.0 if (state == "boss" or (state == "warning" and warning_dur - warning_t > 2.4)) else 0.0
+		arena_open = lerpf(arena_open, at, minf(1.0, delta * (0.5 if at > arena_open else 0.8)))
 
 
 # ---------------------------------------------------------------- input
@@ -2768,9 +2852,10 @@ func _process(delta: float) -> void:
 		hitstop -= delta
 		update_fx(delta * 0.15)
 		if additive != null:
-			additive.position = shake_offset - cam
+			additive.position = wbase()
+			additive.scale = wzoomv()
 			additive.queue_redraw()
-		_sync_gpu_fx(additive == null or additive.visible, shake_offset - cam, 0.15)
+		_sync_gpu_fx(additive == null or additive.visible, wbase(), 0.15)
 		queue_redraw()
 		return
 	if not paused:
@@ -2839,6 +2924,7 @@ func _process(delta: float) -> void:
 					update_boss(delta)
 			"warning":
 				warning_t -= delta
+				update_boss_entrance(delta)
 				update_player(delta)
 				update_bullets(delta)
 				if warning_t <= 0.0:
@@ -2868,7 +2954,8 @@ func _process(delta: float) -> void:
 		update_fx(delta)
 	if additive != null:
 		additive.visible = state in ["playing", "boss", "warning"] and not paused
-		additive.position = shake_offset - cam
+		additive.position = wbase()
+		additive.scale = wzoomv()
 		if additive.visible:
 			additive.queue_redraw()
 	_sync_gpu_fx(state in ["playing", "boss", "warning"] and not paused, shake_offset - cam,
@@ -2896,7 +2983,10 @@ func update_player(delta: float) -> void:
 			pad_active = false
 		last_mouse_pos = mouse
 		if not pad_active:
-			player.angle = (mouse + cam - player.pos).angle()
+			if absf(view_zoom - 1.0) < 0.0005:
+				player.angle = (mouse + cam - player.pos).angle()
+			else:
+				player.angle = (cam + Vector2(W, H) * 0.5 + (mouse - Vector2(W, H) * 0.5) / view_zoom - player.pos).angle()
 	# Dash charges (Ace = 2): one charge recharges per dash_cd_max.
 	if int(player.dash_charges) < int(player.dash_max_charges):
 		player.dash_recharge_t = float(player.dash_recharge_t) + delta
@@ -6234,7 +6324,7 @@ func update_enemies(delta: float) -> void:
 # stays beatable: telegraphs are fair, phase transitions clear bullets,
 # charge recovery drops frontal armor entirely (dodge = damage window).
 const BOSS_DEFS := {
-	"boulder_king": {"name": "BOULDER KING", "hp": 2100.0, "r": 80.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26
+	"boulder_king": {"name": "DAIDARA", "hp": 2100.0, "r": 80.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26
 		"contact": 10.0, "charge_contact": 14.0, "bullet_dmg": 7.0,
 		"hit_cap_frac": 0.06, # no single hit > 6% max HP (sun orb included)
 		"armor_dps": [30.0, 36.0, 42.0, 50.0], # sustained-DPS budget by phase
@@ -6245,7 +6335,7 @@ const BOSS_DEFS := {
 	# Anchored to a wreck spine; magnet crane debris shield + wreck throws,
 	# weld repair, welder sweep, fuel vents, debris rain. Weak points:
 	# the two reactor pods. Defense is the debris shield pool, not armor.
-	"salvage_baron": {"name": "SALVAGE BARON", "hp": 2475.0, "r": 74.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26 (was 1650)
+	"salvage_baron": {"name": "RAIJU-9", "hp": 2475.0, "r": 74.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26 (was 1650)
 		"contact": 12.0, "charge_contact": 12.0, "bullet_dmg": 8.0,
 		"hit_cap_frac": 0.055,
 		"armor_dps": [34.0, 40.0, 47.0, 56.0],
@@ -6265,20 +6355,20 @@ func boss_def() -> Dictionary:
 func boss_make_parts(def_id: String) -> Array:
 	if def_id == "salvage_baron":
 		return [
-			{"id": "pod_l", "name": "LEFT REACTOR POD", "short": "POD", "off": Vector2(-135, 25), "r": 46.0, "hp": 120.0, "max_hp": 120.0, "broken": false, "flash": 0.0},
-			{"id": "pod_r", "name": "RIGHT REACTOR POD", "short": "POD", "off": Vector2(135, 25), "r": 46.0, "hp": 120.0, "max_hp": 120.0, "broken": false, "flash": 0.0},
-			{"id": "crane", "name": "MAGNET CRANE", "short": "CRANE", "off": Vector2(226, -42), "r": 46.0, "hp": 110.0, "max_hp": 110.0, "broken": false, "flash": 0.0},
-			{"id": "weld_arm", "name": "WELD ARM", "short": "WELD", "off": Vector2(-99, 47), "r": 39.0, "hp": 95.0, "max_hp": 95.0, "broken": false, "flash": 0.0},
-			{"id": "welder", "name": "WELDER ARM", "short": "SWEEP", "off": Vector2(99, 52), "r": 39.0, "hp": 95.0, "max_hp": 95.0, "broken": false, "flash": 0.0},
-			{"id": "tank", "name": "FUEL TANK", "short": "TANK", "off": Vector2(0, 86), "r": 41.0, "hp": 105.0, "max_hp": 105.0, "broken": false, "flash": 0.0},
-			{"id": "antenna", "name": "ANTENNA ARRAY", "short": "ANT", "off": Vector2(0, -135), "r": 41.0, "hp": 80.0, "max_hp": 80.0, "broken": false, "flash": 0.0},
+			{"id": "pod_l", "name": "LEFT RIBCAGE REACTOR", "short": "POD", "off": Vector2(-52, -18), "r": 46.0, "hp": 120.0, "max_hp": 120.0, "broken": false, "flash": 0.0},
+			{"id": "pod_r", "name": "RIGHT RIBCAGE REACTOR", "short": "POD", "off": Vector2(52, -18), "r": 46.0, "hp": 120.0, "max_hp": 120.0, "broken": false, "flash": 0.0},
+			{"id": "crane", "name": "LEFT ANTENNA HORN", "short": "HORN", "off": Vector2(-40, -150), "r": 46.0, "hp": 110.0, "max_hp": 110.0, "broken": false, "flash": 0.0},
+			{"id": "weld_arm", "name": "JAW SERVO", "short": "JAW", "off": Vector2(-58, -126), "r": 39.0, "hp": 95.0, "max_hp": 95.0, "broken": false, "flash": 0.0},
+			{"id": "welder", "name": "ARC VENT", "short": "VENT", "off": Vector2(74, 30), "r": 39.0, "hp": 95.0, "max_hp": 95.0, "broken": false, "flash": 0.0},
+			{"id": "tank", "name": "CAPACITOR BANK", "short": "BANK", "off": Vector2(0, 128), "r": 41.0, "hp": 105.0, "max_hp": 105.0, "broken": false, "flash": 0.0},
+			{"id": "antenna", "name": "RIGHT ANTENNA HORN", "short": "HORN", "off": Vector2(40, -150), "r": 41.0, "hp": 80.0, "max_hp": 80.0, "broken": false, "flash": 0.0},
 		]
 	return [
-		{"id": "turret_l", "name": "LEFT TURRET", "short": "TUR", "off": Vector2(-113, 44), "r": 41.0, "hp": 100.0, "max_hp": 100.0, "broken": false, "flash": 0.0},
-		{"id": "turret_r", "name": "RIGHT TURRET", "short": "TUR", "off": Vector2(113, 44), "r": 41.0, "hp": 100.0, "max_hp": 100.0, "broken": false, "flash": 0.0},
-		{"id": "spire_l", "name": "LEFT CRYSTAL SPIRE", "short": "SPIRE", "off": Vector2(-132, -127), "r": 41.0, "hp": 90.0, "max_hp": 90.0, "broken": false, "flash": 0.0},
-		{"id": "spire_r", "name": "RIGHT CRYSTAL SPIRE", "short": "SPIRE", "off": Vector2(132, -127), "r": 41.0, "hp": 90.0, "max_hp": 90.0, "broken": false, "flash": 0.0},
-		{"id": "crown", "name": "CROWN PLATE", "short": "CROWN", "off": Vector2(0, -110), "r": 47.0, "hp": 130.0, "max_hp": 130.0, "broken": false, "flash": 0.0},
+		{"id": "turret_l", "name": "LEFT SHOULDER PLATE", "short": "PLATE", "off": Vector2(-150, 30), "r": 41.0, "hp": 100.0, "max_hp": 100.0, "broken": false, "flash": 0.0},
+		{"id": "turret_r", "name": "RIGHT SHOULDER PLATE", "short": "PLATE", "off": Vector2(150, 30), "r": 41.0, "hp": 100.0, "max_hp": 100.0, "broken": false, "flash": 0.0},
+		{"id": "spire_l", "name": "LEFT CRYSTAL SPIRE", "short": "SPIRE", "off": Vector2(-118, -118), "r": 41.0, "hp": 90.0, "max_hp": 90.0, "broken": false, "flash": 0.0},
+		{"id": "spire_r", "name": "RIGHT CRYSTAL SPIRE", "short": "SPIRE", "off": Vector2(118, -118), "r": 41.0, "hp": 90.0, "max_hp": 90.0, "broken": false, "flash": 0.0},
+		{"id": "crown", "name": "CROWN SPIRE", "short": "CROWN", "off": Vector2(0, -150), "r": 47.0, "hp": 130.0, "max_hp": 130.0, "broken": false, "flash": 0.0},
 	]
 
 
@@ -6295,10 +6385,13 @@ func boss_part_broken(part_id: String) -> bool:
 
 
 func boss_part_pos(part: Dictionary) -> Vector2:
+	if boss.get("def_id", "") == "salvage_baron":
+		# Raiju-9: parts live in the wolf's art space, rotating with it.
+		return boss.pos + boss_draw_offset() + Vector2(part.off).rotated(float(boss.face) + PI / 2.0)
 	if str(part.id) == "crane" and int(boss.get("phase", 1)) < 2 and not bool(part.broken):
 		var elbow = boss.pos + Vector2(190, -163) + Vector2(sin(time * 0.9) * 11.0, cos(time * 0.7) * 8.0)
-		return elbow + Vector2(36, 121)
-	return boss.pos + part.off
+		return elbow + Vector2(36, 121) + boss_draw_offset()
+	return boss.pos + part.off + boss_draw_offset()
 
 
 func boss_weak_pos() -> Vector2:
@@ -6382,7 +6475,7 @@ func break_boss_part(part: Dictionary) -> float:
 		boss.crane_state = ""
 		boss.crane_shot_off = true # player broke it: junk throws stay weak
 		boss.throw_state = ""
-		add_floater(pp + Vector2(0, -78), "JUNK THROWS WEAKENED!", Color(0.45, 0.98, 0.88), 16, 1.3)
+		add_floater(pp + Vector2(0, -78), "WRECK THROWS WEAKENED!", Color(0.45, 0.98, 0.88), 16, 1.3)
 		boss.vuln_t = maxf(float(boss.get("vuln_t", 0.0)), 3.0)
 	if str(part.id) == "crown":
 		add_floater(pp + Vector2(0, -82), "ROCK SLAMS WEAKENED!", Color(0.49, 0.98, 1.0), 16, 1.3)
@@ -6403,10 +6496,115 @@ func boss_bullet_hit(pos: Vector2, br: float) -> bool:
 
 
 
+func boss_draw_offset() -> Vector2:
+	if boss.is_empty():
+		return Vector2.ZERO
+	return Vector2(0, float(boss.get("enter_sink", 0.0)))
+
+
+func make_arena_rubble() -> void:
+	arena_rubble.clear()
+	var cy = boss.pos.y if not boss.is_empty() else player.pos.y
+	for side in [-1.0, 1.0]:
+		for i in 8:
+			var y = cy + randf_range(-520.0, 520.0)
+			var x = WORLD_CX + side * (548.0 + randf_range(-14.0, 30.0))
+			arena_rubble.append({"pos": Vector2(x, y),
+				"spr": ["asteroid1", "asteroid2", "asteroid3", "boss_debris"][randi() % 4],
+				"len": randf_range(70.0, 170.0), "rot": randf() * TAU,
+				"tint": randf_range(0.75, 1.05)})
+
+
+func update_boss_entrance(delta: float) -> void:
+	# Christopher's intro sequence (Dec 26), all in-engine:
+	# (1) WARNING banner/klaxon, (2) the boss destroys the corridor
+	# in its OWN signature way, (3) camera pulls back to the arena.
+	if boss.is_empty():
+		return
+	var e = warning_dur - warning_t
+	var stage = int(boss.get("enter_stage", 0))
+	if boss.get("def_id", "") == "salvage_baron":
+		# RAIJU-9: storm gathers inside the wreck wall, lightning
+		# tears it open, and the wolf pounces through the breach.
+		if e > 2.6 and stage == 0:
+			boss.enter_stage = 1
+			boss["enter_dest"] = boss.pos
+			boss["enter_from"] = boss.pos + Vector2(430.0, -120.0)
+			boss.pos = boss.get("enter_from")
+		if stage == 1:
+			if randf() < 0.5:
+				burst(boss.pos + Vector2(randf_range(-60, 60), randf_range(-50, 50)), Color(0.65, 0.8, 1.0), 2, 260.0)
+			if e > 3.7:
+				boss.enter_stage = 2
+				boss.enter_t = 0.0
+				bolt_fx.append({"pos": boss.pos + Vector2(0, 60.0), "life": 0.28})
+				flashes.append({"pos": boss.pos, "r": 260.0, "life": 0.22, "max": 0.22, "color": Color(0.75, 0.88, 1.0)})
+				burst(boss.pos, Color(0.65, 0.8, 1.0), 42, 520.0)
+				spawn_debris(boss.pos, Color(0.55, 0.5, 0.45), 16, 460.0)
+				add_shake(15.0)
+				play_sfx_at(snd_warn, -3.0, 1.7, boss.pos)
+				if snd_booms_big.size() > 0:
+					play_sfx_at(snd_booms_big[0], -4.0, 0.9, boss.pos)
+		elif stage == 2:
+			boss.enter_hide = false
+			boss.enter_t = float(boss.get("enter_t", 0.0)) + delta
+			var t = clampf(float(boss.enter_t) / 0.75, 0.0, 1.0)
+			var from: Vector2 = boss.get("enter_from", boss.pos)
+			var dest: Vector2 = boss.get("enter_dest", boss.pos)
+			boss.pos = from.lerp(dest, t)
+			boss.enter_scale = 1.0 + sin(t * PI) * 0.22
+			boss.face = (dest - from).angle()
+			if randf() < 0.8:
+				burst(boss.pos, Color(0.65, 0.8, 1.0), 2, 200.0)
+			if t >= 1.0:
+				boss.enter_stage = 3
+				boss.enter_scale = 1.0
+				burst(boss.pos, Color(0.65, 0.8, 1.0), 30, 420.0)
+				spawn_debris(boss.pos, Color(0.55, 0.5, 0.45), 10, 340.0)
+				add_shake(10.0)
+				shard_strikes.append({"pos": boss.pos + Vector2(0, 130.0), "r": 58.0, "life": 0.55, "max": 0.55, "kind": "lightning"})
+				if snd_boss_roar != null:
+					play_sfx_at(snd_boss_roar, -3.0, 0.7, boss.pos)
+		return
+	# DAIDARA: the mountain bursts up out of the belt rock and the
+	# corridor walls crack and fall away around it.
+	if e > 2.6 and stage == 0:
+		boss.enter_stage = 1
+		if snd_boss_roar != null:
+			play_sfx_at(snd_boss_roar, -4.0, 0.6, boss.pos)
+	if stage >= 1:
+		var t2 = clampf((e - 2.6) / 2.8, 0.0, 1.0)
+		var ease = 1.0 - pow(1.0 - t2, 3.0)
+		boss.enter_sink = (1.0 - ease) * 170.0
+		boss.enter_scale = lerpf(0.55, 1.0, ease)
+		add_shake(2.5 + 5.0 * sin(t2 * PI))
+		if randf() < 0.75:
+			var wp = boss.pos + Vector2(randf_range(-1.0, 1.0) * (corridor_half(boss.pos.y) - 20.0), randf_range(-320.0, 320.0))
+			burst(wp, Color(0.85, 0.62, 0.4), 3, 300.0)
+			spawn_debris(wp, Color(0.55, 0.46, 0.38), 1, 260.0)
+		if randf() < 0.6:
+			burst(boss.pos + Vector2(randf_range(-160, 160), randf_range(-60, 140)), Color(0.8, 0.66, 0.5), 3, 320.0)
+	if e > 4.4 and stage == 1:
+		boss.enter_stage = 2
+		burst(boss.pos, Color(0.85, 0.62, 0.4), 46, 520.0)
+		spawn_debris(boss.pos, Color(0.55, 0.46, 0.38), 18, 480.0)
+		spawn_smoke(boss.pos, 14, 110.0)
+		add_shake(14.0)
+		add_hitstop(0.06, 0.5)
+		if snd_booms_big.size() > 0:
+			play_sfx_at(snd_booms_big[0], -3.0, 0.8, boss.pos)
+		if snd_boss_roar != null:
+			play_sfx_at(snd_boss_roar, -2.5, 0.9, boss.pos)
+	if e > 5.4:
+		boss.enter_sink = 0.0
+		boss.enter_scale = 1.0
+
+
 func spawn_boss(def_id: String = "boulder_king") -> void:
 	if state in ["boss", "warning", "dead", "win", "upgrade"]:
 		return
-	warning_t = 2.6
+	warning_dur = 6.4 if def_id == "boulder_king" else 6.0
+	warning_t = warning_dur
 	state = "warning"
 	# Dec 25, 2026 (Christopher): no reactor barges after the boss
 	# spawns — surviving carriers/minis warp out, reactor pickups and
@@ -6453,7 +6651,22 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		"anchor_y": 0.0, "pod_note_t": 0.0,
 		"slam_t": 5.0, "slam_left": 0, "slam_tick": 0.0, "infuse_t": 4.5,
 		"parts": boss_make_parts(def_id), "weak_t": 0.0, "weak_cd": 6.0,
-		"weak_id": "", "weak_pool": 0.0, "weak_idx": 0, "seep_boost": 0.0}
+		"weak_id": "", "weak_pool": 0.0, "weak_idx": 0, "seep_boost": 0.0,
+		"enter_stage": 0, "enter_sink": 0.0, "enter_hide": false,
+		"enter_scale": 1.0, "enter_t": 0.0, "arm_raise": 0.0,
+		"arm_l": 1.95, "arm_r": 1.19, "plate_t": 8.0, "plate_state": "",
+		"plate_t2": 0.0, "plate_a": 0.0, "pounce_t": 5.0,
+		"pounce_state": "", "pounce_t2": 0.0, "pounce_dir": PI / 2.0,
+		"pounce_target": Vector2.ZERO, "over_t": 7.0, "over_state": "",
+		"over_t2": 0.0, "head_a": PI / 2.0, "leg_ph": 0.0, "leg_raise": 0.0}
+
+
+	if def_id == "boulder_king":
+		boss.enter_sink = 170.0
+		boss.enter_scale = 0.55
+	elif def_id == "salvage_baron":
+		boss.enter_hide = true
+	make_arena_rubble()
 
 
 func boss_adds_alive() -> int:
@@ -6865,6 +7078,54 @@ func update_boss(delta: float) -> void:
 		if float(boss.shell_t) > 0.0:
 			track *= 0.45
 		boss.pos = boss.pos.lerp(hover, minf(1.0, delta * track))
+	# --- Daidara arm articulation (Dec 26 quality bar): poses are
+	# targets, angles are lerped — anticipation, swing, recovery.
+	var raise = 0.0
+	if boss.charge_state == "windup":
+		raise = 0.85
+	elif boss.charge_state == "charge":
+		raise = 0.45
+	elif boss.charge_state == "recover":
+		raise = -0.25
+	for hz in shard_strikes:
+		if str(hz.kind) == "boulder_lane":
+			raise = maxf(raise, 0.8)
+	if int(boss.get("slam_left", 0)) > 0:
+		raise = maxf(raise, 0.9)
+	elif float(boss.get("slam_t", 9.0)) < 1.1 and float(boss.shell_t) <= 0.0:
+		raise = maxf(raise, 0.65) # winding up the seismic slam
+	var arm_rate = 3.4 if raise < float(boss.get("arm_raise", 0.0)) else 5.5
+	boss["arm_raise"] = lerpf(float(boss.get("arm_raise", 0.0)), raise, minf(1.0, delta * arm_rate))
+	var arm_r2 = float(boss.get("arm_raise", 0.0))
+	var arm_sway = sin(boss.t * 1.3) * 0.05
+	boss.arm_l = PI / 2.0 + 0.38 + arm_sway + arm_r2 * 1.9
+	boss.arm_r = PI / 2.0 - 0.38 - arm_sway - arm_r2 * 1.9
+	# --- PLATE SHIFT (Daidara, Dec 26 concept): shoulder plates
+	# detach, orbit as a shield, then are hurled across the arena.
+	if phase >= 2 and float(boss.shell_t) <= 0.0:
+		if str(boss.get("plate_state", "")) == "":
+			boss.plate_t = float(boss.get("plate_t", 8.0)) - delta
+			if float(boss.plate_t) <= 0.0 and (not boss_part_broken("turret_l") or not boss_part_broken("turret_r")):
+				boss.plate_state = "orbit"
+				boss.plate_t2 = 5.0
+				boss.shield_hp = maxf(float(boss.shield_hp), 35.0)
+				boss.shield_max = maxf(float(boss.shield_max), 35.0)
+				add_floater(boss.pos + Vector2(0, -150), "PLATE SHIFT!", Color(1.0, 0.72, 0.35), 19, 1.1)
+				play_sfx_at(snd_warn, -7.0, 0.6, boss.pos)
+		elif str(boss.get("plate_state", "")) == "orbit":
+			boss.plate_a = float(boss.get("plate_a", 0.0)) + delta * 2.3
+			boss.plate_t2 = float(boss.get("plate_t2", 0.0)) - delta
+			if float(boss.plate_t2) <= 0.0:
+				boss.plate_state = ""
+				boss.plate_t = [0.0, 0.0, 11.0, 9.5, 8.0][phase] * (0.8 if boss.enraged else 1.0)
+				for pid in ["turret_l", "turret_r"]:
+					if boss_part_broken(pid):
+						continue
+					var ppos = boss.pos + Vector2.from_angle(float(boss.get("plate_a", 0.0)) + (0.0 if pid == "turret_l" else PI)) * 218.0
+					var aim = (player.pos + player.vel * 0.35 - ppos).angle()
+					ebullets.append({"pos": ppos, "vel": Vector2.from_angle(aim) * 390.0, "r": 40.0, "life": 3.6, "dmg": 22.0, "plate": true, "rot": randf() * TAU, "spin": randf_range(-3.0, 3.0)})
+				burst(boss.pos, Color(0.85, 0.62, 0.4), 22, 380.0)
+				add_shake(6.0)
 	# --- attacks (paused while shell is up or charging)
 	if float(boss.shell_t) <= 0.0 and boss.charge_state == "":
 		var rate_mult = 0.8 if boss.enraged else 1.0
@@ -7113,10 +7374,19 @@ func update_baron(delta: float) -> void:
 			play_sfx(snd_z2["baron_clank"], -2.0, 0.7, 3)
 	var rate = 0.75 if boss.enraged else 1.0
 	# anchored movement: slides along the wreck spine, keeps his distance
-	var anchor = Vector2(WORLD_CX + sin(boss.t * 0.32) * 165.0,
-		clampf(player.pos.y - 360.0, 185.0, WORLD_H - 155.0))
-	boss.pos = boss.pos.lerp(anchor, minf(1.0, delta * 0.85))
+	if str(boss.get("pounce_state", "")) == "":
+		# Raiju-9 prowls the widened arena: stalks wide of the
+		# player, always moving (Dec 26 redesign).
+		var anchor = Vector2(WORLD_CX + sin(boss.t * 0.5) * 265.0,
+			clampf(player.pos.y - 335.0 + sin(boss.t * 0.83) * 34.0, 175.0, WORLD_H - 165.0))
+		boss.pos = boss.pos.lerp(anchor, minf(1.0, delta * 1.2))
 	boss.face = (player.pos - boss.pos).angle()
+	# Head tracks the player with weight; legs cycle + raise.
+	var want_head = (player.pos - boss.pos).angle()
+	boss.head_a = float(boss.get("head_a", boss.face)) + clampf(angle_difference(float(boss.get("head_a", boss.face)), want_head), -delta * 2.6, delta * 2.6)
+	boss.leg_ph = float(boss.get("leg_ph", 0.0)) + delta * (7.0 if str(boss.get("pounce_state", "")) == "pounce" else 3.2)
+	var lr_t = 1.0 if str(boss.get("pounce_state", "")) == "tell" else (0.35 if str(boss.get("pounce_state", "")) == "pounce" else 0.0)
+	boss["leg_raise"] = lerpf(float(boss.get("leg_raise", 0.0)), lr_t, minf(1.0, delta * 7.0))
 	# --- magnet crane: grabs debris into a shield pool
 	boss.crane_t = float(boss.crane_t) - delta
 	if boss.crane_state == "" and float(boss.crane_t) <= 0.0 and float(boss.shield_hp) < 30.0 and not boss_part_broken("crane"):
@@ -7160,7 +7430,7 @@ func update_baron(delta: float) -> void:
 	elif float(boss.weld_t) <= 0.0 and boss.hp < boss.max_hp * 0.92 and not boss_part_broken("weld_arm"):
 		boss.weld_on = 3.2
 		boss.weld_hp0 = boss.hp
-		add_floater(boss.pos + Vector2(0, -120), "BARON IS WELDING — BURN HIM!",
+		add_floater(boss.pos + Vector2(0, -120), "RAIJU-9 IS RE-KNITTING CABLE — BURN IT!",
 			Color(1.0, 0.65, 0.4), 16, 1.2)
 		if snd_z2.has("welder"):
 			play_sfx_at(snd_z2["welder"], -4.0, 0.9, boss.pos, 2)
@@ -7222,12 +7492,82 @@ func update_baron(delta: float) -> void:
 			rp.y = clampf(rp.y, 70.0, WORLD_H - 70.0)
 			hazard_zones.append({"pos": rp, "r": 74.0, "life": 0.85,
 				"max": 0.85, "rain": true})
+	# --- ARC POUNCE (Raiju-9 signature, Dec 26 concept): the wolf
+	# IS the lightning — telegraph lane, then it arrives along it.
+	var pst = str(boss.get("pounce_state", ""))
+	if pst == "tell":
+		boss.pounce_t2 = float(boss.get("pounce_t2", 0.0)) - delta
+		boss.face = float(boss.get("pounce_dir", boss.face))
+		if float(boss.pounce_t2) <= 0.0:
+			boss.pounce_state = "pounce"
+			boss.pounce_t2 = 0.62
+			bolt_fx.append({"pos": boss.pos + Vector2(0, 40.0), "life": 0.28})
+			play_sfx_at(snd_warn, -5.0, 1.8, boss.pos)
+	elif pst == "pounce":
+		boss.pounce_t2 = float(boss.get("pounce_t2", 0.0)) - delta
+		var pd = Vector2.from_angle(float(boss.get("pounce_dir", 0.0)))
+		boss.pos += pd * 1010.0 * delta
+		boss.pos.x = clampf(boss.pos.x, 90.0, W - 90.0)
+		boss.pos.y = clampf(boss.pos.y, 90.0, WORLD_H - 90.0)
+		if randf() < 0.9:
+			burst(boss.pos - pd * 60.0, Color(0.65, 0.8, 1.0), 2, 240.0)
+		if float(boss.pounce_t2) <= 0.0 or boss.pos.distance_to(Vector2(boss.get("pounce_target", boss.pos))) < 46.0:
+			boss.pounce_state = "recover"
+			boss.pounce_t2 = 0.85
+			burst(boss.pos, Color(0.65, 0.8, 1.0), 30, 430.0)
+			spawn_debris(boss.pos, Color(0.55, 0.5, 0.45), 8, 320.0)
+			add_shake(9.0)
+			shard_strikes.append({"pos": boss.pos + pd * 90.0, "r": 58.0, "life": 0.5, "max": 0.5, "kind": "lightning"})
+			play_sfx_at(snd_warn, -6.0, 1.5, boss.pos)
+	elif pst == "recover":
+		boss.pounce_t2 = float(boss.get("pounce_t2", 0.0)) - delta
+		if float(boss.pounce_t2) <= 0.0:
+			boss.pounce_state = ""
+			boss.pounce_t = ([9.5, 8.5, 7.5, 6.5][phase - 1] + (3.0 if bool(boss.get("crane_shot_off", false)) else 0.0)) * rate
+	else:
+		boss.pounce_t = float(boss.get("pounce_t", 5.0)) - delta
+		if float(boss.pounce_t) <= 0.0 and float(boss.get("weld_on", 0.0)) <= 0.0:
+			boss.pounce_state = "tell"
+			boss.pounce_t2 = 0.75
+			boss.pounce_target = player.pos + player.vel * 0.3
+			boss.pounce_dir = (Vector2(boss.pounce_target) - boss.pos).angle()
+			add_floater(boss.pos + Vector2(0, -140), "ARC POUNCE!", Color(0.65, 0.85, 1.0), 18, 0.9)
+			play_sfx_at(snd_warn, -6.0, 1.5, boss.pos)
+	# --- RIBCAGE OVERCHARGE (Raiju-9, Dec 26 concept): the reactor
+	# vents a radial arc fan across the arena. Dies with both pods.
+	if phase >= 2 and not (boss_part_broken("pod_l") and boss_part_broken("pod_r")):
+		if str(boss.get("over_state", "")) == "charge":
+			boss.over_t2 = float(boss.get("over_t2", 0.0)) - delta
+			if randf() < 0.8:
+				burst(boss.pos + Vector2(randf_range(-70, 70), randf_range(-50, 50)), Color(0.65, 0.85, 1.0), 2, 220.0)
+			if float(boss.over_t2) <= 0.0:
+				boss.over_state = ""
+				boss.over_t = 8.5 * rate
+				var gap_a = (player.pos - boss.pos).angle()
+				var start_a = randf() * TAU
+				for i in 16:
+					var a = start_a + TAU * float(i) / 16.0
+					if absf(angle_difference(a, gap_a)) < 0.34:
+						continue
+					ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 70.0, "vel": Vector2.from_angle(a) * 195.0, "r": 6.0, "life": 5.0, "dmg": float(def.bullet_dmg)})
+				bolt_fx.append({"pos": boss.pos + Vector2(0, 30.0), "life": 0.28})
+				burst(boss.pos, Color(0.65, 0.85, 1.0), 34, 430.0)
+				add_shake(7.0)
+				play_sfx_at(snd_nova, -5.0, 0.8, boss.pos)
+		else:
+			boss.over_t = float(boss.get("over_t", 7.0)) - delta
+			if float(boss.over_t) <= 0.0:
+				boss.over_state = "charge"
+				boss.over_t2 = 0.65
+				add_floater(boss.pos + Vector2(0, -140), "RIBCAGE OVERCHARGE!", Color(0.65, 0.85, 1.0), 18, 0.95)
+				play_sfx_at(snd_warn, -6.0, 1.3, boss.pos)
 	# --- pod deployment: working crew, not a shell gate
 	boss.pod_t = float(boss.pod_t) - delta
 	if float(boss.pod_t) <= 0.0:
 		boss.pod_t = (15.0 if boss_part_broken("antenna") else 10.5) * rate
 		if boss_adds_alive() < 6:
 			boss_spawn_adds(2)
+			add_floater(boss.pos + Vector2(0, -140), "PACK VOLTAGE!", Color(0.65, 0.85, 1.0), 16, 1.0)
 	# hazard zones tick
 	for hi in range(hazard_zones.size() - 1, -1, -1):
 		if hi >= hazard_zones.size():
@@ -7259,7 +7599,7 @@ func update_baron(delta: float) -> void:
 		bsp.kind = "smoke"
 		add_particle(bsp)
 	if boss.pos.distance_to(player.pos) < boss.r + player.r:
-		damage_player(float(def.contact), boss)
+		damage_player(19.0 if str(boss.get("pounce_state", "")) == "pounce" else float(def.contact), boss)
 
 
 # Ship special weapons (Christopher, Dec 23): unique per ship, 3 charges
@@ -8000,7 +8340,7 @@ func update_bullets(delta: float) -> void:
 		var b = ebullets[bi]
 		b.life -= delta
 		b.pos += b.vel * delta
-		if b.get("junk", false) or b.get("junk_shard", false) or b.get("boulder", false):
+		if b.get("junk", false) or b.get("junk_shard", false) or b.get("boulder", false) or b.get("plate", false):
 			b["rot"] = float(b.get("rot", 0.0)) + float(b.get("spin", 3.0)) * delta
 		if b.get("boulder", false):
 			b["trail_t"] = float(b.get("trail_t", 0.0)) - delta
@@ -8044,7 +8384,7 @@ func update_bullets(delta: float) -> void:
 			pass # Ghost Step: bullet passes through, not consumed
 		elif b.pos.distance_squared_to(player.pos) < (b.r + player.r * 0.8) * (b.r + player.r * 0.8):
 			ebullets.erase(b)
-			if b.get("junk", false) or b.get("boulder", false):
+			if b.get("junk", false) or b.get("boulder", false) or b.get("plate", false):
 				burst(b.pos, Color(0.95, 0.62, 0.32), 26, 380.0)
 				spawn_debris(b.pos, Color(0.62, 0.48, 0.36), 12, 340.0)
 				add_shake(7.0)
@@ -10098,6 +10438,7 @@ func _sync_gpu_fx(vis: bool, root_pos: Vector2, speed: float) -> void:
 	if smoke_root != null:
 		smoke_root.visible = vis
 		smoke_root.position = root_pos
+	smoke_root.scale = wzoomv()
 	# Once-per-frame GPU accounting refresh (see gpu_fx_live_count).
 	if not gpu_live.is_empty():
 		var kept: Array = []
@@ -12140,8 +12481,12 @@ func _draw() -> void:
 	var fx_live = state != "upgrade" and not paused
 	draw_set_transform(shake_offset, 0.0, Vector2.ONE)
 	draw_background()
-	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
+	draw_set_transform(wbase(), 0.0, wzoomv())
 	draw_corridor()
+	for rb in arena_rubble:
+		if arena_open > 0.02 and on_screen(rb.pos, 220.0):
+			var rt = float(rb.tint)
+			draw_sprite(str(rb.spr), rb.pos, float(rb.rot), float(rb.len), Color(rt, rt, rt, arena_open), shake_offset - cam)
 	for p in pickups:
 		if on_screen(p.pos, 70.0):
 			draw_pickup(p)
@@ -12286,8 +12631,8 @@ func _draw() -> void:
 # center dot so the aim point reads on any background.
 func reticle_aim_point() -> Vector2:
 	if pad_active:
-		var sp = player.pos - cam + shake_offset
-		return sp + Vector2.from_angle(player.angle) * 150.0
+		var sp = w2s(player.pos)
+		return sp + Vector2.from_angle(player.angle) * 150.0 * view_zoom
 	return get_global_mouse_position()
 
 
@@ -14449,7 +14794,7 @@ func draw_hero_procedural(pos: Vector2, angle: float, tint: Color, scale_f: floa
 		draw_set_transform(tp + shake_offset - cam, angle + PI / 2, Vector2.ONE)
 		var fsize = maxi(7, int(8.0 * s))
 		draw_string(font, Vector2(-9, fsize * 0.36), "07", HORIZONTAL_ALIGNMENT_CENTER, 18.0, fsize, Color(0.08, 0.09, 0.14, tint.a))
-	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
+	draw_set_transform(wbase(), 0.0, wzoomv())
 	# nav lights alternating 420ms with dim states, at fin tips
 	var phase = int(time * 1000.0 / 420.0) % 2
 	var red_on = phase == 0
@@ -14502,8 +14847,10 @@ func enemy_visual_radius(e: Dictionary) -> float:
 	return enemy_sprite_len(e.type, e.r, e.get("reactor", false)) * 0.5
 
 func boss_visual_radius() -> float:
-	# Farthest part extent: Boulder spires 183+41, Baron crane 230+46.
-	return 276.0 if boss.get("def_id", "") == "salvage_baron" else 224.0
+	# Farthest visual extent incl. articulated art (Dec 26 redesign).
+	if boss.get("def_id", "") == "salvage_baron":
+		return 282.0
+	return 258.0 if sprites.has("daidara_body") else 224.0
 
 
 func draw_visible_shield(pos: Vector2, r: float, frac: float, col: Color, flash: float, hit_a: float = 999.0) -> void:
@@ -15095,7 +15442,7 @@ func draw_enemy_procedural(e: Dictionary) -> void:
 		draw_set_transform(np + shake_offset - cam, ang + PI / 2, Vector2.ONE)
 		var nsize = maxi(7, int(r * 0.42))
 		draw_string(font, Vector2(-14, nsize * 0.36), str(11 + variant * 17), HORIZONTAL_ALIGNMENT_CENTER, 28.0, nsize, Color(0.94, 0.96, 1.0, 0.85))
-		draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
+		draw_set_transform(wbase(), 0.0, wzoomv())
 	# hit-flash spinning ring
 	if e.flash > 0.0:
 		draw_circle(pos, r, Color(1, 1, 1, e.flash * 0.28))
@@ -15190,7 +15537,7 @@ func draw_z2_detail(e: Dictionary, ang: float) -> void:
 			var nsize = maxi(7, int(r * 0.4))
 			draw_string(font, Vector2(-14, nsize * 0.36), "S" + str(7 + variant * 13 + seed_i % 40),
 				HORIZONTAL_ALIGNMENT_CENTER, 28.0, nsize, Color(0.88, 0.97, 0.94, 0.8))
-			draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
+			draw_set_transform(wbase(), 0.0, wzoomv())
 	# per-type fittings
 	match e.type:
 		"boarder":
@@ -15551,7 +15898,10 @@ func draw_boss_parts() -> void:
 	# broken, small HP arc over damaged parts. GPU-cheap: <=7 parts.
 	if boss.is_empty():
 		return
-	var c: Vector2 = boss.pos
+	if bool(boss.get("enter_hide", false)):
+		return
+	var hide_art = (str(boss.get("def_id", "")) == "boulder_king" and sprites.has("daidara_body")) or (str(boss.get("def_id", "")) == "salvage_baron" and sprites.has("raiju_torso"))
+	var c: Vector2 = boss.pos + boss_draw_offset()
 	draw_cryo_overlay(c, float(boss.r) * 0.9, int(boss.get("cryo_stacks", 0)), float(boss.get("frozen_t", 0.0)) > 0.0, 0.7, boss_visual_radius())
 	draw_lancer_slow_overlay(c, float(boss.r) * 0.95, float(boss.get("lancer_slow_t", 0.0)))
 	for part in boss.get("parts", []):
@@ -15567,33 +15917,36 @@ func draw_boss_parts() -> void:
 				var ta = TAU * float(tk) / 4.0 + 0.4
 				draw_line(pp, pp + Vector2.from_angle(ta) * float(part.r) * 0.62, Color(0.3, 0.26, 0.24), 3.4, true)
 			continue
-		match pid:
-			"spire_l", "spire_r":
-				var sdir = -1.0 if pid == "spire_l" else 1.0
-				var spire = PackedVector2Array([pp + Vector2(-18, 28), pp + Vector2(sdir * 6, -47),
-					pp + Vector2(18, 28), pp + Vector2(0, 14)])
-				solid_poly(spire, Color(0.55, 0.85, 0.95), Color(0.9, 1.0, 1.0), int(pp.x))
-				draw_line(pp + Vector2(0, 16), pp + Vector2(sdir * 6, -41), Color(1, 1, 1, 0.85), 3.0, true)
-				glow_disc(self, pp + Vector2(sdir * 6, -41), 27.0, Color(0.55, 0.9, 1.0), 0.5)
-			"crown":
-				var crown_pts = PackedVector2Array()
-				for ck in 7:
-					var ca = PI + PI * float(ck) / 6.0
-					crown_pts.append(pp + Vector2(cos(ca) * 52.0, sin(ca) * 33.0 + (14.0 if ck % 2 == 0 else -6.0)))
-				solid_poly(crown_pts, Color(0.62, 0.5, 0.34), Color(1.0, 0.82, 0.4), 7)
-				for ck in 5:
-					draw_circle(pp + Vector2(-38 + ck * 19, 3), 4.2, Color(0.9, 0.92, 0.96))
-			"tank":
-				solid_poly(sc_rect(pp, Vector2(46, 23), 0.0), Color(0.62, 0.34, 0.18), Color(1.0, 0.62, 0.25), 11)
-				for tk in 4:
-					draw_line(pp + Vector2(-35 + tk * 23, -20), pp + Vector2(-35 + tk * 23, 20), Color(0.12, 0.08, 0.06, 0.7), 3.0, true)
-				text("FUEL", pp + Vector2(-27, 6), 15, Color(0.1, 0.05, 0.02), HORIZONTAL_ALIGNMENT_CENTER, 54.0)
-			"antenna":
-				if not boss_part_broken("antenna"):
-					draw_arc(pp + Vector2(0, -8), 33.0, PI * 1.08, PI * 1.92, 24, Color(0.75, 0.82, 0.84), 5.0, true)
-					draw_line(pp + Vector2(0, -6), pp + Vector2(0, 14), Color(0.6, 0.68, 0.7), 3.4, true)
-					glow_disc(self, pp + Vector2(0, -16), 16.0, RED, 0.55)
-					draw_circle(pp + Vector2(0, -16), 4.2, RED)
+		if hide_art and pid in ["spire_l", "spire_r", "crown", "tank", "antenna"]:
+			pass
+		else:
+			match pid:
+				"spire_l", "spire_r":
+					var sdir = -1.0 if pid == "spire_l" else 1.0
+					var spire = PackedVector2Array([pp + Vector2(-18, 28), pp + Vector2(sdir * 6, -47),
+						pp + Vector2(18, 28), pp + Vector2(0, 14)])
+					solid_poly(spire, Color(0.55, 0.85, 0.95), Color(0.9, 1.0, 1.0), int(pp.x))
+					draw_line(pp + Vector2(0, 16), pp + Vector2(sdir * 6, -41), Color(1, 1, 1, 0.85), 3.0, true)
+					glow_disc(self, pp + Vector2(sdir * 6, -41), 27.0, Color(0.55, 0.9, 1.0), 0.5)
+				"crown":
+					var crown_pts = PackedVector2Array()
+					for ck in 7:
+						var ca = PI + PI * float(ck) / 6.0
+						crown_pts.append(pp + Vector2(cos(ca) * 52.0, sin(ca) * 33.0 + (14.0 if ck % 2 == 0 else -6.0)))
+					solid_poly(crown_pts, Color(0.62, 0.5, 0.34), Color(1.0, 0.82, 0.4), 7)
+					for ck in 5:
+						draw_circle(pp + Vector2(-38 + ck * 19, 3), 4.2, Color(0.9, 0.92, 0.96))
+				"tank":
+					solid_poly(sc_rect(pp, Vector2(46, 23), 0.0), Color(0.62, 0.34, 0.18), Color(1.0, 0.62, 0.25), 11)
+					for tk in 4:
+						draw_line(pp + Vector2(-35 + tk * 23, -20), pp + Vector2(-35 + tk * 23, 20), Color(0.12, 0.08, 0.06, 0.7), 3.0, true)
+					text("FUEL", pp + Vector2(-27, 6), 15, Color(0.1, 0.05, 0.02), HORIZONTAL_ALIGNMENT_CENTER, 54.0)
+				"antenna":
+					if not boss_part_broken("antenna"):
+						draw_arc(pp + Vector2(0, -8), 33.0, PI * 1.08, PI * 1.92, 24, Color(0.75, 0.82, 0.84), 5.0, true)
+						draw_line(pp + Vector2(0, -6), pp + Vector2(0, 14), Color(0.6, 0.68, 0.7), 3.4, true)
+						glow_disc(self, pp + Vector2(0, -16), 16.0, RED, 0.55)
+						draw_circle(pp + Vector2(0, -16), 4.2, RED)
 		if pfrac < 0.75:
 			var cracks_n = 2 if pfrac > 0.45 else 4
 			for ck in cracks_n:
@@ -15630,6 +15983,8 @@ func draw_weak_point() -> void:
 
 func draw_boss_defenses() -> void:
 	if boss.is_empty():
+		return
+	if state == "warning":
 		return
 	draw_shard_strikes() # shard-infusion telegraphs, both bosses
 	if boss.get("def_id", "") == "salvage_baron":
@@ -15797,9 +16152,58 @@ func draw_fragment_reveal(center: Vector2) -> void:
 			center + Vector2.from_angle(a) * (34.0 + 8.0 * pulse), Color(col, 0.75), 2.2, true)
 
 
+func draw_daidara_plates(c: Vector2, btint: Color) -> void:
+	var st = str(boss.get("plate_state", ""))
+	if st == "thrown":
+		return # plates are live ebullets right now
+	for pid in ["turret_l", "turret_r"]:
+		if boss_part_broken(pid):
+			continue
+		var pp = boss_part_pos(boss_part(pid))
+		var prot = sin(time * 0.9) * 0.08
+		if st == "orbit":
+			var idx = 0 if pid == "turret_l" else 1
+			pp = c + Vector2.from_angle(float(boss.get("plate_a", 0.0)) + float(idx) * PI) * 218.0
+			prot = float(boss.get("plate_a", 0.0)) + float(idx) * PI
+		draw_part("daidara_plate", pp, prot + PI / 2.0, 168.0, btint, Vector2(0.5, 0.5))
+
+
+func draw_daidara() -> void:
+	var c: Vector2 = boss.pos + boss_draw_offset()
+	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
+	var es = float(boss.get("enter_scale", 1.0))
+	var sway = sin(time * 0.7) * 0.045
+	var btint = Color.WHITE.lerp(Color(1.2, 0.75, 0.6), (1.0 - frac) * 0.45)
+	# Crown spire crest rides the head (gone once the part breaks).
+	if not boss_part_broken("crown"):
+		draw_part("daidara_crown", c + Vector2(0, -126), -PI / 2.0 + sway * 0.6, 196.0 * es, btint, Vector2(0.5, 0.95))
+	# Articulated tectonic arms: shoulder pivots, poses lerped in
+	# update_boss (anticipation / swing / recovery, never snapped).
+	draw_part("daidara_arm", c + Vector2(-138, -60), float(boss.get("arm_l", 1.95)), 302.0 * es, btint, Vector2(0.55, 0.03), true)
+	draw_part("daidara_arm", c + Vector2(138, -60), float(boss.get("arm_r", 1.19)), 302.0 * es, btint, Vector2(0.55, 0.03), false)
+	# Torso / head / legs mass.
+	if not draw_sprite("daidara_body", c, -PI / 2.0 + sway, 470.0 * es, btint, shake_offset - cam):
+		draw_sprite("boss", c, -PI / 2.0 + sway, 470.0 * es, btint, shake_offset - cam)
+	# Stoneheart burning in the open chest.
+	var pulse = 26.0 + sin(time * 8.0) * 4.0 + (1.0 - frac) * 8.0
+	glow_disc(self, c + Vector2(-8, -14), pulse * 1.9, Color(1.0, 0.62, 0.2), 0.5)
+	draw_circle(c + Vector2(-8, -14), pulse * 0.5, Color(1.0, 0.8, 0.4, 0.5))
+	draw_daidara_plates(c, btint)
+	# Loyal rocks orbit the mountain.
+	for i in 3:
+		var oa = time * (0.35 + float(i) * 0.07) + float(i) * TAU / 3.0
+		var op = c + Vector2.from_angle(oa) * (240.0 + sin(time * 0.8 + float(i) * 2.1) * 14.0)
+		draw_sprite("asteroid" + str(1 + i % 3), op, time * 0.7 + float(i) * 1.9, 44.0 + float(i) * 9.0, Color(0.9, 0.85, 0.8), shake_offset - cam)
+
+
 func draw_boss() -> void:
+	if bool(boss.get("enter_hide", false)):
+		return
 	if boss.get("def_id", "") == "salvage_baron":
 		draw_baron()
+		return
+	if sprites.has("daidara_body"):
+		draw_daidara()
 		return
 	if sprites.has("boss"):
 		var c: Vector2 = boss.pos
@@ -15839,7 +16243,7 @@ func draw_boss_procedural() -> void:
 	# the painted sprite path and scaled part positions/radii.
 	var c: Vector2 = boss.pos
 	var bs = 1.38
-	draw_set_transform(shake_offset - cam + c * (1.0 - bs), 0.0, Vector2(bs, bs))
+	draw_set_transform(wbase() + view_zoom * c * (1.0 - bs), 0.0, Vector2(bs, bs) * view_zoom)
 	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 	var plate_top = Color(0.49, 0.42, 0.35)
 	var plate_bot = Color(0.11, 0.09, 0.13)
@@ -15973,7 +16377,7 @@ func draw_boss_procedural() -> void:
 			c + Vector2(side * 12, -26), c + Vector2(side * 30, -34)])
 		grad_poly(self, brow, plate_top, plate_bot, c.y - 36, c.y - 12, 2.6, INK_BOSS)
 	# damage smoke spawns in update_boss, not _draw
-	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
+	draw_set_transform(wbase(), 0.0, wzoomv())
 
 
 
@@ -16241,7 +16645,64 @@ func draw_baron_painted() -> void:
 			draw_circle(cp, 19.0, Color(0.07, 0.06, 0.06, 0.38))
 
 
+func draw_raiju() -> void:
+	var c: Vector2 = boss.pos + boss_draw_offset()
+	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
+	var es = float(boss.get("enter_scale", 1.0))
+	var btint = Color.WHITE.lerp(Color(1.2, 0.75, 0.6), (1.0 - frac) * 0.45)
+	var face = float(boss.face)
+	# Cable tail sways behind the body (faster when enraged).
+	var tail_sway = sin(boss.t * 2.1) * 0.28 * (1.6 if boss.enraged else 1.0)
+	draw_part("raiju_tail", c - Vector2.from_angle(face) * 132.0 * es, face + PI + tail_sway, 262.0 * es, btint, Vector2(0.30, 0.02))
+	# Four plated legs on body-space pivots; forelegs raise for the
+	# pounce (leg_raise is lerped in update_baron — no snapping).
+	var leg_ph = float(boss.get("leg_ph", 0.0))
+	var leg_raise = float(boss.get("leg_raise", 0.0))
+	for i in 4:
+		var front = i < 2
+		var side = -1.0 if i % 2 == 0 else 1.0
+		var off = Vector2(side * (64.0 if front else 68.0), -92.0 if front else 102.0)
+		var pivot = c + off.rotated(face + PI / 2.0) * es
+		var step = sin(leg_ph + (0.0 if i % 3 == 0 else PI)) * 0.10
+		var lvec = Vector2(side * 0.34, -0.35 if front else 0.55)
+		if front:
+			lvec.y -= leg_raise * 0.8
+			lvec.x += side * leg_raise * 0.15
+		var ldir = lvec.rotated(face + PI / 2.0).angle() + step
+		var ltint = btint if front else btint * Color(0.82, 0.82, 0.88)
+		draw_part("raiju_leg", pivot, ldir, (240.0 if front else 220.0) * es, ltint, Vector2(0.45, 0.03), side < 0.0)
+	# Torso with the Keelstar ribcage.
+	draw_sprite("raiju_torso", c, face, 330.0 * es, btint, shake_offset - cam)
+	var chest = c + Vector2.from_angle(face) * 8.0
+	var pulse = 24.0 + sin(time * 7.0) * 3.0 + (1.0 - frac) * 7.0
+	glow_disc(self, chest, pulse * 1.8, Color(0.55, 0.8, 1.0), 0.55)
+	draw_circle(chest, pulse * 0.45, Color(0.8, 0.95, 1.0, 0.5))
+	# Head on its neck pivot, tracking the player with weight.
+	var neck = c + Vector2.from_angle(face) * 118.0 * es
+	var head_a = float(boss.get("head_a", face))
+	draw_part("raiju_head", neck, head_a, 252.0 * es, btint, Vector2(0.5, 0.97))
+	# Horn arcs crawl while the storm builds.
+	if str(boss.get("pounce_state", "")) == "tell" or str(boss.get("over_state", "")) == "charge" or randf() < 0.25:
+		for s in [-1.0, 1.0]:
+			var hp2 = neck + Vector2.from_angle(head_a) * 205.0 * es + Vector2.from_angle(head_a + PI / 2.0) * s * 34.0
+			draw_sprite("boss_lightning", hp2, head_a - PI / 2.0, 74.0, Color(1, 1, 1, 0.5), shake_offset - cam)
+	# Pounce lane telegraph (timing overlay; the bolt body is painted).
+	if str(boss.get("pounce_state", "")) == "tell":
+		var dir = Vector2.from_angle(float(boss.get("pounce_dir", face)))
+		var a2 = c + dir * 120.0
+		var b2 = c + dir * 760.0
+		var blink = 0.10 + 0.10 * sin(time * 22.0)
+		draw_line(a2, b2, Color(0.55, 0.75, 1.0, blink), 96.0, true)
+		draw_line(a2 + dir.orthogonal() * 48.0, b2 + dir.orthogonal() * 48.0, Color(0.65, 0.85, 1.0, 0.8), 3.0, true)
+		draw_line(a2 - dir.orthogonal() * 48.0, b2 - dir.orthogonal() * 48.0, Color(0.65, 0.85, 1.0, 0.8), 3.0, true)
+		draw_sprite("boss_chevron", c + dir * 300.0, float(boss.get("pounce_dir", face)) - PI / 2.0, 60.0, Color(1, 1, 1, 0.7), shake_offset - cam)
+		draw_sprite("boss_chevron", c + dir * 520.0, float(boss.get("pounce_dir", face)) - PI / 2.0, 60.0, Color(1, 1, 1, 0.5), shake_offset - cam)
+
+
 func draw_baron() -> void:
+	if sprites.has("raiju_torso"):
+		draw_raiju()
+		return
 	# Salvage Baron silhouette: wide anchored salvage mech — wreck-spine
 	# gantry behind, magnet crane arm (shears off at phase 2), reactor pods
 	# as glowing weak points, welder arms, price-tag stencil.
@@ -16253,7 +16714,7 @@ func draw_baron() -> void:
 		return
 	var c: Vector2 = boss.pos
 	var bs = 1.38
-	draw_set_transform(shake_offset - cam + c * (1.0 - bs), 0.0, Vector2(bs, bs))
+	draw_set_transform(wbase() + view_zoom * c * (1.0 - bs), 0.0, Vector2(bs, bs) * view_zoom)
 	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 	var phase = int(boss.phase)
 	var hi = Color(0.4, 0.58, 0.58)
@@ -16377,7 +16838,7 @@ func draw_baron() -> void:
 		glow_disc(self, c + Vector2(side * 58, -100), 14.0, bcol, 0.55)
 		draw_circle(c + Vector2(side * 58, -100), 4.6, bcol)
 	draw_baron_detail(c, frac)
-	draw_set_transform(shake_offset - cam, 0.0, Vector2.ONE)
+	draw_set_transform(wbase(), 0.0, wzoomv())
 
 
 func _draw_additive() -> void:
@@ -17218,6 +17679,11 @@ func draw_junk_chunk(pos: Vector2, r: float, kind: String, rot: float) -> void:
 
 
 func draw_ebullet(b: Dictionary) -> void:
+	if b.get("plate", false):
+		# Daidara's hurled shoulder plate: the painted part itself.
+		if not draw_sprite("daidara_plate", b.pos, float(b.get("rot", 0.0)), float(b.r) * 3.4, Color(1.05, 0.95, 0.85), shake_offset - cam):
+			draw_asteroid(b.pos, float(b.r), 1)
+		return
 	if b.get("boulder", false):
 		# hurled painted boulder: painted shadow, dust trail, earth rim
 		draw_sprite_scaled("asteroid1", b.pos + Vector2(10, 16), float(b.get("rot", 0.0)),
@@ -17496,13 +17962,13 @@ func draw_sector_card() -> void:
 	if selected_stage == 1:
 		text("ZONE 2 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 58), 15, Color(CYAN, a))
 		text_ink("DERELICT FLEET", Vector2(0, H / 2 - 6), 54, Color(0.55, 0.98, 0.88, a), 8)
-		text("Target: SALVAGE BARON  ·  Fragment: KEELSTAR", Vector2(0, H / 2 + 28), 19, Color(1, 1, 1, a))
+		text("Target: RAIJU-9  ·  Fragment: KEELSTAR", Vector2(0, H / 2 + 28), 19, Color(1, 1, 1, a))
 		text("JUNE PARK: \"Helion filed a claim. Wakeborn families live in those hulls. Get Keelstar first.\"", Vector2(0, H / 2 + 56), 14, Color(0.85, 0.95, 0.92, a))
-		text("BARON: \"Every wreck here has a price. So do you.\"", Vector2(0, H / 2 + 80), 14, Color(1.0, 0.82, 0.55, a))
+		text("RAIJU-9: \"Every wreck is mine. So is the storm.\"", Vector2(0, H / 2 + 80), 14, Color(1.0, 0.82, 0.55, a))
 	else:
 		text("ZONE 1 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 48), 15, Color(CYAN, a))
 		text_ink("ASTEROID BELT", Vector2(0, H / 2 + 4), 54, Color(GOLD, a), 8)
-		text("Target: BOULDER KING  ·  Fragment: STONEHEART", Vector2(0, H / 2 + 38), 19, Color(1, 1, 1, a))
+		text("Target: DAIDARA  ·  Fragment: STONEHEART", Vector2(0, H / 2 + 38), 19, Color(1, 1, 1, a))
 		text("Recover the fragment. Bring Vespera a sunrise.", Vector2(0, H / 2 + 66), 16, Color(0.85, 0.9, 1.0, a))
 
 
@@ -17921,9 +18387,9 @@ func draw_intro_visual() -> void:
 					Color(1.0, 0.78, 0.3), 0.3],
 				["boss_reaper", Vector2(480, 322), 172.0,
 					Color(0.62, 0.35, 1.0), 0.28],
-				["boss", Vector2(118, 312), 192.0,
+				["boss_daidara", Vector2(118, 312), 214.0,
 					Color(1.0, 0.55, 0.2), 0.36],
-				["z2_baron", Vector2(842, 312), 192.0,
+				["boss_raiju", Vector2(842, 312), 214.0,
 					Color(0.2, 0.9, 0.82), 0.36],
 			]
 			for i in guardians.size():
@@ -18151,21 +18617,23 @@ func draw_options() -> void:
 
 
 func draw_warning() -> void:
-	var elapsed = 2.6 - warning_t
+	var elapsed = warning_dur - warning_t
 	var lb = minf(64.0, minf(elapsed * 160.0, warning_t * 160.0))
 	draw_rect(Rect2(0, 0, W, lb), Color.BLACK)
 	draw_rect(Rect2(0, H - lb, W, lb), Color.BLACK)
+	if elapsed > 2.7:
+		return # destruction + pull-back play in letterbox, banner gone
 	var flash_on = int(time * 1000.0 / 220.0) % 2 == 0
 	var band = Color(0.47, 0.0, 0.08, 0.72) if flash_on else Color(0.16, 0.0, 0.04, 0.72)
 	draw_rect(Rect2(0, H / 2 - 92, W, 184), band)
 	draw_rect(Rect2(8, H / 2 - 84, W - 16, 168), RED, false, 4.0)
 	text_ink("警 告", Vector2(0, H / 2 + 8), 76, Color.WHITE, 10)
 	if selected_stage == 1:
-		text_ink("WARNING — SALVAGE BARON APPROACHING", Vector2(0, H / 2 + 52), 30, Color(0.55, 0.98, 0.88), 7)
-		text("SALVAGE BARON: \"That fragment is claimed. Walk away, or be salvaged.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
+		text_ink("WARNING — RAIJU-9 APPROACHING", Vector2(0, H / 2 + 52), 30, Color(0.55, 0.98, 0.88), 7)
+		text("RAIJU-9: \"Every wreck is mine. So is the storm.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
 	else:
-		text_ink("WARNING — BOULDER KING APPROACHING", Vector2(0, H / 2 + 52), 30, GOLD, 7)
-		text("BOULDER KING: \"MY ROCK. MY SUN. COME AND FREEZE.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
+		text_ink("WARNING — DAIDARA APPROACHING", Vector2(0, H / 2 + 52), 30, GOLD, 7)
+		text("DAIDARA: \"YOU ARE STANDING ON ME.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
 
 
 
