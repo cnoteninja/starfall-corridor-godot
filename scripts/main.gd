@@ -8775,7 +8775,8 @@ func status_start_rage(ent: Dictionary, is_boss_ent: bool) -> void:
 	# Rage ignition burst is deep CRIMSON, no flames/embers (Christopher
 	# Dec 26, 2026: he doesn't like the fire look on rage).
 	burst(ent.pos, Color(0.78, 0.06, 0.14), 30, 380.0)
-	rings.append({"pos": ent.pos, "r": r + 8.0, "grow": 560.0, "life": 0.4, "max": 0.4, "color": Color(0.85, 0.08, 0.16)})
+	# NO expanding ring on rage ignition (Christopher Dec 26, 2026:
+	# rage visual is aura only — no rings/circles/lines at all).
 	add_floater(ent.pos + Vector2(0, -r - 26), "RAGE!", Color(1.0, 0.3, 0.32), 20, 1.2)
 	if snd_boss_roar != null:
 		play_sfx_at(snd_boss_roar, -2.0, 0.9, ent.pos, 3)
@@ -15331,12 +15332,15 @@ func draw_visible_shield(pos: Vector2, r: float, frac: float, col: Color, flash:
 
 func draw_status_fx(ent: Dictionary, visual_r: float) -> void:
 	# Boss combat status visuals (Dec 26, 2026) — NO bubble, NO flames:
-	# RAGE = deep crimson glow (aura) + crimson outline on the hull
-	# (danger — it ignores damage; the tremble/shudder is in
-	# status_tick; NO ring/ellipse lines — Christopher Dec 26, 2026);
+	# RAGE = deep crimson glow (aura) ONLY — no outline, no ring,
+	# no circle/line elements of any kind (danger — it ignores
+	# damage; the tremble/shudder is in status_tick — Christopher
+	# Dec 26, 2026, after a screenshot showed the hull outline still
+	# reading as a big red ring);
 	# WEAKENED = dimmed hull
-	# wash, crack ticks (burst window); DEFENSIVE = steel guard
-	# brackets at the hull corners (braced, half damage).
+	# wash, crack ticks (burst window); DEFENSIVE = label only —
+	# corner brackets removed Dec 26, 2026 (read as a square around
+	# the boss); the physical stance carries the read.
 	# A plain label sits above so the state reads at a glance.
 	var pos: Vector2 = ent.pos
 	var label := ""
@@ -15344,13 +15348,11 @@ func draw_status_fx(ent: Dictionary, visual_r: float) -> void:
 	if float(ent.get("rage_t", 0.0)) > 0.0:
 		var pulse = 0.5 + 0.5 * sin(time * 9.0 + pos.x * 0.02)
 		var crim = Color(0.72, 0.04, 0.12)
-		var crim_hot = Color(1.0, 0.16, 0.24)
 		# deep crimson glow hugging the hull (the aura — Christopher
-		# Dec 26, 2026: aura only, NO ring/ellipse lines around him)
+		# Dec 26, 2026: aura ONLY, no rings/circles/lines of any kind;
+		# the draw_arc hull outlines were removed after his screenshot
+		# showed they still read as a big red ring around the boss)
 		glow_disc(self, pos, visual_r * (1.12 + 0.08 * pulse), crim, 0.34 + 0.14 * pulse)
-		# crimson outline on the hull itself: bright rim + darker outer rim
-		draw_arc(pos, visual_r * 0.99, 0, TAU, 64, Color(crim, 0.85), 6.0, true)
-		draw_arc(pos, visual_r * 0.97, 0, TAU, 64, Color(crim_hot, 0.75 + 0.25 * pulse), 3.0, true)
 		label = "RAGE"
 		label_col = Color(1.0, 0.3, 0.32)
 	elif float(ent.get("status_weak_t", 0.0)) > 0.0:
@@ -15364,15 +15366,10 @@ func draw_status_fx(ent: Dictionary, visual_r: float) -> void:
 		label = "WEAKENED"
 		label_col = Color(1.0, 0.82, 0.4)
 	if float(ent.get("def_t", 0.0)) > 0.0:
-		# braced: steel corner brackets framing the hull (not a bubble)
-		var br = visual_r + 12.0
-		var bl = visual_r * 0.42
-		var bcol = Color(0.65, 0.8, 1.0, 0.9)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var corner = pos + Vector2(sx * br, sy * br)
-				draw_line(corner, corner + Vector2(-sx * bl, 0), bcol, 4.0, true)
-				draw_line(corner, corner + Vector2(0, -sy * bl), bcol, 4.0, true)
+		# DEFENSIVE is label ONLY (Christopher Dec 26, 2026: the steel
+		# corner brackets formed a square around the boss — removed).
+		# The stance itself is physical: Raiju-9's wreck plate, Daidara's
+		# brace posture. No bracket/square graphics.
 		if label == "":
 			label = "GUARDED"
 			label_col = Color(0.65, 0.8, 1.0)
@@ -16323,7 +16320,7 @@ func draw_enemy_z2(e: Dictionary) -> void:
 
 
 # Boss defense readability: combat status FX (crimson rage / weakened
-# dim / guard brackets via draw_status_fx), charge telegraph lane,
+# dim / status label via draw_status_fx), charge telegraph lane,
 # radial burst warning ring, exposed flash during charge recovery.
 func draw_boss_parts() -> void:
 	# Breakable hardware overlay: solid spires/crown/tank art, damage
@@ -16434,7 +16431,7 @@ func draw_boss_defenses() -> void:
 			var va0 = -time * 2.0 + TAU * float(seg) / 10.0
 			draw_arc(c, boss.r + 30.0, va0, va0 + TAU / 10.0 - 0.2, 14,
 				Color(1.0, 0.82, 0.4, 0.85), 4.0, true) # VULNERABLE gold ring
-	# combat status FX (crimson rage / weakened dim / guard brackets)
+	# combat status FX (crimson rage aura / weakened dim / guarded label)
 	draw_status_fx(boss, boss_visual_radius())
 	# spike ring warning: ring contracts onto the boss in the last 0.45s
 	if phase >= 2:
@@ -16818,7 +16815,7 @@ func draw_baron_defenses() -> void:
 			var va0 = -time * 2.0 + TAU * float(seg) / 10.0
 			draw_arc(c, boss.r + 34.0, va0, va0 + TAU / 10.0 - 0.2, 14,
 				Color(1.0, 0.82, 0.4, 0.85), 4.0, true)
-	# combat status FX (crimson rage / weakened dim / guard brackets)
+	# combat status FX (crimson rage aura / weakened dim / guarded label)
 	draw_status_fx(boss, boss_visual_radius())
 	if boss.get("crane_state", "") == "grab":
 		draw_arc(c, boss.r + 52.0, -time * 2.0, -time * 2.0 + TAU * 0.7, 40,
