@@ -53,6 +53,11 @@ lightning bolt, burning fuel pool, debris cluster, hazard chevron.
   crane-grab arc, weak-point/shield arcs. These communicate timing and
   danger area; they are not the attack body.
 - Boss hit-flash disc and overshield bubble: status overlays.
+  **Superseded Dec 26, 2026:** the overshield bubble is REMOVED from the game
+  (Christopher's direction). Status overlays are now the RAGE flame aura,
+  WEAKENED dim/cracks, and DEFENSIVE guard brackets (see draw_status_fx);
+  the "Debris shield" painted-debris-in-bubble entry above is historical —
+  Baron's crane now hauls a wreck plate up as his DEFENSIVE stance instead.
 - Procedural shapes remain only as missing-asset fallbacks (never seen
   when the sprites load, which the capture harness asserts).
 - Boss breakable-part detail overlays (spires, antenna, tank) are boss

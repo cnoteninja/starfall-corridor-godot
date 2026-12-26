@@ -92,7 +92,7 @@ const UPGRADES := [
 	{"id": "flak", "cat": "WEAPON", "name": "Flak Cannon", "desc": "Lobs proximity airburst shells at rogue clusters. The armored shell bursts into a fragmentation cone."},
 	{"id": "saw", "cat": "WEAPON", "name": "Plasma Saw", "desc": "Plasma blades orbit your ship, shredding and burning anything they touch. Blades cut enemy bullets out of the air. Dash to spin them faster and hit harder."},
 	{"id": "singmines", "cat": "WEAPON", "name": "Singularity Mines", "desc": "Drops mines behind you. They pull rogues in, then explode."},
-	{"id": "hullborer", "cat": "WEAPON", "name": "Hullborer Hive", "desc": "Launches little drone bugs that latch onto hulls and chew over time. Bugs chew overshields first, stack on one ship, and spread to a new ship when their host dies."},
+	{"id": "hullborer", "cat": "WEAPON", "name": "Hullborer Hive", "desc": "Launches little drone bugs that latch onto hulls and chew over time. Bugs stack on one ship, and spread to a new ship when their host dies."},
 	{"id": "blackhole", "cat": "WEAPON", "name": "Black Hole", "desc": "Every few seconds, fires a slow gravity round in your aim direction. It pulls nearby enemy ships in and instantly deletes the first normal ship it touches (2 ships at LV3). Elites, mini-bosses and reactor barges resist deletion and take huge damage instead. Bosses take a heavy chunk; aim it at the weak point."},
 	{"id": "subzero", "cat": "WEAPON", "name": "Sub-Zero", "desc": "Fires ice shards that freeze enemies in place. Frozen ships cannot move or attack for 1.4s (1.8s LV2, 2.2s LV3) Damage while frozen shatters the ice for bonus AoE shard damage; killing a frozen ship chains the shatter. Elites freeze shorter; bosses resist and only stop briefly."},
 	{"id": "acidbomb", "cat": "WEAPON", "name": "Acid Bomb", "desc": "Lobs corrosive bombs that burst into a lingering acidic aerosol cloud. Ships inside melt over time and their armor softens: melted ships take bonus damage from everything. Higher levels: more bombs, bigger longer clouds."},
@@ -4692,8 +4692,7 @@ func explode_mine(m: Dictionary, mp: Dictionary) -> void:
 # contact damage dealt); 3 stacks freeze normal ships solid (5 for
 # elite/mini/reactor, shorter), then freeze immunity prevents lock.
 # Frozen ships shatter for bonus damage on a hard hit or death.
-# Overshield: frost coats the bubble and chill builds, but weaken bonus
-# applies only to hull after the shield breaks. Bosses never freeze:
+# Bosses never freeze:
 # chill slows attack cadence (diminishing, max -28%) and weakens hull /
 # the hit part; weak-point hits still pay their normal bonus.
 # Balance vs base cannon 8x player.damage/s: direct shard DPS if every
@@ -4820,10 +4819,10 @@ func apply_cryo_boss(hit_pos: Vector2) -> void:
 # Aimed area blast, two beats: freeze/weaken now, shatter 0.55s later.
 # Weak ships (not elite/mini/reactor/carrier) freeze solid and shatter
 # dead (+1 bonus shard each). Tough ships are NOT frozen: max chill
-# stacks, +50% hull damage taken for 6s, overshield brittle (60%
-# stripped). Boss: max chill (attack cadence -28% cap), +50% weaken
-# on hull + every unbroken part for 6s, overshield halved, weak direct
-# chip only — the weaken window is the payoff, not the blast. Weaken
+# stacks, +50% hull damage taken for 6s. Boss: max chill (attack
+# cadence -28% cap), +50% weaken on hull + every unbroken part for 6s,
+# weak direct chip only — the weaken window is the payoff, not the
+# blast. Weaken
 # also makes boss armor brittle: budget refills faster (update_boss).
 # Sub-Zero synergy: bomb applies max chill, so shards keep the window
 # rolling and can tip a tough ship into a brief freeze.
@@ -4844,10 +4843,6 @@ func cryo_bomb_weaken_enemy(e: Dictionary) -> void:
 	e.vel = Vector2.ZERO
 	burst(e.pos, Color(0.68, 0.97, 1.0), 14, 260.0)
 	spawn_debris(e.pos, Color(0.68, 0.97, 1.0), 8, 240.0)
-	if float(e.get("shield_hp", 0.0)) > 0.0:
-		e["shield_hp"] = float(e["shield_hp"]) * 0.4 # brittle overshield
-		e["shield_flash"] = 1.0
-		add_floater(e.pos + Vector2(0, -e.r - 30), "BRITTLE SHIELD!", Color(0.68, 0.97, 1.0), 15, 1.0)
 	add_floater(e.pos + Vector2(0, -e.r - 16), "WEAKENED +50%", Color(0.68, 0.97, 1.0), 16, 1.2)
 
 
@@ -4903,10 +4898,6 @@ func cryo_bomb_detonate(center: Vector2) -> void:
 			part["weaken_t"] = maxf(float(part.get("weaken_t", 0.0)), CRYO_BOMB_DUR)
 			part["weaken_pct"] = maxf(float(part.get("weaken_pct", 0.0)), CRYO_BOMB_WEAKEN)
 			burst(boss_part_pos(part), Color(0.68, 0.97, 1.0), 12, 260.0)
-		if float(boss.get("shield_hp", 0.0)) > 0.0:
-			boss.shield_hp = float(boss.shield_hp) * 0.5 # brittle overshield
-			boss.shield_flash = 1.0
-			spawn_debris(boss.pos, Color(0.68, 0.97, 1.0), 18, 340.0)
 		burst(boss.pos, Color(0.68, 0.97, 1.0), 40, 420.0)
 		add_floater(boss.pos + Vector2(0, -104), "CRYO WEAKENED +50% — HIT HIM NOW!", Color(0.68, 0.97, 1.0), 18, 1.6)
 		special_boss_chip(0.012) # weak direct damage by design
@@ -4914,7 +4905,7 @@ func cryo_bomb_detonate(center: Vector2) -> void:
 
 
 func cryo_bomb_shatter(center: Vector2) -> void:
-	# Beat 2: frozen weak ships shatter dead; brittle shields break first.
+	# Beat 2: frozen weak ships shatter dead.
 	rings.append({"pos": center, "r": CRYO_BOMB_R * 0.55, "grow": CRYO_BOMB_R / 0.16, "life": 0.4, "max": 0.4, "color": Color(0.85, 0.98, 1.0)})
 	starbursts.append({"pos": center, "r": 20.0, "grow": 1100.0, "life": 0.36, "max": 0.36, "color": Color(0.85, 0.98, 1.0)})
 	burst(center, Color(0.85, 0.98, 1.0), 60, 640.0)
@@ -4932,10 +4923,6 @@ func cryo_bomb_shatter(center: Vector2) -> void:
 		if e.pos.distance_to(center) > CRYO_BOMB_R + e.r:
 			continue
 		shattered += 1
-		if float(e.get("shield_hp", 0.0)) > 0.0:
-			# Brittle overshield shatters first; overflow is discarded by
-			# the shield rule, so the kill lands as its own hit.
-			damage_enemy(e, float(e["shield_hp"]), false, true)
 		if not e.get("dead", false):
 			damage_enemy(e, 99999.0, false) # frozen kill: neighbours shatter-chill
 	if shattered > 0:
@@ -5119,16 +5106,12 @@ func update_black_holes(delta: float) -> void:
 					# Resists deletion: huge damage instead, round spent.
 					blackhole_implode(e.pos, true)
 					add_floater(e.pos + Vector2(0, -e.r - 20), "RESISTED — CRUSHED!", Color(0.85, 0.72, 1.0), 16, 1.0)
-					if float(e.get("shield_hp", 0.0)) > 0.0:
-						e["shield_hp"] = 0.0
-						e["vuln_t"] = 3.0
 					damage_enemy(e, player.damage * float(bp2.resist_mult), false, true, 0, h.pos)
 					consumed = true
 					break
-				# Normal ship: deleted outright, overshield and all.
+				# Normal ship: deleted outright.
 				blackhole_implode(e.pos)
 				add_floater(e.pos + Vector2(0, -e.r - 20), "DELETED!", Color(0.85, 0.72, 1.0), 18, 1.0)
-				e["shield_hp"] = 0.0
 				damage_enemy(e, 99999.0, false, false, 0, h.pos)
 				h.deletes = int(h.deletes) - 1
 				if int(h.deletes) <= 0:
@@ -5221,7 +5204,7 @@ func draw_black_holes(ci) -> void:
 # 0.55/0.70/0.85/1.20x, volleys 2/3/4/6 every 2.6/2.3/2.0/1.6s,
 # latch 4.0/4.5/5.0/6.0s, host stack cap 4/5/6/8. Ramp weapon:
 # weak instant burst, strong sustained + spread; boss bugs latch
-# parts (weak-point synergy) and chew overshield before hull.
+# parts (weak-point synergy) and chew hull directly.
 func hullborer_params() -> Dictionary:
 	var lvl = clampi(effective_level("hullborer"), 1, 4)
 	var escort = upgrades.get("skyfallswarm", 0) > 0
@@ -5451,7 +5434,7 @@ func update_hull_bugs(delta: float) -> void:
 				if bool(b.get("freeze", false)):
 					e["tesla_slow_t"] = 0.7
 					e["tesla_slow_factor"] = 0.45
-				damage_enemy(e, amt, true, false, 0, b.pos) # overshield chewed first
+				damage_enemy(e, amt, true, false, 0, b.pos) # bugs chew hull directly
 		if float(b.latch_t) <= 0.0:
 			burst(b.pos, Color(0.55, 1.0, 0.45), 4, 150.0)
 			hull_bugs.remove_at(i)
@@ -5952,7 +5935,10 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"type": type, "t": randf() * TAU, "fire": 1.0 + randf() * 2.0,
 		"variant": randi() % 4, "seed": randf(), "reactor": false, "flash": 0.0,
 		"entered": false, "grace": 0.0, "elite": false, "repair_drop": 0.0, "dead": false,
-		"shield_hp": 0.0, "shield_max": 0.0, "shield_flash": 0.0, "vuln_t": 0.0,
+		"vuln_t": 0.0,
+		# combat statuses (Dec 26, 2026): rage/weakened/defensive timers
+		"rage_t": 0.0, "status_weak_t": 0.0, "def_t": 0.0, "def_cd": 0.0,
+		"rage_used": false, "fire_acc": 0.0, "status_note_t": 0.0,
 	}
 	match type:
 		"drifter": e.merge({"r": 16.0, "hp": 3.0, "speed": 68.0, "score": 100, "color": Color(1.0, 0.36, 0.88)})
@@ -5965,7 +5951,7 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"boarder": e.merge({"r": 13.0, "hp": 4.0, "speed": 92.0, "score": 200, "color": Color(1.0, 0.55, 0.25), "charge_t": randf_range(1.2, 2.2), "dash_t": 0.0, "dash_dir": Vector2.DOWN})
 		"welder": e.merge({"r": 15.0, "hp": 5.0, "speed": 74.0, "score": 300, "color": Color(1.0, 0.85, 0.3), "beam_t": randf_range(1.0, 2.0), "beam_state": "", "beam_dir": Vector2.DOWN})
 		"sniper": e.merge({"r": 13.0, "hp": 5.0, "speed": 66.0, "score": 350, "color": Color(0.55, 0.85, 1.0), "aim_t": randf_range(1.4, 2.4), "aim_state": "", "aim_dir": Vector2.DOWN})
-		"tug": e.merge({"r": 24.0, "hp": 16.0, "speed": 42.0, "score": 550, "color": Color(0.85, 0.5, 0.3), "shield_hp": 12.0, "shield_max": 12.0})
+		"tug": e.merge({"r": 24.0, "hp": 16.0, "speed": 42.0, "score": 550, "color": Color(0.85, 0.5, 0.3)})
 		"minelayer": e.merge({"r": 18.0, "hp": 8.0, "speed": 54.0, "score": 400, "color": Color(0.6, 0.9, 0.45), "drop_t": randf_range(1.5, 3.0)})
 		"scrapmine": e.merge({"r": 12.0, "hp": 2.0, "speed": 0.0, "score": 100, "color": Color(1.0, 0.4, 0.3), "arm_t": 0.8})
 		"magnet": e.merge({"r": 22.0, "hp": 12.0, "speed": 44.0, "score": 500, "color": Color(0.75, 0.45, 1.0), "pulse_t": 2.5})
@@ -5984,9 +5970,6 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		e.r *= 1.35
 		e.score *= 5
 		e.speed *= 0.95 # elites lumber a touch slower, kiting works
-		if float(e.get("shield_hp", 0.0)) > 0.0:
-			e["shield_hp"] = float(e["shield_hp"]) * 2.5
-			e["shield_max"] = float(e["shield_max"]) * 2.5
 	e.max_hp = e.hp
 	enemies.append(e)
 	return e
@@ -6029,8 +6012,13 @@ func update_enemies(delta: float) -> void:
 		if float(e.get("frozen_t", 0.0)) <= 0.0:
 			e.t += delta # frozen ships do not animate/attack/move
 		e.flash = maxf(0.0, e.flash - delta * 11.0)
-		e["shield_flash"] = maxf(0.0, float(e.get("shield_flash", 0.0)) - delta * 6.0)
 		e["vuln_t"] = maxf(0.0, float(e.get("vuln_t", 0.0)) - delta)
+		# Combat statuses tick (rage -> weakened, defensive stance + 45s
+		# cooldown); sustained-fire meter decays over a ~3s window.
+		e["fire_acc"] = maxf(0.0, float(e.get("fire_acc", 0.0)) - delta * e.max_hp * 0.09)
+		status_tick(e, delta, false)
+		if status_eligible(e) and float(e.get("def_cd", 0.0)) <= 0.0 and float(e.get("def_t", 0.0)) <= 0.0 and float(e.get("rage_t", 0.0)) <= 0.0 and float(e.get("status_weak_t", 0.0)) <= 0.0 and float(e.get("fire_acc", 0.0)) >= e.max_hp * 0.25:
+			status_start_defensive(e, false) # sustained fire: it braces
 		if not e.entered and on_screen(e.pos, -6.0):
 			e.entered = true
 			e.grace = 0.35 # brief grace after entering view
@@ -6066,7 +6054,7 @@ func update_enemies(delta: float) -> void:
 				e.fire -= delta
 				if e.fire <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 40.0):
 					e.fire = 2.2 + randf()
-					ebullets.append({"pos": e.pos, "vel": dir * 210.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
+					ebullets.append({"pos": e.pos, "vel": dir * 210.0, "r": 5.0, "life": 4.0, "dmg": 5.0 * status_out_mult(e)})
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -8.0, randf_range(0.92, 1.08), e.pos)
 			"bulwark":
@@ -6075,7 +6063,7 @@ func update_enemies(delta: float) -> void:
 				if e.fire <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 40.0):
 					e.fire = 2.8
 					for a in [-0.25, 0.0, 0.25]:
-						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 185.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
+						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 185.0, "r": 5.0, "life": 4.0, "dmg": 5.0 * status_out_mult(e)})
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -7.0, 0.78, e.pos)
 			"mine":
@@ -6154,11 +6142,11 @@ func update_enemies(delta: float) -> void:
 						e["aim_state"] = ""
 						e["aim_t"] = randf_range(3.0, 4.0)
 						var ad: Vector2 = e.get("aim_dir", Vector2.DOWN)
-						ebullets.append({"pos": e.pos + ad * 18.0, "vel": ad * 540.0, "r": 4.5, "life": 2.2, "dmg": 9.0})
+						ebullets.append({"pos": e.pos + ad * 18.0, "vel": ad * 540.0, "r": 4.5, "life": 2.2, "dmg": 9.0 * status_out_mult(e)})
 						if snd_z2.has("sniper"):
 							play_sfx_at(snd_z2["sniper"], -6.0, randf_range(0.95, 1.05), e.pos)
 			"tug":
-				e.vel = dir * e.speed # debris shield plate rides in front (draw + damage)
+				e.vel = dir * e.speed # heavy hauler: slow, carries RAGE + DEFENSIVE statuses
 			"minelayer":
 				var md = to_player.length()
 				e.vel = dir * e.speed if md > 330.0 else perp * e.speed * 0.8
@@ -6205,7 +6193,7 @@ func update_enemies(delta: float) -> void:
 					route = Vector2(WORLD_CX + randf_range(-300.0, 300.0),
 						clampf(player.pos.y + randf_range(-520.0, 520.0), 120.0, WORLD_H - 120.0))
 					e["route"] = route
-				var hurt = e.hp < e.max_hp * 0.45 or float(e.get("shield_hp", 0.0)) <= 0.0 and e.hp < e.max_hp
+				var hurt = e.hp < e.max_hp * 0.6
 				if hurt and not e.get("boosted", false):
 					e["boosted"] = true
 					add_floater(e.pos + Vector2(0, -64), "CARRIER BOOSTING!", GOLD, 16, 1.2)
@@ -6238,7 +6226,7 @@ func update_enemies(delta: float) -> void:
 						if absf(angle_difference(ba, gap_a)) < 0.42:
 							continue
 						ebullets.append({"pos": e.pos + Vector2.from_angle(ba) * 30.0,
-							"vel": Vector2.from_angle(ba) * 175.0, "r": 5.0, "life": 4.5, "dmg": 5.0})
+							"vel": Vector2.from_angle(ba) * 175.0, "r": 5.0, "life": 4.5, "dmg": 5.0 * status_out_mult(e)})
 					burst(e.pos, Color(1.0, 0.82, 0.4), 14, 260.0)
 		var slow_t = float(e.get("tesla_slow_t", 0.0))
 		if slow_t > 0.0:
@@ -6317,10 +6305,12 @@ func update_enemies(delta: float) -> void:
 # Reusable boss framework (Christopher, Dec 23: "completely crush the boss
 # ... give these end level bosses some challenge, some defense against us").
 # Future zone bosses add a BOSS_DEFS entry + attack pattern tweaks; phases,
-# frontal armor, shell summons, per-hit cap, crit/tick resistance and the
-# armor DPS budget are shared. Boulder King tuning: HP 2100 (Dec 26, 2026: +50%, was 1400, originally 270),
+# add summons, per-hit cap, crit/tick resistance and the armor DPS budget
+# are shared. Boss defense is the RAGE/DEFENSIVE status cycle (Dec 26,
+# 2026 — bubble overshields and the shell gate are gone). Boulder King
+# tuning: HP 2100 (Dec 26, 2026: +50%, was 1400, originally 270),
 # fight target ~45-75s with a decent build, ~35s+ even for a triple build
-# (armor budget caps sustained DPS, shells add add-clear time). Level 1
+# (armor budget caps sustained DPS, adds add add-clear time). Level 1
 # stays beatable: telegraphs are fair, phase transitions clear bullets,
 # charge recovery drops frontal armor entirely (dodge = damage window).
 const BOSS_DEFS := {
@@ -6328,18 +6318,18 @@ const BOSS_DEFS := {
 		"contact": 10.0, "charge_contact": 14.0, "bullet_dmg": 7.0,
 		"hit_cap_frac": 0.06, # no single hit > 6% max HP (sun orb included)
 		"armor_dps": [30.0, 36.0, 42.0, 50.0], # sustained-DPS budget by phase
-		"front_factor": [0.35, 0.45, 0.55, 0.65], # legacy; plates are now a shield
-		"shield_pool": [70.0, 55.0, 40.0, 30.0]}, # plate shield by phase: blocks frontal hull
+		"front_factor": [0.35, 0.45, 0.55, 0.65]}, # legacy; frontal plates are visual only
 	# Salvage Baron: COMPLETELY different stack (Christopher, Dec 24) — no
 	# frontal armor, no shell, no charge, no radial/spiral rock patterns.
-	# Anchored to a wreck spine; magnet crane debris shield + wreck throws,
-	# weld repair, welder sweep, fuel vents, debris rain. Weak points:
-	# the two reactor pods. Defense is the debris shield pool, not armor.
+	# Anchored to a wreck spine; magnet crane + wreck throws, weld repair,
+	# welder sweep, fuel vents, debris rain. Weak points: the two reactor
+	# pods. Defense is the RAGE/DEFENSIVE status cycle (Dec 26, 2026), not
+	# a shield pool: phase breaks rage him, crane grabs brace him.
 	"salvage_baron": {"name": "RAIJU-9", "hp": 2475.0, "r": 74.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26 (was 1650)
 		"contact": 12.0, "charge_contact": 12.0, "bullet_dmg": 8.0,
 		"hit_cap_frac": 0.055,
 		"armor_dps": [34.0, 40.0, 47.0, 56.0],
-		"front_factor": [1.0, 1.0, 1.0, 1.0], "shield_pool": [67.0, 79.0, 91.0, 103.0]},
+		"front_factor": [1.0, 1.0, 1.0, 1.0]},
 }
 
 
@@ -6347,11 +6337,10 @@ func boss_def() -> Dictionary:
 	return BOSS_DEFS[boss.get("def_id", "boulder_king")]
 
 
-# Breakable parts + rotating weak points (Christopher, Dec 24): overshields
-# and boss looks stay; exposed hardware can be shot off both bosses. Part
-# hits bypass the overshield (the parts sit outside the bubble), weak-point
-# hits pay bonus hull damage that bypasses the armor DPS budget from a
-# per-window pool, so aim and build power show up in boss TTK again.
+# Breakable parts + rotating weak points (Christopher, Dec 24): exposed
+# hardware can be shot off both bosses. Weak-point hits pay bonus hull
+# damage that bypasses the armor DPS budget from a per-window pool, so
+# aim and build power show up in boss TTK again.
 func boss_make_parts(def_id: String) -> Array:
 	if def_id == "salvage_baron":
 		return [
@@ -6414,8 +6403,6 @@ func update_boss_parts(delta: float) -> void:
 			sm.r = randf_range(4.0, 8.0)
 			sm.kind = "smoke"
 			add_particle(sm)
-	if float(boss.get("shell_t", 0.0)) > 0.0:
-		return # weak-point clock pauses inside the shell gate
 	if float(boss.get("weak_t", 0.0)) > 0.0:
 		boss.weak_t = float(boss.weak_t) - delta
 		if float(boss.weak_t) <= 0.0:
@@ -6479,8 +6466,6 @@ func break_boss_part(part: Dictionary) -> float:
 		boss.vuln_t = maxf(float(boss.get("vuln_t", 0.0)), 3.0)
 	if str(part.id) == "crown":
 		add_floater(pp + Vector2(0, -82), "ROCK SLAMS WEAKENED!", Color(0.49, 0.98, 1.0), 16, 1.3)
-	if str(part.id) in ["pod_l", "pod_r"]:
-		boss.shield_hp = maxf(0.0, float(boss.shield_hp) - 18.0)
 	return boss.max_hp * 0.025
 
 
@@ -6636,13 +6621,13 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		"phase": 1, "face": PI / 2.0, "fire": 1.5, "spawn": 3.5,
 		"radial_t": 4.6, "spiral_t": 0.0, "spiral_a": 0.0, "charge_cd": 6.0,
 		"charge_state": "", "charge_t": 0.0, "charge_dir": Vector2.DOWN,
-		"shell_t": 0.0, "armor_budget": float(def.armor_dps[0]) * 1.6,
+		"armor_budget": float(def.armor_dps[0]) * 1.6,
 		"armor_note_t": 0.0, "shell_note_t": 0.0, "dmg_acc": 0.0, "dmg_acc_t": 0.0,
 		"enraged": false, "flash": 0.0, "is_boss": true,
-		# Baron-only state (inert for Boulder King)
-		"shield_hp": float(def.get("shield_pool", [0.0])[0]) if def_id == "boulder_king" else 0.0,
-		"shield_max": float(def.get("shield_pool", [0.0])[0]) if def_id == "boulder_king" else 0.0,
-		"shield_flash": 0.0, "vuln_t": 0.0, "shield_note_t": 0.0, "crane_t": 2.2, "crane_state": "", "throw_t": 2.4,
+		# Combat statuses (Dec 26, 2026): rage/weakened/defensive timers.
+		"rage_t": 0.0, "status_weak_t": 0.0, "def_t": 0.0, "def_cd": 0.0,
+		"rage_used": false, "fire_acc": 0.0, "status_note_t": 0.0,
+		"vuln_t": 0.0, "crane_t": 2.2, "crane_state": "", "throw_t": 2.4,
 		"throw_state": "", "throw_windup": 0.0, "throw_windup_max": 0.65, "throw_kind": "volley",
 		"throw_n": 1, "throw_count": 0, "throw_target": Vector2.ZERO, "crane_shot_off": false,
 		"weld_t": 11.0, "weld_on": 0.0, "weld_hp0": 0.0,
@@ -6717,8 +6702,10 @@ func boss_enter_phase(new_phase: int) -> void:
 		if snd_sting_armor_break != null:
 			play_sfx(snd_sting_armor_break, -2.5, 0.9 + float(new_phase) * 0.05, 4)
 		duck_music(4.0, 0.45)
-		boss.shield_hp = 0.0 # the break strips his debris shield
-		boss.vuln_t = 3.0 # stripped = vulnerable window
+		# Phase break = RAGE (Dec 26, 2026, replaces the debris-shield
+		# strip + vulnerable window): 3s invulnerable and hitting harder,
+		# then the WEAKENED window is the burst payoff.
+		status_start_rage(boss, true)
 		boss.crane_state = ""
 		boss.throw_state = ""
 		boss.throw_t = maxf(float(boss.get("throw_t", 0.0)), 1.4)
@@ -6731,8 +6718,9 @@ func boss_enter_phase(new_phase: int) -> void:
 			crane_part.broken = true # shears off at the break, no reward
 			crane_part.hp = 0.0
 		return
-	# Armor break: plate explosion, bullet clear (fair reset), then the
-	# invulnerable shell goes up while he summons — kill adds to break it.
+	# Armor break: plate explosion, bullet clear (fair reset), then he
+	# summons adds — and RAGES (Dec 26, 2026: replaces the old invulnerable
+	# shell gate; the WEAKENED window after the rage is the burst payoff).
 	ebullets.clear()
 	rock_slams.clear()
 	burst(boss.pos, Color(1.0, 0.82, 0.4), 55, 420.0)
@@ -6749,16 +6737,13 @@ func boss_enter_phase(new_phase: int) -> void:
 	if snd_boss_roar != null:
 		play_sfx(snd_boss_roar, -3.5, 0.85 + float(new_phase) * 0.08, 3)
 	duck_music(4.0, 0.45)
-	# No phase announcement (Christopher Dec 23): explosion/roar/shell tell it
-	boss.shell_t = 6.0
-	boss.shield_hp = maxf(15.0, float(boss_def().shield_pool[new_phase - 1]) - (18.0 if boss_part_broken("spire_l") else 0.0) - (18.0 if boss_part_broken("spire_r") else 0.0))
-	boss.shield_max = boss.shield_hp
+	# No phase announcement (Christopher Dec 23): explosion/roar/rage tell it
+	status_start_rage(boss, true)
 	boss.vuln_t = 0.0
 	boss.charge_state = ""
 	boss.charge_cd = 6.0
 	boss.radial_t = 4.6
 	boss_spawn_adds(2 + new_phase) # 4 / 5 / 6 adds by phase
-	add_floater(boss.pos + Vector2(0, -92), "SHELL UP — KILL THE ADDS", Color(0.68, 0.97, 1.0), 19, 1.4)
 
 
 func boss_radial_burst() -> void:
@@ -6773,7 +6758,7 @@ func boss_radial_burst() -> void:
 			continue
 		ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 74.0,
 			"vel": Vector2.from_angle(a) * 185.0, "r": 6.0, "life": 5.0,
-			"dmg": float(boss_def().bullet_dmg) + (2.0 if boss.enraged else 0.0)})
+			"dmg": (float(boss_def().bullet_dmg) + (2.0 if boss.enraged else 0.0)) * status_out_mult(boss)})
 	burst(boss.pos, Color(1.0, 0.47, 0.28), 22, 300.0)
 	play_sfx_at(snd_nova, -5.0, 0.72, boss.pos)
 
@@ -6785,7 +6770,7 @@ func boss_radial_burst() -> void:
 #     CROWN PLATE cuts one slam and slows the cadence. Clear tell:
 #     orange ring + shrinking inner ring + growing rock shadow.
 func update_rock_slams(delta: float) -> void:
-	if int(boss.get("slam_left", 0)) > 0 and float(boss.get("shell_t", 0.0)) <= 0.0:
+	if int(boss.get("slam_left", 0)) > 0:
 		boss.slam_tick = float(boss.get("slam_tick", 0.0)) - delta
 		if float(boss.slam_tick) <= 0.0:
 			boss.slam_tick = 0.42
@@ -6818,7 +6803,7 @@ func update_rock_slams(delta: float) -> void:
 		for sh in 5:
 			var sa = TAU * float(sh) / 5.0 + randf_range(-0.25, 0.25)
 			ebullets.append({"pos": hz.pos, "vel": Vector2.from_angle(sa) * randf_range(230.0, 300.0),
-				"r": 6.5, "life": 0.6, "dmg": 7.0, "junk_shard": true,
+				"r": 6.5, "life": 0.6, "dmg": 7.0 * status_out_mult(boss), "junk_shard": true,
 				"kind": "shard", "rot": randf() * TAU, "spin": randf_range(-9.0, 9.0)})
 
 
@@ -6846,7 +6831,7 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 				var bdir = Vector2.from_angle(float(hz.dir))
 				var origin: Vector2 = hz.pos + bdir * 240.0
 				ebullets.append({"pos": origin, "vel": bdir * float(hz.speed),
-					"r": 30.0, "life": 4.5, "dmg": 18.0, "boulder": true,
+					"r": 30.0, "life": 4.5, "dmg": 18.0 * status_out_mult(boss), "boulder": true,
 					"seed": int(hz.seed), "rot": randf() * TAU,
 					"spin": randf_range(-2.6, 2.6), "trail_t": 0.0})
 				burst(origin, Color(0.85, 0.62, 0.4), 12, 300.0)
@@ -6868,7 +6853,7 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 		bolt_fx[bi].life -= delta
 		if bolt_fx[bi].life <= 0.0:
 			bolt_fx.remove_at(bi)
-	if boss.is_empty() or float(boss.get("shell_t", 0.0)) > 0.0:
+	if boss.is_empty():
 		return
 	boss.infuse_t = float(boss.get("infuse_t", 4.5)) - delta
 	if float(boss.infuse_t) > 0.0:
@@ -6999,9 +6984,13 @@ func update_boss(delta: float) -> void:
 	boss.armor_budget = minf(dps_cap * 1.6 * brittle, float(boss.armor_budget) + dps_cap * brittle * delta)
 	boss.armor_note_t = maxf(0.0, float(boss.armor_note_t) - delta)
 	boss.vuln_t = maxf(0.0, float(boss.get("vuln_t", 0.0)) - delta)
-	boss.shield_flash = maxf(0.0, float(boss.get("shield_flash", 0.0)) - delta * 6.0)
-	boss.shield_note_t = maxf(0.0, float(boss.get("shield_note_t", 0.0)) - delta)
 	boss.shell_note_t = maxf(0.0, float(boss.shell_note_t) - delta)
+	# Combat statuses tick (rage -> weakened, defensive + 45s cooldown).
+	status_tick(boss, delta, true)
+	# DEFENSIVE trigger (Daidara): sustained capped fire braces him.
+	boss["fire_acc"] = maxf(0.0, float(boss.get("fire_acc", 0.0)) - delta * 30.0)
+	if float(boss.get("def_cd", 0.0)) <= 0.0 and float(boss.get("def_t", 0.0)) <= 0.0 and float(boss.get("rage_t", 0.0)) <= 0.0 and float(boss.get("status_weak_t", 0.0)) <= 0.0 and float(boss.get("fire_acc", 0.0)) >= 120.0:
+		status_start_defensive(boss, true)
 	# accumulated damage floater (actual damage after defenses)
 	boss.dmg_acc_t -= delta
 	if boss.dmg_acc_t <= 0.0:
@@ -7015,18 +7004,6 @@ func update_boss(delta: float) -> void:
 		boss.enraged = true
 		if snd_boss_roar != null:
 			play_sfx(snd_boss_roar, -2.0, 0.75)
-	# shell: invulnerable while adds live (6s max), then breaks open
-	if float(boss.shell_t) > 0.0:
-		boss.shell_t = float(boss.shell_t) - delta
-		if boss_adds_alive() == 0 or float(boss.shell_t) <= 0.0:
-			boss.shell_t = 0.0
-			burst(boss.pos, Color(0.68, 0.97, 1.0), 36, 380.0)
-			rings.append({"pos": boss.pos, "r": 40.0, "grow": 640.0, "life": 0.42, "max": 0.42,
-				"color": Color(0.68, 0.97, 1.0)})
-			add_floater(boss.pos + Vector2(0, -92), "SHELL BROKEN — FLANK HIM", GOLD, 19, 1.3)
-			play_sfx_at(snd_nova, -4.0, 0.85, boss.pos)
-			add_shake(7.0)
-			add_hitstop(0.05, 0.5)
 	# facing turns toward the player slowly enough to flank (dash around
 	# him, or bait the charge and shoot his back during recovery)
 	if boss.charge_state != "charge":
@@ -7075,8 +7052,6 @@ func update_boss(delta: float) -> void:
 		hover.x = clampf(hover.x, WORLD_CX - 285.0, WORLD_CX + 285.0)
 		hover.y = clampf(hover.y, 165.0, WORLD_H - 165.0)
 		var track = [0.72, 0.8, 0.9, 1.05][phase - 1]
-		if float(boss.shell_t) > 0.0:
-			track *= 0.45
 		boss.pos = boss.pos.lerp(hover, minf(1.0, delta * track))
 	# --- Daidara arm articulation (Dec 26 quality bar): poses are
 	# targets, angles are lerped — anticipation, swing, recovery.
@@ -7092,7 +7067,7 @@ func update_boss(delta: float) -> void:
 			raise = maxf(raise, 0.8)
 	if int(boss.get("slam_left", 0)) > 0:
 		raise = maxf(raise, 0.9)
-	elif float(boss.get("slam_t", 9.0)) < 1.1 and float(boss.shell_t) <= 0.0:
+	elif float(boss.get("slam_t", 9.0)) < 1.1:
 		raise = maxf(raise, 0.65) # winding up the seismic slam
 	var arm_rate = 3.4 if raise < float(boss.get("arm_raise", 0.0)) else 5.5
 	boss["arm_raise"] = lerpf(float(boss.get("arm_raise", 0.0)), raise, minf(1.0, delta * arm_rate))
@@ -7101,15 +7076,15 @@ func update_boss(delta: float) -> void:
 	boss.arm_l = PI / 2.0 + 0.38 + arm_sway + arm_r2 * 1.9
 	boss.arm_r = PI / 2.0 - 0.38 - arm_sway - arm_r2 * 1.9
 	# --- PLATE SHIFT (Daidara, Dec 26 concept): shoulder plates
-	# detach, orbit as a shield, then are hurled across the arena.
-	if phase >= 2 and float(boss.shell_t) <= 0.0:
+	# detach, orbit him as a physical screen, then are hurled across
+	# the arena. (The orbit no longer grants a shield pool — overshields
+	# were removed Dec 26, 2026; the plates themselves are the threat.)
+	if phase >= 2:
 		if str(boss.get("plate_state", "")) == "":
 			boss.plate_t = float(boss.get("plate_t", 8.0)) - delta
 			if float(boss.plate_t) <= 0.0 and (not boss_part_broken("turret_l") or not boss_part_broken("turret_r")):
 				boss.plate_state = "orbit"
 				boss.plate_t2 = 5.0
-				boss.shield_hp = maxf(float(boss.shield_hp), 35.0)
-				boss.shield_max = maxf(float(boss.shield_max), 35.0)
 				add_floater(boss.pos + Vector2(0, -150), "PLATE SHIFT!", Color(1.0, 0.72, 0.35), 19, 1.1)
 				play_sfx_at(snd_warn, -7.0, 0.6, boss.pos)
 		elif str(boss.get("plate_state", "")) == "orbit":
@@ -7123,11 +7098,11 @@ func update_boss(delta: float) -> void:
 						continue
 					var ppos = boss.pos + Vector2.from_angle(float(boss.get("plate_a", 0.0)) + (0.0 if pid == "turret_l" else PI)) * 218.0
 					var aim = (player.pos + player.vel * 0.35 - ppos).angle()
-					ebullets.append({"pos": ppos, "vel": Vector2.from_angle(aim) * 390.0, "r": 40.0, "life": 3.6, "dmg": 22.0, "plate": true, "rot": randf() * TAU, "spin": randf_range(-3.0, 3.0)})
+					ebullets.append({"pos": ppos, "vel": Vector2.from_angle(aim) * 390.0, "r": 40.0, "life": 3.6, "dmg": 22.0 * status_out_mult(boss), "plate": true, "rot": randf() * TAU, "spin": randf_range(-3.0, 3.0)})
 				burst(boss.pos, Color(0.85, 0.62, 0.4), 22, 380.0)
 				add_shake(6.0)
-	# --- attacks (paused while shell is up or charging)
-	if float(boss.shell_t) <= 0.0 and boss.charge_state == "":
+	# --- attacks (paused while charging)
+	if boss.charge_state == "":
 		var rate_mult = 0.8 if boss.enraged else 1.0
 		boss.fire -= delta
 		if boss.fire <= 0.0:
@@ -7144,7 +7119,7 @@ func update_boss(delta: float) -> void:
 			for a in spread:
 				ebullets.append({"pos": boss.pos + Vector2.from_angle(float(boss.face)) * 66.0,
 					"vel": Vector2.from_angle(base + a) * 200.0, "r": 6.0, "life": 5.0,
-					"dmg": float(def.bullet_dmg) + (2.0 if boss.enraged else 0.0)})
+					"dmg": (float(def.bullet_dmg) + (2.0 if boss.enraged else 0.0)) * status_out_mult(boss)})
 		if phase >= 2:
 			boss.radial_t = float(boss.radial_t) - delta
 			if float(boss.radial_t) <= 0.0:
@@ -7172,7 +7147,7 @@ func update_boss(delta: float) -> void:
 					var a = float(boss.spiral_a) + TAU * float(arm) / float(arms)
 					ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 74.0,
 						"vel": Vector2.from_angle(a) * 185.0, "r": 6.0, "life": 5.0,
-						"dmg": float(def.bullet_dmg)})
+						"dmg": float(def.bullet_dmg) * status_out_mult(boss)})
 			boss.charge_cd = float(boss.charge_cd) - delta
 			if float(boss.charge_cd) <= 0.0:
 				boss.charge_state = "windup"
@@ -7278,9 +7253,8 @@ func baron_launch_junk(phase: int, weakened: bool) -> void:
 	var origin = baron_junk_origin()
 	var target: Vector2 = boss.throw_target
 	var slam = str(boss.throw_kind) == "slam"
-	# junk comes out of his debris shield when he has one
-	var spend = 20.0 if slam else 12.0
-	boss.shield_hp = maxf(0.0, float(boss.shield_hp) - minf(spend, float(boss.shield_hp)))
+	# junk is hauled straight out of the arena debris (no shield pool
+	# to spend since Dec 26, 2026 — overshields removed).
 	burst(origin, Color(0.85, 0.6, 0.4), 18, 300.0)
 	spawn_debris(origin, Color(0.6, 0.48, 0.38), 8, 260.0)
 	if snd_z2.has("baron_throw"):
@@ -7290,7 +7264,7 @@ func baron_launch_junk(phase: int, weakened: bool) -> void:
 		var sdir = (target - origin).normalized()
 		var dist = origin.distance_to(target)
 		ebullets.append({"pos": origin, "vel": sdir * 305.0, "r": 30.0,
-			"life": dist / 305.0, "dmg": 26.0, "junk": true, "slam": true,
+			"life": dist / 305.0, "dmg": 26.0 * status_out_mult(boss), "junk": true, "slam": true,
 			"kind": "container", "target": target, "rot": randf() * TAU,
 			"spin": randf_range(-1.6, 1.6)})
 		return
@@ -7308,7 +7282,7 @@ func baron_launch_junk(phase: int, weakened: bool) -> void:
 			speed *= 0.85
 		var ta = base_a + (float(ti) - float(n - 1) * 0.5) * 0.17
 		var vel = Vector2.from_angle(ta) * speed * randf_range(0.95, 1.05)
-		var dmg = 14.0 if weakened else (19.0 if kind == "engine" else (22.0 if kind == "container" else 16.0))
+		var dmg = (14.0 if weakened else (19.0 if kind == "engine" else (22.0 if kind == "container" else 16.0))) * status_out_mult(boss)
 		var jr = 17.0 if kind == "plate" else (20.0 if kind == "engine" else 24.0)
 		ebullets.append({"pos": origin, "vel": vel, "r": jr,
 			"life": origin.distance_to(target) / speed + 0.5, "dmg": dmg,
@@ -7325,7 +7299,7 @@ func junk_splinter(b: Dictionary, n: int, spread: float) -> void:
 	for si in n:
 		var sa = base_a + (TAU * float(si) / float(n) if spread >= TAU else randf_range(-spread, spread))
 		ebullets.append({"pos": b.pos, "vel": Vector2.from_angle(sa) * randf_range(240.0, 320.0),
-			"r": 6.5, "life": 0.6, "dmg": 7.0, "junk_shard": true,
+			"r": 6.5, "life": 0.6, "dmg": 7.0 * status_out_mult(boss), "junk_shard": true,
 			"kind": "shard", "rot": randf() * TAU, "spin": randf_range(-9.0, 9.0)})
 
 
@@ -7343,8 +7317,9 @@ func junk_slam_impact(b: Dictionary) -> void:
 func update_baron(delta: float) -> void:
 	# Salvage Baron — anchored salvage mech on a wreck spine. He does not
 	# chase, charge, or summon shells. He works the graveyard: crane,
-	# weld repair, welder, vents, debris rain. Counterplay: break the
-	# debris shield, shoot reactor pods, interrupt the weld, dodge rain.
+	# weld repair, welder, vents, debris rain. Counterplay: ride out his
+	# RAGE, burst the WEAKENED window, shoot reactor pods, interrupt the
+	# weld, dodge rain. His crane grab is his DEFENSIVE stance.
 	var def = boss_def()
 	var phase = int(boss.phase)
 	boss.t += delta
@@ -7358,9 +7333,11 @@ func update_baron(delta: float) -> void:
 	boss.armor_budget = minf(dps_cap * 1.6 * brittle, float(boss.armor_budget) + dps_cap * brittle * delta)
 	boss.armor_note_t = maxf(0.0, float(boss.armor_note_t) - delta)
 	boss.vuln_t = maxf(0.0, float(boss.get("vuln_t", 0.0)) - delta)
-	boss.shield_flash = maxf(0.0, float(boss.get("shield_flash", 0.0)) - delta * 6.0)
-	boss.shield_note_t = maxf(0.0, float(boss.get("shield_note_t", 0.0)) - delta)
 	boss.pod_note_t = maxf(0.0, float(boss.pod_note_t) - delta)
+	# Combat statuses tick (rage -> weakened, defensive + 45s cooldown).
+	# Raiju-9's DEFENSIVE comes from his crane grab, not sustained fire.
+	status_tick(boss, delta, true)
+	boss["fire_acc"] = maxf(0.0, float(boss.get("fire_acc", 0.0)) - delta * 30.0)
 	boss.dmg_acc_t -= delta
 	if boss.dmg_acc_t <= 0.0:
 		boss.dmg_acc_t = 0.3
@@ -7387,9 +7364,12 @@ func update_baron(delta: float) -> void:
 	boss.leg_ph = float(boss.get("leg_ph", 0.0)) + delta * (7.0 if str(boss.get("pounce_state", "")) == "pounce" else 3.2)
 	var lr_t = 1.0 if str(boss.get("pounce_state", "")) == "tell" else (0.35 if str(boss.get("pounce_state", "")) == "pounce" else 0.0)
 	boss["leg_raise"] = lerpf(float(boss.get("leg_raise", 0.0)), lr_t, minf(1.0, delta * 7.0))
-	# --- magnet crane: grabs debris into a shield pool
+	# --- magnet crane: hauls a wreck plate up as his DEFENSIVE stance
+	# (Dec 26, 2026 — replaces the old debris shield pool). The grab only
+	# braces him when the 45s status cooldown is ready and he is not
+	# raging/weakened; between braces the crane just works the debris.
 	boss.crane_t = float(boss.crane_t) - delta
-	if boss.crane_state == "" and float(boss.crane_t) <= 0.0 and float(boss.shield_hp) < 30.0 and not boss_part_broken("crane"):
+	if boss.crane_state == "" and float(boss.crane_t) <= 0.0 and not boss_part_broken("crane"):
 		boss.crane_state = "grab"
 		boss.crane_t = 1.15
 		if snd_z2.has("magnet"):
@@ -7397,9 +7377,8 @@ func update_baron(delta: float) -> void:
 	elif boss.crane_state == "grab" and float(boss.crane_t) <= 0.0:
 		boss.crane_state = ""
 		boss.crane_t = (11.0 if phase >= 2 else 8.0) * rate # arm gone: slower regrab
-		boss.shield_hp = maxf(20.0, 55.0 + float(phase) * 12.0 + (25.0 if boss.enraged else 0.0) - (18.0 if boss_part_broken("pod_l") else 0.0) - (18.0 if boss_part_broken("pod_r") else 0.0))
-		boss.shield_max = boss.shield_hp
-		boss.vuln_t = 0.0
+		if float(boss.get("def_cd", 0.0)) <= 0.0 and float(boss.get("rage_t", 0.0)) <= 0.0 and float(boss.get("status_weak_t", 0.0)) <= 0.0:
+			status_start_defensive(boss, true) # plate up: half damage for 10s
 		burst(boss.pos, Color(0.85, 0.6, 0.4), 30, 320.0)
 		spawn_debris(boss.pos, Color(0.6, 0.48, 0.38), 12, 260.0)
 		if snd_z2.has("baron_clank"):
@@ -7549,7 +7528,7 @@ func update_baron(delta: float) -> void:
 					var a = start_a + TAU * float(i) / 16.0
 					if absf(angle_difference(a, gap_a)) < 0.34:
 						continue
-					ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 70.0, "vel": Vector2.from_angle(a) * 195.0, "r": 6.0, "life": 5.0, "dmg": float(def.bullet_dmg)})
+					ebullets.append({"pos": boss.pos + Vector2.from_angle(a) * 70.0, "vel": Vector2.from_angle(a) * 195.0, "r": 6.0, "life": 5.0, "dmg": float(def.bullet_dmg) * status_out_mult(boss)})
 				bolt_fx.append({"pos": boss.pos + Vector2(0, 30.0), "life": 0.28})
 				burst(boss.pos, Color(0.65, 0.85, 1.0), 34, 430.0)
 				add_shake(7.0)
@@ -7809,13 +7788,6 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 	if boss.is_empty() or state != "boss" or amount <= 0.0:
 		return
 	var def = boss_def()
-	if float(boss.shell_t) > 0.0:
-		if float(boss.shell_note_t) <= 0.0:
-			boss.shell_note_t = 0.9
-			add_floater(boss.pos + Vector2(0, -84), "SHELL — KILL THE ADDS", Color(0.68, 0.97, 1.0), 16, 0.8)
-		burst(boss.pos + Vector2(randf_range(-50, 50), randf_range(-50, 50)),
-			Color(0.68, 0.97, 1.0), 3, 200.0)
-		return
 	var dmg = amount
 	if float(boss.get("frozen_t", 0.0)) > 0.0 and float(boss.get("cryo_fresh_t", 0.0)) <= 0.0:
 		boss["frozen_t"] = 0.0
@@ -7826,7 +7798,6 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 	var src = player.pos if from_pos == Vector2.INF else from_pos
 	var hit_at = src if hit_pos == Vector2.INF else hit_pos
 	var to_src = (src - boss.pos).normalized()
-	var frontal = to_src.dot(Vector2.from_angle(float(boss.face))) > 0.42
 	# Breakable part under the hit? Bullets pass the exact impact point;
 	# beams/ticks from the player resolve along the aim ray instead.
 	var part_hit: Dictionary = {}
@@ -7861,36 +7832,20 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 	if tick:
 		dmg *= 0.55
 	dmg = minf(dmg, boss.max_hp * float(def.hit_cap_frac))
-	# Unified shield rule (Dec 24): visible shield blocks hull completely
-	# until broken; breaking-hit overflow discarded. Boulder King plates
-	# shield the FRONT (flank/rear + charge recovery bypass — his identity);
-	# Baron debris shield covers all but reactor pods. Break = VULNERABLE
-	# +25% hull damage for 3s. Shield hits don't spend the armor budget.
-	var shield_covers = float(boss.get("shield_hp", 0.0)) > 0.0 and part_hit.is_empty() and not weak_hit
-	if boss.get("def_id", "") != "salvage_baron" and (not frontal or boss.charge_state == "recover"):
-		shield_covers = false
-	if shield_covers:
-		var absorbed = minf(dmg, float(boss.shield_hp))
-		boss.shield_hp = float(boss.shield_hp) - absorbed
-		boss.shield_flash = 1.0
-		boss["shield_hit_a"] = to_src.angle()
+	# RAGE (Dec 26, 2026): while raging the boss ignores ALL damage —
+	# hull, parts, everything; hits spark off. The WEAKENED window after
+	# the rage is the burst payoff (replaces the old shield/shell rules).
+	if float(boss.get("rage_t", 0.0)) > 0.0:
 		boss.flash = 0.5
-		burst(boss.pos + to_src * (boss.r + 26.0), Color(0.55, 0.95, 1.0), 5, 230.0)
-		if float(boss.shield_note_t) <= 0.0 and absorbed >= 3.0:
-			boss.shield_note_t = 0.45
-			add_floater(boss.pos + Vector2(randf_range(-36, 36), -88), str(int(absorbed * 10)), Color(0.55, 0.95, 1.0), 15, 0.55)
-		if float(boss.shield_hp) <= 0.0:
-			boss.shield_hp = 0.0
-			boss.vuln_t = 3.0
-			spawn_debris(boss.pos, Color(0.6, 0.85, 0.95), 20, 360.0)
-			burst(boss.pos, Color(0.65, 0.98, 1.0), 36, 420.0)
-			rings.append({"pos": boss.pos, "r": boss.r + 18.0, "grow": 760.0, "life": 0.45, "max": 0.45, "color": Color(1.0, 0.82, 0.4)})
-			add_floater(boss.pos + Vector2(0, -96), "SHIELD DOWN — VULNERABLE!", Color(1.0, 0.82, 0.4), 19, 1.3)
-			add_shake(8.0)
-			add_hitstop(0.05, 0.5)
-			if snd_sting_armor_break != null:
-				play_sfx(snd_sting_armor_break, -3.0, 1.05, 4)
-		return # hull untouched while shield was up
+		burst(boss.pos + to_src * (boss.r + 26.0), Color(1.0, 0.35, 0.15), 5, 230.0)
+		if float(boss.get("status_note_t", 0.0)) <= 0.0:
+			boss.status_note_t = 0.6
+			add_floater(boss.pos + Vector2(0, -96), "RAGE — INVULNERABLE!", Color(1.0, 0.35, 0.15), 16, 0.7)
+		return
+	if float(boss.get("def_t", 0.0)) > 0.0:
+		dmg *= DEF_TAKEN # defensive stance: half damage, parts included
+	if float(boss.get("status_weak_t", 0.0)) > 0.0:
+		dmg *= STATUS_WEAK_TAKEN # post-rage weakened: burst window
 	var weaken_pct = float(boss.get("weaken_pct", 0.0)) if float(boss.get("weaken_t", 0.0)) > 0.0 else 0.0
 	if not part_hit.is_empty() and float(part_hit.get("weaken_t", 0.0)) > 0.0:
 		weaken_pct = maxf(weaken_pct, float(part_hit.get("weaken_pct", 0.0)))
@@ -7931,6 +7886,7 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 	if dmg >= 2.0 and randf() < 0.5:
 		impact_detail(src, to_src, Color(1.0, 0.82, 0.5), 0.9)
 	boss.dmg_acc = float(boss.dmg_acc) + dmg
+	boss["fire_acc"] = float(boss.get("fire_acc", 0.0)) + dmg # sustained-fire meter (Daidara defensive trigger)
 	# phase thresholds 75 / 50 / 25%
 	var frac = boss.hp / boss.max_hp
 	var want_phase = 1
@@ -8495,6 +8451,97 @@ func hit_enemy(e: Dictionary, dmg: float, at: Vector2, force_crit: bool = false,
 					add_arc(at, other.pos, Color(0.35, 0.65, 1.0), 2.5)
 	damage_enemy(e, total, false, false, 0, Vector2.INF, void_delete)
 
+# --- Combat statuses (Christopher, Dec 26, 2026): bubble overshields
+# are REMOVED entirely. Elites, minis (incl. reactor barges), tugs and
+# bosses carry two statuses instead; trash mobs get neither.
+# RAGE: enemies trigger it once, the first time they drop below 50% HP;
+# bosses trigger it at every phase break. While raging: +50% damage
+# dealt and ALL incoming damage ignored for 3s. Then WEAKENED for 3s:
+# +50% damage taken, -40% damage dealt. Then back to normal.
+# DEFENSIVE: 10s stance at half damage taken, once per 45s per enemy.
+# Enemy + Daidara trigger: sustained fire (took >=25% of max HP inside
+# a ~3s window). Raiju-9 trigger: his crane grab hauls a wreck plate up
+# as the stance (only braces when the 45s cooldown is ready).
+const RAGE_DUR := 3.0
+const RAGE_WEAK_DUR := 3.0
+const RAGE_DEALT := 1.5
+const STATUS_WEAK_TAKEN := 1.5
+const STATUS_WEAK_DEALT := 0.6
+const DEF_DUR := 10.0
+const DEF_CD := 45.0
+const DEF_TAKEN := 0.5
+
+
+func status_eligible(e: Dictionary) -> bool:
+	return e.get("elite", false) or e.get("mini", false) or e.type == "tug"
+
+
+func status_out_mult(ent: Dictionary) -> float:
+	# Outgoing damage multiplier from combat statuses (rage hits harder,
+	# post-rage weakened hits softer). Applied at bullet creation and in
+	# damage_player for contact/direct hits.
+	if float(ent.get("rage_t", 0.0)) > 0.0:
+		return RAGE_DEALT
+	if float(ent.get("status_weak_t", 0.0)) > 0.0:
+		return STATUS_WEAK_DEALT
+	return 1.0
+
+
+func status_start_rage(ent: Dictionary, is_boss_ent: bool) -> void:
+	ent["rage_t"] = RAGE_DUR
+	ent["rage_used"] = true
+	ent["status_weak_t"] = 0.0
+	ent["def_t"] = 0.0
+	var r = float(ent.get("r", 30.0))
+	burst(ent.pos, Color(1.0, 0.3, 0.12), 30 if is_boss_ent else 18, 380.0)
+	spawn_embers(ent.pos, 14, Color(1.0, 0.45, 0.15))
+	rings.append({"pos": ent.pos, "r": r + 8.0, "grow": 560.0, "life": 0.4, "max": 0.4, "color": Color(1.0, 0.3, 0.12)})
+	add_floater(ent.pos + Vector2(0, -r - 26), "RAGE!", Color(1.0, 0.35, 0.15), 20 if is_boss_ent else 16, 1.2)
+	if is_boss_ent:
+		if snd_boss_roar != null:
+			play_sfx_at(snd_boss_roar, -2.0, 0.9, ent.pos, 3)
+		add_shake(7.0)
+	elif snd_nova != null:
+		play_sfx_at(snd_nova, -6.0, 0.55, ent.pos, 2) # low snarl, not a beep
+
+
+func status_start_weakened(ent: Dictionary, is_boss_ent: bool) -> void:
+	ent["status_weak_t"] = RAGE_WEAK_DUR
+	var r = float(ent.get("r", 30.0))
+	burst(ent.pos, Color(0.75, 0.72, 0.68), 12, 240.0)
+	spawn_smoke(ent.pos, 4, 40.0)
+	add_floater(ent.pos + Vector2(0, -r - 26), "WEAKENED!", Color(1.0, 0.82, 0.4), 19 if is_boss_ent else 15, 1.2)
+	if snd_sting_armor_break != null:
+		play_sfx_at(snd_sting_armor_break, -5.0, 1.15, ent.pos, 2) # crack sting
+
+
+func status_start_defensive(ent: Dictionary, is_boss_ent: bool) -> void:
+	ent["def_t"] = DEF_DUR
+	ent["def_cd"] = DEF_CD
+	ent["fire_acc"] = 0.0
+	var r = float(ent.get("r", 30.0))
+	burst(ent.pos, Color(0.62, 0.75, 0.9), 10, 220.0)
+	add_floater(ent.pos + Vector2(0, -r - 26), "BRACED — HALF DAMAGE", Color(0.65, 0.8, 1.0), 16 if is_boss_ent else 13, 1.2)
+	if snd_z2.has("baron_clank"):
+		play_sfx_at(snd_z2["baron_clank"], -5.0, 0.9, ent.pos, 2) # metal brace clank
+	elif snd_shield != null:
+		play_sfx_at(snd_shield, -6.0, 0.7, ent.pos, 2)
+
+
+func status_tick(ent: Dictionary, delta: float, is_boss_ent: bool) -> void:
+	# Rage burns down into the weakened window; defensive stance and its
+	# 45s cooldown tick here. Sustained-fire meter decays at call sites.
+	if float(ent.get("rage_t", 0.0)) > 0.0:
+		ent["rage_t"] = maxf(0.0, float(ent["rage_t"]) - delta)
+		if float(ent["rage_t"]) <= 0.0:
+			status_start_weakened(ent, is_boss_ent)
+	elif float(ent.get("status_weak_t", 0.0)) > 0.0:
+		ent["status_weak_t"] = maxf(0.0, float(ent["status_weak_t"]) - delta)
+	ent["def_t"] = maxf(0.0, float(ent.get("def_t", 0.0)) - delta)
+	ent["def_cd"] = maxf(0.0, float(ent.get("def_cd", 0.0)) - delta)
+	ent["status_note_t"] = maxf(0.0, float(ent.get("status_note_t", 0.0)) - delta)
+
+
 func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: bool = false, deton_depth: int = 0, from_pos: Vector2 = Vector2.INF, void_delete: bool = false) -> void:
 	if e.get("dead", false):
 		return
@@ -8502,35 +8549,19 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		return # spawn protection: no off-screen clearing
 	var dmg = amount
 	if e.get("mini", false):
-		dmg = minf(dmg, e.max_hp * 0.12) # mini per-hit cap (shield replaces frontal armor)
-	# Unified shield rule (Christopher, Dec 24): a visible shield BLOCKS
-	# hull damage completely until broken — overflow on the breaking hit
-	# is discarded, no chip-through. Break = VULNERABLE: +25% hull damage
-	# taken for 3s, gold ring, shatter burst.
-	if float(e.get("shield_hp", 0.0)) > 0.0:
-		var absorbed = minf(dmg, float(e["shield_hp"]))
-		e["shield_hp"] = float(e["shield_hp"]) - absorbed
-		e["shield_flash"] = 1.0
-		var hit_src = player.pos if from_pos == Vector2.INF else from_pos
-		e["shield_hit_a"] = (hit_src - e.pos).angle()
+		dmg = minf(dmg, e.max_hp * 0.12) # mini per-hit cap
+	# RAGE (Dec 26, 2026): while raging, ALL incoming damage is ignored —
+	# sparks only, no numbers, no chip.
+	if float(e.get("rage_t", 0.0)) > 0.0:
 		e.flash = 0.6
-		burst(e.pos + (player.pos - e.pos).normalized() * (e.r + 8.0), Color(0.45, 0.95, 1.0), 5, 210.0)
-		if show_number:
-			add_floater(e.pos + Vector2(0, -e.r - 14), str(int(absorbed * 10)), Color(0.45, 0.95, 1.0), 14, 0.6)
-		if float(e["shield_hp"]) <= 0.0:
-			e["shield_hp"] = 0.0
-			e["vuln_t"] = 3.0
-			spawn_debris(e.pos, Color(0.55, 0.9, 1.0), 14, 320.0)
-			burst(e.pos, Color(0.65, 0.98, 1.0), 24, 360.0)
-			spawn_embers(e.pos, 10, Color(0.65, 0.98, 1.0))
-			starbursts.append({"pos": e.pos, "r": 10.0, "grow": 420.0, "life": 0.26, "max": 0.26, "color": Color(0.65, 0.98, 1.0)})
-			rings.append({"pos": e.pos, "r": e.r + 6.0, "grow": 520.0, "life": 0.4, "max": 0.4, "color": Color(1.0, 0.82, 0.4)})
-			add_floater(e.pos + Vector2(0, -e.r - 16), "SHIELD DOWN — VULNERABLE!", Color(1.0, 0.82, 0.4), 16, 1.1)
-			if snd_shield != null:
-				play_sfx_at(snd_shield, -5.0, 0.75, e.pos, 2)
-		return # hull untouched while shield was up
+		burst(e.pos + (player.pos - e.pos).normalized() * (e.r + 6.0), Color(1.0, 0.35, 0.15), 4, 190.0)
+		return
 	if float(e.get("vuln_t", 0.0)) > 0.0:
 		dmg *= 1.25
+	if float(e.get("status_weak_t", 0.0)) > 0.0:
+		dmg *= STATUS_WEAK_TAKEN # post-rage weakened: the burst window
+	if float(e.get("def_t", 0.0)) > 0.0:
+		dmg *= DEF_TAKEN # defensive stance: half damage
 	if float(e.get("weaken_t", 0.0)) > 0.0:
 		dmg *= 1.0 + float(e.get("weaken_pct", 0.0)) # Sub-Zero weakened hull
 	if float(e.get("acid_t", 0.0)) > 0.0:
@@ -8544,24 +8575,26 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 	if show_number:
 		add_floater(e.pos + Vector2(0, -e.r - 6), str(int(dmg * 10)), Color(0.87, 0.96, 1.0), 14, 0.6)
 	e.hp -= dmg
+	e["fire_acc"] = float(e.get("fire_acc", 0.0)) + dmg # sustained-fire meter (defensive trigger)
 	e.flash = 1.0
 	fusion_on_hit(e)
 	if show_number and not void_delete and randf() < 0.4:
 		impact_detail(e.pos, (e.pos - player.pos).normalized(), Color(1.0, 0.85, 0.6), 0.7)
 	if e.get("mini", false) and e.hp > 0.0 and int(e.get("phase", 1)) == 1 and e.hp <= e.max_hp * 0.5:
-		# mini phase 2 at 50%: armor cracks, speed + radial bursts, fresh
-		# smaller shield goes up (visible) — break it again
+		# mini phase 2 at 50%: armor cracks, speed + radial bursts. The
+		# same 50% crossing fires the mini's one RAGE (status rule below).
 		e["phase"] = 2
 		e["radial_t"] = 2.2
 		e.speed *= 1.45
-		e["shield_hp"] = 10.0
-		e["shield_max"] = 10.0
 		e["vuln_t"] = 0.0
 		burst(e.pos, Color(1.0, 0.82, 0.4), 30, 340.0)
 		spawn_debris(e.pos, Color(0.85, 0.87, 0.91), 8, 280.0)
 		rings.append({"pos": e.pos, "r": 16.0, "grow": 460.0, "life": 0.4, "max": 0.4,
 			"color": Color(1.0, 0.82, 0.4)})
 		play_sfx_at(snd_nova, -5.0, 0.8, e.pos)
+	# RAGE trigger: first drop below 50% HP, once per enemy (status rule).
+	if e.hp > 0.0 and status_eligible(e) and not e.get("rage_used", false) and e.hp <= e.max_hp * 0.5 and float(e.get("rage_t", 0.0)) <= 0.0:
+		status_start_rage(e, false)
 	if e.hp <= 0.0:
 		kill_enemy(e, deton_depth, void_delete)
 
@@ -8892,6 +8925,8 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 		return # an offer is queued this frame: no lethal damage under it
 	if attacker != null and typeof(attacker) == TYPE_DICTIONARY and float(attacker.get("weaken_t", 0.0)) > 0.0:
 		amount *= 0.8 # Sub-Zero weakened ships deal less contact damage
+	if attacker != null and typeof(attacker) == TYPE_DICTIONARY:
+		amount *= status_out_mult(attacker) # RAGE +50% dealt / post-rage weakened -40%
 	var src_pos = source_pos
 	if src_pos == Vector2.INF and attacker != null and typeof(attacker) == TYPE_DICTIONARY:
 		src_pos = attacker.pos
@@ -9151,8 +9186,8 @@ func spawn_reactor_carrier(hp: float, repair_amt: float) -> void:
 	var route_pos: Vector2 = c["route"]
 	c["face"] = (route_pos - at).angle()
 	c.repair_drop = repair_amt
-	c["shield_hp"] = roundf(hp * 0.16) # bubble overshield: blocks hull until broken
-	c["shield_max"] = c["shield_hp"]
+	# No bubble overshield (removed Dec 26, 2026): the barge is a mini,
+	# so it carries RAGE + DEFENSIVE statuses instead.
 	# Escort drones flank the barge (zone roster, no elites)
 	for k in 2:
 		var esc = spawn_enemy("scrap" if selected_stage == 1 else "dart",
@@ -9185,8 +9220,7 @@ func spawn_miniboss_squadron() -> void:
 				clampf(player.pos.y + 420.0, 120.0, WORLD_H - 120.0))
 			mb.speed = 32.0
 		mb.repair_drop = 35.0
-		mb["shield_hp"] = 20.0
-		mb["shield_max"] = 20.0
+		# Minis carry RAGE + DEFENSIVE statuses (overshields removed Dec 26, 2026).
 	# No spawn banner (Dec 25, 2026) — edge marker only.
 	# No spawn audio alert (Dec 25, 2026) — banner/marker only.
 	rumble(0.35, 0.55, 0.3)
@@ -14833,15 +14867,16 @@ const Z2_TYPES := ["scrap", "boarder", "welder", "sniper", "tug", "minelayer",
 	"scrapmine", "magnet", "fuelpod"]
 
 
-func overshield_radius(body_r: float) -> float:
-	# Christopher Dec 24/25: bubble off the unit, and Dec 25 the WHOLE
-	# ship/unit must fit inside with an air gap — body_r is the visual
-	# extent (sprite half-length / part extent), not the hit radius.
+func extent_radius(body_r: float) -> float:
+	# Visual extent + air gap: body_r is the painted sprite extent
+	# (half-length / part extent), not the hit radius. Used for label
+	# and status-FX placement so overlays clear the whole ship. (Was
+	# overshield_radius in the bubble era; bubbles removed Dec 26, 2026.)
 	return body_r + 24.0
 
 func enemy_visual_radius(e: Dictionary) -> float:
 	# Painted sprite half-length (carrier barge sprite is 196 long,
-	# far beyond its r=30 hit radius — that was the too-small bubble).
+	# far beyond its r=30 hit radius).
 	if e.type == "carrier":
 		return 98.0
 	return enemy_sprite_len(e.type, e.r, e.get("reactor", false)) * 0.5
@@ -14853,167 +14888,59 @@ func boss_visual_radius() -> float:
 	return 258.0 if sprites.has("daidara_body") else 224.0
 
 
-func draw_visible_shield(pos: Vector2, r: float, frac: float, col: Color, flash: float, hit_a: float = 999.0) -> void:
-	# Translucent energy BUBBLE around the enemy, off the body: thin
-	# iridescent rim, specular highlight, subtle refraction tint, and
-	# light hex/energy detail so the bubble reads first and the unit
-	# stays fully visible inside. Integrity: <60% cracks/dim patches
-	# on the bubble surface; <30% flickering failing sections. Hit =
-	# ripple across the bubble from the impact point.
-	var pulse = 0.5 + 0.5 * sin(time * 5.0 + pos.x * 0.01)
-	var fail = 1.0
-	if frac < 0.3:
-		fail = 0.55 + 0.45 * sin(time * 26.0 + pos.y * 0.05) # failing flicker
-	var sr = overshield_radius(r) + pulse * 2.0
-	var bright = col.lerp(Color.WHITE, 0.35 + flash * 0.6)
-	# soft halo just outside the bubble skin (not a filled disc)
-	glow_disc(self, pos, sr * 1.16, col, (0.20 + 0.10 * pulse + 0.35 * flash) * fail)
-	# soap-bubble body: very light tint so the unit reads through it,
-	# with an offset refraction sheen toward the upper-left light
-	draw_circle(pos, sr, Color(col, (0.10 + 0.04 * pulse + 0.22 * flash) * fail))
-	draw_circle(pos + Vector2(-sr * 0.14, -sr * 0.16), sr * 0.76,
-		Color(bright, 0.055 * fail))
-	draw_arc(pos, sr * 0.88, 0.65, 2.15, 28, Color(col, 0.16 * fail), 5.0, true)
-	# specular highlight spot + crescent — the bubble tell
-	draw_circle(pos + Vector2(-sr * 0.42, -sr * 0.50), sr * 0.13,
-		Color(1, 1, 1, (0.38 + 0.25 * flash) * fail))
-	draw_circle(pos + Vector2(-sr * 0.42, -sr * 0.50), sr * 0.055,
-		Color(1, 1, 1, 0.75 * fail))
-	draw_arc(pos, sr * 0.93, -2.65, -1.85, 22, Color(1, 1, 1, 0.55 * fail), 3.4, true)
-	draw_arc(pos, sr * 0.80, 0.95, 1.55, 16, Color(1, 1, 1, 0.20 * fail), 2.4, true)
-	# light hex cells near the bubble surface only; cells die as
-	# integrity falls. Kept faint so the bubble reads first.
-	var cell = clampf(sr * 0.24, 8.0, 18.0)
-	for ring_i in [2, 1, 0][quality]:
-		var rr = sr * (0.79 + 0.14 * float(ring_i))
-		var count = maxi(8, int(TAU * rr / (cell * 1.7)))
-		for ci in count:
-			var ca = TAU * float(ci) / float(count) + float(ring_i) * 0.42 + time * 0.10
-			var cp = pos + Vector2.from_angle(ca) * rr
-			var alive_cell = fmod(float(ci * 7 + ring_i * 13) * 0.618, 1.0)
-			if alive_cell > frac + 0.25:
-				continue # dead cell: integrity lost here
-			var hex_pts = PackedVector2Array()
-			for hk in 7:
-				hex_pts.append(cp + Vector2.from_angle(TAU * float(hk % 6) / 6.0 + 0.52) * cell * 0.5)
-			var cell_a = (0.16 + 0.14 * pulse) * fail
-			if frac < 0.3 and alive_cell > frac:
-				cell_a *= 0.4 + 0.6 * absf(sin(time * 18.0 + float(ci)))
-			draw_polyline(hex_pts, Color(bright, cell_a), 1.3, true)
-	# energy flow: bright sweeps racing around the bubble skin
-	for sweep in [3, 2, 1][quality]:
-		var sa = time * (1.7 + float(sweep) * 0.55) + TAU * float(sweep) / 3.0
-		draw_arc(pos, sr - 2.0, sa, sa + 0.85, 14, Color(1, 1, 1, 0.45 * fail), 2.6, true)
-		draw_circle(pos + Vector2.from_angle(sa + 0.85) * (sr - 2.0), 3.0, Color(1, 1, 1, 0.85 * fail))
-	# thin iridescent rim: white-hot edge with cyan/magenta/gold
-	# soap-film segments drifting around it
-	var film_cols = [Color(0.45, 0.95, 1.0), Color(1.0, 0.55, 0.95),
-		Color(1.0, 0.85, 0.45), Color(0.55, 1.0, 0.8)]
-	var rim_segs = [8, 6, 4][quality]
-	for seg in rim_segs:
-		if frac < 0.3 and seg % 3 == int(time * 7.0) % 3:
-			continue # failing rim section drops out
-		var a0 = time * 0.35 + TAU * float(seg) / float(rim_segs)
-		draw_arc(pos, sr, a0, a0 + TAU / float(rim_segs) - 0.07, 12,
-			Color(bright, 0.95 * fail), 3.6, true)
-		if quality < 2:
-			draw_arc(pos, sr + 2.6, a0 + 0.05, a0 + TAU / float(rim_segs) - 0.12, 12,
-				Color(film_cols[seg % 4], 0.5 * fail), 1.8, true)
-	draw_arc(pos, sr - 4.0, -time * 0.5, -time * 0.5 + TAU * 0.8, 24,
-		Color(1, 1, 1, 0.30 * fail), 1.6, true)
-	# dim patches + cracks on the bubble surface as integrity falls
-	if frac < 0.6:
+func draw_status_fx(ent: Dictionary, visual_r: float) -> void:
+	# Combat status visuals (Dec 26, 2026) — painted-style, NO bubble:
+	# RAGE = painted flame puffs + red glow hugging the hull (danger,
+	# stop shooting, it ignores damage); WEAKENED = dimmed hull wash,
+	# crack ticks (burst window); DEFENSIVE = steel guard brackets at
+	# the hull corners (braced, half damage — don't waste the burst).
+	# A plain label sits above so the state reads at a glance.
+	var pos: Vector2 = ent.pos
+	var label := ""
+	var label_col := Color.WHITE
+	if float(ent.get("rage_t", 0.0)) > 0.0:
+		var pulse = 0.9 + 0.25 * sin(time * 11.0 + pos.x * 0.02)
+		glow_disc(self, pos, visual_r * 1.25 * pulse, Color(1.0, 0.3, 0.1), 0.4)
+		for fi in 4:
+			var fa = time * 2.6 + TAU * float(fi) / 4.0 + pos.x * 0.01
+			var fp = pos + Vector2.from_angle(fa) * visual_r * 0.72
+			draw_sprite("flame_cloud", fp, fa + time * 1.4,
+				visual_r * (0.85 + 0.18 * sin(time * 9.0 + float(fi) * 1.7)),
+				Color(1.15, 0.75, 0.5, 0.8), shake_offset - cam)
+		label = "RAGE"
+		label_col = Color(1.0, 0.4, 0.18)
+	elif float(ent.get("status_weak_t", 0.0)) > 0.0:
+		# dimmed + slumped: dark wash over the hull, crack ticks, smoke tint
+		draw_circle(pos, visual_r * 0.98, Color(0.03, 0.03, 0.05, 0.38))
 		for ci in 3:
 			var ca = pos.x * 0.013 + float(ci) * 2.1
-			draw_circle(pos + Vector2.from_angle(ca) * sr * 0.86, sr * 0.20,
-				Color(0.02, 0.05, 0.08, 0.22))
-			draw_line(pos + Vector2.from_angle(ca) * (sr * 0.68),
-				pos + Vector2.from_angle(ca + 0.5) * sr, Color(1, 1, 1, 0.55), 1.8, true)
-			draw_line(pos + Vector2.from_angle(ca + 0.28) * (sr * 0.8),
-				pos + Vector2.from_angle(ca + 0.72) * (sr * 0.97), Color(0, 0, 0, 0.6), 1.6, true)
-	if frac < 0.3:
-		for ci in 3:
-			var ca2 = pos.y * 0.017 + float(ci) * 2.3 + 1.0
-			draw_line(pos + Vector2.from_angle(ca2) * (sr * 0.62),
-				pos + Vector2.from_angle(ca2 - 0.6) * sr, Color(1, 1, 1, 0.7), 2.2, true)
-		if int(time * 6.0) % 2 == 0:
-			draw_arc(pos, sr + 6.0, 0, TAU, 44, Color(1.0, 0.35, 0.3, 0.7), 2.4, true)
-	# impact ripple: rings expand across the bubble from the hit point
-	if flash > 0.02 and hit_a < 900.0:
-		var ip = pos + Vector2.from_angle(hit_a) * sr
-		glow_disc(self, ip, 30.0 * flash + 8.0, Color(1, 1, 1), 0.95 * flash)
-		draw_circle(ip, 5.0 + 4.0 * flash, Color(1, 1, 1, flash))
-		for ri in 3:
-			var rip_r = (1.0 - flash) * sr * 1.5 + float(ri) * 13.0
-			if rip_r > 4.0:
-				draw_arc(ip, rip_r, 0, TAU, 36, Color(bright, flash * (0.75 - float(ri) * 0.2)), 3.0 - float(ri) * 0.7, true)
+			draw_line(pos + Vector2.from_angle(ca) * visual_r * 0.3,
+				pos + Vector2.from_angle(ca + 0.4) * visual_r * 0.85,
+				Color(0.85, 0.85, 0.88, 0.7), 2.0, true)
+		label = "WEAKENED"
+		label_col = Color(1.0, 0.82, 0.4)
+	if float(ent.get("def_t", 0.0)) > 0.0:
+		# braced: steel corner brackets framing the hull (not a bubble)
+		var br = visual_r + 12.0
+		var bl = visual_r * 0.42
+		var bcol = Color(0.65, 0.8, 1.0, 0.9)
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var corner = pos + Vector2(sx * br, sy * br)
+				draw_line(corner, corner + Vector2(-sx * bl, 0), bcol, 4.0, true)
+				draw_line(corner, corner + Vector2(0, -sy * bl), bcol, 4.0, true)
+		if label == "":
+			label = "GUARDED"
+			label_col = Color(0.65, 0.8, 1.0)
+	if label != "":
+		text_ink(label, pos + Vector2(-40, -visual_r - 16.0), 13, label_col, 3,
+			HORIZONTAL_ALIGNMENT_CENTER, 80.0)
 
 
-func draw_overshield_arc(pos: Vector2, r: float, frac: float, col: Color, flash: float, face: float, span: float, hit_a: float = 999.0) -> void:
-	# Frontal bubble wedge (Boulder King plates): a translucent bubble
-	# skin floating FORWARD of the plates with a clear gap — annular
-	# sector only, nothing drawn over the hull. Iridescent rim on the
-	# facing arc, specular crescent, light hex detail.
-	var pulse = 0.5 + 0.5 * sin(time * 5.0 + pos.x * 0.01)
-	var inner_r = r + 40.0 # plates end ~r+38; bubble skin starts clear of them
-	var sr = r + 54.0 + pulse * 2.0
-	var bright = col.lerp(Color.WHITE, 0.35 + flash * 0.6)
-	var a0 = face - span * 0.5
-	var a1 = face + span * 0.5
-	var wedge = PackedVector2Array()
-	for wi in 13:
-		wedge.append(pos + Vector2.from_angle(a0 + span * float(wi) / 12.0) * sr)
-	for wi in 13:
-		wedge.append(pos + Vector2.from_angle(a1 - span * float(wi) / 12.0) * inner_r)
-	draw_colored_polygon(wedge, Color(col, 0.12 + 0.05 * pulse + 0.22 * flash))
-	# specular crescent along the bubble skin
-	draw_arc(pos, sr - 5.0, face - span * 0.32, face + span * 0.05, 24,
-		Color(1, 1, 1, 0.45), 3.2, true)
-	# light hex cells on the bubble skin
-	var cell = 15.0
-	for ring_i in [2, 1, 0][quality]:
-		var rr = inner_r + 4.0 + float(ring_i) * 7.0
-		var count = maxi(4, int(span * rr / (cell * 1.7)))
-		for ci in count:
-			var ca = a0 + span * (float(ci) + 0.5) / float(count)
-			if fmod(float(ci * 7 + ring_i * 13) * 0.618, 1.0) > frac + 0.25:
-				continue
-			var cp = pos + Vector2.from_angle(ca) * rr
-			var hex_pts = PackedVector2Array()
-			for hk in 7:
-				hex_pts.append(cp + Vector2.from_angle(TAU * float(hk % 6) / 6.0 + 0.52) * cell * 0.5)
-			draw_polyline(hex_pts, Color(bright, 0.20 + 0.16 * pulse), 1.3, true)
-	# energy sweep + thin iridescent rim on the facing arc
-	var sweep_a = a0 + fmod(time * 0.9, 1.0) * span
-	draw_arc(pos, sr - 2.0, sweep_a - 0.3, sweep_a + 0.3, 16, Color(1, 1, 1, 0.55), 2.6, true)
-	draw_arc(pos, sr, a0, a1, 44, Color(bright, 0.95), 3.8, true)
-	draw_arc(pos, sr + 2.6, a0 + 0.04, a1 - 0.04, 44, Color(1.0, 0.55, 0.95, 0.45), 1.8, true)
-	draw_arc(pos, inner_r, a0, a1, 44, Color(col, 0.45), 1.8, true)
-	for edge_a in [a0, a1]:
-		draw_line(pos + Vector2.from_angle(edge_a) * inner_r,
-			pos + Vector2.from_angle(edge_a) * sr, Color(bright, 0.8), 2.6, true)
-	if flash > 0.02 and hit_a < 900.0:
-		var ip = pos + Vector2.from_angle(hit_a) * sr
-		glow_disc(self, ip, 34.0 * flash + 8.0, Color(1, 1, 1), 0.95 * flash)
-		for ri in 3:
-			var rip_r = (1.0 - flash) * sr * 1.3 + float(ri) * 14.0
-			if rip_r > 4.0:
-				draw_arc(ip, rip_r, 0, TAU, 36, Color(bright, flash * (0.75 - float(ri) * 0.2)), 3.0 - float(ri) * 0.7, true)
-
-
-func draw_shield_overlay(e: Dictionary) -> void:
+func draw_status_overlay(e: Dictionary) -> void:
 	var pos: Vector2 = e.pos
-	if float(e.get("shield_hp", 0.0)) > 0.0:
-		var smax = maxf(1.0, float(e.get("shield_max", e.shield_hp)))
-		var frac = clampf(float(e.shield_hp) / smax, 0.0, 1.0)
-		var col = Color(0.35, 0.95, 0.85) if selected_stage == 1 else Color(0.45, 0.85, 1.0)
-		draw_visible_shield(pos, enemy_visual_radius(e), frac, col, clampf(float(e.get("shield_flash", 0.0)), 0.0, 1.0), float(e.get("shield_hit_a", 999.0)))
-		# shield pips above hull bar
-		var pw = 44.0
-		var pip_y = pos.y - overshield_radius(enemy_visual_radius(e)) - 14.0
-		draw_rect(Rect2(pos.x - pw / 2, pip_y, pw, 5), Color(0, 0, 0, 0.65))
-		draw_rect(Rect2(pos.x - pw / 2 + 1, pip_y + 1, (pw - 2) * frac, 3), col)
-	elif float(e.get("vuln_t", 0.0)) > 0.0:
+	draw_status_fx(e, enemy_visual_radius(e))
+	if float(e.get("vuln_t", 0.0)) > 0.0:
 		# vulnerable: gold dashed ring, shrinking with the window
 		var vf = clampf(float(e.vuln_t) / 3.0, 0.0, 1.0)
 		for seg in 8:
@@ -15056,11 +14983,11 @@ func draw_carrier(e: Dictionary) -> void:
 					20, Color(1.0, 0.82, 0.4, 0.95), 3.4, true)
 				draw_circle(pos + Vector2.from_angle(ra0 + TAU * float(seg) / 3.0) * rr, 3.2,
 					Color(0.35, 0.95, 0.85) if selected_stage == 1 else Color(1.0, 0.62, 0.25))
-		text_ink("◆ REACTOR", pos + Vector2(-70, -overshield_radius(98.0) - 26.0), 15,
+		text_ink("◆ REACTOR", pos + Vector2(-70, -extent_radius(98.0) - 26.0), 15,
 			Color(GOLD, 0.95), 4, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 		if e.hp < e.max_hp:
 			var bw = 64.0
-			var by = pos.y - overshield_radius(98.0) - 20.0
+			var by = pos.y - extent_radius(98.0) - 20.0
 			draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), Color(0, 0, 0, 0.65))
 			draw_rect(Rect2(pos.x - bw / 2 + 1, by + 1, (bw - 2) * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), GOLD)
 			draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), INK, false, 1.0)
@@ -15154,12 +15081,12 @@ func draw_carrier(e: Dictionary) -> void:
 				20, Color(1.0, 0.82, 0.4, 0.95), 3.4, true)
 			draw_circle(pos + Vector2.from_angle(ra0 + TAU * float(seg) / 3.0) * rr, 3.2, trim)
 	# plain label above the bubble
-	text_ink("◆ REACTOR", pos + Vector2(-70, -overshield_radius(enemy_visual_radius(e)) - 26.0), 15,
+	text_ink("◆ REACTOR", pos + Vector2(-70, -extent_radius(enemy_visual_radius(e)) - 26.0), 15,
 		Color(GOLD, 0.95), 4, HORIZONTAL_ALIGNMENT_CENTER, 140.0)
 	# hull bar under label when damaged
 	if e.hp < e.max_hp:
 		var bw = 64.0
-		var by = pos.y - overshield_radius(enemy_visual_radius(e)) - 20.0
+		var by = pos.y - extent_radius(enemy_visual_radius(e)) - 20.0
 		draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), Color(0, 0, 0, 0.65))
 		draw_rect(Rect2(pos.x - bw / 2 + 1, by + 1, (bw - 2) * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), GOLD)
 		draw_rect(Rect2(pos.x - bw / 2, by, bw, 6), INK, false, 1.0)
@@ -15195,7 +15122,7 @@ func cryo_ice_len(e: Dictionary) -> float:
 	# Frozen ice draw length for an enemy: sized from the ship's FULL
 	# painted-sprite extent + margin — never just the hit radius and
 	# never capped (Christopher Dec 26: the ice only covered the middle
-	# of the bigger ships; same lesson as the overshield bubbles).
+	# of the bigger ships; size from visual extent, not hit radius).
 	return maxf(float(e.r) * 3.6, enemy_visual_radius(e) * 2.0 + 28.0)
 
 
@@ -15246,13 +15173,13 @@ func draw_enemy(e: Dictionary) -> void:
 		draw_carrier(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
-		draw_shield_overlay(e)
+		draw_status_overlay(e)
 		return
 	if e.type in Z2_TYPES and not e.get("reactor", false):
 		draw_enemy_z2(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
-		draw_shield_overlay(e)
+		draw_status_overlay(e)
 		return
 	var ename = "miniboss" if e.get("reactor", false) else e.type
 	if sprites.has(ename):
@@ -15285,12 +15212,12 @@ func draw_enemy(e: Dictionary) -> void:
 			outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
-		draw_shield_overlay(e)
+		draw_status_overlay(e)
 		return
 	draw_enemy_procedural(e)
 	draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 	draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
-	draw_shield_overlay(e)
+	draw_status_overlay(e)
 
 
 func draw_enemy_procedural(e: Dictionary) -> void:
@@ -15688,15 +15615,6 @@ func draw_enemy_z2_sprite(e: Dictionary, pos: Vector2, r: float, ang: float) -> 
 	# --- overlays over hull ---
 	if e.type == "scrap" and e.get("latched", false):
 		draw_arc(pos, r + 6.0, 0, TAU, 28, Color(0.35, 0.95, 0.85, 0.8), 2.4, true)
-	if e.type == "tug" and float(e.get("shield_hp", 0.0)) > 0.0:
-		var sh_frac = clampf(float(e["shield_hp"]) / maxf(1.0, float(e.get("shield_max", 12.0))), 0.0, 1.0)
-		var plate = PackedVector2Array()
-		for lp in [Vector2(30, -24), Vector2(40, -14), Vector2(40, 14), Vector2(30, 24), Vector2(26, 0)]:
-			plate.append(hp_pt(lp, pos, ang, 1.0, 1.0))
-		solid_poly(plate, Color(0.55, 0.34, 0.2).darkened(0.25 * (1.0 - sh_frac)), Color(0.4, 0.96, 0.88), 43)
-		if sh_frac < 0.55:
-			draw_line(hp_pt(Vector2(32, -18), pos, ang, 1.0, 1.0),
-				hp_pt(Vector2(38, 6), pos, ang, 1.0, 1.0), Color(0, 0, 0, 0.6), 1.6, true)
 	if e.type in ["tug", "magnet"] and e.hp < e.max_hp:
 		var bar_col = Color(0.35, 0.95, 0.85) if e.type == "tug" else Color(0.75, 0.45, 1.0)
 		draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), Color(0, 0, 0, 0.6))
@@ -15813,16 +15731,6 @@ func draw_enemy_z2(e: Dictionary) -> void:
 			hp_ellipse(Vector2(8, 0), 6.4, 3.6, 0.0, pos, ang, 1.0, 1.0, Color(1.0, 0.75, 0.4), 1.8)
 			hp_hatch(Vector2(-14, 9), 22.0, 5.0, pos, ang, 1.0, 1.0)
 			hp_rivets(Vector2(-18, -13), Vector2(10, -13), 7, pos, ang, 1.0, 1.0)
-			if float(e.get("shield_hp", 0.0)) > 0.0:
-				# debris shield plate held in front, cracks as it weakens
-				var sh_frac = clampf(float(e["shield_hp"]) / maxf(1.0, float(e.get("shield_max", 12.0))), 0.0, 1.0)
-				var plate = PackedVector2Array()
-				for lp in [Vector2(30, -24), Vector2(40, -14), Vector2(40, 14), Vector2(30, 24), Vector2(26, 0)]:
-					plate.append(hp_pt(lp, pos, ang, 1.0, 1.0))
-				solid_poly(plate, rust.darkened(0.25 * (1.0 - sh_frac)), Color(0.4, 0.96, 0.88), 43)
-				if sh_frac < 0.55:
-					draw_line(hp_pt(Vector2(32, -18), pos, ang, 1.0, 1.0),
-						hp_pt(Vector2(38, 6), pos, ang, 1.0, 1.0), Color(0, 0, 0, 0.6), 1.6, true)
 			if e.hp < e.max_hp:
 				draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), Color(0, 0, 0, 0.6))
 				draw_rect(Rect2(pos.x - 25, pos.y - r - 15, 50.0 * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), Color(0.35, 0.95, 0.85))
@@ -15889,9 +15797,9 @@ func draw_enemy_z2(e: Dictionary) -> void:
 		outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
 
 
-# Boss defense readability: frontal armor plates (gold arc = armored
-# side), invulnerable shell hex bubble, charge telegraph lane, radial
-# burst warning ring, exposed flash during charge recovery.
+# Boss defense readability: combat status FX (rage flames / weakened
+# dim / guard brackets via draw_status_fx), charge telegraph lane,
+# radial burst warning ring, exposed flash during charge recovery.
 func draw_boss_parts() -> void:
 	# Breakable hardware overlay: solid spires/crown/tank art, damage
 	# cracks + smoke-darkening as part HP falls, scorched stubs once
@@ -16030,50 +15938,19 @@ func draw_boss_defenses() -> void:
 				Color(1.08, 0.94, 0.82), shake_offset - cam):
 			draw_asteroid(rock_p, rock_r, int(hz.pos.x) % 14)
 		glow_disc(self, rock_p, rock_r * 0.9, Color(1.0, 0.62, 0.28), 0.4)
-	# frontal armor plates: segmented gold arc on the facing side.
-	# Segments crack away as phases break (4 -> 1 plate groups).
-	if float(boss.get("vuln_t", 0.0)) > 0.0 and float(boss.get("shield_hp", 0.0)) <= 0.0:
+	if float(boss.get("vuln_t", 0.0)) > 0.0:
 		for seg in 10:
 			var va0 = -time * 2.0 + TAU * float(seg) / 10.0
 			draw_arc(c, boss.r + 30.0, va0, va0 + TAU / 10.0 - 0.2, 14,
 				Color(1.0, 0.82, 0.4, 0.85), 4.0, true) # VULNERABLE gold ring
-	if boss.get("charge_state", "") != "recover" and float(boss.get("shield_hp", 0.0)) > 0.0:
-		var sh_frac_b = clampf(float(boss.shield_hp) / maxf(1.0, float(boss.get("shield_max", 70.0))), 0.0, 1.0)
-		var plates = 5 - phase
-		for i in plates:
-			var a0 = face - 1.13 + (2.26 * float(i) / float(maxi(1, plates)))
-			var a1 = face - 1.13 + (2.26 * float(i + 1) / float(maxi(1, plates))) - 0.07
-			draw_arc(c, boss.r + 30.0, a0, a1, 22, Color(0.45, 0.48, 0.56, 0.55 + 0.45 * sh_frac_b), 15.0, true)
-			draw_arc(c, boss.r + 30.0, a0, a1, 22, Color(0.55, 0.9, 1.0).lerp(Color.WHITE, clampf(float(boss.get("shield_flash", 0.0)), 0.0, 1.0) * 0.8), 5.0, true)
-			if sh_frac_b < 0.6:
-				draw_line(c + Vector2.from_angle((a0 + a1) * 0.5) * (boss.r + 20.0), c + Vector2.from_angle((a0 + a1) * 0.5 + 0.12) * (boss.r + 40.0), Color(0, 0, 0, 0.65), 2.2, true)
-			var mid_a = (a0 + a1) * 0.5
-			draw_circle(c + Vector2.from_angle(mid_a) * (boss.r + 30.0), 3.4, Color(0.9, 0.92, 0.96))
-		# Dec 25: full bubble enclosing the whole boss (was frontal wedge)
-		draw_visible_shield(c, boss_visual_radius(), sh_frac_b, Color(0.45, 0.85, 1.0),
-			clampf(float(boss.get("shield_flash", 0.0)), 0.0, 1.0),
-			float(boss.get("shield_hit_a", 999.0)))
-	elif boss.get("charge_state", "") == "recover":
-		# exposed: pulsing cyan ring, plate shield down for recovery
+	if boss.get("charge_state", "") == "recover":
+		# exposed: pulsing cyan ring during charge recovery
 		draw_arc(c, boss.r + 26.0, 0, TAU, 48,
 			Color(0.49, 0.98, 1.0, 0.55 + 0.35 * sin(time * 14.0)), 4.0, true)
-	# invulnerable shell: rotating hex bubble, unmistakable
-	if float(boss.get("shell_t", 0.0)) > 0.0:
-		var sr = boss.r + 52.0 + sin(time * 6.0) * 4.0
-		draw_circle(c, sr, Color(0.4, 0.9, 1.0, 0.08))
-		for ring_i in 2:
-			var rr = sr * (1.0 if ring_i == 0 else 0.82)
-			var rot = time * (0.9 if ring_i == 0 else -0.65)
-			var hex_pts = PackedVector2Array()
-			for i in 7:
-				var ha = rot + TAU * float(i % 6) / 6.0
-				hex_pts.append(c + Vector2.from_angle(ha) * rr)
-			draw_polyline(hex_pts, Color(0.68, 0.97, 1.0, 0.9), 3.4, true)
-		for k in 6:
-			var ka = time * 0.9 + TAU * float(k) / 6.0
-			draw_circle(c + Vector2.from_angle(ka) * sr, 4.2, Color(0.85, 0.99, 1.0))
+	# combat status FX (rage flames / weakened dim / guard brackets)
+	draw_status_fx(boss, boss_visual_radius())
 	# radial burst warning: ring contracts onto the boss in the last 0.45s
-	if phase >= 2 and float(boss.get("shell_t", 0.0)) <= 0.0 and boss.get("charge_state", "") == "":
+	if phase >= 2 and boss.get("charge_state", "") == "":
 		var rt = float(boss.get("radial_t", 9.0))
 		if rt < 0.45:
 			var rr2 = lerpf(boss.r + 95.0, boss.r + 34.0, 1.0 - rt / 0.45)
@@ -16382,8 +16259,8 @@ func draw_boss_procedural() -> void:
 
 
 func draw_baron_defenses() -> void:
-	# Baron telegraphs: debris shield ring, weld channel, welder sweep,
-	# fuel vent zones, debris-rain warning rings. No armor plates, no shell.
+	# Baron telegraphs: weld channel, welder sweep, fuel vent zones,
+	# debris-rain warning rings. No armor plates, no shell.
 	var c: Vector2 = boss.pos
 	for hz in hazard_zones:
 		var fade = clampf(float(hz.life) / float(hz.max), 0.0, 1.0)
@@ -16414,22 +16291,13 @@ func draw_baron_defenses() -> void:
 				float(hz.r) * (0.78 + 0.16 * sin(time * 11.0 + fi * 2.0)),
 				Color(1.05, 0.9, 0.75, 0.55 * fade), shake_offset - cam)
 		draw_arc(hz.pos, float(hz.r), 0, TAU, 44, Color(1.0, 0.62, 0.22, 0.9 * fade), 3.4, true)
-	if float(boss.get("vuln_t", 0.0)) > 0.0 and float(boss.get("shield_hp", 0.0)) <= 0.0:
+	if float(boss.get("vuln_t", 0.0)) > 0.0:
 		for seg in 10:
 			var va0 = -time * 2.0 + TAU * float(seg) / 10.0
 			draw_arc(c, boss.r + 34.0, va0, va0 + TAU / 10.0 - 0.2, 14,
 				Color(1.0, 0.82, 0.4, 0.85), 4.0, true)
-	if float(boss.get("shield_hp", 0.0)) > 0.0:
-		var sh_frac = clampf(float(boss.shield_hp) / maxf(1.0, float(boss.get("shield_max", 90.0))), 0.0, 1.0)
-		draw_visible_shield(c, boss_visual_radius(), sh_frac, Color(0.35, 0.95, 0.85),
-			clampf(float(boss.get("shield_flash", 0.0)), 0.0, 1.0),
-			float(boss.get("shield_hit_a", 999.0)))
-		for si in 9:
-			var sa = time * 0.7 + TAU * float(si) / 9.0
-			var sp = c + Vector2.from_angle(sa) * (overshield_radius(boss_visual_radius()) - 38.0) # debris inside the bubble, clear of the skin
-			# painted debris orbiting inside the bubble (was flat diamond)
-			draw_sprite("boss_debris", sp, sa + time * 0.9,
-				46.0 + 22.0 * sh_frac, Color.WHITE, shake_offset - cam)
+	# combat status FX (rage flames / weakened dim / guard brackets)
+	draw_status_fx(boss, boss_visual_radius())
 	if boss.get("crane_state", "") == "grab":
 		draw_arc(c, boss.r + 52.0, -time * 2.0, -time * 2.0 + TAU * 0.7, 40,
 			Color(0.35, 0.95, 0.85, 0.85), 3.0, true)
@@ -18095,13 +17963,14 @@ func draw_hud() -> void:
 				grad_poly(self, seg_pts, Color(1.0, 0.55, 0.3), RED, 42, 58, 1.2)
 			else:
 				ink_poly(self, seg_pts, Color(0.25, 0.12, 0.14, 0.8), 1.2)
-		# Shield bar: cyan while shield blocks hull, gold VULNERABLE window
-		if float(boss.get("shield_hp", 0.0)) > 0.0:
-			var shf = clampf(float(boss.shield_hp) / maxf(1.0, float(boss.get("shield_max", 1.0))), 0.0, 1.0)
-			draw_rect(Rect2(bx, 62, bw, 9), Color(0, 0, 0, 0.65))
-			draw_rect(Rect2(bx + 1, 63, (bw - 2) * shf, 7), Color(0.4, 0.9, 1.0))
-			draw_rect(Rect2(bx, 62, bw, 9), INK, false, 1.0)
-			text("OVERSHIELD — BREAK IT", Vector2(bx, 84), 13, Color(0.55, 0.95, 1.0), HORIZONTAL_ALIGNMENT_CENTER, bw)
+		# Combat status line (Dec 26, 2026): rage / weakened / defensive
+		# read at a glance; VULNERABLE is the part-break window.
+		if float(boss.get("rage_t", 0.0)) > 0.0:
+			text("RAGE — INVULNERABLE!", Vector2(bx, 78), 15, Color(1.0, 0.4, 0.18), HORIZONTAL_ALIGNMENT_CENTER, bw)
+		elif float(boss.get("status_weak_t", 0.0)) > 0.0:
+			text("WEAKENED — HIT HIM NOW!", Vector2(bx, 78), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, bw)
+		elif float(boss.get("def_t", 0.0)) > 0.0:
+			text("DEFENSIVE — HALF DAMAGE", Vector2(bx, 78), 15, Color(0.65, 0.8, 1.0), HORIZONTAL_ALIGNMENT_CENTER, bw)
 		elif float(boss.get("vuln_t", 0.0)) > 0.0:
 			text("VULNERABLE!", Vector2(bx, 78), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, bw)
 		# Breakable-part pips: gold = weak point now, grey X = broken off

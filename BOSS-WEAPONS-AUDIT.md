@@ -18,6 +18,23 @@ TTK model (hull only, perfect uptime):
   the intent. Floors below scale accordingly (BK ≈ 55s, Baron ≈ 57s hull-only). Per-hit
   caps are % of max HP, so they scale too (BK 84→126 dmg, Baron 91→136 dmg). Phase
   thresholds are %-based and unchanged.
+- **Dec 26, 2026 update 2 — OVERSHIELDS REMOVED, RAGE/DEFENSIVE STATUSES IN:**
+  at Christopher's direction the bubble overshield system is gone entirely (enemy
+  bubbles, boss shield pools, Daidara's shell gate, Baron's crane shield regrab,
+  Plate Shift's shield grant, cryo "brittle shield" interactions). Boss defense is
+  now the status cycle shared with elites/minis/tugs: at every phase break the boss
+  RAGES (3s: all damage ignored, +50% damage dealt), then is WEAKENED (3s: +50%
+  damage taken, −40% dealt) — the weakened window replaces the old shield-break /
+  shell-break vulnerable payoff. DEFENSIVE stance (10s, half damage, once per 45s):
+  Daidara triggers it on sustained capped fire (~120 dmg inside the decay window);
+  Raiju-9's crane grab hauls a wreck plate up as the stance. TTK impact vs the
+  floors below: shell gates and shield pools no longer add their invulnerable /
+  soak time; each phase instead adds a fixed 3s rage (no damage) + a 3s weakened
+  window at +50% taken, which roughly nets out for strong builds and shortens
+  weak-build stalls. Baron's "crane shield economy (throws spend shield)" note
+  below is superseded: throws now draw straight from arena debris, and the crane's
+  payoff is the defensive brace. Weld fairness item 6 ("make weld break on shield
+  break") is moot — no shields to break.
 - Boulder King 1400 HP: phase HP 350 each ÷ caps ≈ 11.7+9.7+8.3+7.0 ≈ **37s floor**,
   plus 3 shell gates (adds + up to 6s invulnerable each) and frontal shield pools
   70/55/40/30 if not flanked → realistic **45–60s** strong build, **60–90s** weak build.
