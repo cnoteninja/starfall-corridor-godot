@@ -588,6 +588,20 @@ var latch_count = 0 # scrap drones latched (chew damage only; NEVER slows player
 var hull_groan_t = 9.0 # Zone 2 ambient derelict groans
 var shake_offset = Vector2.ZERO
 var additive = null
+# --- GPU particles migration (Dec 26, 2026): pooled one-shot
+# GPUParticles2D emitters replace per-particle CPU draw quads for the
+# burst-spawned kinds (spark / fire / ember / smoke). CPU simulation
+# arrays stay for kinds whose per-particle behaviour GPU materials
+# cannot reproduce (crystal shards, void implosion, missile trails).
+var gpu_pools = {} # kind -> Array[GPUParticles2D]
+var gpu_pool_idx = {} # kind -> round-robin cursor
+var gpu_busy = {} # kind -> Array[float] busy-until (game time)
+var gpu_live: Array = [] # [expiry_time, count] GPU particle accounting
+var gpu_live_cached = 0 # refreshed once per frame in _sync_gpu_fx
+var gpu_last_speed = -1.0
+var gpu_emitted = {} # kind -> total emitted (harness/debug)
+var gpu_fx_ready = false
+var smoke_root = null # normal-blend root for GPU smoke (z under additive)
 # --- graphics pass: sprites / lights / bloom / shader bubbles
 var sprites = {}
 var light_pool: Array = []
@@ -735,6 +749,7 @@ func _ready() -> void:
 	if additive.has_signal("draw"):
 		additive.draw.connect(_draw_additive)
 	_setup_graphics()
+	_setup_gpu_fx()
 	apply_quality() # saved manual quality tier, if any
 	call_deferred("_build_prop_textures")
 
@@ -1951,9 +1966,9 @@ func fx_scale() -> float:
 	# Burst density scales down as the screen fills / quality drops, so
 	# kill-chain particle storms can't spiral into frame spikes.
 	var base = [1.3, 0.75, 0.35][quality]
-	if particles.size() > 420:
+	if fx_total_count() > 420:
 		base *= 0.4
-	elif particles.size() > 260:
+	elif fx_total_count() > 260:
 		base *= 0.65
 	if enemies.size() > 70:
 		base *= 0.75
@@ -2739,6 +2754,7 @@ func _process(delta: float) -> void:
 		if additive != null:
 			additive.position = shake_offset - cam
 			additive.queue_redraw()
+		_sync_gpu_fx(additive == null or additive.visible, shake_offset - cam, 0.15)
 		queue_redraw()
 		return
 	if not paused:
@@ -2821,6 +2837,8 @@ func _process(delta: float) -> void:
 		additive.position = shake_offset - cam
 		if additive.visible:
 			additive.queue_redraw()
+	_sync_gpu_fx(state in ["playing", "boss", "warning"] and not paused, shake_offset - cam,
+		1.0 if state in ["playing", "boss", "warning"] and not paused else 0.0)
 	queue_redraw()
 
 func update_player(delta: float) -> void:
@@ -9889,6 +9907,210 @@ func apply_upgrade(id: String) -> void:
 
 
 # ---------------------------------------------------------------- fx
+# --- GPU particle pools (Dec 26, 2026 migration) ----------------------
+# Burst kinds that used to cost 1-3 canvas draw calls per particle now
+# cost ONE draw call per burst: a pooled one-shot GPUParticles2D fires
+# the same fx textures with materials tuned to the CPU originals
+# (velocity ranges, lifetimes, fade ramps, growth/shrink curves).
+# Emitters are children of the camera-transformed roots (additive for
+# hot kinds, smoke_root for smoke) with local_coords, and an emitter is
+# only reused after its particles have fully lived out, so on-screen
+# particles never jump. If every pooled emitter is busy, callers fall
+# back to the CPU particle path — visuals never pop or vanish.
+func _gpu_ramp(pts: Array) -> GradientTexture1D:
+	var offs = PackedFloat32Array()
+	var cols = PackedColorArray()
+	for pt in pts:
+		offs.append(float(pt[0]))
+		cols.append(pt[1])
+	var grad = Gradient.new()
+	grad.offsets = offs
+	grad.colors = cols
+	var ramp = GradientTexture1D.new()
+	ramp.gradient = grad
+	return ramp
+
+
+func _gpu_emitter(kind: String, parent: Node) -> GPUParticles2D:
+	var e = GPUParticles2D.new()
+	e.one_shot = true
+	e.local_coords = true
+	e.amount = 8
+	e.visibility_rect = Rect2(-1600, -1600, 3200, 3200)
+	var m = ParticleProcessMaterial.new()
+	m.direction = Vector3(1, 0, 0)
+	m.spread = 180.0
+	m.gravity = Vector3.ZERO
+	match kind:
+		"spark":
+			e.lifetime = 0.8
+			e.explosiveness = 0.95
+			var img = fx_tex["spark"].get_image()
+			img.rotate_90(true) # long axis -> Y (align-Y flag)
+			e.texture = ImageTexture.create_from_image(img)
+			m.set_particle_flag(ParticleProcessMaterial.PARTICLE_FLAG_ALIGN_Y_TO_VELOCITY, true)
+			m.scale_min = 0.05
+			m.scale_max = 0.14
+			m.color_ramp = _gpu_ramp([[0.0, Color(1, 1, 1, 1.0)], [1.0, Color(1, 1, 1, 0.0)]])
+		"fire":
+			e.lifetime = 0.6
+			e.explosiveness = 0.9
+			e.texture = fx_tex["flame"]
+			m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+			m.emission_sphere_radius = 12.0
+			m.gravity = Vector3(0, -130, 0) # flame tongues rise
+			m.initial_velocity_min = 40.0
+			m.initial_velocity_max = 170.0
+			m.scale_min = 0.07
+			m.scale_max = 0.17
+			m.hue_variation_min = -0.04
+			m.hue_variation_max = 0.04
+			var sc = Curve.new()
+			sc.add_point(Vector2(0, 1.0))
+			sc.add_point(Vector2(1, 0.35))
+			var sct = CurveTexture.new()
+			sct.curve = sc
+			m.scale_curve = sct
+			m.color_ramp = _gpu_ramp([[0.0, Color(1, 1, 1, 1.0)], [1.0, Color(1, 1, 1, 0.0)]])
+		"ember":
+			e.lifetime = 1.5
+			e.explosiveness = 0.9
+			e.texture = fx_tex["glow"]
+			m.gravity = Vector3(0, 150, 0) # fallout sinks
+			m.initial_velocity_min = 30.0
+			m.initial_velocity_max = 150.0
+			m.damping_min = 20.0
+			m.damping_max = 50.0
+			m.scale_min = 0.05
+			m.scale_max = 0.12
+			# flicker approximated by a dipping alpha ramp
+			m.color_ramp = _gpu_ramp([[0.0, Color(1, 1, 1, 1.0)], [0.3, Color(1, 1, 1, 0.55)],
+				[0.55, Color(1, 1, 1, 0.95)], [0.8, Color(1, 1, 1, 0.5)], [1.0, Color(1, 1, 1, 0.0)]])
+		"smoke":
+			e.lifetime = 1.4
+			e.explosiveness = 0.85
+			e.texture = fx_tex["smoke"]
+			m.direction = Vector3(0, -1, 0)
+			m.spread = 35.0
+			m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+			m.emission_sphere_radius = 10.0
+			m.gravity = Vector3(0, -22, 0) # puffs buoy upward
+			m.initial_velocity_min = 35.0
+			m.initial_velocity_max = 90.0
+			m.damping_min = 5.0
+			m.damping_max = 15.0
+			m.scale_min = 0.12
+			m.scale_max = 0.27
+			var sc2 = Curve.new()
+			sc2.add_point(Vector2(0, 0.8))
+			sc2.add_point(Vector2(1, 1.6))
+			var sct2 = CurveTexture.new()
+			sct2.curve = sc2
+			m.scale_curve = sct2
+			m.color_ramp = _gpu_ramp([[0.0, Color(1, 1, 1, 1.0)], [1.0, Color(1, 1, 1, 0.0)]])
+	e.process_material = m
+	parent.add_child(e)
+	e.emitting = false
+	return e
+
+
+func _setup_gpu_fx() -> void:
+	if additive == null or not fx_tex.has("spark"):
+		return
+	smoke_root = Node2D.new()
+	smoke_root.z_index = 4 # above world/ships (parent pass), below additive FX (z 5)
+	add_child(smoke_root)
+	var sizes = {"spark": 48, "fire": 20, "ember": 20, "smoke": 28}
+	for kind in sizes:
+		var parent: Node = smoke_root if kind == "smoke" else additive
+		var pool: Array = []
+		var busy: Array = []
+		for i in int(sizes[kind]):
+			pool.append(_gpu_emitter(kind, parent))
+			busy.append(0.0)
+		gpu_pools[kind] = pool
+		gpu_busy[kind] = busy
+		gpu_pool_idx[kind] = 0
+		gpu_emitted[kind] = 0
+	gpu_fx_ready = true
+
+
+func gpu_fx_live_count() -> int:
+	# Live GPU particles (for cap / density accounting parity with the
+	# old all-CPU counts). Cached: fx_scale() is called many times per
+	# frame, so the expiry scan runs once per frame in _sync_gpu_fx.
+	return gpu_live_cached
+
+
+func fx_total_count() -> int:
+	return particles.size() + gpu_live_cached
+
+
+func _sync_gpu_fx(vis: bool, root_pos: Vector2, speed: float) -> void:
+	# Keep GPU FX in lockstep with the CPU FX rules: hidden behind draft
+	# cards / pause (additive layer rules), frozen while CPU fx freeze
+	# (upgrade/pause), slowed during hitstop, camera transform matched.
+	if smoke_root != null:
+		smoke_root.visible = vis
+		smoke_root.position = root_pos
+	# Once-per-frame GPU accounting refresh (see gpu_fx_live_count).
+	if not gpu_live.is_empty():
+		var kept: Array = []
+		var n = 0
+		for ent in gpu_live:
+			if float(ent[0]) > time:
+				kept.append(ent)
+				n += int(ent[1])
+		gpu_live = kept
+		gpu_live_cached = n
+	if gpu_fx_ready and speed != gpu_last_speed:
+		gpu_last_speed = speed
+		for kind in gpu_pools:
+			for e in gpu_pools[kind]:
+				e.speed_scale = speed
+
+
+func gpu_emit(kind: String, pos: Vector2, n: int, color: Color, p1: float = 0.0, p2: float = 0.0) -> bool:
+	# Fire one pooled emitter. p1/p2 are kind params: spark = speed,
+	# fire = source radius, smoke = spread radius. Returns false when
+	# every emitter is still busy -> caller uses the CPU path instead.
+	if not gpu_fx_ready or n <= 0:
+		return false
+	var pool: Array = gpu_pools.get(kind, [])
+	if pool.is_empty():
+		return false
+	var busy: Array = gpu_busy[kind]
+	var start = int(gpu_pool_idx[kind])
+	for k in pool.size():
+		var idx = (start + k) % pool.size()
+		if float(busy[idx]) > time:
+			continue
+		var e: GPUParticles2D = pool[idx]
+		var m: ParticleProcessMaterial = e.process_material
+		m.color = color
+		match kind:
+			"spark":
+				m.initial_velocity_min = 0.25 * p1
+				m.initial_velocity_max = 1.25 * p1
+				m.damping_min = 1.2 * p1
+				m.damping_max = 2.0 * p1
+			"fire":
+				m.emission_sphere_radius = p1 * 0.3
+			"smoke":
+				m.emission_sphere_radius = p1 * 0.4
+		e.amount = n
+		e.position = pos
+		busy[idx] = time + e.lifetime + 0.05
+		gpu_pool_idx[kind] = (idx + 1) % pool.size()
+		gpu_live.append([time + e.lifetime, n])
+		if gpu_live.size() > 256:
+			gpu_live = gpu_live.filter(func(ent): return float(ent[0]) > time)
+		gpu_emitted[kind] = int(gpu_emitted[kind]) + n
+		e.restart()
+		return true
+	return false
+
+
 func add_particle(p: Dictionary) -> void:
 	if particles.size() < particle_cap():
 		particles.append(p)
@@ -9922,9 +10144,11 @@ func mk_particle(pos: Vector2, vel: Vector2, color: Color, life: float) -> Dicti
 
 func burst(pos: Vector2, color: Color, n: int, speed: float) -> void:
 	n = maxi(1, int(float(n) * fx_scale()))
-	if particles.size() >= particle_cap():
+	if fx_total_count() >= particle_cap():
 		return
-	n = mini(n, particle_cap() - particles.size())
+	n = mini(n, particle_cap() - fx_total_count())
+	if gpu_emit("spark", pos, n, color, speed):
+		return # GPU pool fired; CPU fallback below only on pool exhaustion
 	for i in n:
 		var a = randf() * TAU
 		var sp = (0.25 + randf()) * speed
@@ -9935,9 +10159,14 @@ func burst(pos: Vector2, color: Color, n: int, speed: float) -> void:
 
 func spawn_smoke(pos: Vector2, n: int, spread: float) -> void:
 	n = maxi(1, int(float(n) * fx_scale()))
-	if particles.size() >= particle_cap():
+	if fx_total_count() >= particle_cap():
 		return
-	n = mini(n, particle_cap() - particles.size())
+	n = mini(n, particle_cap() - fx_total_count())
+	# GPU smoke is one tint per burst; the CPU mix was ~60% gray /
+	# ~40% hot orange — pick per burst with the same odds.
+	var scol = Color(0.47, 0.47, 0.55, 0.55) if randf() < 0.6 else Color(1.0, 0.47, 0.28, 0.7)
+	if gpu_emit("smoke", pos, n, scol, spread):
+		return
 	for i in n:
 		var p = mk_particle(pos + Vector2(randf_range(-spread, spread) * 0.4, randf_range(-spread, spread) * 0.3),
 			Vector2(randf_range(-25, 25), randf_range(-85, -35)),
@@ -9975,6 +10204,8 @@ func spawn_embers(pos: Vector2, n: int, col: Color) -> void:
 	# Slow falling ember fallout after explosions (kind "ember": gravity
 	# + flicker in update/draw). Capped by particle_cap like everything.
 	n = maxi(1, int(float(n) * fx_scale()))
+	if gpu_emit("ember", pos, n, col):
+		return # GPU pool fired; CPU fallback below only on pool exhaustion
 	for i in n:
 		if particles.size() >= particle_cap():
 			break
@@ -10060,16 +10291,17 @@ func explosion_detail(pos: Vector2, radius: float, col: Color, power: float) -> 
 		if quality < 2:
 			rings.append({"pos": pos, "r": radius * 0.08, "grow": radius / 0.3, "life": 0.5, "max": 0.5, "color": Color(1.0, 0.9, 0.65)})
 	var fire_n = int((5.0 + power * 7.0) * fx_scale())
-	for i in fire_n:
-		if particles.size() >= particle_cap():
-			break
-		var fa = randf() * TAU
-		var fp = mk_particle(pos + Vector2.from_angle(fa) * radius * randf() * 0.3,
-			Vector2.from_angle(fa) * randf_range(40.0, 170.0) + Vector2(0, -50),
-			Color(1.0, randf_range(0.42, 0.72), 0.16), randf_range(0.28, 0.6))
-		fp.r = randf_range(3.0, 6.5) * (0.7 + power * 0.3)
-		fp.kind = "fire"
-		add_particle(fp)
+	if fire_n > 0 and not gpu_emit("fire", pos, fire_n, Color(1.0, 0.57, 0.16), radius):
+		for i in fire_n:
+			if particles.size() >= particle_cap():
+				break
+			var fa = randf() * TAU
+			var fp = mk_particle(pos + Vector2.from_angle(fa) * radius * randf() * 0.3,
+				Vector2.from_angle(fa) * randf_range(40.0, 170.0) + Vector2(0, -50),
+				Color(1.0, randf_range(0.42, 0.72), 0.16), randf_range(0.28, 0.6))
+			fp.r = randf_range(3.0, 6.5) * (0.7 + power * 0.3)
+			fp.kind = "fire"
+			add_particle(fp)
 	spawn_smoke(pos, int(3.0 + power * 4.0), radius * 0.4)
 	spawn_debris(pos, col, int(3.0 + power * 5.0), 260.0 + power * 80.0)
 	spawn_embers(pos, int(6.0 + power * 9.0), Color(1.0, 0.62, 0.22))

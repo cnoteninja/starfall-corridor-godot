@@ -119,3 +119,105 @@ The next real lever is rendering, not logic: a GPU-particle (GPUParticles2D)
 migration for sparks/embers/smoke would remove the largest canvas-item
 family, but it changes how FX are authored and must be eyeballed against
 the current look — Christopher's F5 verdict required, separate pass.
+
+---
+
+# GPU Particles Migration (Dec 26, 2026 — the pass recommended above)
+
+Christopher approved the GPUParticles2D migration. Design: pooled one-shot
+emitters per kind (spark ×48, smoke ×28, ember ×20, fire ×20), each with
+its own ParticleProcessMaterial tuned to the CPU original (same fx
+textures, velocity/lifetime ranges, fade/growth/shrink ramps). Emitters
+hang off the camera-transformed roots (additive layer for hot kinds, a
+normal-blend z-4 root for smoke) with local_coords, and an emitter is
+only reused after its particles have fully lived out — on-screen
+particles never jump. If a whole pool is busy, the spawn falls back to
+the old CPU particle path, so nothing ever pops or vanishes. One burst
+now costs ONE draw call instead of 1–3 canvas items per particle.
+
+## Migrated to GPU
+
+- **Sparks** — `burst()` (kill bursts, muzzle sparks, boss hits, nova,
+  tesla/chain hits…): velocity-aligned streak texture (rotated so the
+  align-Y-to-velocity flag matches the CPU velocity-rotated quads),
+  exponential-style damping approximated linearly, 0.8 s linear fade.
+- **Explosion fire** — `explosion_detail()` flame tongues: flame
+  texture, sphere emission over the blast core, upward buoyancy,
+  shrink curve, hue variation standing in for per-particle green spread.
+- **Embers** — `spawn_embers()`: glow texture, sinking gravity, flicker
+  approximated by a dipping alpha ramp (the CPU sin() wiggle/flicker is
+  per-particle and has no GPU-material equivalent — closest match).
+- **Smoke** — `spawn_smoke()` (explosions, engine damage, rail smoke):
+  smoke texture, upward drift, growth curve; one tint per burst at the
+  CPU mix's ~60/40 gray/orange odds (GPU materials take one color).
+
+## Kept on CPU, and why
+
+- **Crystal shards**: painted sprite + multi-quad glow trail + spin/
+  settle physics + a live-crystal concurrency cap that counts them.
+- **Void implosion particles**: velocity field points inward at the
+  dying ship; asserted by void_check. GPU materials can't aim per
+  particle at a target point.
+- **Per-entity continuous spawns** (Carrier missile smoke trails,
+  seeker smoke, flak/bullet spark trails): n=1 every ~28 ms per entity.
+  They are already 1 quad each; a node-per-entity emitter architecture
+  would churn more than it saves.
+- **Afterburner solar trail / acid clouds**: not the particle array —
+  layered, per-node seeded, rotating painted sprites. Already textured
+  quads, small counts.
+- **Debris, casings, rings, flashes, arcs, starbursts**: separate small
+  capped arrays with per-item shapes; not the dominant cost.
+
+## Rules preserved
+
+- Spawn counts still scaled by `fx_scale()` (quality tiers, density,
+  perf EMA). `particle_cap()` is now accounted across CPU + GPU live
+  particles (`fx_total_count()`) on the migrated spawn paths.
+- GPU FX follow the CPU FX rules exactly: hidden behind draft cards and
+  pause, frozen (speed_scale 0) while CPU FX freeze, slowed to 0.15×
+  during hitstop, camera transform matched every frame.
+- No gameplay, damage, timing, or sound changes.
+
+## Numbers (perf_check dense scene, same harness)
+
+Headless logic mode (deterministic, primary; 600 frames ×2 runs):
+
+| Metric | Before | After | Change |
+|---|---|---|---|
+| `_process` ms/frame | 7.92 | 7.07 | **−10.7%** |
+| Wall ms/frame (logic + draw generation) | 29.50 | 26.80 | **−9.2%** |
+| CPU particles avg | 749.2 | 605.6 | remainder = CPU-kept kinds above |
+
+Note: entity averages are no longer byte-identical to the pre-migration
+runs (bullets 38.5 vs 35.3, ebullets 38.2 vs 38.8) — GPU spawn paths
+consume fewer `randf()` calls, so the shared RNG stream diverges. Load
+is equivalent, not identical. In the staged FX contact-sheet scene, CPU
+particles dropped 226 → 39 with 187 particles live on GPU.
+
+Rendered mode (Xvfb/llvmpipe, 120 frames): wall 1345.6 ms/frame and
+4,762 draw calls vs the optimization pass's 1340.0 ms / 4,584 — inside
+run-to-run noise on the software renderer, whose entity mix varies in
+real-time mode and which rasterizes "GPU" particles on the CPU anyway.
+llvmpipe cannot show the hardware benefit; on Christopher's GPU the
+migrated bursts simulate and draw on the graphics card instead of
+generating ~2 canvas items per particle per frame in GDScript.
+
+## Visual parity
+
+Before/after contact sheet (same staging harness, fixed seed):
+`trailer/gpufx_contact.png` — explosion core, spark bursts, smoke,
+embers, crystal shards, afterburner trail, missile smoke row. Migrated
+effects read the same; GPU spark bursts are marginally more defined at
+capture instant (streaks hold full brightness for their first frames
+instead of starting pre-faded). Christopher's F5 is the verdict.
+
+## Verified
+
+- Headless `--check-only` parse clean; tabs / duplicate-function /
+  shader-word trap sweep clean.
+- Regression harnesses (Xvfb/GLES3): `fusion_check` FAILURES=0,
+  `acc_fusion_check` FAILURES=0, `acid_check` FAILURES=0,
+  `subzero_check` FAILURES=0, `prism_check` PASS, `pyre_check`
+  FAILURES=0, `repulser_check` FAILURES=0. Spot checks:
+  `carrier_missile_check` PASS (smoke=30 on the CPU trail path),
+  `void_check` FAILURES=0.
