@@ -88,10 +88,10 @@ procedural synthesis remains as fallback if a file is missing.
   Mini-bosses/carriers get the light version: frontal armor, per-hit
   cap, phase 2 at 50% (faster + radial bursts).
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
-  3 accessory slots**. Roster (Dec 23, 2026 rework): **11 weapons** (Ion
+  3 accessory slots**. Roster (Dec 23, 2026 rework): **12 weapons** (Ion
   Cannon, **Nova Blaster**, Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
-  Hullborer Hive, Sub-Zero, Black Hole**) + **11 accessories** (Overclocked Cannons, Split Shot,
+  Hullborer Hive, Sub-Zero, Black Hole, Acid Bomb**) + **11 accessories** (Overclocked Cannons, Split Shot,
   Afterburner, Orbit Drone, Reactor Core, Crit Core,
   **Scavenger Core, Detonator Rounds, Salvage Collector, Dash Capacitor,
   Repulser Shield**).
@@ -154,8 +154,8 @@ procedural synthesis remains as fallback if a file is missing.
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —
-  11 weapons, 11 accessories, 24 ascensions (12 weapon + 12 accessory,
-  separate tracks), 10 triples (5 weapon + 5 accessory). Overdrive
+  12 weapons, 11 accessories, 30 ascensions (16 weapon + 14 accessory,
+  separate tracks), 15 triples (9 weapon + 6 accessory). Overdrive
   (rapid+reactor): heat, every 10th volley an overcharged slug, release
   to vent a shockwave. Salvage Collector widens the pickup field, pays bonus
   shards, and strengthens repair pickups; Dash Capacitor speeds dash recharge
@@ -204,3 +204,5 @@ procedural synthesis remains as fallback if a file is missing.
 Sub-Zero (Dec 24, 2026): periodic ice shards chill/weaken ships; 3 stacks freeze normal ships (5 for elite/mini/reactor), frozen ships shatter on hard hits/kills. Bosses never freeze — chill slows attack cadence and weakens hull/parts. Ascends with Tesla Shield into Cryo Storm.
 
 Black Hole (Dec 24, 2026): slow gravity round every 7/6/5s in aim direction pulls enemy ships in (never the player) and instantly deletes the first normal ship it touches (2 at LV3, 3 at LV4). Elites/mini-bosses/reactor barges resist deletion and take huge damage; bosses take a heavy chunk, weak-point aim pays bonus. Ascends with Singularity Mines into Twin Singularities.
+
+Acid Bomb (Dec 25, 2026, Christopher: 12th weapon): lobbed corrosive bombs burst into a lingering acidic aerosol cloud; ships inside melt over time and armor softens (+8% damage taken per melt stack, cap 5; boss +6%). LV3 lobs 2 bombs, Overclock IV 3 huge ones. Ascends with Flak (Corrosion Barrage) and Hullborer (Melting Brood); Triple MELTDOWN PROTOCOL with Flak + Singularity Mines.

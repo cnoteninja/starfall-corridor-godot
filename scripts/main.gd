@@ -80,6 +80,7 @@ const UPGRADES := [
 	{"id": "hullborer", "cat": "WEAPON", "name": "Hullborer Hive", "desc": "Launches little drone bugs that latch onto hulls and chew over time. Bugs chew overshields first, stack on one ship, and spread to a new ship when their host dies."},
 	{"id": "blackhole", "cat": "WEAPON", "name": "Black Hole", "desc": "Every few seconds, fires a slow gravity round in your aim direction. It pulls nearby enemy ships in and instantly deletes the first normal ship it touches (2 ships at LV3). Elites, mini-bosses and reactor barges resist deletion and take huge damage instead. Bosses take a heavy chunk; aim it at the weak point."},
 	{"id": "subzero", "cat": "WEAPON", "name": "Sub-Zero", "desc": "Fires ice shards every few seconds. Hits chill and weaken ships: chilled ships slow down, take bonus damage, and freeze solid at 3 stacks. Frozen ships shatter for bonus damage when hit hard or killed. Frost coats overshields; weaken bonus applies to hull after the shield breaks."},
+	{"id": "acidbomb", "cat": "WEAPON", "name": "Acid Bomb", "desc": "Lobs corrosive bombs that burst into a lingering acidic aerosol cloud. Ships inside melt over time and their armor softens: melted ships take bonus damage from everything. Higher levels: more bombs, bigger longer clouds."},
 	{"id": "rapid", "cat": "PASSIVE", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. Fire rate, pure and simple."},
 	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan. With Ion Cannon, splits the beam into extra beams instead."},
 	{"id": "afterburner", "cat": "PASSIVE", "name": "Afterburner", "desc": "Dash is faster and goes farther, and recharges quicker per level. Dashing leaves a trail of solar fire that burns enemies who fly through it."},
@@ -118,6 +119,8 @@ const EVOLUTIONS := [
 	["cryostorm", "Cryo Storm", "subzero", "tesla", "Sub-Zero fires +2 shards faster; frozen ships shatter in a frost nova that chills nearby ships inside a harder Tesla bubble.", "WEAPON"],
 	["frozensing", "Frozen Singularity", "blackhole", "subzero", "Gravity rounds drag ships into a freezing core; periodic frozen singularity pulls and chills everything near it.", "WEAPON"],
 	["staticbrood2", "Brood Lightning", "chain", "saw", "Saw blades throw chain lightning to nearby ships as they orbit.", "WEAPON"],
+	["corrosionbarrage", "Corrosion Barrage", "acidbomb", "flak", "Acid bombs burst into wider clouds; flak bomblets rain into the melt and splash acid everywhere.", "WEAPON"],
+	["meltingbrood", "Melting Brood", "acidbomb", "hullborer", "Drone bugs chew melted hulls much harder and acid clouds hatch fresh bugs on ships inside.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
 	["glasscannon", "Glass Cannon", "reactor", "crit", "Huge damage and crit, hull capped low. Kill first or die.", "PASSIVE"],
 	["harvestfield", "Harvest Field", "magnet", "scavenger", "Huge collector field. Kills heal more, repairs restore much more, overheal becomes a shield.", "PASSIVE"],
@@ -148,6 +151,7 @@ const TRIPLE_ASCENSIONS := [
 	["frozenhorizon", "FROZEN HORIZON", "blackhole", "singmines", "subzero", "Gravity mines and black holes drag ships into a freezing core that chills and crushes them.", "WEAPON"],
 	["grindercat", "GRINDER CATHEDRAL", "saw", "singmines", "tesla", "Mines pull ships into a huge saw-and-Tesla grinder around your ship.", "WEAPON"],
 	["staticswarm", "STATIC SWARM", "seeker", "hullborer", "chain", "Missiles and drone bugs arc lightning between ships; the swarm is wired together.", "WEAPON"],
+	["meltdown", "MELTDOWN PROTOCOL", "acidbomb", "flak", "singmines", "Mines drag ships into huge acid clouds while bomblet flak rains through the melt. Nothing keeps its shape.", "WEAPON"],
 	# --- ACCESSORY triples (Christopher, Dec 23: three accessories, crazy ones)
 	["glassstar", "GLASS STAR", "reactor", "crit", "rapid", "Damage, crit and fire rate through the roof, hull capped at 70. A star that shatters or shines.", "PASSIVE"],
 	["slipstreamsov", "SLIPSTREAM SOVEREIGN", "dash", "magnet", "rapid", "Near-constant dashing that hits harder, vacuum collector field, faster cannons. You are the weather.", "PASSIVE"],
@@ -170,6 +174,7 @@ const OVERCLOCK_DESC := {
 	"hullborer": "LV4: six bugs per volley, faster chewing, longer latch, hosts can hold 8 bugs.",
 	"blackhole": "LV4: a round every 4s, huge pull, deletes 3 ships, resisting ships take even more damage.",
 	"subzero": "LV4: six ice shards about every second, longer freeze, weakened ships take +28% hull damage.",
+	"acidbomb": "LV4: UNSTABLE — three huge bombs, enormous long-lived clouds that melt armor fast.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
 	"afterburner": "LV4: UNSTABLE — dash is much faster and farther, recharges in a blink, and the solar fire trail is huge and burns hard.",
@@ -247,6 +252,9 @@ const ASC_PLAIN_DESC := {
 	"horizon": "Ion + Nova Blaster + Tesla: max beam and orb, gravity pulses pull enemies in and crush them.",
 	"skyfall": "Ion + Flak + Hullborer Hive: max beam, rapid bomblet flak, and bug barrages infest nearby ships.",
 	"abszero": "Sub-Zero + Tesla + Chain Lightning: max ice shards, max electric bubble, chain arcs, and frost novas that slow nearby enemies.",
+	"corrosionbarrage": "Acid Bomb + Flak Cannon: wider acid clouds, and flak bomblets splash acid into the melt.",
+	"meltingbrood": "Acid Bomb + Hullborer Hive: bugs chew melted hulls harder, acid clouds hatch bugs on ships inside.",
+	"meltdown": "Acid Bomb + Flak + Singularity Mines: mines pull ships into huge acid clouds under bomblet rain.",
 	"frozensing": "Black Hole + Sub-Zero: gravity pulls ships in and freezes them; a frozen singularity pulses ahead of you.",
 	"staticbrood2": "Chain Lightning + Plasma Saw: orbiting saw blades arc lightning to nearby ships.",
 	"blastwave": "Repulser Shield + Detonator Rounds: ships pushed by the reflect bubble explode into their neighbours.",
@@ -323,6 +331,8 @@ var fusions: Array = [] # generic SUPERWEAPON hybrids: {comps: [ids], level: 1-3
 var sing_mines: Array = []
 var black_holes: Array = [] # Black Hole rounds: {pos, vel, life, deletes, seed} # Singularity Mines: {pos, arm_t, fuse_t, life, scan_t}
 var hull_bugs: Array = [] # Hullborer drone bugs: {pos, vel, state, target, boss, part_id, latch_t, tick_t, seed}
+var acid_bombs: Array = [] # Acid Bomb lobbed bombs: {pos, vel, target, t, fuse, seed}
+var acid_clouds: Array = [] # aerosol clouds: {pos, r, life, max, dps, tick_t, seed, rot}
 var solar_trail: Array = [] # Afterburner dash fire: {pos, r, life, max, dps, tick_t, seed}
 var pending_blasts: Array = [] # Cluster Cathedral bomblets: {pos, t, radius, dmg}
 var cryo_bombs: Array = [] # Lancer CRYO BOMB pending shatter: {pos, t, radius}
@@ -736,7 +746,7 @@ func _setup_graphics() -> void:
 			"ship_carrier", "ship_pyre", "ship_scavenger_ship", "ship_glasswing",
 			"icon_ion", "icon_railgun", "icon_seeker", "icon_tesla", "icon_chain",
 			"icon_flak", "icon_saw", "icon_singmines", "icon_hullborer",
-			"icon_blackhole", "icon_subzero", "icon_rapid", "icon_split",
+			"icon_blackhole", "icon_subzero", "icon_acidbomb", "icon_rapid", "icon_split",
 			"icon_afterburner", "icon_drone", "icon_reactor", "icon_crit",
 			"icon_scavenger", "icon_detonator", "icon_magnet", "icon_dash",
 			"icon_repulser",
@@ -754,7 +764,7 @@ func _setup_graphics() -> void:
 			"weapon_hullborer", "weapon_singmine", "weapon_saw",
 			"weapon_subzero", "weapon_ion", "weapon_orbital",
 			"weapon_seeker", "weapon_flak", "weapon_chain",
-			"weapon_blackhole",
+			"weapon_blackhole", "weapon_acidbomb", "acid_cloud",
 			"boss_witch", "boss_admiral", "boss_tyrant",
 			"boss_dockmaster", "boss_reaper", "boss_listener"]:
 		var path = "res://assets/" + n + ".png"
@@ -1172,7 +1182,7 @@ func reset_player() -> void:
 		"tempest": 0, "overdrive": 0, "heat": 0.0, "heat_shots": 0, "was_firing": false, "triple_t": 0.0,
 		"flak": 0, "flak_timer": 0.0, "saw": 0, "saw_angle": 0.0, "saw_tick": 0.0, "saw_sfx_t": 0.0,
 		"singmines": 0, "mines_timer": 0.0, "hullborer": 0, "hullborer_timer": 0.0, "hullborer_sfx_t": 0.0,
-		"subzero": 0, "subzero_timer": 0.0, "subzero_sfx_t": 0.0, "blackhole": 0, "blackhole_timer": 0.0,
+		"subzero": 0, "subzero_timer": 0.0, "subzero_sfx_t": 0.0, "blackhole": 0, "blackhole_timer": 0.0, "acidbomb": 0, "acidbomb_timer": 0.0, "acid_bonus": 0,
 		"scavenger": 0, "scav_budget": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
 		"collector": 0, "collector_count": 0, "dashcap": 0, "dash_hits": [], "repulser": 0, "repulser_cd": 0.0, "repulser_flash": 0.0, "repulser_active_t": 0.0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
 		"blood_heat": 0.0, "hull_cap": 0.0, "fusion_t": {}, "fusion_fired": {}, "fusion_hit_count": 0, "fusion_guard": false, # 0 = no cap; Glass Cannon/GLASS STAR set it
@@ -1765,7 +1775,7 @@ func start_run(continued: bool = false) -> void:
 	flashes.clear(); beams.clear(); starbursts.clear(); ghosts.clear()
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0; hitstop_cd = 0.0
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
-	sing_mines.clear(); hull_bugs.clear(); solar_trail.clear(); pending_blasts.clear(); black_holes.clear(); cryo_bombs.clear()
+	sing_mines.clear(); hull_bugs.clear(); solar_trail.clear(); acid_bombs.clear(); acid_clouds.clear(); pending_blasts.clear(); black_holes.clear(); cryo_bombs.clear()
 	hazard_zones.clear(); rock_slams.clear(); shard_strikes.clear(); bolt_fx.clear(); latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
@@ -3090,7 +3100,7 @@ func trait_word(id: String) -> String:
 	var words = {"ion": "beam hits", "railgun": "orb blasts", "seeker": "homing missiles",
 		"tesla": "electric bubble shocks", "chain": "lightning arcs", "flak": "bomblet blasts",
 		"saw": "saw cuts", "singmines": "gravity mines", "hullborer": "drone bugs",
-		"blackhole": "gravity pull", "subzero": "freezing chill", "rapid": "rapid volleys",
+		"blackhole": "gravity pull", "subzero": "freezing chill", "acidbomb": "acid aerosol clouds", "rapid": "rapid volleys",
 		"split": "split shots", "afterburner": "solar fire trail", "drone": "drone shots",
 		"reactor": "reactor bursts", "crit": "crit bursts", "scavenger": "healing",
 		"detonator": "kill explosions", "magnet": "pickup pull", "dash": "dash shockwaves",
@@ -3332,6 +3342,14 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 				apply_cryo_enemy(target, 2)
 				damage_enemy(target, player.damage * 1.2, true, true, 0, player.pos)
 			fusion_fx(pos, Color(0.68, 0.97, 1.0), 90.0)
+		"acidbomb":
+			var acid_scale = 1.0 + (0.3 if "flak" in comps else 0.0) + (0.3 if "singmines" in comps else 0.0) + (0.25 if "blackhole" in comps else 0.0)
+			lay_acid_cloud(pos, acid_scale, "crit" in comps or "reactor" in comps)
+			if "hullborer" in comps: spawn_hull_bugs(2, true)
+			if "chain" in comps or "tesla" in comps:
+				for e in fusion_targets(3):
+					add_arc(pos, e.pos, Color(0.55, 1.0, 0.35), 4.0)
+					damage_enemy(e, player.damage * 1.3, true, true, 0, pos)
 		"rapid":
 			# Partner accessories change the volley: split widens it,
 			# afterburner ignites the shots, crit makes it always crit,
@@ -3540,6 +3558,17 @@ func update_fusions(delta: float) -> void:
 						if e.pos.distance_to(c) < 260.0: apply_cryo_enemy(e, 2)
 			"staticbrood2":
 				if fusion_ready(id, 1.3, delta): fusion_arcs(id, 3, 1.7, Color(0.49, 0.98, 1.0))
+			"corrosionbarrage":
+				if fusion_ready(id, 2.4, delta):
+					fusion_mark(id)
+					var ct = fusion_targets(1, 760.0)
+					lay_acid_cloud(ct[0].pos if not ct.is_empty() else player.pos + Vector2.from_angle(player.angle) * 320.0, 1.35, false)
+					fusion_cluster(id, 130.0, 2.4, Color(0.55, 1.0, 0.35))
+			"meltingbrood":
+				if fusion_ready(id, 2.2, delta):
+					fusion_mark(id); spawn_hull_bugs(3, true)
+					var mt = fusion_targets(1, 760.0)
+					lay_acid_cloud(mt[0].pos if not mt.is_empty() else player.pos + Vector2.from_angle(player.angle) * 300.0, 1.15, false)
 			"glasscannon":
 				if fusion_ready(id, 2.4, delta): fusion_ring_bullets(id, 8, 1.2, 0, true)
 			"harvestfield":
@@ -3619,6 +3648,13 @@ func update_fusions(delta: float) -> void:
 			"staticswarm":
 				if fusion_ready(tid, 1.6, delta):
 					fusion_bug_arcs(tid); fusion_seekers(tid, 2, 2.8)
+			"meltdown":
+				if fusion_ready(tid, 2.8, delta):
+					fusion_mark(tid)
+					var mc = player.pos + Vector2.from_angle(player.angle) * 340.0
+					lay_acid_cloud(mc, 1.7, true)
+					fusion_pulse(tid, 320.0, 2.2, Color(0.55, 1.0, 0.35), 0.0, 0.0, 0.4, 0.0, mc)
+					fusion_cluster(tid, 160.0, 3.0, Color(0.55, 1.0, 0.35))
 			"thornsov":
 				if fusion_ready(tid, 2.6, delta):
 					fusion_pulse(tid, 280.0, 2.0, GREEN, 0.6, 460.0, 0.0, 1.5)
@@ -3655,7 +3691,7 @@ func remove_ascension(id: String) -> void:
 		"razorstorm", "minefield", "grinderfield": player.damage /= 1.15 if id != "razorstorm" else 1.1
 		"judgementstorm": player.chain = maxi(0, player.chain - 2); player.crit = maxf(0.0, player.crit - 0.05)
 		"lanceofdawn": player.damage /= 1.25; player.ion = mini(player.ion, 3); player.railgun = mini(player.railgun, 3)
-		"twinsing", "cryostorm", "frozensing", "staticbrood2", "blastwave": player.damage /= 1.12
+		"twinsing", "cryostorm", "frozensing", "staticbrood2", "blastwave", "corrosionbarrage", "meltingbrood": player.damage /= 1.12; player.acid_bonus = maxi(0, int(player.get("acid_bonus", 0)) - 1)
 		"glasscannon":
 			player.damage /= 1.6; player.crit = maxf(0.0, player.crit - 0.2)
 			player.crit_mult = maxf(3.0, player.crit_mult - 1.5); player.fire_rate /= 1.15
@@ -3686,7 +3722,7 @@ func remove_ascension(id: String) -> void:
 			player.drones = maxi(0, player.drones - 4); player.drone_split = 0
 			player.projectiles = maxi(1, player.projectiles - 2); player.afterburner_bonus = maxi(0, int(player.get("afterburner_bonus", 0)) - 2); player.damage /= 1.2
 		"bloodengine": player.damage /= 1.25; player.blood_heat = 0.0
-		"frozenhorizon", "grindercat": player.damage /= 1.25
+		"frozenhorizon", "grindercat", "meltdown": player.damage /= 1.25; player.acid_bonus = maxi(0, int(player.get("acid_bonus", 0)) - 2)
 		"staticswarm": player.seekers = maxi(0, player.seekers - 2); player.chain = maxi(0, player.chain - 3); player.damage /= 1.2
 		"thornsov": player.dash_cd_max /= 0.6; player.damage /= 1.15
 	# ascension nova: keep only if another tier-II+ ascension remains
@@ -3788,6 +3824,111 @@ func update_solar_trail(delta: float) -> void:
 		if state == "boss" and not boss.is_empty() and boss.pos.distance_to(node.pos) < float(node.r) + boss.r:
 			damage_boss(dmg, node.pos, true)
 
+
+
+
+# --- Acid Bomb (Dec 25, 2026, Christopher: 12th weapon; corrosive
+# bomb bursts into acidic aerosol cloud that melts ships) ---
+func acid_params() -> Dictionary:
+	var lvl = clampi(effective_level("acidbomb"), 0, 4)
+	var bonus = int(player.get("acid_bonus", 0)) # Corrosion/Melting/MELTDOWN
+	var i = maxi(lvl, 1)
+	return {"level": lvl,
+		"interval": [0.0, 3.4, 2.9, 2.4, 1.7][i] * (1.0 - 0.08 * float(mini(bonus, 2))),
+		"bombs": [0, 1, 1, 2, 3][i],
+		"radius": [0.0, 105.0, 125.0, 150.0, 195.0][i] * (1.0 + 0.18 * float(bonus)),
+		"life": [0.0, 3.5, 4.2, 5.0, 6.5][i] * (1.0 + 0.15 * float(bonus)),
+		"dps_mult": [0.0, 3.2, 4.4, 6.0, 9.0][i] * (1.0 + 0.25 * float(bonus))}
+
+
+func lay_acid_cloud(center: Vector2, scale_mult: float = 1.0, hot: bool = false) -> void:
+	var ap = acid_params()
+	var lvl = maxi(int(ap.level), 3) # fusion components are LV3 abilities
+	var r = [0.0, 105.0, 125.0, 150.0, 195.0][lvl] * scale_mult * (1.0 + 0.18 * float(int(player.get("acid_bonus", 0))))
+	var life = [0.0, 3.5, 4.2, 5.0, 6.5][lvl] * (1.0 + 0.15 * float(int(player.get("acid_bonus", 0))))
+	var dps = player.damage * [0.0, 3.2, 4.4, 6.0, 9.0][lvl] * (1.5 if hot else 1.0) * scale_mult
+	acid_clouds.append({"pos": center, "r": r, "life": life, "max": life,
+		"dps": dps, "tick_t": 0.0, "seed": randf() * 100.0, "rot": randf() * TAU})
+	if acid_clouds.size() > 14:
+		acid_clouds = acid_clouds.slice(acid_clouds.size() - 14)
+	burst(center, Color(0.55, 1.0, 0.35), 26, 320.0)
+	rings.append({"pos": center, "r": 12.0, "grow": r / 0.3, "life": 0.35, "max": 0.35, "color": Color(0.55, 1.0, 0.35)})
+	play_sfx_at(snd_nova, -6.0, randf_range(0.55, 0.7), center)
+
+
+func update_acid(delta: float) -> void:
+	# Melt decay (stacks fall off when out of the cloud).
+	for e in enemies:
+		if float(e.get("acid_t", 0.0)) > 0.0:
+			e["acid_t"] = float(e["acid_t"]) - delta
+			if float(e["acid_t"]) <= 0.0:
+				e["acid_stacks"] = 0
+	if not boss.is_empty() and float(boss.get("acid_t", 0.0)) > 0.0:
+		boss["acid_t"] = float(boss["acid_t"]) - delta
+		if float(boss["acid_t"]) <= 0.0:
+			boss["acid_stacks"] = 0
+	# Lob bombs at the densest cluster (or ahead of aim).
+	if effective_level("acidbomb") > 0:
+		player.acidbomb_timer = float(player.get("acidbomb_timer", 0.0)) - delta
+		if float(player.acidbomb_timer) <= 0.0:
+			var ap = acid_params()
+			player.acidbomb_timer = float(ap.interval)
+			var target = cluster_target_pos(680.0, 130.0)
+			if target == null and state == "boss" and not boss.is_empty():
+				target = boss.pos
+			if target == null:
+				target = player.pos + Vector2.from_angle(player.angle) * 340.0
+			var perp = (target - player.pos).normalized().orthogonal()
+			for i in int(ap.bombs):
+				var off = Vector2.ZERO
+				if int(ap.bombs) == 2:
+					off = perp * (105.0 if i == 0 else -105.0)
+				elif int(ap.bombs) >= 3:
+					off = perp * [0.0, 130.0, -130.0][i]
+				var dest: Vector2 = target + off
+				var fuse = clampf(player.pos.distance_to(dest) / 520.0, 0.45, 1.15)
+				acid_bombs.append({"pos": player.pos, "start": player.pos, "target": dest,
+					"t": 0.0, "fuse": fuse, "seed": randf() * 100.0})
+			play_sfx_at(snd_flak, -6.0, randf_range(0.7, 0.85), player.pos)
+	# Bombs arc to target, burst into cloud.
+	for i in range(acid_bombs.size() - 1, -1, -1):
+		if i >= acid_bombs.size():
+			continue
+		var b = acid_bombs[i]
+		b.t = float(b.t) + delta
+		var f = clampf(float(b.t) / float(b.fuse), 0.0, 1.0)
+		b.pos = b.start.lerp(b.target, f)
+		if randf() < 0.7:
+			burst(b.pos, Color(0.55, 1.0, 0.35), 2, 90.0)
+		if f >= 1.0:
+			acid_bombs.remove_at(i)
+			lay_acid_cloud(b.target, 1.0, false)
+	# Clouds melt everything inside: DoT + armor-softening stacks.
+	for i in range(acid_clouds.size() - 1, -1, -1):
+		if i >= acid_clouds.size():
+			continue
+		var c = acid_clouds[i]
+		c.life = float(c.life) - delta
+		if float(c.life) <= 0.0:
+			acid_clouds.remove_at(i)
+			continue
+		c.tick_t = float(c.tick_t) - delta
+		if float(c.tick_t) > 0.0:
+			continue
+		c.tick_t = 0.25
+		var dmg = float(c.dps) * 0.25
+		for e in enemies_near(c.pos, float(c.r) + 44.0).duplicate():
+			if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+				continue
+			if e.pos.distance_to(c.pos) < float(c.r) + e.r:
+				e["acid_stacks"] = mini(5, int(e.get("acid_stacks", 0)) + 1)
+				e["acid_t"] = 2.5
+				burst(e.pos, Color(0.55, 1.0, 0.35), 4, 170.0)
+				damage_enemy(e, dmg, true, false, 0, c.pos)
+		if state == "boss" and not boss.is_empty() and boss.pos.distance_to(c.pos) < float(c.r) + boss.r:
+			boss["acid_stacks"] = mini(5, int(boss.get("acid_stacks", 0)) + 1)
+			boss["acid_t"] = 2.5
+			damage_boss(dmg, c.pos, true)
 
 
 func update_weapons(delta: float) -> void:
@@ -5023,6 +5164,7 @@ func update_new_weapons(delta: float) -> void:
 		sing_mines.clear() # sacrificed/fused away: mines fizzle
 	# --- Sub-Zero periodic ice shards
 	update_solar_trail(delta)
+	update_acid(delta)
 	update_subzero(delta)
 	update_black_holes(delta)
 	update_cryo_bombs(delta) # Lancer cryo bomb shatter beat
@@ -7013,6 +7155,8 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		weaken_pct = maxf(weaken_pct, float(part_hit.get("weaken_pct", 0.0)))
 	if weaken_pct > 0.0:
 		dmg *= 1.0 + weaken_pct # Sub-Zero weakened boss/part hull
+	if float(boss.get("acid_t", 0.0)) > 0.0:
+		dmg *= 1.0 + 0.06 * float(clampi(int(boss.get("acid_stacks", 0)), 0, 5)) # melted boss armor
 	var break_chunk = 0.0
 	if not part_hit.is_empty():
 		var pdmg = minf(dmg * (2.2 if weak_hit else 1.0), 34.0)
@@ -7586,6 +7730,8 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		dmg *= 1.25
 	if float(e.get("weaken_t", 0.0)) > 0.0:
 		dmg *= 1.0 + float(e.get("weaken_pct", 0.0)) # Sub-Zero weakened hull
+	if float(e.get("acid_t", 0.0)) > 0.0:
+		dmg *= 1.0 + 0.08 * float(clampi(int(e.get("acid_stacks", 0)), 0, 5)) # Acid Bomb melted armor
 	if float(e.get("frozen_t", 0.0)) > 0.0 and dmg >= player.damage * 2.2 and not e.get("cryo_shattering", false):
 		e["cryo_shattering"] = true
 		e["frozen_t"] = 0.0
@@ -9018,6 +9164,7 @@ func remove_power(id: String) -> void:
 		"hullborer": player.hullborer = maxi(0, player.hullborer - 3); hull_bugs.clear()
 		"subzero": player.subzero = maxi(0, player.subzero - 3); bullets = bullets.filter(func(b): return not b.get("cryo", false))
 		"blackhole": player.blackhole = maxi(0, player.blackhole - 3); black_holes.clear()
+		"acidbomb": player.acidbomb = maxi(0, int(player.get("acidbomb", 0)) - 3); acid_bombs.clear(); acid_clouds.clear()
 		"scavenger": player.scavenger = maxi(0, player.scavenger - 3); player.scav_budget = 0.0
 		"detonator": player.detonator = maxi(0, player.detonator - 3)
 		"magnet": player.collector = maxi(0, player.collector - 3); player.magnet = maxf(190.0, player.magnet - 450.0)
@@ -9060,6 +9207,7 @@ func apply_overclock(id: String) -> void:
 		"hullborer": player.hullborer = 4; player.hullborer_timer = minf(player.hullborer_timer, 0.4)
 		"subzero": player.subzero = 4; player.subzero_timer = minf(player.subzero_timer, 0.35)
 		"blackhole": player.blackhole = 4; player.blackhole_timer = minf(player.blackhole_timer, 0.6)
+		"acidbomb": player.acidbomb = 4; player.acidbomb_timer = minf(float(player.get("acidbomb_timer", 0.6)), 0.6)
 		"scavenger": player.scavenger = 4
 		"detonator": player.detonator = 4
 		"magnet": player.collector = 4; player.magnet += 260.0
@@ -9158,6 +9306,10 @@ func apply_upgrade(id: String) -> void:
 			player.blackhole += 1
 			if player.blackhole == 1:
 				player.blackhole_timer = 1.2
+		"acidbomb":
+			player.acidbomb = int(player.get("acidbomb", 0)) + 1
+			if int(player.acidbomb) == 1:
+				player.acidbomb_timer = 0.7
 		"scavenger": player.scavenger += 1
 		"detonator": player.detonator += 1
 		"magnet": player.collector += 1; player.magnet += 150.0 # Salvage Collector (Dec 24)
@@ -9230,6 +9382,8 @@ func apply_upgrade(id: String) -> void:
 		"phaseassassin": player.crit += 0.15; player.crit_mult += 1.0 # post-dash crit via update_player
 		"tractorwing": player.drones += 1; player.magnet += 200.0; player.damage *= 1.1
 		"shockwave": player.repulser_cd = 0.0; player.damage *= 1.1 # bigger/faster/damaging repulse via repulser_params(); dash resets cd
+		"corrosionbarrage", "meltingbrood": player.damage *= 1.12; player.acid_bonus = int(player.get("acid_bonus", 0)) + 1; player.acidbomb_timer = minf(float(player.get("acidbomb_timer", 0.6)), 0.6)
+		"meltdown": player.damage *= 1.25; player.acid_bonus = int(player.get("acid_bonus", 0)) + 2; player.acidbomb_timer = minf(float(player.get("acidbomb_timer", 0.6)), 0.6)
 		"frozensing": player.damage *= 1.12; player.blackhole_timer = minf(player.blackhole_timer, 0.6); player.subzero_timer = minf(player.subzero_timer, 0.35)
 		"staticbrood2": player.chain += 2; player.damage *= 1.12
 		"blastwave": player.repulser_cd = 0.0; player.damage *= 1.12
@@ -15372,6 +15526,38 @@ func draw_fx_layer(ci) -> void:
 			for ember in 3:
 				var ea = float(node.seed) * 3.0 + time * 2.6 + TAU * float(ember) / 3.0
 				ci.draw_circle(node.pos + Vector2.from_angle(ea) * nr * 0.9, 2.0, Color(1.0, 0.82, 0.4, 0.8 * nf))
+	# Acid Bomb aerosol clouds: painted cloud puffs, layered + drifting.
+	for c in acid_clouds:
+		var cf = clampf(float(c.life) / maxf(float(c.max), 0.01), 0.0, 1.0)
+		var grow = 1.0 - 0.25 * cf
+		glow_disc(ci, c.pos, float(c.r) * 1.25, Color(0.45, 1.0, 0.3), 0.22 * cf)
+		for puff in 3:
+			var pa = float(c.seed) + TAU * float(puff) / 3.0 + time * 0.12 * (1.0 if puff % 2 == 0 else -1.0)
+			var pp = c.pos + Vector2.from_angle(pa) * float(c.r) * 0.34
+			var ps = float(c.r) * 2.0 * grow * (1.0 if puff == 0 else 0.72)
+			if not weapon_sprite(ci, "acid_cloud", pp, float(c.rot) + time * 0.08 * (1.0 if puff % 2 == 0 else -1.0), ps, Color(1, 1, 1, 0.62 * cf)):
+				ci.draw_circle(pp, ps * 0.32, Color(0.5, 1.0, 0.32, 0.4 * cf))
+		if quality == 0:
+			for drop in 4:
+				var da = float(c.seed) * 2.0 + time * 1.7 + TAU * float(drop) / 4.0
+				ci.draw_circle(c.pos + Vector2.from_angle(da) * float(c.r) * 0.8, 2.4, Color(0.7, 1.0, 0.4, 0.85 * cf))
+	# Melted ships drip acid.
+	for e in enemies:
+		if float(e.get("acid_t", 0.0)) > 0.0 and not e.get("dead", false):
+			glow_disc(ci, e.pos, e.r * 1.5, Color(0.5, 1.0, 0.3), 0.3)
+			for drip in 3:
+				var dx = sin(time * 6.0 + float(drip) * 2.1 + e.pos.x) * e.r * 0.6
+				ci.draw_circle(e.pos + Vector2(dx, e.r * 0.7 + fmod(time * 60.0 + float(drip) * 17.0, 22.0)), 2.2, Color(0.65, 1.0, 0.35, 0.9))
+	# Acid bombs in flight: painted canister arcing to target.
+	for b in acid_bombs:
+		var bf = clampf(float(b.t) / float(b.fuse), 0.0, 1.0)
+		var arc_h = sin(bf * PI) * 90.0
+		var bp = b.pos + Vector2(0, -arc_h)
+		var heading = (b.target - b.start).angle()
+		ci.draw_circle(b.target, 26.0 + 10.0 * sin(time * 10.0), Color(0.55, 1.0, 0.35, 0.16))
+		outline_pts(ci, ellipse_pts(b.target, 34.0, 34.0, 0.0, 28), Color(0.55, 1.0, 0.35, 0.65), 2.0)
+		if not weapon_sprite(ci, "weapon_acidbomb", bp, heading, 62.0 + arc_h * 0.22):
+			ci.draw_circle(bp, 13.0, Color(0.55, 1.0, 0.35))
 	# engine trail ribbon (tapered segments)
 	for i in range(1, trail.size()):
 		var a = trail[i - 1]
@@ -17317,7 +17503,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 		"abszero": "icon_subzero", "glassstar": "icon_crit",
 		"slipstreamsov": "icon_dash", "carriongod": "icon_scavenger",
 		"swarmsovereign": "icon_drone", "bloodengine": "icon_detonator", "frozensing": "icon_blackhole", "staticbrood2": "icon_saw",
-		"blastwave": "icon_repulser", "thornharvest": "icon_repulser", "frozenhorizon": "icon_subzero",
+		"blastwave": "icon_repulser", "thornharvest": "icon_repulser", "frozenhorizon": "icon_subzero", "corrosionbarrage": "icon_acidbomb", "meltingbrood": "icon_acidbomb", "meltdown": "icon_acidbomb",
 		"grindercat": "icon_saw", "staticswarm": "icon_chain", "thornsov": "icon_repulser"
 		}.get(id, "icon_" + id)
 	if sprites.has(alias):
