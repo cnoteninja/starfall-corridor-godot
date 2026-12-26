@@ -14,7 +14,7 @@ config/name="Starfall Corridor"
 config/description="90s space-anime twin-stick roguelite demo. Ball x Pit-style evolutions, Evangelion dread, one very mean Boulder King. Godot port of the HTML5 demo."
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
-config/icon="res://icon.svg"
+config/icon="res://icon.png"
 
 [display]
 
