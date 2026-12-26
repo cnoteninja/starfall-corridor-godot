@@ -74,7 +74,7 @@ const UPGRADES := [
 	{"id": "seeker", "cat": "WEAPON", "name": "Seeker Missiles", "desc": "Frequent homing missiles with splash damage. They hunt rogues down."},
 	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Shield", "desc": "Shield bubble shocks everything inside it. Personal space, enforced."},
 	{"id": "chain", "cat": "WEAPON", "name": "Chain Lightning", "desc": "Hits arc blue lightning to +1 nearby enemy, 80% damage."},
-	{"id": "flak", "cat": "WEAPON", "name": "Flak Cannon", "desc": "Lobs explosive shells at rogue clusters. Bursts into a shrapnel cone."},
+	{"id": "flak", "cat": "WEAPON", "name": "Flak Cannon", "desc": "Lobs proximity airburst shells at rogue clusters. The armored shell bursts into a fragmentation cone."},
 	{"id": "saw", "cat": "WEAPON", "name": "Plasma Saw", "desc": "Plasma blades orbit your ship, shredding and burning anything they touch. Blades cut enemy bullets out of the air. Dash to spin them faster and hit harder."},
 	{"id": "singmines", "cat": "WEAPON", "name": "Singularity Mines", "desc": "Drops mines behind you. They pull rogues in, then explode."},
 	{"id": "hullborer", "cat": "WEAPON", "name": "Hullborer Hive", "desc": "Launches little drone bugs that latch onto hulls and chew over time. Bugs chew overshields first, stack on one ship, and spread to a new ship when their host dies."},
@@ -396,28 +396,28 @@ const META_CORE_LINKS := [0, 5, 12] # one spoke per branch
 const SHIPS := [
 	{"id": "standard07", "name": "EMBER RUNNER", "faction": "Planetfall Command", "faction_id": "planetfall", "faction_short": "PLANETFALL", "cost": 0,
 		"tint": Color(1.0, 1.0, 1.0), "sx": 1.0, "sy": 1.0,
-		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall built the reactors that cracked the sun. Ember Runner is their merc: collect the eight shards and restart the sunrise they broke.", "plan": "PLAN: Restart the reactors. Bring back the sunrise they broke.", "ending": "The reactors drink again, slower this time. Vespera gets its sunrise back - owned by the company that broke it.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
+		"loadout": "Ember Cannons — twin alternating bolts", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall built the reactors that cracked the sun. Ember Runner is their merc: collect the eight shards and restart the sunrise they broke.", "plan": "PLAN: Restart the reactors. Bring back the sunrise they broke.", "ending": "The reactors drink again, slower this time. Vespera gets its sunrise back - owned by the company that broke it.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "faction_id": "iron_concord", "faction_short": "IRON CONCORD", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
-		"loadout": "Crit-tuned cannons", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
+		"loadout": "Iron Lance — slow piercing rounds", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound", "faction_id": "dawnbound", "faction_short": "DAWNBOUND", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
-		"loadout": "Dash Capacitor + Salvage Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": true, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
+		"loadout": "Cathedral Bells + Dash/Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": true, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
 	{"id": "wraith", "name": "WRAITH", "faction": "The Listener", "faction_id": "listener", "faction_short": "LISTENER", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
-		"loadout": "Cloak dash", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
+		"loadout": "Void Needles — twin parallel needles", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
 	{"id": "carrier", "name": "CARRIER", "faction": "Wakeborn Fleet", "faction_id": "wakeborn", "faction_short": "WAKEBORN", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
-		"loadout": "Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
+		"loadout": "Wingmate Tracers + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Helion Combine", "faction_id": "helion", "faction_short": "HELION", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
-		"loadout": "Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
+		"loadout": "Solar Embers + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "JACKAL", "faction": "The Cartel", "faction_id": "cartel", "faction_short": "CARTEL", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
-		"loadout": "Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
+		"loadout": "Scrap Scatter + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
-		"loadout": "Overcharged cannons", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
+		"loadout": "Prism Shards — slow piercing crystal", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
 ]
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
@@ -766,6 +766,8 @@ func _setup_graphics() -> void:
 			"weapon_subzero", "weapon_ion", "weapon_orbital",
 			"weapon_seeker", "weapon_flak", "weapon_chain",
 			"weapon_blackhole", "weapon_acidbomb", "acid_cloud",
+			"proj_ember", "proj_lance", "proj_bell", "proj_void",
+			"proj_wing", "proj_solar", "proj_scrap", "proj_prism",
 			"boss_witch", "boss_admiral", "boss_tyrant",
 			"boss_dockmaster", "boss_reaper", "boss_listener"]:
 		var path = "res://assets/" + n + ".png"
@@ -2869,6 +2871,35 @@ func update_player(delta: float) -> void:
 		if pickup_combo_t <= 0.0:
 			pickup_combo = 0
 
+func ship_gun_pellets(gun: String, shot_no: int) -> Array:
+	# [dmg factor vs base bolt, speed, radius mult, lateral offset,
+	# spread rad, bonus pierce] — totals normalized to ~1.0/volley
+	# (slow guns 2.0 every 2nd volley) before ship multipliers.
+	match gun:
+		"lancer": # Iron Lance: one heavy piercing spike
+			return [{"dmg": 2.0, "speed": 980.0, "r_mult": 1.1, "pierce": 2, "life": 1.2}]
+		"bastion": # Cathedral Bells: 3 heavy golden slugs, wide
+			return [{"dmg": 0.35, "speed": 560.0, "r_mult": 1.6, "off": -14.0, "spread": -0.13},
+				{"dmg": 0.35, "speed": 560.0, "r_mult": 1.6},
+				{"dmg": 0.35, "speed": 560.0, "r_mult": 1.6, "off": 14.0, "spread": 0.13}]
+		"wraith": # Void Needles: twin parallel, fast and thin
+			return [{"dmg": 0.5, "speed": 920.0, "r_mult": 0.75, "off": -7.0},
+				{"dmg": 0.5, "speed": 920.0, "r_mult": 0.75, "off": 7.0}]
+		"carrier": # Wingmate Tracers: twin bolts converge on aim
+			return [{"dmg": 0.62, "speed": 700.0, "off": -16.0, "spread": 0.045},
+				{"dmg": 0.62, "speed": 700.0, "off": 16.0, "spread": -0.045}]
+		"pyre": # Solar Ember: slow molten slug that ignites
+			return [{"dmg": 1.0, "speed": 620.0, "r_mult": 1.45}]
+		"scavenger_ship": # Scrap Scatter: 3 junk pellets, loose
+			return [{"dmg": 0.42, "speed": 650.0, "r_mult": 1.15, "off": -10.0, "spread": -0.16},
+				{"dmg": 0.42, "speed": 680.0, "r_mult": 1.15},
+				{"dmg": 0.42, "speed": 650.0, "r_mult": 1.15, "off": 10.0, "spread": 0.16}]
+		"glasswing": # Prism Shard: precise crystal, pierces
+			return [{"dmg": 1.9, "speed": 1040.0, "r_mult": 0.85, "pierce": 2, "life": 1.2}]
+		_: # Ember Runner: twin barrels alternate each volley
+			return [{"dmg": 1.0, "speed": 740.0, "off": -9.0 if shot_no % 2 == 1 else 9.0}]
+
+
 func fire_volley(from: Vector2, angle: float) -> void:
 	if has_contract("gunner"):
 		# Slight bend toward the nearest enemy inside a narrow cone.
@@ -2892,6 +2923,12 @@ func fire_volley(from: Vector2, angle: float) -> void:
 	if backstab: # slug volley must not eat the Wraith backstab
 		player.backstab_t = 0.0
 		player.cloak_t = 0.0
+	player["gun_shots"] = int(player.get("gun_shots", 0)) + 1
+	var shot_no: int = int(player.gun_shots)
+	# Slow heavy guns (Iron Lance / Prism Shards) fire every 2nd
+	# volley at double damage; a backstab always fires.
+	if not slug_volley and not backstab and str(player.get("ship_id", "")) in ["lancer", "glasswing"] and shot_no % 2 == 0:
+		return
 	for i in n:
 		var spread = 0.0
 		if n > 1:
@@ -2908,12 +2945,26 @@ func fire_volley(from: Vector2, angle: float) -> void:
 				"cannon": true, "slug": true,
 			})
 		else:
-			bullets.append({
-				"pos": from + Vector2.from_angle(a) * 18.0,
-				"vel": Vector2.from_angle(a) * 720.0,
-				"r": player.bullet_r, "dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * (2.2 if backstab else 1.0), "pierce": player.pierce,
-				"ricochet": player.ricochet, "life": 1.4, "hit": [], "cannon": true, "force_crit": backstab,
-			})
+			# Unique default fire per ship (Christopher Dec 25, 2026):
+			# each merc's main gun has its own pattern/projectile,
+			# normalized to ~base cannon DPS. Ion replaces all.
+			var gun = str(player.get("ship_id", "standard07"))
+			var pellets = ship_gun_pellets(gun, shot_no)
+			var copy_mult = 1.0 if n == 1 else (1.0 + 0.55 * float(n - 1)) / float(n)
+			var perp = Vector2.from_angle(a).orthogonal()
+			for pel in pellets:
+				var pa = a + float(pel.get("spread", 0.0))
+				if gun == "scavenger_ship":
+					pa += randf_range(-0.05, 0.05)
+				bullets.append({
+					"pos": from + Vector2.from_angle(a) * 18.0 + perp * float(pel.get("off", 0.0)),
+					"vel": Vector2.from_angle(pa) * float(pel.get("speed", 720.0)),
+					"r": player.bullet_r * float(pel.get("r_mult", 1.0)),
+					"dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * float(pel.get("dmg", 1.0)) * copy_mult * (2.2 if backstab else 1.0),
+					"pierce": player.pierce + int(pel.get("pierce", 0)),
+					"ricochet": player.ricochet, "life": float(pel.get("life", 1.4)), "hit": [], "cannon": true, "force_crit": backstab,
+					"gun": gun, "burn": gun == "pyre", "burn_mult": 0.25,
+				})
 	var nose = from + Vector2.from_angle(angle) * 38.0
 	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0))
 	flashes.append({"pos": nose, "r": (34.0 if slug_volley else 20.0) + 3.0 * float(n), "life": 0.07, "max": 0.07, "color": flash_col})
@@ -7509,7 +7560,7 @@ func update_bullets(delta: float) -> void:
 					apply_cryo_enemy(e, 1)
 				if b.get("burn", false):
 					e["saw_burn_t"] = 1.6
-					e["saw_burn_dps"] = player.damage * 2.4
+					e["saw_burn_dps"] = player.damage * 2.4 * float(b.get("burn_mult", 1.0))
 					burst(e.pos, Color(1.0, 0.62, 0.25), 6, 200.0)
 				hit_enemy(e, b.dmg, b.pos, b.get("god", false) or b.get("force_crit", false), b.get("cannon", false))
 				if b.get("rail", false) and int(b.get("rail_level", 1)) >= 3:
@@ -16142,17 +16193,23 @@ func draw_fx_layer(ci) -> void:
 			draw_plasma_orb(ci, spos, b.r, dir.angle(), b_level, b_unstable, b_god, b_sun)
 			continue
 		if b.get("flak", false):
+			# Space flak (Dec 25): armored proximity airburst shell, sensor
+			# ring pinging faster as the fuse runs down, plasma core glow.
 			var fpos: Vector2 = b.pos
-			var fperp = dir.orthogonal()
-			glow_disc(ci, fpos, 26.0, ORANGE, 0.7)
-			ci.draw_line(fpos - dir * 46.0, fpos, Color(1.0, 0.62, 0.25, 0.35), 5.0, true)
-			if not weapon_sprite(ci, "weapon_flak", fpos, dir.angle() + PI / 2.0, 76.0):
-				ci.draw_circle(fpos, 7.0, Color(1.0, 0.72, 0.3))
 			var fuse_frac = clampf(float(b.get("fuse", 0.0)) / maxf(float(b.get("fuse_max", 1.0)), 0.01), 0.0, 1.0)
-			ci.draw_arc(fpos, 17.0, -PI / 2, -PI / 2 + TAU * fuse_frac, 24, Color(1.0, 0.82, 0.4, 0.9), 2.4, true)
-			if int(time * (10.0 + (1.0 - fuse_frac) * 22.0)) % 2 == 0:
-				ci.draw_circle(fpos + dir * 12.0, 3.4, Color.WHITE)
-			ci.draw_circle(fpos, 4.0, Color.WHITE)
+			glow_disc(ci, fpos, 30.0, ORANGE, 0.7)
+			ci.draw_line(fpos - dir * 52.0, fpos - dir * 10.0, Color(1.0, 0.62, 0.25, 0.30), 6.0, true)
+			ci.draw_line(fpos - dir * 40.0, fpos - dir * 8.0, Color(0.35, 0.95, 0.9, 0.35), 2.4, true)
+			# proximity sensor ring: teal pings expanding off the shell
+			var ping = fmod(time * (1.6 + (1.0 - fuse_frac) * 3.2) + fpos.x * 0.01, 1.0)
+			ci.draw_arc(fpos, 16.0 + ping * 30.0, 0.0, TAU, 40, Color(0.35, 0.95, 0.9, (1.0 - ping) * 0.55), 2.0, true)
+			# painted shell body is solid-layer (draw_weapon_bodies):
+			# additive washed the dark armored shell invisible.
+			# fuse arc + sensor-node blink, accelerating to airburst
+			ci.draw_arc(fpos, 21.0, -PI / 2, -PI / 2 + TAU * fuse_frac, 28, Color(1.0, 0.82, 0.4, 0.9), 2.4, true)
+			if int(time * (10.0 + (1.0 - fuse_frac) * 26.0)) % 2 == 0:
+				ci.draw_circle(fpos + dir * 14.0, 3.6, Color.WHITE)
+				ci.draw_circle(fpos - dir * 2.0, 2.8, Color(1.0, 0.82, 0.4))
 			continue
 		if b.get("cryo", false):
 			var cpos: Vector2 = b.pos
@@ -16166,8 +16223,10 @@ func draw_fx_layer(ci) -> void:
 			var spos3: Vector2 = b.pos
 			ci.draw_line(spos3 - dir * 30.0, spos3, Color(1.0, 0.62, 0.25, 0.3), 4.2, true)
 			ci.draw_line(spos3 - dir * 22.0, spos3, Color(1.0, 0.82, 0.4, 0.8), 2.6, true)
-			ci.draw_colored_polygon(star_pts(spos3, 6.0, 2.4, 5, time * 18.0 + spos3.x * 0.05), Color(1.0, 0.88, 0.55))
-			ci.draw_circle(spos3, 2.6, Color.WHITE)
+			var shard_perp = dir.orthogonal()
+			ci.draw_colored_polygon(PackedVector2Array([spos3 + dir * 9.0, spos3 + shard_perp * 3.2 - dir * 3.0, spos3 - dir * 7.0, spos3 - shard_perp * 3.2 - dir * 3.0]), Color(0.85, 0.92, 0.95))
+			ci.draw_line(spos3 + dir * 7.0, spos3 - dir * 5.0, Color(1.0, 0.82, 0.4, 0.95), 2.0, true)
+			ci.draw_circle(spos3, 2.2, Color.WHITE)
 			continue
 		if b.get("slug", false):
 			var spos2: Vector2 = b.pos
@@ -16178,6 +16237,18 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_arc(spos2 + dir * b.r * 1.2, b.r * 1.5, dir.angle() - 1.05, dir.angle() + 1.05, 20, Color(1.0, 0.82, 0.45, 0.85), 3.0, true)
 			ci.draw_colored_polygon(ellipse_pts(spos2 + dir * b.r * 0.6, b.r * 2.1, b.r * 0.72, dir.angle(), 24), Color.WHITE)
 			ci.draw_colored_polygon(ellipse_pts(spos2 - dir * b.r * 0.4, b.r * 1.4, b.r * 0.5, dir.angle(), 20), Color(1.0, 0.62, 0.25, 0.95))
+			continue
+		if str(b.get("gun", "")) != "":
+			# Painted ship-gun projectile + faction-color trail
+			var gpos: Vector2 = b.pos
+			var gcol = {"standard07": Color(1.0, 0.62, 0.25), "lancer": Color(0.45, 0.8, 1.0),
+				"bastion": Color(1.0, 0.82, 0.4), "wraith": Color(0.72, 0.45, 1.0),
+				"carrier": Color(0.3, 0.95, 0.85), "pyre": Color(1.0, 0.5, 0.16),
+				"scavenger_ship": Color(0.65, 0.9, 0.4), "glasswing": Color(0.75, 0.97, 1.0)}.get(str(b.gun), Color.WHITE)
+			ci.draw_line(gpos - dir * 44.0, gpos, Color(gcol, 0.32), b.r * 1.1, true)
+			glow_disc(ci, gpos, b.r * 3.0, gcol, 0.55)
+			# painted body drawn solid in draw_weapon_bodies
+			ci.draw_circle(gpos + dir * b.r, 2.2, Color.WHITE)
 			continue
 		if b.get("seeker", false):
 			var mpos: Vector2 = b.pos
@@ -17521,10 +17592,22 @@ func weapon_sprite(ci, name: String, pos: Vector2, rot: float, size: float,
 
 
 func draw_weapon_bodies() -> void:
+	# Ship-gun painted projectiles (solid, not additive-washed)
+	for b in bullets:
+		if str(b.get("gun", "")) != "" and float(b.get("delay", 0.0)) <= 0.0:
+			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_bell",
+				"wraith": "proj_void", "carrier": "proj_wing", "pyre": "proj_solar",
+				"scavenger_ship": "proj_scrap", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
+			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, (34.0 if str(b.gun) == "bastion" else 54.0) + b.r * 5.0)
 	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
 	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
 	# and black-hole cores) out to blobs that did not match the icons.
 	# Glows/arcs/rings stay in the additive FX layer above.
+	# Flak proximity shells: painted armored airburst canister, solid.
+	for b in bullets:
+		if b.get("flak", false) and float(b.get("delay", 0.0)) <= 0.0:
+			if not weapon_sprite(self, "weapon_flak", b.pos, b.vel.angle() + PI / 2.0, 82.0):
+				draw_circle(b.pos, 7.0, Color(1.0, 0.72, 0.3))
 	# Ion emitter crystal at the nose, like the icon.
 	if ion_active():
 		var idir = Vector2.from_angle(player.angle)
