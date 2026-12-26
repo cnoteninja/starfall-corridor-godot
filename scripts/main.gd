@@ -6,7 +6,7 @@ extends Node2D
 ## the faction and its plan for a new sun. 9 endings: 8 faction endings
 ## + secret living-sun ending for a zero-damage full run.
 ## Demo scope: ONE zone (Asteroid Belt), big scrolling corridor, Boulder King
-## boss (guaranteed by 4:00). Arena rework Dec 23: longer/wider corridor,
+## boss (guaranteed by 5:00 since Dec 26, 2026). Arena rework Dec 23: longer/wider corridor,
 ## camera follow, dense converging enemies, spawn-entry protection.
 ## Ball x Pit rules: powers cap LV3, 3 weapon + 3 accessory slots (Christopher, Dec 23).
 ## Roster rework Dec 23, 2026: 9 weapons + 11 accessories; Sub-Zero added Dec 24 as weapon #10.
@@ -25,8 +25,12 @@ extends Node2D
 ## Armor+Repair merged, Shard Vacuum -> base magnet QoL, Ion Thrusters /
 ## Dash Capacitor / Targeting Computer removed from draft (code parked).
 ## Fusion Reactors spread across the run (Christopher, Dec 24: 1-2 more,
-## earlier — 6/run: gold reactor barges ~0:40 / 1:10 / 2:20 / 3:30,
-## mini-boss squadrons ~1:45 and ~2:55): Ascend an authored LV3
+## earlier — 6/run. Dec 26, 2026 rebalance: zones ~25% longer and the
+## six reactor sources now spawn at even fractions of the run
+## (13/25/37/49/61/73% of boss time or kill goal) instead of absolute
+## gates whose kill thresholds all tripped in the final minute, and
+## reactor offers pause at most once per REACTOR_PAUSE_GAP seconds):
+## Ascend an authored LV3
 ## pair on its own track (CONSUMES both, slots freed, evolved form keeps
 ## merged effects + bonus), Triple-Ascend three LV3 weapons OR accessories into a
 ## run-defining form, Fuse any two LV3 powers into a SUPERWEAPON hybrid
@@ -42,8 +46,9 @@ extends Node2D
 
 const W := 960.0
 const H := 640.0
-const GOAL := 550 # kill gate for boss (4:00 timer also guarantees it)
-const BOSS_TIME := 240.0 # boss guaranteed by 4:00 (shorter level 1, more attempts)
+const GOAL := 690 # kill gate for boss (5:00 timer also guarantees it)
+const BOSS_TIME := 300.0 # boss guaranteed by 5:00 (Dec 26, 2026: zones
+# ~25% longer so reactor spawns/fusion offers spread across the run)
 # Draft pacing (Dec 25, 2026, Christopher: too fast/too many, constant
 # pausing late): first draft at 10 kills, then intervals widen every
 # draft (28, 34, 40 ... capped 80) so late game breathes. ~11 picks in
@@ -53,6 +58,14 @@ const DRAFT_INTERVAL_BASE := 28
 const DRAFT_INTERVAL_GROWTH := 6
 const DRAFT_INTERVAL_MAX := 80
 const DRAFT_PAUSE_GAP := 14.0 # seconds of play between draft pauses
+const REACTOR_PAUSE_GAP := 20.0 # seconds of play between reactor pauses
+const REACTOR_SPAWN_GAP := 25.0 # min seconds between reactor-source
+# spawns: fraction gates alone still cluster on very fast runs (kill
+# rate snowballs), so spawns themselves are spaced by a hard floor
+# (Dec 26, 2026, Christopher: fusions bombarded at the end of the level.
+# Reactor offers had NO gap at all, so queued reactor pickups presented
+# back-to-back; now they breathe like drafts, and any presented offer
+# also re-arms the other queue's gap so pauses can't alternate-chain.)
 # Seeker linger (Dec 25, 2026, Christopher: targetless seekers stack up
 # all over the screen): generous lock-search window, hard cap on how many
 # may wait at once, oldest boost off first. Locked seekers unchanged.
@@ -326,6 +339,8 @@ var drafts_earned = 0 # drafts earned this zone (drives widening intervals)
 var draft_prev_at = 0 # kills at last draft threshold (HUD progress)
 var draft_pause_cd = 0.0 # play-seconds before the next draft may pause
 var pending_reactors = 0 # queued Fusion Reactor offers
+var reactor_pause_cd = 0.0 # play-seconds before the next reactor may pause
+var reactor_spawn_cd = 0.0 # play-seconds before the next reactor source spawns
 var pending_boss = false # GOAL/timer boss queued behind pending offers
 var offer_mouse_pos = Vector2(-9999, -9999)
 var overclock_step = 0 # 0 off, 1 pick first, 2 pick second (list screens)
@@ -345,8 +360,8 @@ var fusion_count = 0
 var rerolls = 1
 var banishes = 1
 var banished = {}
-var mini_done = [false, false] # mini-boss squadrons at ~1:45 / ~2:55
-var carrier_done = [false, false, false, false] # reactor barges ~0:40/1:10/2:20/3:30
+var mini_done = [false, false] # mini-boss squadrons at 37% / 61% of the run
+var carrier_done = [false, false, false, false] # reactor barges at 13/25/49/73%
 # --- contract unlocks (Dec 25, 2026 redesign, Christopher): three
 # playstyle branches -- CAPTAIN (cybernetics/implants/tools), SHIP
 # (black-market mods), CREW (hire contracts). Merc Shardworks is a
@@ -493,7 +508,7 @@ const DAILY_CONTRACTS := [
 	{"id": "glass_hull", "name": "GLASS HULL", "desc": "Half hull, +35% cannon damage. Kill first.", "bonus": 300},
 	{"id": "rich_salvage", "name": "RICH VEIN", "desc": "Double Power Shards, but rogues are 25% tougher.", "bonus": 250},
 	{"id": "swarm", "name": "SWARM SEASON", "desc": "Bigger packs and surges, almost no elites.", "bonus": 300},
-	{"id": "reactor_rush", "name": "REACTOR RUSH", "desc": "Two extra reactor barges join early: ~0:58 and ~2:42.", "bonus": 250},
+	{"id": "reactor_rush", "name": "REACTOR RUSH", "desc": "Two extra reactor barges join early: ~0:57 and ~2:45.", "bonus": 250},
 	{"id": "no_specials", "name": "NO SPECIAL", "desc": "Special weapon offline. Cannons and build only.", "bonus": 350},
 	{"id": "crit_storm", "name": "CRIT STORM", "desc": "+25% crit chance, rogues move 12% faster.", "bonus": 300},
 	{"id": "fast_dash", "name": "SLIPSTREAM", "desc": "Dash recharges 55% faster, surges come sooner.", "bonus": 250},
@@ -1607,11 +1622,11 @@ func zone_unlocked(i: int) -> bool:
 
 
 func zone_goal() -> int:
-	return 620 if selected_stage == 1 else GOAL
+	return 775 if selected_stage == 1 else GOAL
 
 
 func zone_boss_time() -> float:
-	return 255.0 if selected_stage == 1 else BOSS_TIME
+	return 320.0 if selected_stage == 1 else BOSS_TIME
 
 
 func zone_difficulty() -> float:
@@ -1856,6 +1871,7 @@ func start_run(continued: bool = false) -> void:
 	special_charges = 3; special_flash_t = 0.0
 	kills = 0; run_kills = 0; next_upgrade_at = FIRST_UPGRADE_AT
 	drafts_earned = 0; draft_pause_cd = 0.0; draft_prev_at = 0
+	reactor_pause_cd = 0.0; reactor_spawn_cd = 0.0
 	fusions = []; fusion_count = 0; banished = {}; ascended_components = []
 	# Contract loadout snapshot: only the 5 equipped nodes apply.
 	run_loadout = meta_loadout.duplicate()
@@ -2762,6 +2778,8 @@ func _process(delta: float) -> void:
 			"playing", "boss":
 				run_time += delta
 				draft_pause_cd = maxf(0.0, draft_pause_cd - delta)
+				reactor_pause_cd = maxf(0.0, reactor_pause_cd - delta)
+				reactor_spawn_cd = maxf(0.0, reactor_spawn_cd - delta)
 				update_player(delta)
 				rebuild_enemy_grid() # fresh grid for weapons (was last frame's)
 				update_weapons(delta)
@@ -2771,33 +2789,49 @@ func _process(delta: float) -> void:
 				if state == "playing":
 					update_spawning(delta)
 					# Fusion Reactors (Christopher, Dec 24: 1-2 more, earlier —
-					# 6/run): barges 0:40/1:10/2:20/3:30, mini-bosses 1:45/2:55.
-					# Kill gates pull them forward on fast runs so build moments
-					# arrive as LV3 pairs come online, not clustered late.
-					if not carrier_done[0] and (run_time >= 40.0 or kills >= 60):
+					# 6/run. Dec 26, 2026: gates are now FRACTIONS of the run —
+					# barges 13/25/49/73%, mini squadrons 37/61% of boss time
+					# OR the same fraction of the kill goal, whichever first.
+					# The old absolute kill gates (330/430/500) all tripped
+					# inside the final minute once the build snowballed, so
+					# three reactor sources spawned ~15s apart at the end.
+					# Fraction gates scale with the longer zones and keep the
+					# last source at 73%, leaving a reactor-free runway
+					# before the boss.)
+					var bt = zone_boss_time()
+					var kg = float(zone_goal())
+					if reactor_spawn_cd <= 0.0 and not carrier_done[0] and (run_time >= bt * 0.13 or kills >= int(kg * 0.13)):
 						carrier_done[0] = true
+						reactor_spawn_cd = REACTOR_SPAWN_GAP
 						spawn_reactor_carrier(55.0, 20.0)
-					if not carrier_done[1] and (run_time >= 70.0 or kills >= 130):
+					if reactor_spawn_cd <= 0.0 and not carrier_done[1] and (run_time >= bt * 0.25 or kills >= int(kg * 0.25)):
 						carrier_done[1] = true
+						reactor_spawn_cd = REACTOR_SPAWN_GAP
 						spawn_reactor_carrier(75.0, 20.0)
-					if not carrier_done[2] and (run_time >= 140.0 or kills >= 330):
+					if reactor_spawn_cd <= 0.0 and not carrier_done[2] and (run_time >= bt * 0.49 or kills >= int(kg * 0.49)):
 						carrier_done[2] = true
+						reactor_spawn_cd = REACTOR_SPAWN_GAP
 						spawn_reactor_carrier(105.0, 25.0)
-					if not carrier_done[3] and (run_time >= 210.0 or kills >= 500):
+					if reactor_spawn_cd <= 0.0 and not carrier_done[3] and (run_time >= bt * 0.73 or kills >= int(kg * 0.73)):
 						carrier_done[3] = true
+						reactor_spawn_cd = REACTOR_SPAWN_GAP
 						spawn_reactor_carrier(140.0, 35.0)
-					# REACTOR RUSH: two extra barges interleaved early (~0:58/2:42)
-					if contract_active and contract_id == "reactor_rush" and not rush_done[0] and (run_time >= 58.0 or kills >= 100):
+					# REACTOR RUSH: two extra barges interleaved (19% / 55%)
+					if reactor_spawn_cd <= 0.0 and contract_active and contract_id == "reactor_rush" and not rush_done[0] and (run_time >= bt * 0.19 or kills >= int(kg * 0.19)):
 						rush_done[0] = true
+						reactor_spawn_cd = REACTOR_SPAWN_GAP
 						spawn_reactor_carrier(65.0, 20.0)
-					if contract_active and contract_id == "reactor_rush" and not rush_done[1] and (run_time >= 162.0 or kills >= 380):
+					if reactor_spawn_cd <= 0.0 and contract_active and contract_id == "reactor_rush" and not rush_done[1] and (run_time >= bt * 0.55 or kills >= int(kg * 0.55)):
 						rush_done[1] = true
+						reactor_spawn_cd = REACTOR_SPAWN_GAP
 						spawn_reactor_carrier(125.0, 30.0)
-					if not mini_done[0] and (run_time >= 105.0 or kills >= 240):
+					if reactor_spawn_cd <= 0.0 and not mini_done[0] and (run_time >= bt * 0.37 or kills >= int(kg * 0.37)):
 						mini_done[0] = true
+						reactor_spawn_cd = REACTOR_SPAWN_GAP
 						spawn_miniboss_squadron()
-					if not mini_done[1] and (run_time >= 175.0 or kills >= 430):
+					if reactor_spawn_cd <= 0.0 and not mini_done[1] and (run_time >= bt * 0.61 or kills >= int(kg * 0.61)):
 						mini_done[1] = true
+						reactor_spawn_cd = REACTOR_SPAWN_GAP
 						spawn_miniboss_squadron()
 					if run_time >= zone_boss_time():
 						pending_boss = true # queued behind any pending offers
@@ -5707,7 +5741,7 @@ func spawn_point() -> Vector2:
 #               no surges, no elites, HP 0.8x, speed 0.85x
 #   0:40-2:50  smooth ramp (smoothstep) to full level-1 intensity
 #   2:50+      full: cap ~95, batch 5 per 0.24s, packs, surges, elites
-# Difficulty 4-6 (Dec 23): thinner mid-run, slower enemies, 4:00 boss.
+# Difficulty 4-6 (Dec 23): thinner mid-run, slower enemies, 5:00 boss.
 # `difficulty` scales the flood: 1.0 restores the old 140-cap peak for
 # later zones; level 1 runs ZONE_DIFFICULTY (0.68).
 func zone_ramp(t: float, difficulty := ZONE_DIFFICULTY) -> Dictionary:
@@ -8636,8 +8670,15 @@ func update_pickups(delta: float) -> void:
 						shards += 1 # Salvage Collector bonus shard
 						if randf() < 0.35:
 							add_floater(player.pos + Vector2(0, -42), "COLLECTOR +1◆", GOLD, 14, 0.8)
-		elif (p.reactor or repair_amt > 0.0) and d > 850.0:
-			p.vel = (player.pos - p.pos).normalized() * 320.0 # reactor/repair never gets lost
+		elif p.reactor and d > 450.0:
+			# Reactor cores home from mid-range (Dec 26, 2026): at the
+			# old 850 threshold a core could drift uncollected for ~50s,
+			# then vacuum in together with the next one — a big cause
+			# of the end-of-level fusion pile-up. Prompt collection
+			# keeps each offer near its carrier kill, now spread out.
+			p.vel = (player.pos - p.pos).normalized() * 320.0
+		elif repair_amt > 0.0 and d > 850.0:
+			p.vel = (player.pos - p.pos).normalized() * 320.0 # repair never gets lost
 		elif not p.reactor and repair_amt <= 0.0 and d > 1300.0:
 			pickups.remove_at(pi)
 
@@ -9251,17 +9292,21 @@ func present_pending_offers() -> bool:
 	var guard = 0
 	while guard < 32:
 		guard += 1
-		if pending_reactors > 0:
+		if pending_reactors > 0 and (reactor_pause_cd <= 0.0 or pending_boss):
 			pending_reactors -= 1
 			if offer_upgrades(true):
+				reactor_pause_cd = REACTOR_PAUSE_GAP
+				draft_pause_cd = maxf(draft_pause_cd, DRAFT_PAUSE_GAP)
 				return true
 			continue # auto-converted: next queued offer, no pause
+		# Reactor held by its gap: fall through so drafts/boss still flow.
 		if pending_draft > 0:
 			if draft_pause_cd > 0.0 and not pending_boss:
 				return false # queued: let the game breathe between pauses
 			pending_draft -= 1
 			if offer_upgrades(false):
 				draft_pause_cd = DRAFT_PAUSE_GAP
+				reactor_pause_cd = maxf(reactor_pause_cd, DRAFT_PAUSE_GAP)
 				return true
 			continue
 		if pending_boss and state == "playing":
