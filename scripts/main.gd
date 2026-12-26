@@ -57,7 +57,15 @@ const FIRST_UPGRADE_AT := 10 # first draft very early, build starts assembling f
 const DRAFT_INTERVAL_BASE := 28
 const DRAFT_INTERVAL_GROWTH := 6
 const DRAFT_INTERVAL_MAX := 80
-const DRAFT_PAUSE_GAP := 14.0 # seconds of play between draft pauses
+const DRAFT_PAUSE_GAP := 20.0 # seconds of play between draft pauses
+# (Dec 26, 2026: raised 14 -> 20. In human-paced runs the kill-based
+# thresholds compress in TIME late — build snowball + denser waves trip
+# an 80-kill interval in ~14s of play — so the pause gap was the only
+# spacing left and drafts landed every 14s through the whole endgame.)
+const BOSS_RUNWAY := 45.0 # final seconds before the boss: NO new offer
+# pauses at all. Queued drafts/reactors stay held and auto-convert to
+# Power Shards when the boss dies (boss-death conversion), so nothing
+# is lost — the pre-boss queue dump is gone (Dec 26, 2026).
 const REACTOR_PAUSE_GAP := 20.0 # seconds of play between reactor pauses
 const REACTOR_SPAWN_GAP := 25.0 # min seconds between reactor-source
 # spawns: fraction gates alone still cluster on very fast runs (kill
@@ -9703,6 +9711,13 @@ func banish_selected() -> void:
 		resume_after_pick()
 
 
+func boss_runway() -> bool:
+	# True in the final stretch before the boss (last BOSS_RUNWAY
+	# seconds of zone time, or once the boss is queued by kill goal).
+	# No offer pauses present during the runway; see BOSS_RUNWAY.
+	return pending_boss or run_time >= zone_boss_time() - BOSS_RUNWAY
+
+
 func present_pending_offers() -> bool:
 	# One queued offer at a time, at frame end or right after a pick.
 	# Reactors first (deliberate pickup), then drafts, then the boss.
@@ -9716,7 +9731,19 @@ func present_pending_offers() -> bool:
 	var guard = 0
 	while guard < 32:
 		guard += 1
-		if pending_reactors > 0 and (reactor_pause_cd <= 0.0 or pending_boss):
+		if boss_runway():
+			# Runway: hold ALL queued offers — they convert to Power
+			# Shards when the boss dies. The boss is never delayed by
+			# a queue, and the queue never dumps to "clear the way".
+			# (Before this, pending_boss BYPASSED both pause gaps, so
+			# every queued draft/reactor presented back-to-back at
+			# ~0s spacing in the final seconds before the boss.)
+			if pending_boss and state == "playing":
+				pending_boss = false
+				spawn_boss(zone_boss_id())
+				return true
+			return false
+		if pending_reactors > 0 and reactor_pause_cd <= 0.0:
 			pending_reactors -= 1
 			if offer_upgrades(true):
 				reactor_pause_cd = REACTOR_PAUSE_GAP
@@ -9725,7 +9752,7 @@ func present_pending_offers() -> bool:
 			continue # auto-converted: next queued offer, no pause
 		# Reactor held by its gap: fall through so drafts/boss still flow.
 		if pending_draft > 0:
-			if draft_pause_cd > 0.0 and not pending_boss:
+			if draft_pause_cd > 0.0:
 				return false # queued: let the game breathe between pauses
 			pending_draft -= 1
 			if offer_upgrades(false):
