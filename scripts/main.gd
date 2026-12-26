@@ -741,6 +741,8 @@ func _setup_graphics() -> void:
 		sprites["nebula"] = load("res://assets/nebula.jpg")
 	if ResourceLoader.exists("res://assets/menu_keyart.jpg"):
 		sprites["menu_keyart"] = load("res://assets/menu_keyart.jpg")
+	if ResourceLoader.exists("res://assets/intro_reactor_ring.jpg"):
+		sprites["intro_reactor_ring"] = load("res://assets/intro_reactor_ring.jpg")
 	# Slight ambient darkening so pooled point lights pop (HUD included, mild).
 	var cm = CanvasModulate.new()
 	cm.color = Color(0.9, 0.91, 0.99)
@@ -15525,21 +15527,39 @@ func draw_intro_visual() -> void:
 	var c = Vector2(W / 2, 212)
 	var bt = intro_beat_t
 	match intro_beat:
-		0: # Planetfall reactors drinking from the sun
-			var sun = c + Vector2(150, -6)
-			glow_disc(self, sun, 168.0, Color(1.0, 0.66, 0.26), 0.72)
-			# Intact sun here; it only shatters on the next beat.
-			intro_painted("sun_intact", sun, 310.0)
-			# Three painted Planetfall reactor stations drinking from
-			# the star. No beams or connector lines (no stray lines).
-			var rigs = [Vector2(232, 116), Vector2(188, 252), Vector2(326, 332)]
-			for i in rigs.size():
-				var rp: Vector2 = rigs[i]
-				rp.y += sin(time * 1.3 + float(i) * 2.1) * 4.0
-				glow_disc(self, rp, 66.0, Color(1.0, 0.62, 0.22), 0.36)
-				intro_painted("planetfall_reactor", rp, 148.0 - float(i) * 16.0)
-			text("PLANETFALL SOLAR REACTORS", Vector2(92, 382), 12,
-				Color(GOLD, 0.92), HORIZONTAL_ALIGNMENT_CENTER, 360.0)
+		0: # Planetfall ring mining the sun (Dec 25, Christopher):
+			# reactors encircle the star like a dystopian industrial
+			# ring, plasma streams draining into fusion plants,
+			# transport ships hauling energy away. Painted backdrop.
+			if sprites.has("intro_reactor_ring"):
+				var drift = sin(time * 0.22) * 6.0
+				var zoom = 1.0 + clampf(bt / 6.0, 0.0, 1.0) * 0.045
+				var bw = W * zoom
+				var bh = 384.0 * zoom
+				draw_texture_rect(sprites["intro_reactor_ring"],
+					Rect2((W - bw) * 0.5 + drift, 46.0 - (bh - 384.0) * 0.5,
+						bw, bh), false)
+				# Living pulse over the sun's core in the painting.
+				glow_disc(self, Vector2(596 + drift, 208), 150.0,
+					Color(1.0, 0.66, 0.26),
+					0.16 + sin(time * 2.2) * 0.05)
+			else:
+				var sun = c + Vector2(150, -6)
+				glow_disc(self, sun, 168.0, Color(1.0, 0.66, 0.26), 0.72)
+				intro_painted("sun_intact", sun, 310.0)
+				var rigs = [Vector2(232, 116), Vector2(188, 252),
+					Vector2(326, 332)]
+				for i in rigs.size():
+					var rp: Vector2 = rigs[i]
+					rp.y += sin(time * 1.3 + float(i) * 2.1) * 4.0
+					glow_disc(self, rp, 66.0, Color(1.0, 0.62, 0.22), 0.36)
+					intro_painted("planetfall_reactor", rp,
+						148.0 - float(i) * 16.0)
+			# Label on a dark plate, clear of the art and the panel.
+			draw_rect(Rect2(24, 380, 302, 30), Color(0.0, 0.0, 0.02, 0.78))
+			draw_rect(Rect2(24, 380, 302, 30), Color(GOLD, 0.55), false, 1.2)
+			text("PLANETFALL SOLAR REACTORS", Vector2(24, 400), 12,
+				Color(GOLD, 0.95), HORIZONTAL_ALIGNMENT_CENTER, 302.0)
 		1: # realistic shattered sun, eight shards, Vespera freezing
 			var sun = Vector2(330, 198)
 			glow_disc(self, sun, 176.0, Color(1.0, 0.62, 0.24), 0.78)
