@@ -396,7 +396,7 @@ const META_CORE_LINKS := [0, 5, 12] # one spoke per branch
 const SHIPS := [
 	{"id": "standard07", "name": "EMBER RUNNER", "faction": "Planetfall Command", "faction_id": "planetfall", "faction_short": "PLANETFALL", "cost": 0,
 		"tint": Color(1.0, 1.0, 1.0), "sx": 1.0, "sy": 1.0,
-		"loadout": "Ember Cannons — twin alternating bolts", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall built the reactors that cracked the sun. Ember Runner is their merc: collect the eight shards and restart the sunrise they broke.", "plan": "PLAN: Restart the reactors. Bring back the sunrise they broke.", "ending": "The reactors drink again, slower this time. Vespera gets its sunrise back - owned by the company that broke it.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
+		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall built the reactors that cracked the sun. Ember Runner is their merc: collect the eight shards and restart the sunrise they broke.", "plan": "PLAN: Restart the reactors. Bring back the sunrise they broke.", "ending": "The reactors drink again, slower this time. Vespera gets its sunrise back - owned by the company that broke it.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "faction_id": "iron_concord", "faction_short": "IRON CONCORD", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
 		"loadout": "Iron Lance — slow piercing rounds", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
@@ -2896,8 +2896,8 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 				{"dmg": 0.42, "speed": 650.0, "r_mult": 1.15, "off": 10.0, "spread": 0.16}]
 		"glasswing": # Prism Shard: precise crystal, pierces
 			return [{"dmg": 1.9, "speed": 1040.0, "r_mult": 0.85, "pierce": 2, "life": 1.2}]
-		_: # Ember Runner: twin barrels alternate each volley
-			return [{"dmg": 1.0, "speed": 740.0, "off": -9.0 if shot_no % 2 == 1 else 9.0}]
+		_: # Ember Runner: original cannon (Christopher Dec 26, 2026)
+			return [{"dmg": 1.0, "speed": 720.0}]
 
 
 func fire_volley(from: Vector2, angle: float) -> void:
@@ -2943,6 +2943,15 @@ func fire_volley(from: Vector2, angle: float) -> void:
 				"dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * (6.0 + 6.0 * player.heat),
 				"pierce": 12, "ricochet": 0, "life": 1.4, "hit": [],
 				"cannon": true, "slug": true,
+			})
+		elif str(player.get("ship_id", "standard07")) == "standard07":
+			# Ember Runner keeps the original cannon exactly
+			# (Christopher Dec 26, 2026): centered bolt, no gun sprite.
+			bullets.append({
+				"pos": from + Vector2.from_angle(a) * 18.0,
+				"vel": Vector2.from_angle(a) * 720.0,
+				"r": player.bullet_r, "dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * (2.2 if backstab else 1.0), "pierce": player.pierce,
+				"ricochet": player.ricochet, "life": 1.4, "hit": [], "cannon": true, "force_crit": backstab,
 			})
 		else:
 			# Unique default fire per ship (Christopher Dec 25, 2026):
