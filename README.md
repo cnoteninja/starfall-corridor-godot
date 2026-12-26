@@ -89,7 +89,7 @@ procedural synthesis remains as fallback if a file is missing.
   cap, phase 2 at 50% (faster + radial bursts).
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
   3 accessory slots**. Roster (Dec 23, 2026 rework): **11 weapons** (Ion
-  Cannon, **Orbital Blaster** — formerly Railgun, Seeker Missiles, Tesla
+  Cannon, **Nova Blaster**, Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
   Hullborer Hive, Sub-Zero, Black Hole**) + **11 accessories** (Overclocked Cannons, Split Shot,
   Ricochet Rounds, Orbit Drone, Reactor Core, Crit Core,
@@ -110,8 +110,8 @@ procedural synthesis remains as fallback if a file is missing.
   mini-boss squadrons at **~1:45 and ~2:55** (kill-count fallbacks),
   6 per run. REACTOR RUSH adds two more early (~0:58, ~2:42). Reactor menu (triples first):
   **★★★ Triple Ascend** (5 weapon forms: ZEUS PROTOCOL Ion+Chain+Tesla,
-  SOLAR ECLIPSE Orbital Blaster+Seekers+Flak, EVENT HORIZON
-  Ion+Orbital Blaster+Tesla, HULLBREAKER PROTOCOL Ion+Flak+Hullborer, ABSOLUTE
+  SOLAR ECLIPSE Nova Blaster+Seekers+Flak, EVENT HORIZON
+  Ion+Nova Blaster+Tesla, HULLBREAKER PROTOCOL Ion+Flak+Hullborer, ABSOLUTE
   ZERO Tesla+Chain+Hullborer; **5 accessory forms**: GLASS STAR
   Reactor+Crit+Rapid, SLIPSTREAM SOVEREIGN Dash+Collector+Rapid, CARRION GOD
   Scavenger+Detonator+Collector, SWARM SOVEREIGN Drone+Split+Ricochet,
@@ -150,7 +150,7 @@ procedural synthesis remains as fallback if a file is missing.
   choices, +reroll/banish, slot protocols (4+2 / 2+4), cosmetic trails.
   Variety/agency only, no stat grind.
 - Weapons include the constant thick **Ion Cannon** beam, the charged
-  piercing **Orbital Blaster** orb, purple **Chain Lightning**, the
+  piercing **Nova Blaster** orb, purple **Chain Lightning**, the
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —

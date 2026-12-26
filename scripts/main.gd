@@ -13,7 +13,7 @@ extends Node2D
 ## Dec 24, 2026 (Christopher): Armor Plating / Aegis Shield / Spite Armor removed;
 ## Salvage Collector + Dash Capacitor added instead (net 10 accessories);
 ## Repulser Shield added same day as accessory #11 (on-damage knockback, cooldown). Railgun renamed
-## Orbital Blaster (id "railgun" kept). Separate Ascension tracks Dec 23:
+## Nova Blaster (id "railgun" kept). Separate Ascension tracks Dec 23:
 ## 14 weapon+weapon + 14 accessory+accessory Ascensions, 8 weapon Triples
 ## + 6 accessory Triples. Generic Fuse is separate: ANY two LV3 powers
 ## interact (trait delivery + on-hit secondary), authored Ascensions are prestige. Cross-mixed recipes removed (code parked inert).
@@ -69,7 +69,7 @@ const WORLD_CX := 480.0 # corridor center x (== W/2)
 # re-add the UPGRADES + EVOLUTIONS entries to bring them back.
 const UPGRADES := [
 	{"id": "ion", "cat": "WEAPON", "name": "Ion Cannon", "desc": "Replaces your main cannons: hold fire for a constant ion beam in your aim direction. Each level wider and stronger. Split Shot splits the beam."},
-	{"id": "railgun", "cat": "WEAPON", "name": "Orbital Blaster", "desc": "Charge up a plasma orb that pierces everything in its path. Fully charged, nothing survives the line."},
+	{"id": "railgun", "cat": "WEAPON", "name": "Nova Blaster", "desc": "Charge up a plasma orb that pierces everything in its path. Fully charged, nothing survives the line."},
 	{"id": "seeker", "cat": "WEAPON", "name": "Seeker Missiles", "desc": "Frequent homing missiles with splash damage. They hunt rogues down."},
 	{"id": "tesla", "cat": "WEAPON", "name": "Tesla Shield", "desc": "Shield bubble shocks everything inside it. Personal space, enforced."},
 	{"id": "chain", "cat": "WEAPON", "name": "Chain Lightning", "desc": "Hits arc blue lightning to +1 nearby enemy, 80% damage."},
@@ -140,8 +140,8 @@ const EVOLUTIONS := [
 const TRIPLE_ASCENSIONS := [
 	# --- WEAPON triples
 	["zeus", "ZEUS PROTOCOL", "ion", "chain", "tesla", "Storm god: LV4 ion beam, giant Tesla bubble, lightning strikes hammer the whole screen.", "WEAPON"],
-	["solar", "SOLAR ECLIPSE", "railgun", "seeker", "flak", "A miniature sun: colossal always-crit Orbital Blaster orb that detonates on contact, missile swarm and bomblet flak behind it.", "WEAPON"],
-	["horizon", "EVENT HORIZON", "ion", "railgun", "tesla", "A walking singularity: unstable Orbital Blaster orb, LV4 beam, and gravity pulses that drag rogues in and crush them.", "WEAPON"],
+	["solar", "SOLAR ECLIPSE", "railgun", "seeker", "flak", "A miniature sun: colossal always-crit Nova Blaster orb that detonates on contact, missile swarm and bomblet flak behind it.", "WEAPON"],
+	["horizon", "EVENT HORIZON", "ion", "railgun", "tesla", "A walking singularity: unstable Nova Blaster orb, LV4 beam, and gravity pulses that drag rogues in and crush them.", "WEAPON"],
 	["skyfall", "HULLBREAKER PROTOCOL", "ion", "flak", "hullborer", "LV4 ion beam, rapid bomblet flak, and periodic drone-bug barrages that infest the whole screen.", "WEAPON"],
 	["abszero", "ABSOLUTE ZERO", "subzero", "tesla", "chain", "Frozen storm: max Sub-Zero shards, LV4 Tesla bubble, chain lightning, and frost novas that slow everything nearby.", "WEAPON"],
 	["frozenhorizon", "FROZEN HORIZON", "blackhole", "singmines", "subzero", "Gravity mines and black holes drag ships into a freezing core that chills and crushes them.", "WEAPON"],
@@ -219,14 +219,14 @@ func asc_next_gain(id: String, lvl: int) -> String:
 const ASC_PLAIN_DESC := {
 	"tempestbeam": "Ion Cannon + Chain Lightning: max beam, and beam hits arc lightning to nearby enemies.",
 	"stormfield": "Ion Cannon + Tesla Shield: max beam inside a huge electric bubble that shocks enemies.",
-	"homingsun": "Orbital Blaster + Seeker Missiles: huge always-crit orb, plus 2 stronger homing missiles.",
-	"clustersun": "Orbital Blaster + Flak Cannon: orb crits for 5x, flak bursts into exploding bomblets.",
+	"homingsun": "Nova Blaster + Seeker Missiles: huge always-crit orb, plus 2 stronger homing missiles.",
+	"clustersun": "Nova Blaster + Flak Cannon: orb crits for 5x, flak bursts into exploding bomblets.",
 	"skyfallswarm": "Seeker Missiles + Hullborer Hive: +3 homing missiles and +2 drone bugs every volley.",
 	"razorstorm": "Tesla Shield + Plasma Saw: extra faster saw blade inside a stronger electric bubble.",
 	"judgementstorm": "Chain Lightning + Hullborer Hive: latched bugs arc lightning to nearby ships, hunt elites and boss parts, and chew harder there.",
 	"minefield": "Flak Cannon + Singularity Mines: bomblet flak plus armored mines that pull enemies in.",
 	"grinderfield": "Plasma Saw + Singularity Mines: faster saw halo plus mines that pull enemies into it.",
-	"lanceofdawn": "Ion Cannon + Orbital Blaster: max beam and max orb, crits deal 5x damage.",
+	"lanceofdawn": "Ion Cannon + Nova Blaster: max beam and max orb, crits deal 5x damage.",
 	"twinsing": "Black Hole + Singularity Mines: faster gravity rounds with wider pull that delete an extra ship; mines pull much harder and blast bigger.",
 	"cryostorm": "Sub-Zero + Tesla Shield: +2 faster ice shards, frozen ships shatter into a frost nova, electric bubble shocks harder.",
 	"glasscannon": "Reactor Core + Crit Core: much more damage and crit, but your max hull is capped low.",
@@ -242,8 +242,8 @@ const ASC_PLAIN_DESC := {
 	"tractorwing": "Salvage Collector + Orbit Drone: +1 drone and a huge field that pulls shards and repairs to you.",
 	"shockwave": "Repulser Shield + Dash Capacitor: taking hull damage fires a bigger, damaging shockwave much more often; dashing resets the cooldown.",
 	"zeus": "Ion + Chain + Tesla: max beam, huge electric bubble, lightning strikes hit enemies across the screen.",
-	"solar": "Orbital Blaster + Seekers + Flak: giant always-crit orb that explodes, missile swarm, bomblet flak.",
-	"horizon": "Ion + Orbital Blaster + Tesla: max beam and orb, gravity pulses pull enemies in and crush them.",
+	"solar": "Nova Blaster + Seekers + Flak: giant always-crit orb that explodes, missile swarm, bomblet flak.",
+	"horizon": "Ion + Nova Blaster + Tesla: max beam and orb, gravity pulses pull enemies in and crush them.",
 	"skyfall": "Ion + Flak + Hullborer Hive: max beam, rapid bomblet flak, and bug barrages infest nearby ships.",
 	"abszero": "Sub-Zero + Tesla + Chain Lightning: max ice shards, max electric bubble, chain arcs, and frost novas that slow nearby enemies.",
 	"frozensing": "Black Hole + Sub-Zero: gravity pulls ships in and freezes them; a frozen singularity pulses ahead of you.",
@@ -4466,7 +4466,7 @@ func blackhole_charge_frac() -> float:
 
 func draw_blackhole_charge(ci) -> void:
 	# Dec 25 (Christopher): Black Hole needs a firing indicator like
-	# Orbital Blaster — growing vortex at the nose, spiral matter
+	# Nova Blaster — growing vortex at the nose, spiral matter
 	# streaking in, progress ring closing. Visual only; flight untouched.
 	var frac = blackhole_charge_frac()
 	if frac <= 0.0:
@@ -4950,7 +4950,7 @@ func update_new_weapons(delta: float) -> void:
 			aoe_damage(pb.pos, float(pb.radius), float(pb.dmg))
 
 
-# Orbital Blaster (id railgun): periodic X-Buster-style charged shot. Energy converges into a
+# Nova Blaster (id railgun): periodic X-Buster-style charged shot. Energy converges into a
 # growing plasma orb at the nose, then the orb itself flies out and pierces
 # EVERYTHING in its path at full damage (no falloff). Hitbox == orb shell,
 # so higher levels carve a wider lane. LV3 is the fully-upgraded look
@@ -4976,7 +4976,7 @@ func rail_orb_radius(idx: int, god: bool) -> float:
 
 
 func sun_tier() -> int:
-	# Ascended Orbital Blaster forms that read as an actual sun.
+	# Ascended Nova Blaster forms that read as an actual sun.
 	# 1 = Homing Sun / Cluster Sun, 2 = SOLAR ECLIPSE triple.
 	if upgrades.get("solar", 0) > 0:
 		return 2
@@ -9117,7 +9117,7 @@ func apply_upgrade(id: String) -> void:
 		"zeus":
 			player.ion = 4; player.chain += 4; player.triple_t = 0.3
 			player.damage *= 1.25
-		"solar": # Orbital Blaster + Seekers + Flak (redo Dec 23)
+		"solar": # Nova Blaster + Seekers + Flak (redo Dec 23)
 			player.railgun = 4; player.seekers += 3
 			player.crit_mult = maxf(player.crit_mult, 6.0); player.damage *= 1.3
 		"horizon":
@@ -10873,7 +10873,7 @@ func draw_plasma_orb(ci, center: Vector2, radius: float, angle: float, level: in
 		draw_sun_orb(ci, center, radius, angle, sun)
 		return
 	if not unstable and not god and sprites.has("weapon_orbital"):
-		# Base Orbital Blaster = painted orange sun orb with orbital
+		# Base Nova Blaster = painted orange sun orb with orbital
 		# drone satellites, matching its icon (was a cyan plasma ball).
 		glow_disc(ci, center, radius * 2.6, Color(1.6, 0.8, 0.25), 0.85)
 		weapon_sprite(ci, "weapon_orbital", center, time * 1.8, radius * 3.6)

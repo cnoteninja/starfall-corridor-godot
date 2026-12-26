@@ -69,7 +69,7 @@ III re-applies its bonus a fourth time.
 |---|---|---:|---:|---:|
 | Ion Cannon | Weapon | 3 | 3 | **6** |
 | Tesla Shield | Weapon | 3 | 3 | **6** |
-| Orbital Blaster | Weapon | 3 | 2 | 5 |
+| Nova Blaster | Weapon | 3 | 2 | 5 |
 | Chain Lightning | Weapon | 2 | 2 | 4 |
 | Flak Cannon | Weapon | 2 | 2 | 4 |
 | Hullborer Hive | Weapon | 2 | 2 | 4 |
@@ -104,10 +104,10 @@ I, and re-applied at II and III.
 
 | Rank | Name | Ingredients | Plain effect | Bonus package (per tier) | Notes |
 |---|---|---|---|---|---|
-| S | Lance of Dawn | Ion + Orbital Blaster | Max beam and max orb, crits 5x | Ion LV4, Orb LV4, crit_mult ≥5, damage ×1.25 | Only pair that LV4s two weapons. Best boss pair on paper. |
-| S | Homing Sun | Orbital Blaster + Seekers | Huge always-crit orb, +2 stronger missiles | Seekers +2, crit_mult ≥6, damage ×1.2; seeker cooldown ×0.7, seeker damage ×1.3 | Orb itself is not LV4 (Lance/Solar do that); always-crit + 6x carries it. |
+| S | Lance of Dawn | Ion + Nova Blaster | Max beam and max orb, crits 5x | Ion LV4, Orb LV4, crit_mult ≥5, damage ×1.25 | Only pair that LV4s two weapons. Best boss pair on paper. |
+| S | Homing Sun | Nova Blaster + Seekers | Huge always-crit orb, +2 stronger missiles | Seekers +2, crit_mult ≥6, damage ×1.2; seeker cooldown ×0.7, seeker damage ×1.3 | Orb itself is not LV4 (Lance/Solar do that); always-crit + 6x carries it. |
 | A | Tempest Beam | Ion + Chain Lightning | Max beam, beam hits arc lightning | Ion LV4, chain +2, tempest flag, damage ×1.15 | Chain +2 re-applies per tier (+6 by III). |
-| A | Cluster Sun | Orbital Blaster + Flak | Orb crits 5x, flak bomblets re-detonate | crit_mult ≥5, damage ×1.2, bomblet flag | Bomblets are flag-only; tiers only add ×1.2 damage + surge. |
+| A | Cluster Sun | Nova Blaster + Flak | Orb crits 5x, flak bomblets re-detonate | crit_mult ≥5, damage ×1.2, bomblet flag | Bomblets are flag-only; tiers only add ×1.2 damage + surge. |
 | A | Locust Escort | Seekers + Hullborer Hive | +3 missiles, +2 bugs per volley | Seekers +3, damage ×1.15, seeker cooldown ×0.7, +2 bugs | Seekers +3 per tier = +9 by III. Swarm scaling. |
 | A | Twin Singularities | Black Hole + Singularity Mines | Faster/wider gravity rounds delete +1 ship; mines pull harder | Damage ×1.12, faster Black Hole timer, mine/blackhole params | Black Hole's only recipe. Strong control, weaker raw DPS. |
 | B | Storm Field | Ion + Tesla Shield | Max beam inside huge electric bubble | Ion LV4, damage ×1.1, Tesla radius ×1.7 | Radius flag does not stack per tier; weakest Ion pair. |
@@ -140,8 +140,8 @@ I, and re-applied at II and III.
 |---|---|---|---|---|---|
 | S | GLASS STAR | Reactor + Crit + Rapid | Huge damage/crit/fire rate, hull capped 70 | Damage ×2.0, crit +25%, crit_mult +2.0, fire ×1.5, bullet +2, hull cap 70 | By III bonus alone: damage ×8, fire ×3.375 — ×27 damage with surge. Strongest thing in the game vs trash; hull 70 + boss armor cap are the brakes. |
 | S | ZEUS PROTOCOL | Ion + Chain + Tesla | Max beam, huge bubble, screen lightning strikes | Ion LV4, chain +4, damage ×1.25; strikes: 6 targets × 7x damage every 0.65s; Tesla radius ×1.6, tick ×2.2 | Strike DPS alone is enormous and auto-aimed. |
-| S | SOLAR ECLIPSE | Orbital Blaster + Seekers + Flak | Giant always-crit exploding orb, missile swarm, bomblet flak | Orb LV4, seekers +3, crit_mult ≥6, damage ×1.3, seeker cooldown ×0.55, seeker damage ×1.5 | Best boss-flavored Triple. |
-| A | EVENT HORIZON | Ion + Orbital Blaster + Tesla | Max beam/orb, gravity pulses pull and crush | Ion LV4, Orb LV4, damage ×1.3, magnet +240; pulse 10x damage, 320 radius, every 2.0s, drags enemies | Pull moves enemies, never the player (rule-safe). |
+| S | SOLAR ECLIPSE | Nova Blaster + Seekers + Flak | Giant always-crit exploding orb, missile swarm, bomblet flak | Orb LV4, seekers +3, crit_mult ≥6, damage ×1.3, seeker cooldown ×0.55, seeker damage ×1.5 | Best boss-flavored Triple. |
+| A | EVENT HORIZON | Ion + Nova Blaster + Tesla | Max beam/orb, gravity pulses pull and crush | Ion LV4, Orb LV4, damage ×1.3, magnet +240; pulse 10x damage, 320 radius, every 2.0s, drags enemies | Pull moves enemies, never the player (rule-safe). |
 | A | SWARM SOVEREIGN | Drone + Split + Ricochet | Drone fleet, split ricochet shots everywhere | Drones +4, drone_split, projectiles +2, ricochet +3, damage ×1.2 | All stacks per tier: +12 drones by III. |
 | A | HULLBREAKER PROTOCOL | Ion + Flak + Hullborer | Max beam, rapid bomblet flak, bug barrages | Ion LV4, damage ×1.25, bomblets, 6 bugs every 2.4s | Only weapon Triple containing no pair Ascension as a subset. |
 | B | BLOOD ENGINE | Scavenger + Rapid + Detonator | Kill chains heal, explode, speed cannons | Damage ×1.25, blood-heat momentum (fire scaling), explosion flag | Momentum-gated; no subset pair either. |
@@ -169,7 +169,7 @@ All 22 base powers have an authored LV4. Ranked by delta size:
 | Huge | Split Shot | +2 projectiles (5 total before other sources) |
 | Huge | Orbit Drone | +2 drones |
 | Strong | Ion Cannon | LV4 unstable beam, arcs to nearby rogue |
-| Strong | Orbital Blaster | LV4 faster charge, massive orb |
+| Strong | Nova Blaster | LV4 faster charge, massive orb |
 | Strong | Tesla Shield | LV4 huge bubble (235 radius), heavy tick |
 | Strong | Flak Cannon | Triple shells, huge blast, shrapnel storm |
 | Strong | Plasma Saw | Dual huge blades, wide fast orbit |
@@ -303,7 +303,7 @@ Triple route, and giving Plasma Saw/Singularity Mines a Triple:
 2. **Sub-Zero + Chain Lightning** or **Sub-Zero + Hullborer** — and/or
    rebuild **ABSOLUTE ZERO as Sub-Zero + Tesla + Chain** so the name is
    true and Sub-Zero gets a Triple.
-3. **Black Hole + Ion** or **Black Hole + Orbital Blaster** Triple route
+3. **Black Hole + Ion** or **Black Hole + Nova Blaster** Triple route
    (gravity + beam/orb), e.g. Black Hole + Singularity Mines + Sub-Zero
    as a control Triple.
 4. **Repulser + Tesla** is cross-track (not allowed); within accessories:
@@ -314,7 +314,7 @@ Triple route, and giving Plasma Saw/Singularity Mines a Triple:
    Saw/Mines Triple (Saw + Singularity Mines + Tesla).
 6. **Detonator + Ricochet** and **Scavenger + Dash** — both currently
    1-pair accessories on the pair track (their Triples save them).
-7. A **Seeker Triple alternative** not requiring Orbital Blaster
+7. A **Seeker Triple alternative** not requiring Nova Blaster
    (Seeker + Hullborer + Chain) — Seeker has only 1 Triple and it shares
    ingredients with two pairs.
 

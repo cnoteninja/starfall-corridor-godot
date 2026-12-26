@@ -17,7 +17,7 @@ TTK model (hull only, perfect uptime):
   70/55/40/30 if not flanked → realistic **45–60s** strong build, **60–90s** weak build.
 - Salvage Baron 1650 HP: ≈ **38s floor**, plus shield regrab (55+12/phase, ~8–11s cycle),
   weld heals if not interrupted → realistic **50–70s** strong, **75–100s+** weak (enrage at 90s).
-- Per-hit cap (6% / 5.5% = 84 / 91 dmg) rarely binds except Orbital Blaster crits and
+- Per-hit cap (6% / 5.5% = 84 / 91 dmg) rarely binds except Nova Blaster crits and
   specials. Tick resistance (×0.55) and crit resistance (crit bonus ×0.4) quietly tax
   Ion/Tesla/Saw and crit builds vs bosses with no on-screen explanation.
 - Specials chip 1.0–1.8% max HP — correct "weak vs boss," but "SPECIAL RESISTED" reads
@@ -65,7 +65,7 @@ Boulder King needs the same "completely different stack" love in reverse — ter
 | Flak Cannon | 2.8 | 4.2 | 12.2 | AoE 78/95/115 + shrapnel; LV3 doubles shells |
 | Plasma Saw | 4.7 | 6.5 | ~17.6 | per-blade contact+burn; LV3 2 blades, needs contact |
 | Meteor Caller | 1.5 | 4.3 | 9.2 | AoE telegraphed, delayed; cluster targeting |
-| Orbital Blaster | 2.2 | 3.8 | 6.7 | pierce lane, huge per-hit; charge+cooldown gated |
+| Nova Blaster | 2.2 | 3.8 | 6.7 | pierce lane, huge per-hit; charge+cooldown gated |
 | Tesla Shield | 2.2 | 3.4 | 4.8 | everything in 105/135/170 bubble + slow |
 | Singularity Mines | 1.7 | 2.7 | 4.4 | delayed AoE + pull utility; positional |
 
@@ -83,7 +83,7 @@ Boulder King needs the same "completely different stack" love in reverse — ter
    LV1 count 1→2 or interval 3.4→2.6; LV3 fine.
 5. **Tesla low damage, high utility** (small buff). Slow (×0.8/0.75/0.7) + bubble
    coverage carries it; DPS 2.2/3.4/4.8 → 2.8/4.2/6.0 makes LV3 feel like a weapon.
-6. **Orbital Blaster feel > numbers** (tweak). DPS modest, per-hit huge — correct
+6. **Nova Blaster feel > numbers** (tweak). DPS modest, per-hit huge — correct
    identity, but boss per-hit cap + armor budget eat the payoff. Exempt first orb
    hit per charge from armor budget, or cap counts at 1.5×.
 7. **Seeker/Flak LV3 spikes** (watch). Both jump ~2–3× at LV3 (count doubling).
