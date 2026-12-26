@@ -2925,7 +2925,7 @@ func update_player(delta: float) -> void:
 			player.pyre_heat = minf(1.0, float(player.pyre_heat) + delta / 4.0)
 			if float(player.pyre_heat) >= 1.0:
 				player.pyre_overheated = true
-				add_floater(player.pos + Vector2(0, -46), "OVERHEATED ROUNDS!", Color(1.0, 0.47, 0.28), 18, 1.0)
+				add_floater(player.pos + Vector2(0, -46), "OVERHEATED", Color(1.0, 0.47, 0.28), 18, 1.0)
 				burst(player.pos, Color(1.0, 0.47, 0.28), 28, 300.0)
 				play_sfx(snd_nova, -6.0, 1.3)
 		else:
@@ -17175,7 +17175,7 @@ func draw_hud() -> void:
 	text("SHIP  " + str(ship_def(str(player.get("ship_id", selected_ship))).name), Vector2(18, 96), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 240.0)
 	if player.get("ship_id", "") == "pyre":
 		var pyre_hot_hud = bool(player.get("pyre_overheated", false))
-		text("OVERHEATED!" if pyre_hot_hud else "GUN HEAT %d%%" % int(float(player.get("pyre_heat", 0.0)) * 100.0), Vector2(150, 96), 13, Color(1.0, 0.42, 0.16) if pyre_hot_hud else ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 110.0)
+		text("OVERHEATED" if pyre_hot_hud else "GUN HEAT %d%%" % int(float(player.get("pyre_heat", 0.0)) * 100.0), Vector2(150, 96), 13, Color(1.0, 0.42, 0.16) if pyre_hot_hud else ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 110.0)
 	# dash bar + ready glow
 	draw_rect(Rect2(18, H - 26, 90, 8), Color(0, 0, 0, 0.55))
 	var dash_f = 1.0 - player.dash_cd / player.dash_cd_max
@@ -17198,7 +17198,7 @@ func draw_hud() -> void:
 			pyre_col = Color.WHITE
 		draw_rect(Rect2(19, H - 49, 138.0 * pyre_f, 8), pyre_col)
 		draw_rect(Rect2(18, H - 50, 140, 10), INK, false, 1.2)
-		text("OVERHEATED ROUNDS — STOP FIRING TO COOL" if pyre_hot_bar else ("GUN COOLING..." if pyre_f > 0.02 and not player.was_firing else "GUN HEAT"), Vector2(164, H - 41), 12, pyre_col, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+		text("OVERHEATED" if pyre_hot_bar else ("GUN COOLING..." if pyre_f > 0.02 and not player.was_firing else "GUN HEAT"), Vector2(164, H - 41), 12, pyre_col, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 	var spec_ship = ship_def(str(player.get("ship_id", selected_ship)))
 	text("%s  [Q]" % str(spec_ship.get("special", "SPECIAL")), Vector2(18, H - 62), 13,
 		GOLD if special_charges > 0 else Color(0.55, 0.5, 0.45), HORIZONTAL_ALIGNMENT_LEFT, 230.0)
