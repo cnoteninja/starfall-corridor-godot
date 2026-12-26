@@ -550,8 +550,7 @@ completely different stack of abilities."
 - **Roster (no Zone 1 types):** scrap latch drones (clamp on and
   chew; never slow you — flight control is never taken away, Dec 24), boarding pods (telegraphed dash), welder bots (cutting-beam
   telegraph), sniper skiffs (long aim line, fast bolt), tug drones
-  (heavy haulers — they carry the RAGE/DEFENSIVE combat statuses),
-  mine-layers (drop armed scrap mines), magnet
+  (debris shield plate), mine-layers (drop armed scrap mines), magnet
   haulers (steal shards with a theft field; never drag you), fuel pods (cook off, chain them).
 - **Raiju-9 — completely different stack from Daidara:** no
   frontal armor, no summoning shell, no charge, no radial/spiral rock

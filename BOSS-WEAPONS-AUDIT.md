@@ -35,6 +35,21 @@ TTK model (hull only, perfect uptime):
   below is superseded: throws now draw straight from arena debris, and the crane's
   payoff is the defensive brace. Weld fairness item 6 ("make weld break on shield
   break") is moot — no shields to break.
+- **Dec 26, 2026 update 3 — SAME-DAY REVISION (supersedes update 2's scope):**
+  Christopher clarified: "the bubbles were fine before" and rage/defensive were
+  meant for BOSSES ONLY. Final state: non-boss enemies have their bubble
+  overshields back exactly as pre-update-2 (tug 12, elite ×2.5, carrier 16%,
+  miniboss 20, mini phase-2 refresh to 10, cryo brittle, black-hole shield
+  zeroing, bubble renderer + tug shield-plate art) and NO statuses. Bosses keep
+  update 2 unchanged: no shield pools, no shell gate, no crane shield regrab —
+  rage at phase breaks + weakened window, defensive brace (Daidara sustained
+  fire / Raiju-9 crane plate), 10s / 45s. One latent pre-existing bug found and
+  fixed along the way: the tug's shield grant sat in a Dictionary.merge() call,
+  which never overwrites existing keys, so it was silently dead — it is now a
+  direct assignment like the carrier/miniboss grants. Rage VISUAL also changed
+  same day: no flame puffs — deep crimson glow/outline on the hull, pulsing red
+  aura ring at the base, and an aggressive tremble/shudder while raging (label
+  and roar kept).
 - Boulder King 1400 HP: phase HP 350 each ÷ caps ≈ 11.7+9.7+8.3+7.0 ≈ **37s floor**,
   plus 3 shell gates (adds + up to 6s invulnerable each) and frontal shield pools
   70/55/40/30 if not flanked → realistic **45–60s** strong build, **60–90s** weak build.

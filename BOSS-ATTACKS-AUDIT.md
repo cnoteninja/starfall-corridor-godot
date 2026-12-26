@@ -58,6 +58,10 @@ lightning bolt, burning fuel pool, debris cluster, hazard chevron.
   WEAKENED dim/cracks, and DEFENSIVE guard brackets (see draw_status_fx);
   the "Debris shield" painted-debris-in-bubble entry above is historical —
   Baron's crane now hauls a wreck plate up as his DEFENSIVE stance instead.
+  **Revised later Dec 26, 2026:** bubbles are BACK for non-boss enemies
+  (exactly as before); bosses have no bubble. Boss status overlays are the
+  crimson RAGE treatment (deep crimson glow/outline + pulsing red base aura
+  ring + tremble — no flames), WEAKENED dim/cracks, DEFENSIVE guard brackets.
 - Procedural shapes remain only as missing-asset fallbacks (never seen
   when the sprites load, which the capture harness asserts).
 - Boss breakable-part detail overlays (spires, antenna, tank) are boss
