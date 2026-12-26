@@ -410,7 +410,7 @@ const SHIPS := [
 		"loadout": "Void Needles — deletes ships it kills", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
 	{"id": "carrier", "name": "CARRIER", "faction": "Wakeborn Fleet", "faction_id": "wakeborn", "faction_short": "WAKEBORN", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
-		"loadout": "Twin Cannons + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Cannons -25% · hull 90.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
+		"loadout": "Dual Unguided Missiles — light splash + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Missiles -25% · hull 90.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Helion Combine", "faction_id": "helion", "faction_short": "HELION", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
 		"loadout": "Overheated Rounds + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds gun heat, full heat fires overheated burn rounds", "weak": "Hull 80 · stop firing to cool the main gun.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
@@ -770,7 +770,7 @@ func _setup_graphics() -> void:
 			"weapon_seeker", "weapon_flak", "weapon_chain",
 			"weapon_blackhole", "weapon_acidbomb", "acid_cloud",
 			"proj_ember", "proj_lance", "proj_light", "proj_void",
-			"proj_wing", "proj_solar", "proj_ballistic", "proj_prism",
+			"proj_wing", "proj_missile", "proj_solar", "proj_ballistic", "proj_prism",
 			"boss_witch", "boss_admiral", "boss_tyrant",
 			"boss_dockmaster", "boss_reaper", "boss_listener"]:
 		var path = "res://assets/" + n + ".png"
@@ -2970,10 +2970,12 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 			# (Christopher Dec 26, 2026): 0.55 + 0.55 vs the old 0.5 + 0.5.
 			return [{"dmg": 0.55, "speed": 920.0, "r_mult": 0.75, "off": -7.0},
 				{"dmg": 0.55, "speed": 920.0, "r_mult": 0.75, "off": 7.0}]
-		"carrier": # Twin Cannons: simultaneous parallel bolts from both
-			# painted cannon mounts (Christopher Dec 26, 2026)
-			return [{"dmg": 0.62, "speed": 720.0, "r_mult": 1.1, "off": -24.0},
-				{"dmg": 0.62, "speed": 720.0, "r_mult": 1.1, "off": 24.0}]
+		"carrier": # Dual Unguided Missiles: fighter-jet style, one
+			# missile drops from each wing and burns straight ahead,
+			# accelerating, smoke trail, light splash on impact
+			# (Christopher Dec 26, 2026). Unguided: no homing, ever.
+			return [{"dmg": 0.62, "speed": 430.0, "r_mult": 1.0, "off": -30.0},
+				{"dmg": 0.62, "speed": 430.0, "r_mult": 1.0, "off": 30.0}]
 		"pyre": # Overheated Rounds: molten slug; overheated state burns hard
 			return [{"dmg": 1.0, "speed": 620.0, "r_mult": 1.45}]
 		"scavenger_ship": # Ballistic Autocannon: old outdated tech, physical tracer rounds (Christopher Dec 26, 2026)
@@ -3064,31 +3066,32 @@ func fire_volley(from: Vector2, angle: float) -> void:
 				var pa = a + float(pel.get("spread", 0.0))
 				if gun == "scavenger_ship":
 					pa += randf_range(-0.03, 0.03) # ballistic spread
+				var launch_fwd = 2.0 if gun == "carrier" else 18.0 # missiles drop from the wings
 				bullets.append({
-					"pos": from + Vector2.from_angle(a) * 18.0 + perp * float(pel.get("off", 0.0)),
+					"pos": from + Vector2.from_angle(a) * launch_fwd + perp * float(pel.get("off", 0.0)),
 					"vel": Vector2.from_angle(pa) * float(pel.get("speed", 720.0)),
 					"r": player.bullet_r * float(pel.get("r_mult", 1.0)) * (1.25 if pyre_hot else 1.0),
 					"dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * float(pel.get("dmg", 1.0)) * copy_mult * (2.2 if backstab else 1.0),
-					"pierce": player.pierce + int(pel.get("pierce", 0)),
-					"ricochet": player.ricochet, "life": float(pel.get("life", 1.4)), "hit": [], "cannon": true, "force_crit": backstab,
-					"gun": gun, "lancer_slow": gun == "lancer", "void_delete": gun == "wraith", "prism": gun == "glasswing", "prism_bounces": 3 if gun == "glasswing" else 0, "burn": gun == "pyre", "burn_mult": (0.85 if pyre_hot else 0.1), "burn_time": (2.2 if pyre_hot else 1.2), "overheated": pyre_hot, "light": gun == "bastion",
+					"pierce": 0 if gun == "carrier" else player.pierce + int(pel.get("pierce", 0)),
+					"ricochet": 0 if gun == "carrier" else player.ricochet, "life": 1.7 if gun == "carrier" else float(pel.get("life", 1.4)), "hit": [], "cannon": true, "force_crit": backstab,
+					"gun": gun, "missile": gun == "carrier", "accel": 1100.0 if gun == "carrier" else 0.0, "max_speed": 800.0 if gun == "carrier" else 0.0, "splash_r": 52.0 if gun == "carrier" else 0.0, "splash_frac": 0.30 if gun == "carrier" else 0.0, "lancer_slow": gun == "lancer", "void_delete": gun == "wraith", "prism": gun == "glasswing", "prism_bounces": 3 if gun == "glasswing" else 0, "burn": gun == "pyre", "burn_mult": (0.85 if pyre_hot else 0.1), "burn_time": (2.2 if pyre_hot else 1.2), "overheated": pyre_hot, "light": gun == "bastion",
 				})
 	var nose = from + Vector2.from_angle(angle) * 38.0
 	var ballistic = str(player.get("ship_id", "")) == "scavenger_ship" and int(player.get("ion", 0)) <= 0
 	var dawnlight = str(player.get("ship_id", "")) == "bastion" and int(player.get("ion", 0)) <= 0
-	var twin_cannons = str(player.get("ship_id", "")) == "carrier" and int(player.get("ion", 0)) <= 0 and not slug_volley
+	var twin_missiles = str(player.get("ship_id", "")) == "carrier" and int(player.get("ion", 0)) <= 0 and not slug_volley
 	var pyre_gun = str(player.get("ship_id", "")) == "pyre" and int(player.get("ion", 0)) <= 0 and not slug_volley
 	var pyre_hot_flash = pyre_gun and bool(player.get("pyre_overheated", false))
-	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(1.0, 0.72, 0.3) if ballistic else (Color(1.0, 0.85, 0.45) if dawnlight else (Color(0.3, 0.95, 0.85) if twin_cannons else (Color(1.0, 0.42, 0.16) if pyre_hot_flash else (Color(1.0, 0.62, 0.25) if pyre_gun else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0)))))))
-	if twin_cannons:
-		# One muzzle flash per cannon mount so the twin cannons read
-		# as two guns, not one center gun (Christopher Dec 26, 2026).
+	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(1.0, 0.72, 0.3) if ballistic else (Color(1.0, 0.85, 0.45) if dawnlight else (Color(1.0, 0.62, 0.25) if twin_missiles else (Color(1.0, 0.42, 0.16) if pyre_hot_flash else (Color(1.0, 0.62, 0.25) if pyre_gun else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0)))))))
+	if twin_missiles:
+		# Fighter-jet launch: a smoke puff + exhaust flash under each
+		# wing as the unguided missiles drop and ignite.
 		var fwd = Vector2.from_angle(angle)
 		for side in [-1.0, 1.0]:
-			var muzzle = from + fwd * 24.0 + fwd.orthogonal() * side * 24.0
-			flashes.append({"pos": muzzle, "r": 17.0 + 2.0 * float(n), "life": 0.07, "max": 0.07, "color": flash_col})
-			burst(muzzle, flash_col, 3, 120.0)
-			starbursts.append({"pos": muzzle, "r": 5.0, "grow": 210.0, "life": 0.09, "max": 0.09, "color": flash_col})
+			var rail = from + fwd * 2.0 + fwd.orthogonal() * side * 30.0
+			flashes.append({"pos": rail - fwd * 14.0, "r": 13.0 + 2.0 * float(n), "life": 0.08, "max": 0.08, "color": flash_col})
+			burst(rail - fwd * 16.0, flash_col, 4, 130.0)
+			spawn_smoke(rail - fwd * 18.0, 3, 16.0)
 	else:
 		flashes.append({"pos": nose, "r": (34.0 if slug_volley else (28.0 if ballistic else 20.0)) + 3.0 * float(n), "life": 0.07, "max": 0.07, "color": flash_col})
 		burst(nose, flash_col, 10 if slug_volley else (7 if ballistic else 3), 220.0 if slug_volley else (190.0 if ballistic else 120.0))
@@ -7660,6 +7663,21 @@ func update_bullets(delta: float) -> void:
 			rp.r = 1.8; add_particle(rp)
 		if upgrades.get("magnet", 0) >= 2:
 			pass
+		if b.get("missile", false):
+			# Unguided: burns straight, accelerating off the rail.
+			var mdir: Vector2 = b.vel.normalized() if b.vel.length() > 1.0 else Vector2.UP
+			var mspeed = minf(float(b.get("max_speed", 800.0)), b.vel.length() + float(b.get("accel", 0.0)) * delta)
+			b.vel = mdir * mspeed
+			b["smoke_t"] = float(b.get("smoke_t", 0.0)) - delta
+			if float(b["smoke_t"]) <= 0.0 and particles.size() < particle_cap():
+				b["smoke_t"] = 0.028
+				var tail = b.pos - mdir * 24.0
+				var sm3 = mk_particle(tail, -mdir * 55.0 + Vector2(randf_range(-16, 16), randf_range(-16, 16)), Color(0.78, 0.78, 0.84, 0.72), randf_range(0.55, 0.9))
+				sm3.r = randf_range(4.5, 7.5); sm3.kind = "smoke"
+				add_particle(sm3)
+				var fp4 = mk_particle(tail, -mdir * 130.0 + Vector2(randf_range(-26, 26), randf_range(-26, 26)), Color(1.0, 0.62, 0.25) if randf() < 0.6 else Color(1.0, 0.85, 0.45), 0.22)
+				fp4.r = randf_range(2.2, 3.8)
+				add_particle(fp4)
 		b.pos += b.vel * delta
 		if b.get("flak", false):
 			b.fuse -= delta
@@ -16515,6 +16533,12 @@ func draw_fx_layer(ci) -> void:
 				"bastion": Color(1.0, 0.82, 0.4), "wraith": Color(0.72, 0.45, 1.0),
 				"carrier": Color(0.3, 0.95, 0.85), "pyre": Color(1.0, 0.5, 0.16),
 				"scavenger_ship": Color(0.65, 0.9, 0.4), "glasswing": Color(0.75, 0.97, 1.0)}.get(str(b.gun), Color.WHITE)
+			if str(b.gun) == "carrier":
+				# Unguided missile: exhaust flame glow at the tail only;
+				# the smoke trail is particles, no energy comet.
+				glow_disc(ci, gpos - dir * 24.0, 15.0, Color(1.0, 0.62, 0.25), 0.75)
+				ci.draw_circle(gpos - dir * 25.0, 3.4, Color(1.0, 0.88, 0.55))
+				continue
 			# Lancer bolts stay discrete: short trail, no steady stream.
 			var trail_len = 24.0 if str(b.gun) == "lancer" else 44.0
 			ci.draw_line(gpos - dir * trail_len, gpos, Color(gcol, 0.32), b.r * 1.1, true)
@@ -17879,9 +17903,9 @@ func draw_weapon_bodies() -> void:
 	for b in bullets:
 		if str(b.get("gun", "")) != "" and float(b.get("delay", 0.0)) <= 0.0:
 			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_light",
-				"wraith": "proj_void", "carrier": "proj_wing", "pyre": "proj_solar",
+				"wraith": "proj_void", "carrier": "proj_missile", "pyre": "proj_solar",
 				"scavenger_ship": "proj_ballistic", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
-			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (54.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (68.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
+			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (54.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (52.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
 	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
 	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
 	# and black-hole cores) out to blobs that did not match the icons.
