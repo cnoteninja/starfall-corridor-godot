@@ -15098,9 +15098,10 @@ func draw_visible_shield(pos: Vector2, r: float, frac: float, col: Color, flash:
 
 func draw_status_fx(ent: Dictionary, visual_r: float) -> void:
 	# Boss combat status visuals (Dec 26, 2026) — NO bubble, NO flames:
-	# RAGE = deep crimson glow + crimson outline on the hull and a
-	# pulsing red aura ring at its base (danger — it ignores damage;
-	# the tremble/shudder is in status_tick); WEAKENED = dimmed hull
+	# RAGE = deep crimson glow (aura) + crimson outline on the hull
+	# (danger — it ignores damage; the tremble/shudder is in
+	# status_tick; NO ring/ellipse lines — Christopher Dec 26, 2026);
+	# WEAKENED = dimmed hull
 	# wash, crack ticks (burst window); DEFENSIVE = steel guard
 	# brackets at the hull corners (braced, half damage).
 	# A plain label sits above so the state reads at a glance.
@@ -15111,18 +15112,9 @@ func draw_status_fx(ent: Dictionary, visual_r: float) -> void:
 		var pulse = 0.5 + 0.5 * sin(time * 9.0 + pos.x * 0.02)
 		var crim = Color(0.72, 0.04, 0.12)
 		var crim_hot = Color(1.0, 0.16, 0.24)
-		# deep crimson glow hugging the hull
+		# deep crimson glow hugging the hull (the aura — Christopher
+		# Dec 26, 2026: aura only, NO ring/ellipse lines around him)
 		glow_disc(self, pos, visual_r * (1.12 + 0.08 * pulse), crim, 0.34 + 0.14 * pulse)
-		# pulsing red aura ring at the base (flattened ellipse under him)
-		var base_c = pos + Vector2(0, visual_r * 0.58)
-		for ring_i in 2:
-			var rr = (1.0 + 0.10 * pulse - float(ring_i) * 0.16) * visual_r
-			var base_pts = PackedVector2Array()
-			for pi in 41:
-				var pa = TAU * float(pi) / 40.0
-				base_pts.append(base_c + Vector2(cos(pa) * rr, sin(pa) * rr * 0.34))
-			draw_polyline(base_pts, Color(crim_hot, 0.55 - float(ring_i) * 0.22 + 0.25 * pulse),
-				3.4 - float(ring_i) * 1.2, true)
 		# crimson outline on the hull itself: bright rim + darker outer rim
 		draw_arc(pos, visual_r * 0.99, 0, TAU, 64, Color(crim, 0.85), 6.0, true)
 		draw_arc(pos, visual_r * 0.97, 0, TAU, 64, Color(crim_hot, 0.75 + 0.25 * pulse), 3.0, true)
