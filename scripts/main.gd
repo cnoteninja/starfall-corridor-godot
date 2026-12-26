@@ -414,7 +414,7 @@ const SHIPS := [
 		"loadout": "Solar Embers + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds heat bonus", "weak": "Hull 80 · overheat halves fire rate.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "JACKAL", "faction": "The Cartel", "faction_id": "cartel", "faction_short": "CARTEL", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
-		"loadout": "Scrap Scatter + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
+		"loadout": "Ballistic Autocannon + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
 		"loadout": "Prism Shards — slow piercing crystal", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
@@ -767,7 +767,7 @@ func _setup_graphics() -> void:
 			"weapon_seeker", "weapon_flak", "weapon_chain",
 			"weapon_blackhole", "weapon_acidbomb", "acid_cloud",
 			"proj_ember", "proj_lance", "proj_bell", "proj_void",
-			"proj_wing", "proj_solar", "proj_scrap", "proj_prism",
+			"proj_wing", "proj_solar", "proj_ballistic", "proj_prism",
 			"boss_witch", "boss_admiral", "boss_tyrant",
 			"boss_dockmaster", "boss_reaper", "boss_listener"]:
 		var path = "res://assets/" + n + ".png"
@@ -2890,10 +2890,9 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 				{"dmg": 0.62, "speed": 700.0, "off": 16.0, "spread": -0.045}]
 		"pyre": # Solar Ember: slow molten slug that ignites
 			return [{"dmg": 1.0, "speed": 620.0, "r_mult": 1.45}]
-		"scavenger_ship": # Scrap Scatter: 3 junk pellets, loose
-			return [{"dmg": 0.42, "speed": 650.0, "r_mult": 1.15, "off": -10.0, "spread": -0.16},
-				{"dmg": 0.42, "speed": 680.0, "r_mult": 1.15},
-				{"dmg": 0.42, "speed": 650.0, "r_mult": 1.15, "off": 10.0, "spread": 0.16}]
+		"scavenger_ship": # Ballistic Autocannon: old outdated tech, physical tracer rounds (Christopher Dec 26, 2026)
+			return [{"dmg": 0.55, "speed": 880.0, "r_mult": 0.8, "off": -8.0, "spread": -0.035},
+				{"dmg": 0.55, "speed": 880.0, "r_mult": 0.8, "off": 8.0, "spread": 0.035}]
 		"glasswing": # Prism Shard: precise crystal, pierces
 			return [{"dmg": 1.9, "speed": 1040.0, "r_mult": 0.85, "pierce": 2, "life": 1.2}]
 		_: # Ember Runner: original cannon (Christopher Dec 26, 2026)
@@ -2964,7 +2963,7 @@ func fire_volley(from: Vector2, angle: float) -> void:
 			for pel in pellets:
 				var pa = a + float(pel.get("spread", 0.0))
 				if gun == "scavenger_ship":
-					pa += randf_range(-0.05, 0.05)
+					pa += randf_range(-0.03, 0.03) # ballistic spread
 				bullets.append({
 					"pos": from + Vector2.from_angle(a) * 18.0 + perp * float(pel.get("off", 0.0)),
 					"vel": Vector2.from_angle(pa) * float(pel.get("speed", 720.0)),
@@ -2975,14 +2974,15 @@ func fire_volley(from: Vector2, angle: float) -> void:
 					"gun": gun, "burn": gun == "pyre", "burn_mult": 0.25,
 				})
 	var nose = from + Vector2.from_angle(angle) * 38.0
-	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0))
-	flashes.append({"pos": nose, "r": (34.0 if slug_volley else 20.0) + 3.0 * float(n), "life": 0.07, "max": 0.07, "color": flash_col})
-	burst(nose, flash_col, 10 if slug_volley else 3, 220.0 if slug_volley else 120.0)
-	starbursts.append({"pos": nose, "r": 6.0, "grow": 340.0 if slug_volley else 230.0, "life": 0.09, "max": 0.09, "color": flash_col})
-	spawn_casing(from + Vector2.from_angle(angle) * 10.0, angle)
-	if slug_volley or n >= 3:
+	var ballistic = str(player.get("ship_id", "")) == "scavenger_ship" and int(player.get("ion", 0)) <= 0
+	var flash_col = Color(1.0, 0.62, 0.25) if slug_volley else (Color(1.0, 0.72, 0.3) if ballistic else (Color(0.85, 0.7, 1.0) if player.get("tempest", 0) > 0 else Color(0.68, 0.97, 1.0)))
+	flashes.append({"pos": nose, "r": (34.0 if slug_volley else (28.0 if ballistic else 20.0)) + 3.0 * float(n), "life": 0.07, "max": 0.07, "color": flash_col})
+	burst(nose, flash_col, 10 if slug_volley else (7 if ballistic else 3), 220.0 if slug_volley else (190.0 if ballistic else 120.0))
+	starbursts.append({"pos": nose, "r": 6.0, "grow": 340.0 if slug_volley else (300.0 if ballistic else 230.0), "life": 0.09, "max": 0.09, "color": flash_col})
+	if ballistic: # physical rounds eject brass; energy guns do not
 		spawn_casing(from + Vector2.from_angle(angle) * 10.0, angle)
-	if quality == 0 and randf() < 0.35:
+		spawn_casing(from + Vector2.from_angle(angle) * 10.0, angle)
+	if quality == 0 and randf() < (0.65 if ballistic else 0.35):
 		spawn_smoke(nose, 1, 8.0)
 	if slug_volley:
 		shake = maxf(shake, 3.5 if shake_on else 0.0)
@@ -17606,8 +17606,8 @@ func draw_weapon_bodies() -> void:
 		if str(b.get("gun", "")) != "" and float(b.get("delay", 0.0)) <= 0.0:
 			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_bell",
 				"wraith": "proj_void", "carrier": "proj_wing", "pyre": "proj_solar",
-				"scavenger_ship": "proj_scrap", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
-			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, (34.0 if str(b.gun) == "bastion" else (96.0 if str(b.gun) == "lancer" else 54.0)) + b.r * 5.0)
+				"scavenger_ship": "proj_ballistic", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
+			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, (34.0 if str(b.gun) == "bastion" else (96.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else 54.0))) + b.r * 5.0)
 	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
 	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
 	# and black-hole cores) out to blobs that did not match the icons.
