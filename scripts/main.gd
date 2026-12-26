@@ -60,6 +60,7 @@ const SEEKER_LOCK_WAIT := 4.5 # seconds searching before flying off
 const SEEKER_WAIT_MAX := 6 # max targetless seekers waiting on screen
 const SEEKER_FLYOFF_TIME := 0.7 # boosted exit, then despawn
 const ENEMY_CAP := 95 # level-1 peak cap (140 saved for later zones via ZONE_DIFFICULTY)
+const GRID_OFFS := [-1, 0, 1] # Dec 26 optimization: shared spatial-hash neighbour offsets (no per-enemy Array literals)
 const ZONE_DIFFICULTY := 0.68 # 1.0 = old 140-cap flood; level 1 runs thinner
 const WORLD_H := 2000.0 # corridor length (was one 640 screen)
 const WORLD_CX := 480.0 # corridor center x (== W/2)
@@ -685,6 +686,7 @@ var low_hull_t = 0.0
 var mine_beep_t = 0.0
 # --- perf: shared enemy spatial hash + auto quality scaler (Dec 23 stutter fix)
 var enemy_grid = {}
+var seeker_claimed = {} # Dec 26 optimization: per-frame seeker target claims, built once in update_bullets
 var tesla_slow_timer = 0.0
 var env_ref = null
 var perf_show = false # F3 FPS counter
@@ -1927,8 +1929,13 @@ func enemies_near(pos: Vector2, radius: float) -> Array:
 	var span = maxi(1, int(ceil(radius / 72.0)))
 	for dx in range(-span, span + 1):
 		for dy in range(-span, span + 1):
-			var cell = enemy_grid.get(c + Vector2i(dx, dy), [])
-			for e in cell:
+			# Dec 26 optimization: has()+index instead of get(key, []) —
+			# the default [] allocated a throwaway Array per cell per call
+			# (enemies_near runs per bullet / per weapon query).
+			var ck = c + Vector2i(dx, dy)
+			if not enemy_grid.has(ck):
+				continue
+			for e in enemy_grid[ck]:
 				if not e.get("dead", false):
 					out.append(e)
 	return out
@@ -5855,10 +5862,15 @@ func update_enemies(delta: float) -> void:
 			continue
 		var key = Vector2i(int(e.pos.x / 72.0), int(e.pos.y / 72.0))
 		var push = Vector2.ZERO
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				var cell = enemy_grid.get(key + Vector2i(dx, dy), [])
-				for o in cell:
+		# Dec 26 optimization: shared const offset table (was two fresh
+		# [-1,0,1] Array literals per enemy per frame) and has()+index
+		# cell lookup instead of get(key, []) throwaway Arrays.
+		for dx in GRID_OFFS:
+			for dy in GRID_OFFS:
+				var ck = key + Vector2i(dx, dy)
+				if not enemy_grid.has(ck):
+					continue
+				for o in enemy_grid[ck]:
 					if o == e:
 						continue
 					var diff: Vector2 = e.pos - o.pos
@@ -7629,6 +7641,15 @@ func enforce_seeker_wait_cap() -> void:
 
 func update_bullets(delta: float) -> void:
 	enforce_seeker_wait_cap()
+	# Dec 26 optimization: build the seeker claimed-target set ONCE per
+	# frame (was rebuilt inside every targetless seeker's retarget:
+	# O(seekers x bullets) Dictionary churn). New locks register below;
+	# claims released mid-frame refresh next frame (16ms), and the
+	# nearest_enemy fallback below is claim-blind, so no seeker idles.
+	seeker_claimed.clear()
+	for ob0 in bullets:
+		if ob0.get("seeker", false) and ob0.get("target", null) != null:
+			seeker_claimed[ob0.target] = true
 	for bi in range(bullets.size() - 1, -1, -1):
 		if bi >= bullets.size():
 			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
@@ -7646,10 +7667,7 @@ func update_bullets(delta: float) -> void:
 				b.vel = b.vel.lerp(fdir * 1150.0, minf(1.0, delta * 6.0))
 			elif target == null or target.get("dead", false):
 				target = null
-				var claimed = {}
-				for ob in bullets:
-					if ob != b and ob.get("seeker", false) and ob.get("target", null) != null:
-						claimed[ob.target] = true
+				var claimed = seeker_claimed # Dec 26 optimization: shared per-frame set (built in update_bullets)
 				var bd2 = 1e9
 				for e2 in enemies:
 					if claimed.has(e2) or e2.get("dead", false) or not e2.get("entered", true) or float(e2.get("grace", 0.0)) > 0.0:
@@ -7661,6 +7679,8 @@ func update_bullets(delta: float) -> void:
 				if target == null:
 					target = nearest_enemy(b.pos)
 				b.target = target
+				if target != null:
+					seeker_claimed[target] = true # Dec 26 optimization: register the new lock for later seekers this frame
 			if target != null:
 				if float(b.get("wait_t", 0.0)) > 0.1:
 					b.life = maxf(b.life, 3.5) # waited, then locked: full travel time, not a weak seeker
@@ -10088,16 +10108,17 @@ func update_fx(delta: float) -> void:
 			continue
 		p.pos += p.vel * delta
 		p.vel *= damp
-		if p.get("kind", "spark") == "smoke":
+		var pkind: String = p.get("kind", "spark") # Dec 26 optimization: one get per particle (was 4)
+		if pkind == "smoke":
 			p.r += delta * 9.0
 			p.vel.y -= delta * 22.0
-		elif p.get("kind", "spark") == "fire":
+		elif pkind == "fire":
 			p.vel.y -= delta * 130.0 # flame tongues lick upward and shrink
 			p.r = maxf(0.6, p.r - delta * 5.0)
-		elif p.get("kind", "spark") == "crystal":
+		elif pkind == "crystal":
 			p["rot"] = float(p.get("rot", 0.0)) + float(p.get("vr", 0.0)) * delta
 			p.vel.y += delta * 60.0 # crystals arc, then settle
-		elif p.get("kind", "spark") == "ember":
+		elif pkind == "ember":
 			p.vel.y += delta * 150.0 # ember fallout sinks and drifts
 			p.vel.x += sin(time * 7.0 + p.pos.y * 0.05) * delta * 26.0
 	for i in range(rings.size() - 1, -1, -1):
@@ -16835,10 +16856,10 @@ func draw_fx_layer(ci) -> void:
 	# hot particles: textured GPU quads (spark streak / ember glow /
 	# flame teardrop), smoke handled in main pass
 	for p in particles:
-		if p.get("kind", "spark") == "smoke":
+		var pkind = p.get("kind", "spark") # Dec 26 optimization: one get per particle (was 2)
+		if pkind == "smoke":
 			continue
 		var alpha = clampf(p.life / p.max, 0.0, 1.0)
-		var pkind = p.get("kind", "spark")
 		if pkind == "crystal":
 			# painted crystal + glow + tapered sparkle trail
 			var cdir = p.vel.normalized() if p.vel.length_squared() > 1.0 else Vector2.UP
