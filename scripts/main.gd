@@ -413,7 +413,7 @@ const SHIPS := [
 		"loadout": "Dual Unguided Missiles — light splash + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Missiles -25% · hull 90.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Helion Combine", "faction_id": "helion", "faction_short": "HELION", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
-		"loadout": "Overheated Rounds + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · firing builds gun heat, full heat fires overheated burn rounds", "weak": "Hull 80 · stop firing to cool the main gun.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
+		"loadout": "Flaming Rounds + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · regular shot on fire, cooled rounds -5% damage; firing builds gun heat, full heat fires overheated burn rounds", "weak": "Hull 80 · stop firing to cool the main gun.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "JACKAL", "faction": "The Cartel", "faction_id": "cartel", "faction_short": "CARTEL", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
 		"loadout": ".45 Ballistic Rounds + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
@@ -2983,8 +2983,11 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 			# draw 72px -> ~40px, hitbox r_mult 1.0 -> 0.6.
 			return [{"dmg": 1.02, "speed": 430.0, "r_mult": 0.6, "off": -30.0},
 				{"dmg": 1.02, "speed": 430.0, "r_mult": 0.6, "off": 30.0}]
-		"pyre": # Overheated Rounds: molten slug; overheated state burns hard
-			return [{"dmg": 1.0, "speed": 620.0, "r_mult": 1.45}]
+		"pyre": # Flaming regular shot (Christopher Dec 26, 2026):
+			# same shape/speed/size as the regular cannon bolt, but on
+			# fire. Cooled rounds -5% DPS (0.95) because overheated
+			# rounds spike back to full damage plus the hard burn.
+			return [{"dmg": 0.95, "speed": 720.0, "r_mult": 1.0}]
 		"scavenger_ship": # .45 ballistic rounds: old outdated tech;
 			# stubby copper-jacket/lead-tip bullets, sized to the ship
 			# with only a subtle tracer (Christopher Dec 26, 2026).
@@ -3080,7 +3083,7 @@ func fire_volley(from: Vector2, angle: float) -> void:
 					"pos": from + Vector2.from_angle(a) * launch_fwd + perp * float(pel.get("off", 0.0)),
 					"vel": Vector2.from_angle(pa) * float(pel.get("speed", 720.0)),
 					"r": player.bullet_r * float(pel.get("r_mult", 1.0)) * (1.25 if pyre_hot else 1.0),
-					"dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * float(pel.get("dmg", 1.0)) * copy_mult * (2.2 if backstab else 1.0),
+					"dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * float(pel.get("dmg", 1.0)) * copy_mult * (2.2 if backstab else 1.0) * ((1.0 / 0.95) if pyre_hot else 1.0),
 					"pierce": 0 if gun == "carrier" else player.pierce + int(pel.get("pierce", 0)),
 					"ricochet": 0 if gun == "carrier" else player.ricochet, "life": 1.7 if gun == "carrier" else float(pel.get("life", 1.4)), "hit": [], "cannon": true, "force_crit": backstab,
 					"gun": gun, "missile": gun == "carrier", "accel": 1100.0 if gun == "carrier" else 0.0, "max_speed": 800.0 if gun == "carrier" else 0.0, "splash_r": 52.0 if gun == "carrier" else 0.0, "splash_frac": 0.30 if gun == "carrier" else 0.0, "lancer_slow": gun == "lancer", "void_delete": gun == "wraith", "prism": gun == "glasswing", "prism_bounces": 3 if gun == "glasswing" else 0, "burn": gun == "pyre", "burn_mult": (0.85 if pyre_hot else 0.1), "burn_time": (2.2 if pyre_hot else 1.2), "overheated": pyre_hot, "light": gun == "bastion",
@@ -17936,7 +17939,7 @@ func draw_weapon_bodies() -> void:
 			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_light",
 				"wraith": "proj_void", "carrier": "proj_missile", "pyre": "proj_solar",
 				"scavenger_ship": "proj_ballistic", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
-			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (54.0 if str(b.gun) == "lancer" else (16.0 if str(b.gun) == "scavenger_ship" else (36.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
+			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (54.0 if str(b.gun) == "lancer" else (16.0 if str(b.gun) == "scavenger_ship" else (36.0 if str(b.gun) == "carrier" else (34.0 if str(b.gun) == "pyre" else 54.0))))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
 	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
 	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
 	# and black-hole cores) out to blobs that did not match the icons.
