@@ -831,7 +831,7 @@ func _setup_graphics() -> void:
 			"proj_ember", "proj_lance", "proj_light", "proj_void",
 			"proj_wing", "proj_missile", "proj_solar", "proj_ballistic", "proj_prism",
 			"boss_junk_plate", "boss_junk_engine", "boss_junk_container",
-			"boss_junk_shard", "boss_plasma", "boss_lightning",
+			"boss_junk_shard", "boss_plasma", "boss_lightning", "boss_arc_orb",
 			"boss_fuel_pool", "boss_debris", "boss_chevron",
 			"boss_witch", "boss_admiral", "boss_tyrant",
 			"boss_daidara", "boss_raiju", "daidara_body", "daidara_arm",
@@ -16433,12 +16433,9 @@ func draw_boss_defenses() -> void:
 				Color(1.0, 0.82, 0.4, 0.85), 4.0, true) # VULNERABLE gold ring
 	# combat status FX (crimson rage aura / weakened dim / guarded label)
 	draw_status_fx(boss, boss_visual_radius())
-	# spike ring warning: ring contracts onto the boss in the last 0.45s
-	if phase >= 2:
-		var rt = float(boss.get("radial_t", 9.0))
-		if rt < 0.45:
-			var rr2 = lerpf(boss.r + 95.0, boss.r + 34.0, 1.0 - rt / 0.45)
-			draw_arc(c, rr2, 0, TAU, 48, Color(1.0, 0.4, 0.25, 0.85), 3.6, true)
+	# spike ring warning REMOVED (Dec 26, 2026, Christopher: "No red
+	# rings just do the attack") — the Spike Ring fires with no red
+	# ring telegraph graphic.
 	# hit flash
 	if float(boss.get("flash", 0.0)) > 0.0:
 		draw_circle(c, boss.r + 8.0, Color(1, 1, 1, float(boss.flash) * 0.18))
@@ -18051,7 +18048,7 @@ func draw_ebullet(b: Dictionary) -> void:
 			var tgt: Vector2 = b.get("target", b.pos)
 			draw_sprite_scaled("boss_junk_container", tgt, float(b.get("rot", 0.0)) - PI / 2.0,
 				188.0, Color(0.05, 0.04, 0.05, 0.20), shake_offset - cam, 1.0, 0.62)
-			draw_arc(tgt, 118.0, 0, TAU, 44, Color(1.0, 0.4, 0.22, 0.9), 3.6, true)
+			# red target ring REMOVED (Dec 26, 2026: no red rings)
 			draw_line(b.pos, tgt, Color(1.0, 0.55, 0.3, 0.4), 2.4, true)
 		draw_junk_chunk(b.pos, float(b.r), str(b.get("kind", "plate")), float(b.get("rot", 0.0)))
 		return
@@ -18062,19 +18059,36 @@ func draw_ebullet(b: Dictionary) -> void:
 			draw_junk_chunk(b.pos, float(b.r), "plate", time * 2.6)
 		return
 	if b.get("charged", false):
-		# Raiju-9's charged arc orb (Overcharge / Storm Barrage): the
-		# body IS painted lightning — two crossed bolt sprites spinning
-		# around a white-hot core in a blue glow. (The pink plasma orb
-		# multiplied by a blue tint still read magenta — rejected in the
-		# Dec 26 capture review; charged must read electric blue-white.)
-		var cpulse = 1.0 + sin(time * 22.0 + b.pos.x) * 0.12
-		glow_disc(self, b.pos, float(b.r) * 3.0, Color(0.45, 0.7, 1.0), 0.55)
-		if draw_sprite("boss_lightning", b.pos, time * 4.0 + b.pos.x * 0.02,
-				float(b.r) * 6.2 * cpulse, Color(1.1, 1.1, 1.15), shake_offset - cam):
-			draw_sprite("boss_lightning", b.pos, -time * 3.1 + b.pos.y * 0.03 + 1.9,
-				float(b.r) * 4.6 * cpulse, Color(0.9, 0.95, 1.0, 0.8), shake_offset - cam)
-			draw_circle(b.pos, float(b.r) * 0.5, Color(0.85, 0.95, 1.0, 0.9))
-			draw_circle(b.pos, float(b.r) * 0.26, Color.WHITE)
+		# Raiju-9's charged arc orb (Overcharge / Storm Barrage /
+		# Keelstar fans): a painted sphere of contained lightning —
+		# white-hot core, arcs crawling the surface, spiky corona —
+		# with a motion streak and rim crackles. (Replaced Dec 26,
+		# 2026: two crossed spinning boss_lightning sprites read as a
+		# weird blue paper-plane/sparkle shard in play — Christopher's
+		# screenshot. The round orb reads as a menacing electric
+		# projectile from every angle; rotation is a slow churn, not
+		# a spin. Charged must read electric blue-white.)
+		var cpulse = 1.0 + sin(time * 22.0 + b.pos.x) * 0.10
+		var cvel: Vector2 = b.get("vel", Vector2.ZERO)
+		var cdir = cvel.normalized() if cvel.length_squared() > 1.0 else Vector2.RIGHT
+		draw_line(b.pos - cdir * float(b.r) * 5.2, b.pos - cdir * float(b.r) * 1.2,
+			Color(0.45, 0.7, 1.0, 0.28), float(b.r) * 1.1, true)
+		draw_line(b.pos - cdir * float(b.r) * 3.4, b.pos - cdir * float(b.r) * 1.0,
+			Color(0.8, 0.92, 1.0, 0.4), float(b.r) * 0.55, true)
+		glow_disc(self, b.pos, float(b.r) * 3.1, Color(0.45, 0.7, 1.0), 0.55)
+		if draw_sprite("boss_arc_orb", b.pos, time * 1.4 + b.pos.x * 0.01,
+				float(b.r) * 5.8 * cpulse, Color(1.08, 1.08, 1.12), shake_offset - cam):
+			# rim crackles: 3 short arcs jittering off the corona,
+			# deterministic per time slice (no per-frame randf noise)
+			if quality < 2:
+				for k in 3:
+					var ka = time * 9.0 + float(k) * 2.1 + sin(time * 31.0 + b.pos.x * 0.7 + float(k * 7)) * 0.6
+					var k0 = b.pos + Vector2.from_angle(ka) * float(b.r) * 2.2
+					var k1 = b.pos + Vector2.from_angle(ka + 0.4) * float(b.r) * (3.1 + 0.4 * sin(time * 47.0 + float(k) + b.pos.y * 0.3))
+					var km = (k0 + k1) * 0.5 + Vector2.from_angle(ka + PI / 2.0) * sin(time * 53.0 + float(k * 3)) * 3.5
+					draw_polyline(PackedVector2Array([k0, km, k1]), Color(0.75, 0.92, 1.0, 0.8), 1.6, true)
+			draw_circle(b.pos, float(b.r) * 0.3, Color(0.9, 0.97, 1.0, 0.85))
+			draw_circle(b.pos, float(b.r) * 0.16, Color.WHITE)
 			return
 		draw_circle(b.pos, float(b.r), Color(0.6, 0.82, 1.0))
 		draw_circle(b.pos, float(b.r) * 0.34, Color.WHITE)
