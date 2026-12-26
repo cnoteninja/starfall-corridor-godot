@@ -316,6 +316,7 @@ var shake_on = true
 var autofire = false
 var music_on = true
 var sfx_on = true
+var reticle_on = true # ship aiming reticle (Options, saved, default on)
 var reactor_mode = false
 var pending_draft = 0 # queued draft offers (presented at frame end / after a pick)
 var drafts_earned = 0 # drafts earned this zone (drives widening intervals)
@@ -1323,7 +1324,7 @@ func title_menu_rect(i: int) -> Rect2:
 
 
 func options_rect(i: int) -> Rect2:
-	return Rect2(258, 176 + i * 47, 444, 41)
+	return Rect2(258, 168 + i * 43, 444, 38)
 
 
 func stage_node_pos(i: int) -> Vector2:
@@ -1437,11 +1438,14 @@ func options_adjust(dir: int) -> void:
 				quality = cur - 1
 				apply_quality()
 			persist_save()
+		8:
+			reticle_on = not reticle_on
+			persist_save()
 	play_sfx(snd_ui_hover, -5.0, 1.0 + float(options_sel) * 0.04)
 
 
 func options_activate() -> void:
-	if options_sel >= 8:
+	if options_sel >= 9:
 		play_sfx(snd_ui_confirm, -4.0)
 		state = "title"
 	else:
@@ -1985,14 +1989,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			if k == KEY_ESCAPE:
 				state = "title"
 			elif k == KEY_UP or k == KEY_W:
-				options_sel = (options_sel + 8) % 9
+				options_sel = (options_sel + 9) % 10
 			elif k == KEY_DOWN or k == KEY_S:
-				options_sel = (options_sel + 1) % 9
+				options_sel = (options_sel + 1) % 10
 			elif k == KEY_LEFT or k == KEY_A:
-				if options_sel < 8:
+				if options_sel < 9:
 					options_adjust(-1)
 			elif k == KEY_RIGHT or k == KEY_D:
-				if options_sel < 8:
+				if options_sel < 9:
 					options_adjust(1)
 			elif k == KEY_ENTER or k == KEY_SPACE:
 				options_activate()
@@ -2123,7 +2127,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				break
 	if event is InputEventMouseMotion and state == "options":
 		var omp2: Vector2 = get_global_mouse_position()
-		for i in 9:
+		for i in 10:
 			if options_rect(i).has_point(omp2):
 				options_sel = i
 				break
@@ -2172,7 +2176,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif state == "ships":
 			handle_ship_click(mp)
 		elif state == "options":
-			for i in 9:
+			for i in 10:
 				if options_rect(i).has_point(mp):
 					options_sel = i
 					options_activate()
@@ -2336,12 +2340,12 @@ func pad_poll() -> void:
 			if b or start:
 				state = "title"
 			elif du:
-				options_sel = (options_sel + 8) % 9
+				options_sel = (options_sel + 9) % 10
 			elif dd:
-				options_sel = (options_sel + 1) % 9
-			elif dl and options_sel < 8:
+				options_sel = (options_sel + 1) % 10
+			elif dl and options_sel < 9:
 				options_adjust(-1)
-			elif dr and options_sel < 8:
+			elif dr and options_sel < 9:
 				options_adjust(1)
 			elif a:
 				options_activate()
@@ -2349,7 +2353,7 @@ func pad_poll() -> void:
 				var osy = pad_axis(JOY_AXIS_LEFT_Y)
 				var osign = 1 if osy > 0.6 else (-1 if osy < -0.6 else 0)
 				if osign != 0 and pad_prev.get("options_stick", 0) == 0:
-					options_sel = (options_sel + osign + 9) % 9
+					options_sel = (options_sel + osign + 10) % 10
 					pad_active = true
 				pad_prev["options_stick"] = osign
 		"records":
@@ -2522,6 +2526,12 @@ func _process(delta: float) -> void:
 	update_perf(delta)
 	time += delta
 	pad_poll()
+	# Ship reticle replaces the OS cursor in gameplay (Christopher
+	# Dec 25 QoL: see where you are aiming); menus keep the cursor.
+	var want_cursor_hidden = reticle_on and state in ["playing", "boss", "warning"] and not paused
+	var want_mode = Input.MOUSE_MODE_HIDDEN if want_cursor_hidden else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != want_mode:
+		Input.mouse_mode = want_mode
 	special_flash_t = maxf(0.0, special_flash_t - delta)
 	ship_bar_t = minf(1.0, ship_bar_t + delta * 2.2)
 	if banner_t > 0.0 and not paused and state in ["playing", "boss"]: # not under pause/upgrade
@@ -9804,6 +9814,7 @@ func persist_save() -> void:
 	cfg.set_value("settings", "shake_on", shake_on)
 	cfg.set_value("settings", "music_on", music_on)
 	cfg.set_value("settings", "sfx_on", sfx_on)
+	cfg.set_value("settings", "reticle_on", reticle_on)
 	cfg.set_value("settings", "music_vol_db", music_vol_db)
 	cfg.set_value("settings", "sfx_vol_db", sfx_vol_db)
 	cfg.set_value("settings", "rumble_on", rumble_on)
@@ -9854,6 +9865,7 @@ func _load_best() -> void:
 		shake_on = bool(cfg.get_value("settings", "shake_on", true))
 		music_on = bool(cfg.get_value("settings", "music_on", true))
 		sfx_on = bool(cfg.get_value("settings", "sfx_on", true))
+		reticle_on = bool(cfg.get_value("settings", "reticle_on", true))
 		music_vol_db = clampf(float(cfg.get_value("settings", "music_vol_db", -2.5)), -24.0, 2.0)
 		sfx_vol_db = clampf(float(cfg.get_value("settings", "sfx_vol_db", 0.0)), -24.0, 6.0)
 		rumble_on = bool(cfg.get_value("settings", "rumble_on", true))
@@ -11566,6 +11578,8 @@ func _draw() -> void:
 	if sector_t > 0.0 and state == "playing":
 		draw_sector_card()
 	draw_vignette()
+	if reticle_on and state in ["playing", "boss", "warning"] and not paused and not player.is_empty() and player.hp > 0.0:
+		draw_ship_reticle()
 	if paused:
 		draw_pause()
 	if perf_show:
@@ -11574,6 +11588,108 @@ func _draw() -> void:
 			enemies.size(), bullets.size(), particles.size()],
 			Vector2(14, H - 58), 15, Color(0.55, 1.0, 0.75),
 			HORIZONTAL_ALIGNMENT_LEFT, 560.0)
+
+
+# Ship reticles (Christopher Dec 25, 2026): each ship's aiming
+# reticle is unique, designed from the ship/faction style. Screen
+# space, exact aim point: mouse position, or pad aim direction at
+# a fixed lead from the ship. Dark underlay + bright core + white
+# center dot so the aim point reads on any background.
+func reticle_aim_point() -> Vector2:
+	if pad_active:
+		var sp = player.pos - cam + shake_offset
+		return sp + Vector2.from_angle(player.angle) * 150.0
+	return get_global_mouse_position()
+
+
+func _ret_line(a: Vector2, b: Vector2, col: Color, w: float) -> void:
+	draw_line(a, b, Color(0.01, 0.02, 0.05, 0.85), w + 2.6, true)
+	draw_line(a, b, col, w, true)
+
+
+func _ret_arc(c: Vector2, r: float, a0: float, a1: float, col: Color, w: float) -> void:
+	draw_arc(c, r, a0, a1, 40, Color(0.01, 0.02, 0.05, 0.85), w + 2.6, true)
+	draw_arc(c, r, a0, a1, 40, col, w, true)
+
+
+func _ret_dot(c: Vector2, r: float, col: Color) -> void:
+	draw_circle(c, r + 1.6, Color(0.01, 0.02, 0.05, 0.9))
+	draw_circle(c, r, col)
+
+
+func draw_ship_reticle() -> void:
+	var c = reticle_aim_point()
+	c.x = clampf(c.x, 16.0, W - 16.0)
+	c.y = clampf(c.y, 16.0, H - 16.0)
+	var id = str(player.get("ship_id", selected_ship))
+	var col = ship_faction_color(id)
+	var pulse = 1.0 + 0.06 * sin(time * 5.0)
+	var r = 15.0 * pulse
+	match id:
+		"lancer": # Iron Concord: anvil chevrons, long lance ticks
+			for sgn in [-1.0, 1.0]:
+				_ret_line(c + Vector2(-13, 7 * sgn), c + Vector2(0, 13 * sgn), col, 2.6)
+				_ret_line(c + Vector2(13, 7 * sgn), c + Vector2(0, 13 * sgn), col, 2.6)
+			_ret_line(c + Vector2(-22, 0), c + Vector2(-8, 0), col, 2.2)
+			_ret_line(c + Vector2(8, 0), c + Vector2(22, 0), col, 2.2)
+			_ret_line(c + Vector2(0, -22), c + Vector2(0, -8), Color.WHITE, 2.2)
+		"bastion": # Dawnbound: rising sun arc over horizon, rays
+			_ret_arc(c + Vector2(0, 3), r, PI, TAU, col, 2.8)
+			for i in 5:
+				var a = PI + PI * float(i) / 4.0
+				var d = Vector2.from_angle(a)
+				_ret_line(c + Vector2(0, 3) + d * (r + 3.0), c + Vector2(0, 3) + d * (r + 8.0), col, 2.2)
+			_ret_line(c + Vector2(-19, 6), c + Vector2(-6, 6), col, 2.6)
+			_ret_line(c + Vector2(6, 6), c + Vector2(19, 6), col, 2.6)
+		"wraith": # Listener: almond eye, violet pupil ring
+			var pts = PackedVector2Array()
+			for i in 25:
+				var t = TAU * float(i) / 24.0
+				pts.append(c + Vector2(cos(t) * 19.0, sin(t) * 10.5))
+			draw_polyline(pts, Color(0.01, 0.02, 0.05, 0.85), 5.2, true)
+			draw_polyline(pts, col, 2.6, true)
+			_ret_arc(c, 6.5, time * 1.4, time * 1.4 + TAU * 0.8, col, 2.2)
+		"carrier": # Wakeborn: ark crescent + orbiting wing dots
+			_ret_arc(c, r, -PI * 0.42, PI * 0.62, col, 3.0)
+			_ret_arc(c + Vector2(6, 0), r * 0.72, -PI * 0.4, PI * 0.6, Color(col, 0.65), 2.0)
+			for i in 3:
+				var a = time * 1.8 + TAU * float(i) / 3.0
+				_ret_dot(c + Vector2.from_angle(a) * (r + 6.0), 2.4, col)
+		"pyre": # Helion Pyre: solar flame teardrops around core
+			var fcol = Color(1.0, 0.52, 0.22)
+			for i in 6:
+				var a = TAU * float(i) / 6.0 + time * 0.7
+				var d = Vector2.from_angle(a)
+				var tip = c + d * (r + 7.0 + 2.0 * sin(time * 7.0 + float(i) * 2.1))
+				var base = c + d * (r - 4.0)
+				var perp = d.orthogonal() * 4.2
+				var tri = PackedVector2Array([base + perp, tip, base - perp])
+				draw_colored_polygon(tri, Color(0.01, 0.02, 0.05, 0.85))
+				draw_colored_polygon(PackedVector2Array([base + perp * 0.7, tip - d * 2.0, base - perp * 0.7]), fcol)
+			_ret_arc(c, r - 5.0, 0, TAU, Color(1.0, 0.78, 0.3), 2.0)
+		"scavenger_ship": # Cartel Jackal: gold claw slashes
+			for i in 3:
+				var off = (float(i) - 1.0) * 8.0
+				_ret_line(c + Vector2(-11 + off, -14), c + Vector2(3 + off, 12), col, 3.0)
+			_ret_line(c + Vector2(-18, 0), c + Vector2(-13, 0), Color.WHITE, 2.0)
+			_ret_line(c + Vector2(13, 0), c + Vector2(18, 0), Color.WHITE, 2.0)
+		"glasswing": # Machines: crystal wing facets, ice shards
+			for sgn in [-1.0, 1.0]:
+				var wing = PackedVector2Array([c + Vector2(6 * sgn, -3), c + Vector2(20 * sgn, -13),
+					c + Vector2(16 * sgn, 1), c + Vector2(21 * sgn, 10), c + Vector2(7 * sgn, 5)])
+				draw_polyline(wing, Color(0.01, 0.02, 0.05, 0.85), 5.0, true)
+				draw_polyline(wing, col, 2.4, true)
+				_ret_line(c + Vector2(8 * sgn, -1), c + Vector2(17 * sgn, -8), Color(col, 0.6), 1.6)
+			_ret_line(c + Vector2(0, -15), c + Vector2(0, -7), col, 2.2)
+			_ret_line(c + Vector2(0, 7), c + Vector2(0, 15), col, 2.2)
+		_: # Ember Runner / Planetfall: fragment diamond in ring
+			_ret_arc(c, r, time * 0.6, time * 0.6 + TAU * 0.82, col, 2.4)
+			var dia = PackedVector2Array([c + Vector2(0, -10), c + Vector2(6, 0),
+				c + Vector2(0, 10), c + Vector2(-6, 0), c + Vector2(0, -10)])
+			draw_polyline(dia, Color(0.01, 0.02, 0.05, 0.85), 5.0, true)
+			draw_polyline(dia, col, 2.4, true)
+	# exact aim point, always
+	_ret_dot(c, 2.2, Color.WHITE)
 
 
 func draw_background() -> void:
@@ -17246,6 +17362,7 @@ func draw_options() -> void:
 		["CONTROLLER RUMBLE", "ON" if rumble_on else "OFF", "pad feedback"],
 		["FULLSCREEN", "ON" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "OFF", "G key"],
 		["QUALITY", quality_txt, "particles / lights / glow"],
+		["SHIP RETICLE", "ON" if reticle_on else "OFF", "unique aim reticle per ship"],
 		["BACK", "title screen", "ESC / B"],
 	]
 	for i in rows.size():
@@ -17254,14 +17371,14 @@ func draw_options() -> void:
 		if selected:
 			r.position.x += 10.0 + sin(time * 5.0) * 2.0
 		draw_card_frame(r, selected, GOLD if selected else Color(CYAN, 0.5), Color(0.16, 0.12, 0.02, 0.94) if selected else Color(0.025, 0.04, 0.11, 0.92))
-		text("›" if selected else "·", r.position + Vector2(8, 28), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 28.0)
-		text(str(rows[i][0]), r.position + Vector2(42, 27), 16, Color.WHITE if selected else Color(0.8, 0.87, 0.97), HORIZONTAL_ALIGNMENT_LEFT, 190.0)
+		text("›" if selected else "·", r.position + Vector2(8, 25), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 28.0)
+		text(str(rows[i][0]), r.position + Vector2(42, 24), 16, Color.WHITE if selected else Color(0.8, 0.87, 0.97), HORIZONTAL_ALIGNMENT_LEFT, 190.0)
 		if i == 1 or i == 3:
 			var frac = float(music_pct if i == 1 else sfx_pct) / 100.0
-			draw_rect(Rect2(r.position + Vector2(238, 15), Vector2(104, 10)), Color(1, 1, 1, 0.12))
-			draw_rect(Rect2(r.position + Vector2(238, 15), Vector2(104.0 * frac, 10)), Color(GOLD if selected else CYAN, 0.92))
-		text(str(rows[i][1]), r.position + Vector2(348, 27), 15, GOLD if selected else CYAN, HORIZONTAL_ALIGNMENT_CENTER, 86.0)
-		text(str(rows[i][2]), r.position + Vector2(42, 39), 9, Color(0.55, 0.64, 0.78), HORIZONTAL_ALIGNMENT_LEFT, 190.0)
+			draw_rect(Rect2(r.position + Vector2(238, 13), Vector2(104, 10)), Color(1, 1, 1, 0.12))
+			draw_rect(Rect2(r.position + Vector2(238, 13), Vector2(104.0 * frac, 10)), Color(GOLD if selected else CYAN, 0.92))
+		text(str(rows[i][1]), r.position + Vector2(348, 24), 15, GOLD if selected else CYAN, HORIZONTAL_ALIGNMENT_CENTER, 86.0)
+		text(str(rows[i][2]), r.position + Vector2(42, 35), 8, Color(0.55, 0.64, 0.78), HORIZONTAL_ALIGNMENT_LEFT, 190.0)
 	text("Settings save automatically.", Vector2(0, 622), 12, Color(0.62, 0.7, 0.84))
 
 
