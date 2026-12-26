@@ -768,7 +768,7 @@ func _setup_graphics() -> void:
 			"weapon_hullborer", "weapon_singmine", "weapon_saw",
 			"weapon_subzero", "weapon_ion", "weapon_orbital",
 			"weapon_seeker", "weapon_flak", "weapon_chain",
-			"weapon_blackhole", "weapon_acidbomb", "acid_cloud",
+			"weapon_blackhole", "weapon_acidbomb", "acid_cloud", "flame_cloud",
 			"proj_ember", "proj_lance", "proj_light", "proj_void",
 			"proj_wing", "proj_missile", "proj_solar", "proj_ballistic", "proj_prism",
 			"boss_witch", "boss_admiral", "boss_tyrant",
@@ -15989,32 +15989,31 @@ func draw_fx_layer(ci) -> void:
 				ci.draw_line(sp, sp + Vector2(randf_range(-16, 16), randf_range(-16, 16)), Color(1.0, 0.75, 0.3, randf_range(0.4, 0.95)), 2.0, true)
 		var dir = Vector2.from_angle(player.angle)
 		glow_disc(ci, player.pos - dir * 34.0, 36.0, Color(0.55, 0.78, 1.0), 0.28)
-	# Afterburner solar fire trail: layered painted flame tongues
-	# (white-hot core, gold, orange, ember rim), never a flat disc.
+	# Afterburner solar fire trail: layered painted volumetric flame
+	# puffs (Dec 26, 2026, Christopher: flat star polygons rejected).
+	# Three rotating flame-cloud sprites per node at different scales/
+	# depths + rising embers; no flat polygons, no flat discs.
 	for node in solar_trail:
 		var nf = clampf(float(node.life) / maxf(float(node.max), 0.01), 0.0, 1.0)
-		var nr = float(node.r) * (0.8 + 0.35 * nf)
-		glow_disc(ci, node.pos, nr * 1.5, Color(1.0, 0.5, 0.18), 0.34 * nf)
-		for tongue in 6:
-			var ta = float(node.seed) + TAU * float(tongue) / 6.0 + sin(time * 7.0 + float(node.seed) + float(tongue) * 1.7) * 0.35
-			var tdir = Vector2.from_angle(ta)
-			var tperp = tdir.orthogonal()
-			var tlen = nr * (1.15 + 0.45 * sin(time * 9.0 + float(node.seed) * 2.0 + float(tongue) * 2.3))
-			var tw = nr * 0.52
-			ci.draw_colored_polygon(PackedVector2Array([
-				node.pos + tperp * tw, node.pos + tdir * tlen,
-				node.pos - tperp * tw, node.pos - tdir * nr * 0.3]),
-				Color(1.0, 0.42, 0.13, 0.82 * nf))
-			ci.draw_colored_polygon(PackedVector2Array([
-				node.pos + tperp * tw * 0.55, node.pos + tdir * tlen * 0.68,
-				node.pos - tperp * tw * 0.55, node.pos - tdir * nr * 0.18]),
-				Color(1.0, 0.74, 0.26, 0.9 * nf))
-		ci.draw_circle(node.pos, nr * 0.26, Color(1.0, 0.92, 0.62, 0.9 * nf))
-		ci.draw_circle(node.pos, nr * 0.17, Color(1, 1, 1, 0.9 * nf))
+		var nr = float(node.r) * (0.85 + 0.3 * nf)
+		var flick = 0.92 + 0.13 * sin(time * 11.0 + float(node.seed) * 3.0)
+		glow_disc(ci, node.pos, nr * 1.6, Color(1.0, 0.5, 0.18), 0.30 * nf)
+		# deep ember-red base puff, slow counter-rotation
+		if not weapon_sprite(ci, "flame_cloud", node.pos, float(node.seed) - time * 0.35, nr * 2.45 * flick, Color(0.85, 0.42, 0.30, 0.65 * nf)):
+			glow_disc(ci, node.pos, nr, Color(1.0, 0.5, 0.18), 0.6 * nf)
+		# main gold-orange body, offset so puffs overlap like real fire
+		var off1 = Vector2.from_angle(float(node.seed) * 2.0 + time * 0.6) * nr * 0.28
+		weapon_sprite(ci, "flame_cloud", node.pos + off1, float(node.seed) * 1.7 + time * 0.55, nr * 1.9 * flick, Color(1.05, 0.88, 0.72, 0.80 * nf))
+		# white-hot core puff, smaller and brighter, fastest churn
+		var off2 = Vector2.from_angle(float(node.seed) * 3.0 - time * 0.9) * nr * 0.16
+		weapon_sprite(ci, "flame_cloud", node.pos + off2, float(node.seed) * 2.9 - time * 0.85, nr * 1.2 * (2.0 - flick), Color(1.25, 1.1, 0.9, 0.85 * nf))
 		if quality == 0:
-			for ember in 3:
-				var ea = float(node.seed) * 3.0 + time * 2.6 + TAU * float(ember) / 3.0
-				ci.draw_circle(node.pos + Vector2.from_angle(ea) * nr * 0.9, 2.0, Color(1.0, 0.82, 0.4, 0.8 * nf))
+			# rising ember particles curling up out of the flame
+			for ember in 5:
+				var cyc = fmod(time * 0.9 + float(node.seed) + float(ember) * 0.37, 1.0)
+				var ea = float(node.seed) * 3.0 + float(ember) * 2.4 + cyc * 2.2
+				var ep = node.pos + Vector2(cos(ea) * nr * (0.75 - cyc * 0.35), -cyc * nr * 1.5 + sin(ea) * nr * 0.3)
+				weapon_sprite(ci, "flame_cloud", ep, ea + time * 2.0, nr * 0.34 * (1.0 - cyc * 0.6), Color(1.2, 0.85, 0.5, 0.8 * nf * (1.0 - cyc)))
 	# Acid Bomb aerosol clouds: painted cloud puffs, layered + drifting.
 	for c in acid_clouds:
 		var cf = clampf(float(c.life) / maxf(float(c.max), 0.01), 0.0, 1.0)
@@ -16543,8 +16542,8 @@ func draw_fx_layer(ci) -> void:
 			if str(b.gun) == "carrier":
 				# Unguided missile: exhaust flame glow at the tail only;
 				# the smoke trail is particles, no energy comet.
-				glow_disc(ci, gpos - dir * 13.0, 8.0, Color(1.0, 0.62, 0.25), 0.75)
-				ci.draw_circle(gpos - dir * 14.0, 2.0, Color(1.0, 0.88, 0.55))
+				glow_disc(ci, gpos - dir * 16.0, 10.0, Color(1.0, 0.62, 0.25), 0.75)
+				ci.draw_circle(gpos - dir * 17.0, 2.4, Color(1.0, 0.88, 0.55))
 				continue
 			# Lancer bolts stay discrete: short trail, no steady stream.
 			var trail_len = 24.0 if str(b.gun) == "lancer" else 44.0
@@ -17912,7 +17911,7 @@ func draw_weapon_bodies() -> void:
 			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_light",
 				"wraith": "proj_void", "carrier": "proj_missile", "pyre": "proj_solar",
 				"scavenger_ship": "proj_ballistic", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
-			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (54.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (28.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
+			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (54.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (36.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
 	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
 	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
 	# and black-hole cores) out to blobs that did not match the icons.
