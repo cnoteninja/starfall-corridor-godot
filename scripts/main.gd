@@ -399,7 +399,7 @@ var special_flash_col = Color.WHITE # where ship-select Back goes: title or stag
 # Stage select (Christopher, Dec 23): title -> stage select -> ship select.
 # Demo: Zone 1 playable, Zones 2-8 locked previews of the full campaign.
 const STAGES := [
-	{"name": "ASTEROID BELT", "boss": "Boulder King", "fragment": "EMBERHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall reactors cracked the sun here", "lore": "Core heat is rationed and the sky stays black. Planetfall wants its sunrise back. Every faction is listening.", "taunt": "MY ROCK. MY SUN. COME AND FREEZE."},
+	{"name": "ASTEROID BELT", "boss": "Boulder King", "fragment": "STONEHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall reactors cracked the sun here", "lore": "Core heat is rationed and the sky stays black. Planetfall wants its sunrise back. Every faction is listening.", "taunt": "MY ROCK. MY SUN. COME AND FREEZE."},
 	{"name": "DERELICT FLEET", "boss": "Salvage Baron", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Cartel salvage claim · Wakeborn wrecks", "lore": "The Cartel claims every wreck here, Keelstar included. Wakeborn families in the hulls need that shard for a home.", "taunt": "Every wreck here has a price. So do you."},
 	{"name": "NEBULA SHALLOWS", "boss": "Nebula Witch", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false, "pos": Vector2(348, 388), "threat": 2, "faction": "Dawnbound sacred site", "lore": "To the Dawnbound, Veilfire is a piece of their dead god. Their plan is resurrection, not repair.", "taunt": "The god is scattered. Come and kneel in the pieces."},
 	{"name": "ICE RING", "boss": "Frost Admiral", "fragment": "PALE CROWN", "note": "What Vespera becomes, if you fail.", "unlocked": false, "pos": Vector2(428, 282), "threat": 3, "faction": "Iron Concord naval blockade", "lore": "The Concord rings cold fire with guns. Their plan: a forged sun no fleet would dare challenge.", "taunt": "Turn back, mercenary. Winter has a fleet now."},
@@ -547,6 +547,8 @@ var muffle_cutoff = 18000.0
 var sector_t = 0.0
 var hazard_zones: Array = [] # Baron fuel-vent fire zones {pos,r,life,max}
 var rock_slams: Array = [] # Boulder King seismic slam telegraphs {pos,r,life,max}
+var shard_strikes: Array = [] # infused-boss magic telegraphs {pos,r,life,max,kind}
+var bolt_fx: Array = [] # lightning strike visuals {pos,life}
 var latch_count = 0 # scrap drones latched (chew damage only; NEVER slows player — Dec 24)
 var hull_groan_t = 9.0 # Zone 2 ambient derelict groans
 var shake_offset = Vector2.ZERO
@@ -719,7 +721,7 @@ func _setup_graphics() -> void:
 			"icon_repulser",
 			"zone0", "zone1", "zone2", "zone3", "zone4", "zone5", "zone6", "zone7",
 			"pickup_shard", "pickup_medkit", "pickup_reactor", "fragment",
-			"fragment_emberheart", "fragment_keelstar", "fragment_veilfire",
+			"fragment_stoneheart", "fragment_keelstar", "fragment_veilfire",
 			"fragment_palecrown", "fragment_forgeheart", "fragment_gildedseed",
 			"fragment_widowseye", "fragment_firstlight",
 			"emblem_agency", "emblem_trails", "emblem_weapons",
@@ -1488,7 +1490,7 @@ func stage_card_rect(i: int) -> Rect2:
 
 
 func zone_unlocked(i: int) -> bool:
-	# Zone 1 always open. Zone 2 unlocks permanently once Emberheart is
+	# Zone 1 always open. Zone 2 unlocks permanently once Stoneheart is
 	# recovered (beating Zone 1); the fragment save is the unlock record,
 	# so existing saves with a Zone 1 win open it immediately.
 	if i == 0:
@@ -1557,7 +1559,7 @@ func summary_button_rect(i: int) -> Rect2:
 
 
 func can_continue() -> bool:
-	# Next zone exists in the demo only after Zone 1 (Emberheart opens 2).
+	# Next zone exists in the demo only after Zone 1 (Stoneheart opens 2).
 	return state == "win" and selected_stage == 0 and zone_unlocked(1)
 
 
@@ -1741,7 +1743,7 @@ func start_run(continued: bool = false) -> void:
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0; hitstop_cd = 0.0
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
 	sing_mines.clear(); hull_bugs.clear(); pending_blasts.clear(); black_holes.clear(); cryo_bombs.clear()
-	hazard_zones.clear(); rock_slams.clear(); latch_count = 0; hull_groan_t = 7.0
+	hazard_zones.clear(); rock_slams.clear(); shard_strikes.clear(); bolt_fx.clear(); latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
 	special_charges = 3; special_flash_t = 0.0
@@ -5154,7 +5156,7 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		"beam_t": 6.0, "beam_state": "", "beam_a": 0.0,
 		"pod_t": 8.0, "vent_t": 5.0, "rain_t": 8.0, "rain_left": 0, "rain_tick": 0.0,
 		"anchor_y": 0.0, "pod_note_t": 0.0,
-		"slam_t": 5.0, "slam_left": 0, "slam_tick": 0.0,
+		"slam_t": 5.0, "slam_left": 0, "slam_tick": 0.0, "infuse_t": 4.5,
 		"parts": boss_make_parts(def_id), "weak_t": 0.0, "weak_cd": 6.0,
 		"weak_id": "", "weak_pool": 0.0, "weak_idx": 0, "seep_boost": 0.0}
 
@@ -5312,6 +5314,98 @@ func update_rock_slams(delta: float) -> void:
 				"kind": "shard", "rot": randf() * TAU, "spin": randf_range(-9.0, 9.0)})
 
 
+# --- Shard-infused bosses (canon Dec 25, Christopher): every boss is
+#     infused by its shard and gains attacks of that magic type.
+#     Boulder King = EARTH (Stoneheart): stone spikes erupt in a ring.
+#     Salvage Baron = LIGHTNING (Keelstar): telegraphed lightning
+#     strikes. Future: Witch water, Admiral ice, Tyrant fire,
+#     Dockmaster time, Reaper death, Listener light. All telegraphed,
+#     dodgeable, no flight interference, no phase announcements.
+func update_shard_infusion(delta: float, phase: int) -> void:
+	for si in range(shard_strikes.size() - 1, -1, -1):
+		if si >= shard_strikes.size():
+			continue
+		var hz = shard_strikes[si]
+		hz.life -= delta
+		if hz.life > 0.0:
+			continue
+		shard_strikes.remove_at(si)
+		if str(hz.kind) == "earth":
+			burst(hz.pos, Color(0.62, 0.85, 0.4), 22, 340.0)
+			spawn_debris(hz.pos, Color(0.5, 0.42, 0.32), 12, 320.0)
+			rings.append({"pos": hz.pos, "r": 16.0, "grow": 520.0,
+				"life": 0.35, "max": 0.35, "color": Color(0.62, 0.85, 0.4)})
+			if player.pos.distance_to(hz.pos) < float(hz.r):
+				damage_player(16.0, boss, hz.pos)
+		else: # lightning
+			bolt_fx.append({"pos": hz.pos, "life": 0.28})
+			burst(hz.pos, Color(0.65, 0.8, 1.0), 24, 420.0)
+			rings.append({"pos": hz.pos, "r": 14.0, "grow": 600.0,
+				"life": 0.3, "max": 0.3, "color": Color(0.65, 0.8, 1.0)})
+			play_sfx_at(snd_warn, -6.0, 1.7, hz.pos)
+			if player.pos.distance_to(hz.pos) < float(hz.r):
+				damage_player(18.0, boss, hz.pos)
+	for bi in range(bolt_fx.size() - 1, -1, -1):
+		if bi >= bolt_fx.size():
+			continue
+		bolt_fx[bi].life -= delta
+		if bolt_fx[bi].life <= 0.0:
+			bolt_fx.remove_at(bi)
+	if boss.is_empty() or float(boss.get("shell_t", 0.0)) > 0.0:
+		return
+	boss.infuse_t = float(boss.get("infuse_t", 4.5)) - delta
+	if float(boss.infuse_t) > 0.0:
+		return
+	var is_baron = boss.get("def_id", "") == "salvage_baron"
+	boss.infuse_t = ([7.6, 7.0, 6.4, 5.8] if is_baron else [8.0, 7.4, 6.8, 6.2])[phase - 1]
+	var lead = player.pos + player.vel * 0.45
+	var count = phase + (1 if is_baron else 2)
+	for i in count:
+		var a = TAU * float(i) / float(count) + randf_range(-0.2, 0.2)
+		var at = lead + Vector2.from_angle(a) * (0.0 if i == 0 else randf_range(120.0, 165.0))
+		at.x = clampf(at.x, 70.0, W - 70.0)
+		at.y = clampf(at.y, 70.0, WORLD_H - 70.0)
+		shard_strikes.append({"pos": at, "r": 58.0 if is_baron else 64.0,
+			"life": 0.85 if is_baron else 1.0,
+			"max": 0.85 if is_baron else 1.0,
+			"kind": "lightning" if is_baron else "earth"})
+	add_floater(boss.pos + Vector2(0, -132),
+		"LIGHTNING STRIKE!" if is_baron else "STONE SPIKES!",
+		Color(0.65, 0.8, 1.0) if is_baron else Color(0.62, 0.85, 0.4), 19, 1.0)
+	play_sfx_at(snd_warn, -7.0, 1.4 if is_baron else 0.8, boss.pos)
+
+
+func draw_shard_strikes() -> void:
+	for hz in shard_strikes:
+		var frac = 1.0 - clampf(float(hz.life) / float(hz.max), 0.0, 1.0)
+		var col = Color(0.65, 0.8, 1.0) if str(hz.kind) == "lightning" else Color(0.62, 0.85, 0.4)
+		draw_circle(hz.pos, float(hz.r), Color(col, 0.1 + 0.16 * frac))
+		draw_arc(hz.pos, float(hz.r), 0, TAU, 40, Color(col, 0.95), 3.6, true)
+		draw_arc(hz.pos, float(hz.r) * (1.0 - frac * 0.75), 0, TAU, 40,
+			Color(1, 1, 1, 0.9), 2.6, true)
+		if str(hz.kind) == "earth":
+			var spike_h = 14.0 + frac * 46.0
+			solid_poly(PackedVector2Array([hz.pos + Vector2(-16, 10),
+				hz.pos + Vector2(0, -spike_h), hz.pos + Vector2(16, 10)]),
+				Color(0.45, 0.38, 0.3), Color(0.62, 0.85, 0.4), 7)
+		else:
+			for tk in 4:
+				var ta = TAU * float(tk) / 4.0 + time * 3.0
+				draw_line(hz.pos + Vector2.from_angle(ta) * 12.0,
+					hz.pos + Vector2.from_angle(ta) * 26.0,
+					Color(0.85, 0.92, 1.0, 0.9), 2.4, true)
+	for bf in bolt_fx:
+		var pts = PackedVector2Array()
+		var bp: Vector2 = bf.pos + Vector2(0, -300)
+		for seg in 7:
+			pts.append(bp)
+			bp += Vector2(randf_range(-22, 22), 44.0)
+		pts.append(bf.pos)
+		draw_polyline(pts, Color(0.75, 0.88, 1.0, clampf(float(bf.life) / 0.28, 0.0, 1.0)), 5.0, true)
+		draw_polyline(pts, Color(1, 1, 1, clampf(float(bf.life) / 0.28, 0.0, 1.0)), 2.2, true)
+		glow_disc(self, bf.pos, 52.0, Color(0.65, 0.8, 1.0), 0.7)
+
+
 func update_boss(delta: float) -> void:
 	if boss.is_empty():
 		return
@@ -5327,6 +5421,7 @@ func update_boss(delta: float) -> void:
 	boss.fight_t += delta
 	update_boss_parts(delta)
 	update_rock_slams(delta)
+	update_shard_infusion(delta, phase)
 	boss.flash = maxf(0.0, float(boss.flash) - delta * 5.0)
 	# armor budget refills: sustained DPS cap, burst allowance 1.6s worth
 	var dps_cap = float(def.armor_dps[phase - 1])
@@ -5687,6 +5782,7 @@ func update_baron(delta: float) -> void:
 	# --- aggressive junk hurling (Christopher, Dec 24): his signature
 	#     attack now — frequent telegraphed wreckage, big damage.
 	update_baron_junk(delta, phase, rate)
+	update_shard_infusion(delta, phase)
 	# --- WELD REPAIR (new Dec 24, replaces harpoon): Baron welds himself
 	#     back together. Telegraphed channel; interrupt by dealing 70
 	#     damage during it (reactor pods count extra via weak-point bonus).
@@ -10317,7 +10413,7 @@ func draw_background() -> void:
 		var off = Vector2(-fmod(cam.x * 0.06 + 400.0, 80.0) - 40.0,
 			-fmod(cam.y * 0.045 + 400.0, 80.0) - 40.0)
 		# No sun in this system: Zone 1 base is cold starlight; warm light
-		# only comes from fixtures, the Emberheart fragment, Vespera canopy.
+		# only comes from fixtures, the Stoneheart fragment, Vespera canopy.
 		var neb_tint = Color(0.45, 0.8, 0.78) if selected_stage == 1 else Color(0.55, 0.72, 0.98)
 		draw_texture_rect(tex, Rect2(off + shake_offset, Vector2(dw, dh)), false, neb_tint)
 		if quality < 2:
@@ -10966,7 +11062,7 @@ func draw_far_scenery() -> void:
 			draw_sprite("vespera", pc, -PI / 2.0, 340.0, Color(0.52, 0.58, 0.74, 0.94), Vector2.ZERO)
 		else:
 			draw_circle(pc, 168.0, Color(0.16, 0.17, 0.24))
-		# Emberheart fragment: distant burning sun-shard, subtle until boss.
+		# Stoneheart fragment: distant earth sun-shard, subtle until boss.
 		var frag_f = clampf(run_time / maxf(1.0, zone_boss_time()), 0.0, 1.0)
 		if state == "boss":
 			frag_f = 1.0
@@ -13500,6 +13596,7 @@ func draw_weak_point() -> void:
 func draw_boss_defenses() -> void:
 	if boss.is_empty():
 		return
+	draw_shard_strikes() # shard-infusion telegraphs, both bosses
 	if boss.get("def_id", "") == "salvage_baron":
 		draw_baron_defenses()
 		return
@@ -13591,12 +13688,8 @@ func draw_boss_defenses() -> void:
 
 
 func fragment_glow_color() -> Color:
-	# Every zone fragment is a burning sun-shard; tint varies by zone.
-	match selected_stage:
-		1: return Color(1.0, 0.72, 0.34) # Keelstar: warm core, teal arena
-		2: return Color(0.72, 0.55, 1.0) # Veilfire
-		3: return Color(0.75, 0.9, 1.0) # Pale Crown
-		_: return Color(1.0, 0.66, 0.26) # Emberheart / Forgeheart / later
+	# Glow follows the shard's type of magic (Dec 25 redesign).
+	return fragment_magic(selected_stage).col
 
 
 func draw_fragment_seep() -> void:
@@ -15281,7 +15374,7 @@ func draw_sector_card() -> void:
 	else:
 		text("ZONE 1 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 48), 15, Color(CYAN, a))
 		text_ink("ASTEROID BELT", Vector2(0, H / 2 + 4), 54, Color(GOLD, a), 8)
-		text("Target: BOULDER KING  ·  Fragment: EMBERHEART", Vector2(0, H / 2 + 38), 19, Color(1, 1, 1, a))
+		text("Target: BOULDER KING  ·  Fragment: STONEHEART", Vector2(0, H / 2 + 38), 19, Color(1, 1, 1, a))
 		text("Recover the fragment. Bring Vespera a sunrise.", Vector2(0, H / 2 + 66), 16, Color(0.85, 0.9, 1.0, a))
 
 
@@ -15509,10 +15602,27 @@ func update_intro(delta: float) -> void:
 
 
 func fragment_icon(idx: int) -> String:
-	# Simple on-theme fragment icons (Dec 24: old gold cluster overdone).
-	return ["fragment_emberheart", "fragment_keelstar", "fragment_veilfire",
+	# Great shards redesigned by type of magic (Dec 25, Christopher):
+	# earth / lightning / water / ice / fire / time / death / light
+	# (boss order; types: fire lightning water ice earth time death light). Painted sprites,
+	# tools/slice_magic_shards.py.
+	return ["fragment_stoneheart", "fragment_keelstar", "fragment_veilfire",
 		"fragment_palecrown", "fragment_forgeheart", "fragment_gildedseed",
 		"fragment_widowseye", "fragment_firstlight"][clampi(idx, 0, 7)]
+
+
+func fragment_magic(idx: int) -> Dictionary:
+	# Name, magic type and glow color per great shard, zone order.
+	return [
+		{"name": "STONEHEART", "magic": "EARTH", "col": Color(0.62, 0.85, 0.4)},
+		{"name": "KEELSTAR", "magic": "LIGHTNING", "col": Color(0.45, 0.65, 1.0)},
+		{"name": "VEILFIRE", "magic": "WATER", "col": Color(0.25, 0.8, 0.95)},
+		{"name": "PALE CROWN", "magic": "ICE", "col": Color(0.55, 0.82, 1.0)},
+		{"name": "FORGEHEART", "magic": "FIRE", "col": Color(1.0, 0.5, 0.16)},
+		{"name": "GILDED SEED", "magic": "TIME", "col": Color(1.0, 0.82, 0.42)},
+		{"name": "WIDOW'S EYE", "magic": "DEATH · VOID", "col": Color(0.62, 0.35, 1.0)},
+		{"name": "FIRST LIGHT", "magic": "LIGHT", "col": Color(1.0, 0.88, 0.55)},
+	][clampi(idx, 0, 7)]
 
 
 func intro_painted(name: String, c: Vector2, size: float, tint: Color = Color.WHITE) -> void:
@@ -15626,16 +15736,26 @@ func draw_intro_visual() -> void:
 					var sp2 = sun + Vector2(cos(a), sin(a)) * dist
 					glow_disc(self, sp2, 25.0, Color(1.0, 0.7, 0.3), 0.58)
 					intro_painted(fragment_icon(i), sp2, 42.0)
-		2: # one shard close: power, maybe magic, resisting change
-			var pulse = 1.0 + sin(time * 2.6) * 0.035
-			glow_disc(self, c, 196.0 * pulse, Color(1.0, 0.62, 0.22), 0.72)
-			glow_disc(self, c, 104.0 * pulse, Color(1.0, 0.82, 0.42), 0.62)
-			intro_painted("fragment", c, 292.0 * pulse)
+		2: # Eight shards, eight kinds of magic (Dec 25, Christopher):
+			# two readable rows, each shard labelled with its magic.
+			# No giant generic rock dominating the beat.
 			for i in 8:
-				var a = TAU * float(i) / 8.0 + time * 0.16
-				var sp = c + Vector2(cos(a) * 238.0, sin(a) * 128.0)
-				intro_painted(fragment_icon(i), sp, 54.0,
-					Color(1, 1, 1, 0.9))
+				var appear = clampf((bt - float(i) * 0.24) * 2.4, 0.0, 1.0)
+				if appear <= 0.0:
+					continue
+				var fm = fragment_magic(i)
+				var sp = Vector2(150.0 + float(i % 4) * 220.0,
+					142.0 + float(i / 4) * 172.0
+					+ sin(time * 1.4 + float(i) * 1.9) * 4.0)
+				glow_disc(self, sp, 74.0, fm.col, 0.4 * appear)
+				intro_painted(fragment_icon(i), sp, 132.0,
+					Color(1, 1, 1, appear))
+				text(str(fm.name), sp + Vector2(-90, 84), 12,
+					Color(0.95, 0.96, 1.0, appear),
+					HORIZONTAL_ALIGNMENT_CENTER, 180.0)
+				text(str(fm.magic), sp + Vector2(-90, 100), 10,
+					Color(fm.col, 0.95 * appear),
+					HORIZONTAL_ALIGNMENT_CENTER, 180.0)
 		3: # changed guardians: ALL eight bosses, shadowed and
 			# mysterious (Dec 25, Christopher). No name labels; the
 			# Listener looms largest, center-back and darkest.
@@ -17513,6 +17633,14 @@ func draw_records() -> void:
 	detail_panel_chrome(panel, GOLD, "CONTRACT LEDGER // ALL RUNNERS")
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.6), 16.0, 2.0)
 	text("OVERALL", panel.position + Vector2(20, 30), 17, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 200.0)
+	# Great-shard ledger: magic-type sprites, lit once recovered.
+	for i in 8:
+		var fid = ["emberheart", "keelstar", "veilfire", "palecrown",
+			"forgeheart", "gildedseed", "widowseye", "firstlight"][i]
+		var got_shard = bool(fragments_recovered.get(fid, false))
+		intro_painted(fragment_icon(i),
+			panel.position + Vector2(560 + i * 34, 24), 32.0,
+			Color.WHITE if got_shard else Color(0.22, 0.24, 0.34, 0.85))
 	text("Runs %d · Wins %d · Total kills %d · Best kills %d" % [int(overall.runs), int(overall.wins), int(overall.kills), int(overall.best_kills)],
 		panel.position + Vector2(20, 56), 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
 	text("Fastest clear %s · Fastest boss kill %s · Longest survival %s · Best streak x%d" % [

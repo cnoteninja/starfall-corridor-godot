@@ -271,7 +271,7 @@ by one, or been hired to keep everyone else away from it.
 
 | Zone | Boss | Fragment | Faction pressure |
 |---|---|---|---|
-| 1. Asteroid Belt | **Boulder King** | **Emberheart** | Independent claim. Planetfall Command sends the player; every rival faction detects the recovery. |
+| 1. Asteroid Belt | **Boulder King** | **Stoneheart** | Independent claim. Planetfall Command sends the player; every rival faction detects the recovery. |
 | 2. Derelict Fleet | **Salvage Baron** | **Keelstar** | Helion salvage claim; Wakeborn families also live among the wrecks. |
 | 3. Nebula Shallows | **Nebula Witch** | **Veilfire** | Dawnbound sacred site; the Witch may be prophet, exile, or fraud. |
 | 4. Ice Ring | **Frost Admiral** | **Pale Crown** | Iron Concord naval blockade around a fragment that radiates cold fire. |
@@ -279,6 +279,19 @@ by one, or been hired to keep everyone else away from it.
 | 6. Black Market Port | **The Dockmaster** | **Gilded Seed** | Helion auction, Dawnbound protest, Wakeborn smugglers, Concord spies. |
 | 7. Dead Star | **Void Reaper** | **Widow's Eye** | No faction controls the zone. Rival captains converge and side choice becomes unavoidable. |
 | 8. Gatekeeper Door | **The Gatekeeper** | **First Light** | Every surviving faction arrives. The Listener makes its offer. |
+
+Shard magic types (Dec 25, 2026, Christopher — shards redesigned by
+type of magic; metal/arcane/forge/gold replaced same day):
+Stoneheart **earth**, Keelstar **lightning**, Veilfire **water**, Pale Crown **ice**, Forgeheart **fire**,
+Gilded Seed **time**, Widow's Eye **death/void**,
+First Light **light**.
+
+**Bosses are infused by their shard** (canon Dec 25, 2026): each boss
+gains attacks of its shard's magic type. Boulder King earth (stone
+spikes), Salvage Baron lightning (lightning strikes), Nebula Witch
+water, Frost Admiral ice, Forge Tyrant fire, Dockmaster time,
+Void Reaper death, The Listener light. Final magic types: fire,
+lightning, water, ice, earth, time, death, light.
 
 Boss and fragment names are **rename candidates**, except Boulder King and
 Gatekeeper Door, which are already established in the game.
@@ -500,7 +513,7 @@ Zone 1 demo slice:
   eight bosses shadowed and mysterious, no name labels, Listener
   largest center-back — Dec 25, 2026, Christopher), eight
   faction logos, eight merc ships, launch toward sunrise.
-- Zone 1 contract card: Asteroid Belt, Boulder King, Emberheart;
+- Zone 1 contract card: Asteroid Belt, Boulder King, Stoneheart;
 - boss warning line from the Boulder King;
 - death screen contract-insurance line;
 - win screen fragment recovery, Planetfall Command comm, and plural rival
@@ -515,7 +528,7 @@ Christopher: "Let's start building level two. Needs its own vibe, music,
 all new enemies all of it" + "Boss needs to be different as well
 completely different stack of abilities."
 
-- **Unlock:** beating Zone 1 (Emberheart recovered) opens Zone 2
+- **Unlock:** beating Zone 1 (Stoneheart recovered) opens Zone 2
   permanently; the fragment save is the unlock record. Zones 3-8 stay
   locked previews.
 - **Vibe:** graveyard of dead ships — broken twin-boom hulls, cargo pods,
