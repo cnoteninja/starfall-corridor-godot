@@ -401,7 +401,7 @@ const SHIPS := [
 		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall built the reactors that cracked the sun. Ember Runner is their merc: collect the eight shards and restart the sunrise they broke.", "plan": "PLAN: Restart the reactors. Bring back the sunrise they broke.", "ending": "The reactors drink again, slower this time. Vespera gets its sunrise back - owned by the company that broke it.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "faction_id": "iron_concord", "faction_short": "IRON CONCORD", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
-		"loadout": "Energy Javelin — piercing rounds", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
+		"loadout": "Energy Bolts — piercing, slows enemies", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound", "faction_id": "dawnbound", "faction_short": "DAWNBOUND", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
 		"loadout": "Dawnlight Bolts — light-infused shots + Dash/Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": true, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
@@ -2959,7 +2959,7 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 	# spread rad, bonus pierce] — totals normalized to ~1.0/volley
 	# (slow guns 2.0 every 2nd volley) before ship multipliers.
 	match gun:
-		"lancer": # Energy Javelin: like the default shot, longer + pierces (Christopher Dec 26, 2026)
+		"lancer": # Energy Bolts: discrete default-cadence shots, longer + pierce; not a beam or physical javelin (Christopher Dec 26, 2026)
 			return [{"dmg": 1.0, "speed": 720.0, "r_mult": 0.9, "pierce": 2, "life": 1.4}]
 		"bastion": # Dawnlight Bolts: attacks infused with light (Christopher Dec 26, 2026)
 			return [{"dmg": 0.34, "speed": 780.0, "r_mult": 1.15, "off": -12.0, "spread": -0.09},
@@ -2983,6 +2983,23 @@ func ship_gun_pellets(gun: String, shot_no: int) -> Array:
 			return [{"dmg": 1.0, "speed": 940.0, "r_mult": 0.9, "life": 1.2}]
 		_: # Ember Runner: original cannon (Christopher Dec 26, 2026)
 			return [{"dmg": 1.0, "speed": 720.0}]
+
+
+func apply_lancer_slow_enemy(e: Dictionary) -> void:
+	# Lancer Energy Bolts disrupt engines on hit (Christopher Dec 26, 2026):
+	# normal ships move 35% slower for 1.2s; tough ships resist at
+	# 20% slower for 0.8s. Refreshes, never stacks.
+	var tough = e.get("elite", false) or e.get("mini", false) or e.get("reactor", false)
+	e["lancer_slow_t"] = maxf(float(e.get("lancer_slow_t", 0.0)), 0.8 if tough else 1.2)
+	e["lancer_slow_factor"] = 0.8 if tough else 0.65
+	burst(e.pos, Color(0.55, 0.88, 1.0), 7, 230.0)
+
+
+func apply_lancer_slow_boss() -> void:
+	# Bosses resist: actions/movement 12% slower for 0.7s, refresh only.
+	if boss.is_empty():
+		return
+	boss["lancer_slow_t"] = maxf(float(boss.get("lancer_slow_t", 0.0)), 0.7)
 
 
 func fire_volley(from: Vector2, angle: float) -> void:
@@ -3054,7 +3071,7 @@ func fire_volley(from: Vector2, angle: float) -> void:
 					"dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * float(pel.get("dmg", 1.0)) * copy_mult * (2.2 if backstab else 1.0),
 					"pierce": player.pierce + int(pel.get("pierce", 0)),
 					"ricochet": player.ricochet, "life": float(pel.get("life", 1.4)), "hit": [], "cannon": true, "force_crit": backstab,
-					"gun": gun, "void_delete": gun == "wraith", "prism": gun == "glasswing", "prism_bounces": 3 if gun == "glasswing" else 0, "burn": gun == "pyre", "burn_mult": (0.85 if pyre_hot else 0.1), "burn_time": (2.2 if pyre_hot else 1.2), "overheated": pyre_hot, "light": gun == "bastion",
+					"gun": gun, "lancer_slow": gun == "lancer", "void_delete": gun == "wraith", "prism": gun == "glasswing", "prism_bounces": 3 if gun == "glasswing" else 0, "burn": gun == "pyre", "burn_mult": (0.85 if pyre_hot else 0.1), "burn_time": (2.2 if pyre_hot else 1.2), "overheated": pyre_hot, "light": gun == "bastion",
 				})
 	var nose = from + Vector2.from_angle(angle) * 38.0
 	var ballistic = str(player.get("ship_id", "")) == "scavenger_ship" and int(player.get("ion", 0)) <= 0
@@ -4694,9 +4711,14 @@ func update_cryo_bombs(delta: float) -> void:
 
 
 func boss_chill_factor() -> float:
-	if boss.is_empty() or float(boss.get("cryo_t", 0.0)) <= 0.0:
+	if boss.is_empty():
 		return 1.0
-	return 1.0 - minf(0.28, float(int(boss.get("cryo_stacks", 0))) * 0.035)
+	var factor = 1.0
+	if float(boss.get("cryo_t", 0.0)) > 0.0:
+		factor *= 1.0 - minf(0.28, float(int(boss.get("cryo_stacks", 0))) * 0.035)
+	if float(boss.get("lancer_slow_t", 0.0)) > 0.0:
+		factor *= 0.88 # Lancer bolt slow, boss-reduced
+	return maxf(0.62, factor)
 
 
 func tick_boss_cryo(delta: float) -> void:
@@ -4706,6 +4728,7 @@ func tick_boss_cryo(delta: float) -> void:
 	boss["cryo_fresh_t"] = maxf(0.0, float(boss.get("cryo_fresh_t", 0.0)) - delta)
 	boss["cryo_immune_t"] = maxf(0.0, float(boss.get("cryo_immune_t", 0.0)) - delta)
 	boss["cryo_t"] = maxf(0.0, float(boss.get("cryo_t", 0.0)) - delta)
+	boss["lancer_slow_t"] = maxf(0.0, float(boss.get("lancer_slow_t", 0.0)) - delta)
 	boss["weaken_t"] = maxf(0.0, float(boss.get("weaken_t", 0.0)) - delta)
 	if float(boss.cryo_t) <= 0.0:
 		boss["cryo_stacks"] = 0
@@ -5972,6 +5995,10 @@ func update_enemies(delta: float) -> void:
 		if slow_t > 0.0:
 			e["tesla_slow_t"] = maxf(0.0, slow_t - delta)
 			e.vel *= float(e.get("tesla_slow_factor", 1.0))
+		var lancer_slow_t = float(e.get("lancer_slow_t", 0.0))
+		if lancer_slow_t > 0.0:
+			e["lancer_slow_t"] = maxf(0.0, lancer_slow_t - delta)
+			e.vel *= float(e.get("lancer_slow_factor", 1.0))
 		var repulse_t = float(e.get("repulse_t", 0.0))
 		if repulse_t > 0.0:
 			# Repulser stagger: ships drift, weapons cycle slower.
@@ -7673,6 +7700,8 @@ func update_bullets(delta: float) -> void:
 					else:
 						damage_enemy(e, 99999.0, false)
 					continue
+				if b.get("lancer_slow", false):
+					apply_lancer_slow_enemy(e)
 				if b.get("cryo", false):
 					apply_cryo_enemy(e, 1)
 				if b.get("light", false):
@@ -7766,6 +7795,8 @@ func update_bullets(delta: float) -> void:
 						last_hit_sfx = time
 						play_sfx_at(snd_enemy_hits[randi() % snd_enemy_hits.size()], -5.0, (0.9 + minf(float(streak), 40.0) * 0.011) * randf_range(0.96, 1.05), b.pos)
 				burst(b.pos, Color(0.49, 0.98, 1.0), 6, 170.0)
+				if b.get("lancer_slow", false):
+					apply_lancer_slow_boss()
 				if b.get("cryo", false):
 					apply_cryo_boss(b.pos)
 				if b.get("burn", false):
@@ -14424,15 +14455,30 @@ func draw_cryo_overlay(pos: Vector2, r: float, stacks: int, frozen: bool, seed_v
 			draw_circle(pos + Vector2((float(i) - float(stacks - 1) * 0.5) * 9.0, -r - 12.0), 3.0, Color(0.68, 0.97, 1.0))
 
 
+func draw_lancer_slow_overlay(pos: Vector2, r: float, slow_t: float) -> void:
+	if slow_t <= 0.0:
+		return
+	# Crackling blue disruption ring: slowed ships read at a glance.
+	var pts = PackedVector2Array()
+	for i in 17:
+		var a = TAU * float(i) / 16.0
+		var rr = r + 6.0 + sin(time * 31.0 + float(i) * 2.7) * 3.0
+		pts.append(pos + Vector2.from_angle(a) * rr)
+	draw_polyline(pts, Color(0.45, 0.82, 1.0, 0.9), 2.2, true)
+	draw_arc(pos, r + 10.0, time * 5.0, time * 5.0 + PI * 1.25, 28, Color(0.85, 0.96, 1.0, 0.75), 1.6, true)
+
+
 func draw_enemy(e: Dictionary) -> void:
 	if e.type == "carrier":
 		draw_carrier(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
+		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
 		return
 	if e.type in Z2_TYPES and not e.get("reactor", false):
 		draw_enemy_z2(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
+		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
 		return
 	var ename = "miniboss" if e.get("reactor", false) else e.type
@@ -14465,10 +14511,12 @@ func draw_enemy(e: Dictionary) -> void:
 				ring.append(pos + Vector2.from_angle(e.t * 4.0 + TAU * float(i) / 12.0) * (e.r + 3.0))
 			outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
+		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
 		return
 	draw_enemy_procedural(e)
 	draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU)
+	draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 	draw_shield_overlay(e)
 
 
@@ -15079,6 +15127,7 @@ func draw_boss_parts() -> void:
 		return
 	var c: Vector2 = boss.pos
 	draw_cryo_overlay(c, float(boss.r) * 0.9, int(boss.get("cryo_stacks", 0)), float(boss.get("frozen_t", 0.0)) > 0.0, 0.7)
+	draw_lancer_slow_overlay(c, float(boss.r) * 0.95, float(boss.get("lancer_slow_t", 0.0)))
 	for part in boss.get("parts", []):
 		var pp = boss_part_pos(part)
 		var pid = str(part.id)
@@ -16466,8 +16515,10 @@ func draw_fx_layer(ci) -> void:
 				"bastion": Color(1.0, 0.82, 0.4), "wraith": Color(0.72, 0.45, 1.0),
 				"carrier": Color(0.3, 0.95, 0.85), "pyre": Color(1.0, 0.5, 0.16),
 				"scavenger_ship": Color(0.65, 0.9, 0.4), "glasswing": Color(0.75, 0.97, 1.0)}.get(str(b.gun), Color.WHITE)
-			ci.draw_line(gpos - dir * 44.0, gpos, Color(gcol, 0.32), b.r * 1.1, true)
-			glow_disc(ci, gpos, b.r * 3.0, gcol, 0.55)
+			# Lancer bolts stay discrete: short trail, no steady stream.
+			var trail_len = 24.0 if str(b.gun) == "lancer" else 44.0
+			ci.draw_line(gpos - dir * trail_len, gpos, Color(gcol, 0.32), b.r * 1.1, true)
+			glow_disc(ci, gpos, b.r * (2.2 if str(b.gun) == "lancer" else 3.0), gcol, 0.55)
 			# painted body drawn solid in draw_weapon_bodies
 			ci.draw_circle(gpos + dir * b.r, 2.2, Color.WHITE)
 			continue
@@ -17830,7 +17881,7 @@ func draw_weapon_bodies() -> void:
 			var gspr2 = {"standard07": "proj_ember", "lancer": "proj_lance", "bastion": "proj_light",
 				"wraith": "proj_void", "carrier": "proj_wing", "pyre": "proj_solar",
 				"scavenger_ship": "proj_ballistic", "glasswing": "proj_prism"}.get(str(b.gun), "proj_ember")
-			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (96.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (68.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
+			weapon_sprite(self, gspr2, b.pos, b.vel.angle() + PI / 2.0, ((72.0 if str(b.gun) == "bastion" else (54.0 if str(b.gun) == "lancer" else (72.0 if str(b.gun) == "scavenger_ship" else (68.0 if str(b.gun) == "carrier" else 54.0)))) + b.r * 5.0) * (1.3 if b.get("overheated", false) else 1.0), Color(1.35, 0.8, 0.5) if b.get("overheated", false) else Color.WHITE)
 	# Solid painted weapon bodies in the NORMAL layer (Dec 25 audit):
 	# additive glow washed dark art (Hullborer beetle, saw teeth, mine
 	# and black-hole cores) out to blobs that did not match the icons.
