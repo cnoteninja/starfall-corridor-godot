@@ -6013,7 +6013,7 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 			# throw moment: a painted boulder flies across the arena
 			if not boss.is_empty():
 				var bdir = Vector2.from_angle(float(hz.dir))
-				var origin: Vector2 = boss.pos + bdir * 96.0
+				var origin: Vector2 = hz.pos + bdir * 240.0
 				ebullets.append({"pos": origin, "vel": bdir * float(hz.speed),
 					"r": 30.0, "life": 4.5, "dmg": 18.0, "boulder": true,
 					"seed": int(hz.seed), "rot": randf() * TAU,
@@ -6067,7 +6067,7 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 			shard_strikes.append({"pos": boss.pos, "r": 30.0,
 				"life": 0.8, "max": 0.8, "kind": "boulder_lane",
 				"dir": aim + off, "seed": i,
-				"speed": 320.0 + float(phase) * 28.0})
+				"speed": 300.0 + float(phase) * 22.0})
 		add_floater(boss.pos + Vector2(0, -132), "BOULDER BARRAGE!",
 			Color(1.0, 0.72, 0.35), 19, 1.0)
 		play_sfx_at(snd_warn, -7.0, 0.65, boss.pos)
@@ -6081,8 +6081,8 @@ func draw_shard_strikes() -> void:
 				continue
 			var bdir = Vector2.from_angle(float(hz.dir))
 			var perp = bdir.orthogonal()
-			var lane_a: Vector2 = boss.pos + bdir * 70.0
-			var lane_b: Vector2 = boss.pos + bdir * 1250.0
+			var lane_a: Vector2 = hz.pos + bdir * 200.0
+			var lane_b: Vector2 = hz.pos + bdir * 1250.0
 			var blink = 0.13 + 0.17 * frac + 0.05 * sin(time * 20.0)
 			draw_line(lane_a, lane_b, Color(1.0, 0.55, 0.22, blink), 62.0, true)
 			draw_line(lane_a + perp * 31.0, lane_b + perp * 31.0,
@@ -6091,17 +6091,17 @@ func draw_shard_strikes() -> void:
 				Color(1.0, 0.62, 0.28, 0.75), 3.0, true)
 			for ch in 6: # chevrons streaming down the lane
 				var cd = 170.0 + fmod(float(ch) * 190.0 + time * 420.0, 1080.0)
-				var cp: Vector2 = boss.pos + bdir * cd
+				var cp: Vector2 = hz.pos + bdir * cd
 				draw_polyline(PackedVector2Array([cp - bdir * 16.0 + perp * 18.0,
 					cp + bdir * 14.0, cp - bdir * 16.0 - perp * 18.0]),
 					Color(1.0, 0.8, 0.45, 0.8), 3.4, true)
 			# the boulder gathering at the King's hand, painted sprite
-			var gather: Vector2 = boss.pos + bdir * 96.0
+			var gather: Vector2 = hz.pos + bdir * 240.0
 			draw_circle(gather + Vector2(8, 14), 30.0 * frac + 8.0,
 				Color(0.05, 0.03, 0.02, 0.4))
-			var aname = "asteroid" + str(int(hz.seed) % 3 + 1)
+			var aname = "asteroid1" # brown rock; 2/3 read ice/fire
 			if not draw_sprite(aname, gather, time * 2.4 + float(hz.seed),
-					lerpf(36.0, 70.0, frac), Color(1.05, 0.95, 0.85), Vector2.ZERO):
+					lerpf(36.0, 70.0, frac), Color(1.05, 0.95, 0.85), shake_offset - cam):
 				draw_asteroid(gather, lerpf(18.0, 35.0, frac), int(hz.seed))
 			continue
 		var col = Color(0.65, 0.8, 1.0) if str(hz.kind) == "lightning" else Color(0.62, 0.85, 0.4)
@@ -14387,9 +14387,9 @@ func draw_boss_defenses() -> void:
 		var rock_p = hz.pos + Vector2(0, -190.0 * (1.0 - sfrac))
 		var rock_r = lerpf(16.0, 44.0, sfrac)
 		# painted boulder falling in (was flat polygon, Dec 25 fix)
-		var sname = "asteroid" + str(int(hz.pos.x) % 3 + 1)
+		var sname = "asteroid1"
 		if not draw_sprite(sname, rock_p, time * 2.2, rock_r * 2.2,
-				Color(1.08, 0.94, 0.82), Vector2.ZERO):
+				Color(1.08, 0.94, 0.82), shake_offset - cam):
 			draw_asteroid(rock_p, rock_r, int(hz.pos.x) % 14)
 		glow_disc(self, rock_p, rock_r * 0.9, Color(1.0, 0.62, 0.28), 0.4)
 	# frontal armor plates: segmented gold arc on the facing side.
@@ -15640,8 +15640,10 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_colored_polygon(star_pts(bpos, r * 2.3, r * 0.8, 4, time * 9.0), Color(1.0, 0.95, 0.8, 0.55))
 	# enemy bullet halos
 	for b in ebullets:
-		glow_disc(ci, b.pos, b.r * 2.4, Color(1.0, 0.55, 0.25) if b.get("junk", false) else PINK, 0.4)
-		if not b.get("wreck", false) and not b.get("junk", false) and not b.get("junk_shard", false):
+		glow_disc(ci, b.pos, b.r * (1.5 if b.get("boulder", false) else 2.4),
+			Color(1.0, 0.55, 0.25) if b.get("junk", false) or b.get("boulder", false) else PINK,
+			0.22 if b.get("boulder", false) else 0.4)
+		if not b.get("wreck", false) and not b.get("junk", false) and not b.get("junk_shard", false) and not b.get("boulder", false):
 			var edir = b.vel.normalized()
 			ci.draw_line(b.pos - edir * b.r * 3.2, b.pos, Color(1.0, 0.3, 0.55, 0.35), b.r * 0.9, true)
 			ci.draw_arc(b.pos, b.r * 1.45, time * 7.0 + b.pos.x * 0.02, time * 7.0 + b.pos.x * 0.02 + PI * 1.2, 18, Color(1.0, 0.55, 0.75, 0.55), 1.8, true)
@@ -15844,21 +15846,12 @@ func draw_junk_chunk(pos: Vector2, r: float, kind: String, rot: float) -> void:
 func draw_ebullet(b: Dictionary) -> void:
 	if b.get("boulder", false):
 		# hurled painted boulder: shadow, dust trail, earth-glow rim
-		var bdir2 = b.vel.normalized() if b.vel.length_squared() > 1.0 else Vector2.RIGHT
-		for td in 4:
-			var tp: Vector2 = b.pos - bdir2 * (34.0 + float(td) * 26.0)
-			draw_circle(tp, 15.0 - float(td) * 3.0,
-				Color(0.62, 0.5, 0.4, 0.16 - float(td) * 0.035))
 		draw_circle(b.pos + Vector2(10, 16), float(b.r) * 0.95,
 			Color(0.05, 0.03, 0.02, 0.42))
-		glow_disc(self, b.pos, float(b.r) * 1.5, Color(0.62, 0.85, 0.4), 0.32)
-		var baname = "asteroid" + str(int(b.get("seed", 0)) % 3 + 1)
-		if not draw_sprite(baname, b.pos, float(b.get("rot", 0.0)),
-				float(b.r) * 2.3, Color(1.08, 0.97, 0.86), Vector2.ZERO):
+		var bscale = 2.15 + float(int(b.get("seed", 0)) % 3) * 0.18
+		if not draw_sprite("asteroid1", b.pos, float(b.get("rot", 0.0)),
+				float(b.r) * bscale, Color(1.1, 0.98, 0.86), shake_offset - cam):
 			draw_asteroid(b.pos, float(b.r), int(b.get("seed", 0)))
-		draw_arc(b.pos, float(b.r) + 5.0, float(b.get("rot", 0.0)),
-			float(b.get("rot", 0.0)) + PI * 1.2, 24,
-			Color(0.62, 0.85, 0.4, 0.65), 2.6, true)
 		return
 	if b.get("junk", false) or b.get("junk_shard", false):
 		if b.get("slam", false):
