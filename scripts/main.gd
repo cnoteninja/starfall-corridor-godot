@@ -152,10 +152,10 @@ const UPGRADES := [
 const EVOLUTIONS := [
 	# --- WEAPON track (weapon + weapon)
 	["tempestbeam", "Tempest Beam", "ion", "chain", "LV4 ion beam; beam hits arc lightning that re-hits. The storm feeds itself.", "WEAPON"],
-	["stormfield", "Storm Field", "ion", "tesla", "LV4 beam inside a giant Tesla bubble that shocks much harder. Nothing enters, nothing leaves.", "WEAPON"],
-	["homingsun", "Homing Sun", "railgun", "seeker", "Gold always-crit orb, bigger; +2 seekers that hit harder. A sun with escorts.", "WEAPON"],
+	["stormfield", "Storm Field", "ion", "tesla", "Ion Cannon + Tesla Shield EVOLVE: your beam feeds the dome — while you fire, the whole bubble is a lightning storm. Nothing enters, nothing leaves.", "WEAPON"],
+	["homingsun", "Homing Sun", "railgun", "seeker", "Nova Blaster + Seeker Missiles EVOLVE into a true sun: always-crit orb, and periodic SOLAR FLARES that soften everything near the blast while seekers hunt.", "WEAPON"],
 	["clustersun", "Cluster Sun", "railgun", "flak", "Orb crits at 5x; flak bursts into bomblets that detonate again.", "WEAPON"],
-	["skyfallswarm", "Locust Escort", "seeker", "hullborer", "+3 seekers and +2 drone bugs per volley. Missiles escort the swarm.", "WEAPON"],
+	["skyfallswarm", "Locust Escort", "seeker", "hullborer", "Seeker Missiles + Hullborer Hive EVOLVE into one combined weapon: missiles and bugs volley together in joint strikes — +3 seekers and +2 bugs per volley.", "WEAPON"],
 	["razorstorm", "Razor Storm", "tesla", "saw", "Extra faster saw blade inside a harder-shocking Tesla bubble.", "WEAPON"],
 	["judgementstorm", "Static Brood", "chain", "hullborer", "Bugs arc lightning between latched ships, hunt elites and boss parts and chew 80% harder there; chain arcs jump +2.", "WEAPON"],
 	["minefield", "Minefield Barrage", "flak", "singmines", "Bomblet flak over armored creeping mines with huge pull. No safe ground.", "WEAPON"],
@@ -168,17 +168,17 @@ const EVOLUTIONS := [
 	["corrosionbarrage", "Corrosion Barrage", "acidbomb", "flak", "Acid bombs burst into wider clouds; flak bomblets rain into the melt and splash acid everywhere.", "WEAPON"],
 	["meltingbrood", "Melting Brood", "acidbomb", "hullborer", "Drone bugs chew melted hulls much harder and acid clouds hatch fresh bugs on ships inside.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
-	["glasscannon", "Glass Cannon", "reactor", "crit", "Huge damage and crit, hull capped low. Kill first or die.", "PASSIVE"],
+	["glasscannon", "Glass Cannon", "reactor", "crit", "Reactor Core + Crit Core EVOLVE: huge damage and crit, and periodic fans of forced-crit glass shards. Hull capped low. Kill first or die.", "PASSIVE"],
 	["harvestfield", "Harvest Field", "magnet", "scavenger", "Huge collector field. Kills heal more, supply ships restore much more, overheal becomes a shield.", "PASSIVE"],
 	["pinball", "Solar Fan", "split", "afterburner", "+1 projectile; your dash solar-fire trail is wider, lasts longer and burns much harder.", "PASSIVE"],
-	["carrier", "Carrier Wing", "split", "drone", "+2 orbit drones, drones fire split shots. Your squadron.", "PASSIVE"],
+	["carrier", "Carrier Wing", "split", "drone", "Split Shot + Orbit Drone EVOLVE into a squadron: +2 drones with split shots that periodically converge in one coordinated strike on the toughest ship in range.", "PASSIVE"],
 	["overdrive", "Heat Slug", "rapid", "reactor", "Hold fire to build heat. Every 10th shot is an overcharged slug. Release to vent. Cannons also hit 15% harder and cycle 10% faster.", "PASSIVE"],
-	["slipstream", "Slipstream", "dash", "rapid", "Dash recharges far faster, dash hits harder, cannons cycle 15% faster. Never stop moving.", "PASSIVE"],
+	["slipstream", "Slipstream", "dash", "rapid", "Dash Capacitor + Overclocked Cannons EVOLVE: momentum is ammunition — while you dash, your cannons cycle 45% faster. Dash recharges far faster and hits harder. Never stop moving.", "PASSIVE"],
 	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%.", "PASSIVE"],
 	["bulletstorm", "Afterburn Storm", "rapid", "afterburner", "Fire rate +35%, dash recharges far faster, solar fire trail burns much harder.", "PASSIVE"],
 	["clusterrounds", "Cluster Rounds", "detonator", "split", "+1 projectile; kill explosions are bigger and spray shrapnel.", "PASSIVE"],
 	["phaseassassin", "Phase Assassin", "dash", "crit", "Dash through ships for heavy damage; your next shots after a dash always crit.", "PASSIVE"],
-	["tractorwing", "Tractor Wing", "magnet", "drone", "+1 orbit drone, a huge collector field, +20% damage. Your wing sweeps the corridor clean.", "PASSIVE"],
+	["tractorwing", "Tractor Wing", "magnet", "drone", "Salvage Collector + Orbit Drone EVOLVE: the collector field becomes a tractor wing — it periodically collapses, dragging ships toward you. +1 drone, +20% damage.", "PASSIVE"],
 	["shockwave", "Shockwave Protocol", "repulser", "dash", "Repulser bubble is wider, pushes harder, damages ships it pushes, and cools down much faster.", "PASSIVE"],
 	["blastwave", "Blastwave Protocol", "repulser", "detonator", "Ships pushed by your reflect bubble explode and chain into nearby ships.", "PASSIVE"],
 	["thornharvest", "Thorn Harvest", "repulser", "scavenger", "Your reflect bubble damages ships it pushes and heals you.", "PASSIVE"],
@@ -199,8 +199,8 @@ const TRIPLE_ASCENSIONS := [
 	["staticswarm", "STATIC SWARM", "seeker", "hullborer", "chain", "Missiles and drone bugs arc lightning between ships; the swarm is wired together.", "WEAPON"],
 	["meltdown", "MELTDOWN PROTOCOL", "acidbomb", "flak", "singmines", "Mines drag ships into huge acid clouds while bomblet flak rains through the melt. Nothing keeps its shape.", "WEAPON"],
 	# --- ACCESSORY triples (Christopher, Dec 23: three accessories, crazy ones)
-	["glassstar", "GLASS STAR", "reactor", "crit", "rapid", "Damage, crit and fire rate through the roof, hull capped at 70. A star that shatters or shines.", "PASSIVE"],
-	["slipstreamsov", "SLIPSTREAM SOVEREIGN", "dash", "magnet", "rapid", "Near-constant dashing that hits harder, vacuum collector field, faster cannons. You are the weather.", "PASSIVE"],
+	["glassstar", "GLASS STAR", "reactor", "crit", "rapid", "Damage, crit and fire rate through the roof, fans of forced-crit glass shards, hull capped at 70. A star that shatters or shines.", "PASSIVE"],
+	["slipstreamsov", "SLIPSTREAM SOVEREIGN", "dash", "magnet", "rapid", "Near-constant dashing that hits harder, vacuum collector field, faster cannons — 60% faster while you dash. You are the weather.", "PASSIVE"],
 	["carriongod", "CARRION GOD", "scavenger", "detonator", "magnet", "Kills heal, explode and build overheal shield; the collector field drags every scrap home.", "PASSIVE"],
 	["swarmsovereign", "SWARM SOVEREIGN", "drone", "split", "afterburner", "Drone fleet firing split shots everywhere over a huge solar-fire dash trail. Bullet cathedral, accessory edition.", "PASSIVE"],
 	["bloodengine", "BLOOD ENGINE", "scavenger", "rapid", "detonator", "Kill chains heal, explode and spin the cannons faster. Momentum is life.", "PASSIVE"],
@@ -270,10 +270,10 @@ func asc_next_gain(id: String, lvl: int) -> String:
 
 const ASC_PLAIN_DESC := {
 	"tempestbeam": "Ion Cannon + Chain Lightning: max beam, and beam hits arc lightning to nearby enemies.",
-	"stormfield": "Ion Cannon + Tesla Shield: max beam inside a huge electric bubble that shocks enemies much harder.",
-	"homingsun": "Nova Blaster + Seeker Missiles: huge always-crit orb, plus 2 stronger homing missiles.",
+	"stormfield": "Ion Cannon + Tesla Shield EVOLVE: max beam inside a huge electric dome; while you fire, the beam supercharges the dome and it shocks everything inside far harder.",
+	"homingsun": "Nova Blaster + Seeker Missiles EVOLVE: huge always-crit orb; periodic solar flares soften ships near the blast (+25% damage taken), plus 2 stronger homing missiles.",
 	"clustersun": "Nova Blaster + Flak Cannon: orb crits for 5x, flak bursts into exploding bomblets.",
-	"skyfallswarm": "Seeker Missiles + Hullborer Hive: +3 homing missiles and +2 drone bugs every volley.",
+	"skyfallswarm": "Seeker Missiles + Hullborer Hive EVOLVE: missiles and drone bugs volley together in combined strikes — +3 homing missiles and +2 bugs every volley.",
 	"razorstorm": "Tesla Shield + Plasma Saw: extra faster saw blade inside a stronger electric bubble.",
 	"judgementstorm": "Chain Lightning + Hullborer Hive: latched bugs arc lightning to nearby ships, hunt elites and boss parts, and chew harder there.",
 	"minefield": "Flak Cannon + Singularity Mines: bomblet flak plus armored mines that pull enemies in.",
@@ -281,17 +281,17 @@ const ASC_PLAIN_DESC := {
 	"lanceofdawn": "Ion Cannon + Nova Blaster: max beam and max orb, crits deal 5x damage.",
 	"twinsing": "Black Hole + Singularity Mines: faster singularities with wider pull, hotter crush and bigger collapse; mines pull much harder and blast bigger.",
 	"cryostorm": "Sub-Zero + Tesla Shield: +2 faster ice shards, frozen ships shatter into a frost nova, electric bubble shocks harder.",
-	"glasscannon": "Reactor Core + Crit Core: much more damage and crit, but your max hull is capped low.",
+	"glasscannon": "Reactor Core + Crit Core EVOLVE: much more damage and crit, periodic fans of forced-crit glass shards, but your max hull is capped low.",
 	"harvestfield": "Salvage Collector + Scavenger Core: huge pickup field, kills heal more, supply ships restore much more, healing past full hull becomes a shield.",
 	"pinball": "Split Shot + Afterburner: +1 projectile, and dashing leaves a wider, longer, harder-burning solar fire trail.",
-	"carrier": "Split Shot + Orbit Drone: +2 drones, and your drones fire split shots.",
+	"carrier": "Split Shot + Orbit Drone EVOLVE: +2 drones with split shots; the wing periodically converges in a coordinated strike on the toughest ship in range.",
 	"overdrive": "Overclocked Cannons + Reactor Core: holding fire builds heat and fire rate; every 10th shot is a huge piercing slug, releasing vents a shockwave.",
-	"slipstream": "Dash Capacitor + Overclocked Cannons: dash recharges far faster and hits harder; cannons fire 15% faster.",
+	"slipstream": "Dash Capacitor + Overclocked Cannons EVOLVE: dash recharges far faster and hits harder; cannons fire 15% faster, and 45% faster while you dash.",
 	"hive": "Orbit Drone + Reactor Core: +2 drones with split shots and 15% faster fire rate.",
 	"bulletstorm": "Overclocked Cannons + Afterburner: 35% faster fire, dash recharges far faster, solar fire trail burns much harder.",
 	"clusterrounds": "Detonator Rounds + Split Shot: +1 projectile, kill explosions are bigger and spray shrapnel.",
 	"phaseassassin": "Dash Capacitor + Crit Core: dashing through ships deals heavy damage and your next shots always crit.",
-	"tractorwing": "Salvage Collector + Orbit Drone: +1 drone, +20% damage, and a huge field that pulls shards to you.",
+	"tractorwing": "Salvage Collector + Orbit Drone EVOLVE: +1 drone, +20% damage, and a huge collector field that periodically collapses and drags ships toward you.",
 	"shockwave": "Repulser Shield + Dash Capacitor: reflect bubble is wider, damaging, and cools down much faster.",
 	"zeus": "Ion + Chain + Tesla: max beam, huge electric bubble, lightning strikes hit enemies across the screen.",
 	"solar": "Nova Blaster + Seekers + Flak: giant always-crit orb that explodes, missile swarm, bomblet flak.",
@@ -309,8 +309,8 @@ const ASC_PLAIN_DESC := {
 	"grindercat": "Plasma Saw + Singularity Mines + Tesla Shield: mines pull ships into your saw and electric bubble.",
 	"staticswarm": "Seeker Missiles + Hullborer Hive + Chain Lightning: missiles and bugs arc lightning between ships.",
 	"thornsov": "Repulser Shield + Dash Capacitor + Scavenger Core: damaging, healing reflect bubble plus thorn shockwaves.",
-	"glassstar": "Reactor + Crit + Rapid: huge damage, crit and fire rate, but max hull capped at 70.",
-	"slipstreamsov": "Dash Capacitor + Salvage Collector + Overclocked Cannons: dash almost constantly with shockwaves, vacuum up every pickup, cannons fire faster.",
+	"glassstar": "Reactor + Crit + Rapid EVOLVE: huge damage, crit and fire rate, fans of forced-crit glass shards, but max hull capped at 70.",
+	"slipstreamsov": "Dash Capacitor + Salvage Collector + Overclocked Cannons EVOLVE: dash almost constantly with shockwaves, vacuum up every pickup, cannons fire faster — 60% faster while you dash.",
 	"carriongod": "Scavenger + Detonator + Salvage Collector: kills heal you, explode, and build an overheal shield; pickups fly to you.",
 	"swarmsovereign": "Drone + Split + Afterburner: drone fleet firing split shots everywhere, and your dash trail is a huge solar fire wake.",
 	"bloodengine": "Scavenger + Rapid + Detonator: kill chains heal you, explode, and speed up your cannons.",
@@ -1715,7 +1715,11 @@ func zone_boss_time() -> float:
 
 
 func zone_difficulty() -> float:
-	return 0.78 if selected_stage == 1 else ZONE_DIFFICULTY
+	# Zone 2 step-up (Dec 26, 2026, Christopher: "Stage 2 needs to be
+	# more challenging than stage 1"): 0.78 -> 0.88 — peak cap 109->123,
+	# spawn interval 0.205s->0.182s, batch 5->6, packs 7->8, surges
+	# 23->26, elite chance 5.2%->5.8% (Zone 1 stays 0.68 / cap 95).
+	return 0.88 if selected_stage == 1 else ZONE_DIFFICULTY
 
 
 func zone_boss_id() -> String:
@@ -3174,6 +3178,13 @@ func update_player(delta: float) -> void:
 		var heat_mult = 1.0 + 0.9 * player.heat if player.get("overdrive", 0) > 0 else 1.0
 		if upgrades.get("bloodengine", 0) > 0:
 			heat_mult *= 1.0 + 0.6 * player.blood_heat
+		if player.dash_time > 0.0:
+			# Slipstream EVOLUTION: momentum is ammunition — cannons
+			# cycle far faster while you are dashing (Sovereign: more).
+			if upgrades.get("slipstreamsov", 0) > 0:
+				heat_mult *= 1.6
+			elif upgrades.get("slipstream", 0) > 0:
+				heat_mult *= 1.45
 		# Carrier missiles (Christopher Dec 26, 2026): fire rate -33%
 		# (interval x1.5) for dual unguided missiles only; Ion unaffected.
 		var carrier_missile_mult = 1.5 if str(player.get("ship_id", "")) == "carrier" and int(player.get("ion", 0)) <= 0 else 1.0
@@ -3576,6 +3587,16 @@ func pair_fused(a: String, b: String) -> bool:
 	return false
 
 
+func authored_pair_id(a: String, b: String) -> String:
+	# The authored Ascension (if any) that two plain powers evolve into.
+	# Design rule (Christopher, Dec 26, 2026): a pair WITH an authored
+	# Ascension ASCENDS (evolves); pairs without one FUSE (combine).
+	for ev in EVOLUTIONS:
+		if (ev[2] == a and ev[3] == b) or (ev[2] == b and ev[3] == a):
+			return ev[0]
+	return ""
+
+
 func subset_lock_warning(pair_id: String) -> String:
 	var comps = ascension_components(pair_id)
 	var out = ""
@@ -3689,6 +3710,22 @@ func fusion_ring_bullets(id: String, n: int, dmg_mult: float, ricochet_n: int = 
 			"vel": Vector2.from_angle(a) * 680.0, "r": player.bullet_r + 1.0,
 			"dmg": player.damage * dmg_mult, "pierce": 0, "ricochet": ricochet_n,
 			"life": 1.1, "hit": [], "cannon": true, "force_crit": force_crit})
+	fusion_fx(player.pos, GOLD, 90.0)
+
+
+func fusion_shard_fan(id: String, n: int, dmg_mult: float) -> void:
+	# Glass Cannon / GLASS STAR evolution delivery: an aimed fan of
+	# forced-crit glass shards at the nearest ship (not a radial ring —
+	# the shards hunt a target like the build does).
+	fusion_mark(id)
+	var targets = fusion_targets(1, 820.0)
+	var aim = (targets[0].pos - player.pos).angle() if not targets.is_empty() else player.angle
+	for i in n:
+		var a = aim + (float(i) - float(n - 1) / 2.0) * 0.085
+		bullets.append({"pos": player.pos + Vector2.from_angle(a) * 24.0,
+			"vel": Vector2.from_angle(a) * 860.0, "r": player.bullet_r * 0.8 + 1.0,
+			"dmg": player.damage * dmg_mult, "pierce": 1, "ricochet": 0,
+			"life": 1.1, "hit": [], "cannon": true, "force_crit": true})
 	fusion_fx(player.pos, GOLD, 90.0)
 
 
@@ -4025,7 +4062,20 @@ func update_fusions(delta: float) -> void:
 			"stormfield":
 				if fusion_ready(id, 1.8, delta): fusion_pulse(id, tesla_radius(), 1.8, Color(0.72, 0.45, 1.0), 0.6)
 			"homingsun":
-				if fusion_ready(id, 2.2, delta): fusion_seekers(id, 2, 3.4)
+				if fusion_ready(id, 2.2, delta):
+					# EVOLUTION — SOLAR FLARE: the sun periodically flares,
+					# blinding and softening everything near the blast
+					# (+25% damage taken), while its seekers hunt.
+					fusion_mark(id)
+					var ft = fusion_targets(1, 760.0)
+					var fc = ft[0].pos if not ft.is_empty() else player.pos + Vector2.from_angle(player.angle) * 300.0
+					fusion_fx(fc, Color(1.0, 0.85, 0.4), 170.0)
+					for e in enemies.duplicate():
+						if not e.get("dead", false) and e.get("entered", true) and e.pos.distance_to(fc) < 170.0 + e.r:
+							e["weaken_t"] = 3.0
+							e["weaken_pct"] = maxf(float(e.get("weaken_pct", 0.0)), 0.25)
+							damage_enemy(e, player.damage * 2.6, true, true, 0, fc)
+					fusion_seekers(id, 2, 3.4)
 			"clustersun":
 				if fusion_ready(id, 2.4, delta): fusion_cluster(id, 120.0, 2.8, Color(1.0, 0.7, 0.28))
 			"skyfallswarm":
@@ -4076,7 +4126,7 @@ func update_fusions(delta: float) -> void:
 					var mt = fusion_targets(1, 760.0)
 					lay_acid_cloud(mt[0].pos if not mt.is_empty() else player.pos + Vector2.from_angle(player.angle) * 300.0, 1.15, false)
 			"glasscannon":
-				if fusion_ready(id, 2.4, delta): fusion_ring_bullets(id, 8, 1.2, 0, true)
+				if fusion_ready(id, 2.4, delta): fusion_shard_fan(id, 8, 1.2)
 			"harvestfield":
 				if fusion_ready(id, 2.6, delta):
 					fusion_pull_pickups(); fusion_pulse(id, 280.0, 1.0, GREEN, 0.0, 0.0, 0.0, 0.6)
@@ -4085,7 +4135,26 @@ func update_fusions(delta: float) -> void:
 					fusion_mark(id); lay_solar_fire(player.pos, 1.35, false)
 					fusion_ring_bullets(id, 6, 1.1, 0, false)
 			"carrier":
-				if fusion_ready(id, 1.8, delta): fusion_drone_volley(id, false)
+				if fusion_ready(id, 1.8, delta):
+					# EVOLUTION — SQUADRON STRIKE: the wing stops plinking
+					# and converges: every drone arcs into the toughest
+					# ship in range at once. (Hive Carrier keeps the
+					# split-shot volleys — the two drone forms differ.)
+					fusion_mark(id)
+					var ct = null
+					var best = -1.0
+					for e in fusion_targets(8, 760.0):
+						if float(e.hp) > best:
+							best = float(e.hp)
+							ct = e
+					if ct != null:
+						var nd = maxi(1, int(player.drones))
+						for di in nd:
+							add_arc(drone_pos(di), ct.pos, Color(0.85, 0.9, 1.0), 3.5)
+						burst(ct.pos, Color(0.85, 0.9, 1.0), 10, 240.0)
+						damage_enemy(ct, player.damage * 1.1 * float(nd), true, true, 0, player.pos)
+					else:
+						fusion_drone_volley(id, false)
 			"overdrive":
 				if fusion_ready(id, 2.0, delta):
 					fusion_mark(id); player.heat = minf(1.0, float(player.heat) + 0.35)
@@ -4111,7 +4180,12 @@ func update_fusions(delta: float) -> void:
 						damage_enemy(e, player.damage * player.crit_mult, true, true, 0, player.pos)
 			"tractorwing":
 				if fusion_ready(id, 2.4, delta):
-					fusion_pull_pickups(); fusion_drone_volley(id, false)
+					# EVOLUTION — TRACTOR COLLAPSE: the collector field
+					# itself becomes the weapon, periodically collapsing
+					# and dragging ships in toward you.
+					fusion_pull_pickups()
+					fusion_pulse(id, player.magnet + 120.0, 1.2, Color(1.0, 0.82, 0.4), 0.0, 0.0, 0.18)
+					fusion_drone_volley(id, false)
 			"shockwave":
 				if fusion_ready(id, 2.6, delta): fusion_pulse(id, 260.0, 1.6, Color(0.55, 0.95, 1.0), 0.6, 520.0)
 			"blastwave":
@@ -4129,7 +4203,7 @@ func update_fusions(delta: float) -> void:
 				if fusion_ready(tid, 2.6, delta):
 					fusion_cluster(tid, 170.0, 4.0, Color(1.0, 0.7, 0.28)); fusion_seekers(tid, 3, 3.2)
 			"glassstar":
-				if fusion_ready(tid, 2.4, delta): fusion_ring_bullets(tid, 12, 1.6, 0, true)
+				if fusion_ready(tid, 2.4, delta): fusion_shard_fan(tid, 12, 1.6)
 			"slipstreamsov":
 				if fusion_ready(tid, 2.2, delta):
 					fusion_pull_pickups(); fusion_pulse(tid, 260.0, 2.2, Color(0.49, 0.98, 1.0), 0.0, 460.0)
@@ -6128,6 +6202,16 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 	var ramp = zone_ramp(run_time, zone_difficulty())
 	e.hp = roundf(e.hp * ramp.hp_scale) # 0.8x opening -> 2.2x at boss
 	e.speed *= ramp.speed_scale # gentler approach speed early
+	# Zone 2 step-up (Dec 26, 2026): Derelict Fleet hulls are tougher
+	# and a touch quicker than Belt fare, on top of the denser ramp.
+	# Open play only — boss summons (whelps, rod wrecks) keep the
+	# boss's own tuning, and Zone 1 is untouched.
+	if selected_stage == 1 and state == "playing":
+		e.hp = roundf(e.hp * 1.25)
+		e.speed *= 1.06
+		if type == "tug":
+			e["shield_hp"] = 15.0
+			e["shield_max"] = 15.0
 	# Elite variants only once the ramp is well underway (~1:35+)
 	if force_type == "" and randf() < ramp.elite_chance:
 		e.elite = true
@@ -6257,7 +6341,7 @@ func update_enemies(delta: float) -> void:
 					e.vel = dir * e.speed
 					e["charge_t"] = float(e.get("charge_t", 2.0)) - delta
 					if float(e["charge_t"]) <= 0.0 and e.entered and to_player.length() < 430.0:
-						e["charge_t"] = randf_range(2.4, 3.4)
+						e["charge_t"] = randf_range(2.1, 3.0) # Zone 2 step-up: dashes come sooner (was 2.4-3.4)
 						e["dash_t"] = 0.55
 						e["dash_dir"] = dir
 						if snd_z2.has("board"):
@@ -6291,7 +6375,7 @@ func update_enemies(delta: float) -> void:
 						burst(e.pos + bd * randf_range(40.0, 360.0), Color(1.0, 0.85, 0.3), 2, 150.0)
 					if float(e["beam_t"]) <= 0.0:
 						e["beam_state"] = ""
-						e["beam_t"] = randf_range(2.6, 3.6)
+						e["beam_t"] = randf_range(2.2, 3.0) # Zone 2 step-up: beam cycles faster (was 2.6-3.6)
 			"sniper":
 				var sd = to_player.length()
 				e.vel = dir * e.speed if sd > 470.0 else (-dir * e.speed * 0.8 if sd < 380.0 else perp * sin(e.t * 0.9 + e.seed * 7.0) * e.speed * 0.6)
@@ -6305,9 +6389,9 @@ func update_enemies(delta: float) -> void:
 					e["aim_dir"] = e.get("aim_dir", dir).lerp(dir, minf(1.0, delta * 1.1)).normalized()
 					if float(e["aim_t"]) <= 0.0:
 						e["aim_state"] = ""
-						e["aim_t"] = randf_range(3.0, 4.0)
+						e["aim_t"] = randf_range(2.6, 3.4) # Zone 2 step-up: shots come sooner (was 3.0-4.0)
 						var ad: Vector2 = e.get("aim_dir", Vector2.DOWN)
-						ebullets.append({"pos": e.pos + ad * 18.0, "vel": ad * 540.0, "r": 4.5, "life": 2.2, "dmg": 9.0})
+						ebullets.append({"pos": e.pos + ad * 18.0, "vel": ad * 575.0, "r": 4.5, "life": 2.2, "dmg": 9.0}) # Zone 2 step-up: bullet 540->575
 						if snd_z2.has("sniper"):
 							play_sfx_at(snd_z2["sniper"], -6.0, randf_range(0.95, 1.05), e.pos)
 			"tug":
@@ -9760,8 +9844,8 @@ func spawn_miniboss_squadron() -> void:
 		at.y = clampf(at.y, 60.0, WORLD_H - 60.0)
 		var mb = spawn_enemy("carrier" if k == 0 else ("magnet" if selected_stage == 1 else "bulwark"), at)
 		mb.r = 30.0
-		mb.hp = 140.0
-		mb.max_hp = 140.0
+		mb.hp = 175.0 if selected_stage == 1 else 140.0 # Zone 2 step-up (Dec 26, 2026): fleet minibosses are tougher
+		mb.max_hp = mb.hp
 		mb.speed = 26.0
 		mb["mini"] = true
 		mb["phase"] = 1
@@ -9773,8 +9857,8 @@ func spawn_miniboss_squadron() -> void:
 			mb["route"] = Vector2(WORLD_CX + (300.0 if at.x < WORLD_CX else -300.0),
 				clampf(player.pos.y + 420.0, 120.0, WORLD_H - 120.0))
 			mb.speed = 32.0
-		mb["shield_hp"] = 20.0
-		mb["shield_max"] = 20.0
+		mb["shield_hp"] = 25.0 if selected_stage == 1 else 20.0
+		mb["shield_max"] = mb["shield_hp"]
 	# No spawn banner (Dec 25, 2026) — edge marker only.
 	# No spawn audio alert (Dec 25, 2026) — banner/marker only.
 	rumble(0.35, 0.55, 0.3)
@@ -9854,7 +9938,19 @@ func tesla_tick_damage() -> float:
 	if lvl <= 0:
 		return 0.0
 	# Ticks every 0.25s, so DPS = 2.2x / 3.4x / 4.8x / 8.0x player.damage.
-	return player.damage * [0.55, 0.85, 1.2, 2.0][lvl - 1] * (2.2 if upgrades.get("zeus", 0) > 0 else (1.6 if upgrades.get("razorstorm", 0) > 0 else (1.5 if upgrades.get("stormfield", 0) > 0 else (1.4 if upgrades.get("cryostorm", 0) > 0 else 1.0))))
+	var sf = 1.0
+	if upgrades.get("zeus", 0) > 0:
+		sf = 2.2
+	elif upgrades.get("razorstorm", 0) > 0:
+		sf = 1.6
+	elif upgrades.get("stormfield", 0) > 0:
+		# Storm Field EVOLUTION: the beam feeds the dome. While the ion
+		# beam is firing, the whole bubble is a lightning storm (x2.2);
+		# idle it still shocks harder than a plain bubble (x1.5).
+		sf = 2.2 if ion_active() else 1.5
+	elif upgrades.get("cryostorm", 0) > 0:
+		sf = 1.4
+	return player.damage * [0.55, 0.85, 1.2, 2.0][lvl - 1] * sf
 
 
 func tesla_slow_factor() -> float:
@@ -9944,6 +10040,11 @@ func overclock_options() -> Array:
 	for u in pool:
 		if overclock_step == 2 and u.id == overclock_target:
 			continue
+		if list_mode == "fuse" and overclock_step == 2 \
+				and not overclock_target.begins_with("asc:") and not overclock_target.begins_with("fused:") \
+				and not str(u.id).begins_with("asc:") and not str(u.id).begins_with("fused:") \
+				and authored_pair_id(overclock_target, str(u.id)) != "":
+			continue # this pair has an Ascension: it EVOLVES via ASCEND, it does not Fuse
 		out.append(u)
 	return out
 
@@ -10303,16 +10404,16 @@ func offer_upgrades(from_reactor: bool) -> bool:
 			for tr in available_triples():
 				tr_names.append(tr.name.replace("TRIPLE: ", ""))
 			choices.append({"id": "ascend_triple", "cat": "TRIPLE", "name": "★★★ TRIPLE ASCEND",
-				"desc": "READY: " + ", ".join(PackedStringArray(tr_names)) + ". Consumes all 3. Run-defining."})
+				"desc": "READY: " + ", ".join(PackedStringArray(tr_names)) + ". Three powers EVOLVE into one run-defining form. Consumes all 3."})
 		if available_evolutions("WEAPON").size() > 0:
 			choices.append({"id": "ascend_weapon", "cat": "ASCENSION", "name": "WEAPON ASCEND",
-				"desc": "Weapon + weapon LV3 pair into a named form. Consumes both, takes one weapon slot."})
+				"desc": "EVOLVE a weapon + weapon LV3 pair into a brand-new power — more than both together. Consumes both, takes one weapon slot."})
 		if available_evolutions("PASSIVE").size() > 0:
 			choices.append({"id": "ascend_accessory", "cat": "ASCENSION", "name": "ACCESSORY ASCEND",
-				"desc": "Accessory + accessory LV3 pair into a named form. Consumes both, takes one accessory slot."})
+				"desc": "EVOLVE an accessory + accessory LV3 pair into a brand-new power — more than both together. Consumes both, takes one accessory slot."})
 		if fusion_eligible().size() >= 2:
 			choices.append({"id": "fuse", "cat": "FUSION", "name": "FUSE",
-				"desc": "Two LV3 powers fuse into a LV1 superweapon (cap LV3). Both keep their full LV3 abilities — you do not lose the power they had when fused. Surge tiers LV2-3, frees a slot. Separate from Ascension."})
+				"desc": "COMBINE two LV3 powers into a LV1 superweapon (cap LV3): both abilities together in one slot, nothing lost, frees a slot. Pairs that have an Ascension cannot fuse — they EVOLVE via ASCEND instead."})
 		if overclock_eligible().size() >= 2:
 			choices.append({"id": "overclock", "cat": "OVERCLOCK", "name": "OVERCLOCK",
 				"desc": "Push one LV3 power, Ascended III, or LV3 superweapon one tier beyond its cap (LV4 / IV) by sacrificing a different LV3+ power."})
@@ -20092,11 +20193,11 @@ func draw_overclock_list() -> void:
 	var mouse = get_global_mouse_position()
 	if list_mode.begins_with("ascend"):
 		var ascend_title = "★★★ TRIPLE ASCEND" if list_mode == "ascend_triple" else ("WEAPON ASCEND" if list_mode == "ascend_weapon" else "ACCESSORY ASCEND")
-		draw_upgrade_header(ascend_title, "Components are CONSUMED. The Ascension takes one slot. Tracks stay separate.", GOLD)
+		draw_upgrade_header(ascend_title, "Components are CONSUMED and EVOLVE into a new power — greater than the sum of its parts. One slot. Tracks stay separate.", GOLD)
 	elif list_mode == "fuse" and overclock_step == 1:
-		draw_upgrade_header("FUSE — CHOOSE FIRST LV3", "Two LV3 powers fuse to a LV1 superweapon, cap LV3. No power lost.", PURPLE)
+		draw_upgrade_header("FUSE — CHOOSE FIRST LV3", "COMBINE two LV3 powers into one superweapon: both abilities, one slot. Combine is not evolve.", PURPLE)
 	elif list_mode == "fuse":
-		draw_upgrade_header("FUSE — CHOOSE SECOND LV3", "LV1 superweapon keeps both full LV3 abilities. Cap LV3, no power lost.", PURPLE)
+		draw_upgrade_header("FUSE — CHOOSE SECOND LV3", "Superweapon keeps both full LV3 abilities, cap LV3. Partners with an Ascension are hidden — those pairs EVOLVE via ASCEND.", PURPLE)
 	elif overclock_step == 1:
 		draw_upgrade_header("OVERCLOCK — CHOOSE POWER", "Push a LV3 power, Ascended III, or LV3 superweapon one tier beyond cap.", ORANGE)
 	else:
@@ -20702,6 +20803,52 @@ func draw_meta() -> void:
 
 
 
+func pause_level_label(e: Dictionary) -> String:
+	# Plain state + level for one inventory slot (Christopher, Dec 26, 2026:
+	# pause must read the build at a glance — LV, OVERCLOCKED, FUSED, ASCENDED).
+	var lvl = int(e.get("lvl", 1))
+	if e.has("asc"):
+		return asc_tier_label(str(e.asc), lvl)
+	if e.icons.size() > 1: # fused superweapon (two component icons, no asc key)
+		return "FUSED LV%d" % lvl + (" · OVERCLOCKED" if lvl >= 4 else "")
+	if lvl >= 4:
+		return "LV4 · OVERCLOCKED"
+	return "LV%d" % lvl
+
+
+func pause_level_color(e: Dictionary) -> Color:
+	if e.has("asc"):
+		return GOLD
+	if e.icons.size() > 1:
+		return Color(0.78, 0.57, 1.0) # fusion violet
+	if int(e.get("lvl", 1)) >= 3:
+		return GOLD
+	return Color(0.7, 0.8, 0.92)
+
+
+func draw_pause_slot(e: Dictionary, r: Rect2, border: Color) -> void:
+	# One inventory slot card: icon(s) left, name + state/level under it.
+	# Empty dictionary = EMPTY slot frame.
+	ink_poly(self, rounded_pts(r, 8.0), Color(1, 1, 1, 0.06) if not e.is_empty() else Color(1, 1, 1, 0.025),
+		1.6 if not e.is_empty() else 1.2, border if not e.is_empty() else Color(1, 1, 1, 0.16))
+	if e.is_empty():
+		text("EMPTY", r.position + Vector2(0, r.size.y * 0.5 + 5), 12, Color(0.45, 0.52, 0.66),
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		return
+	draw_upgrade_icon(e.icons[0], Vector2(r.position.x + 22, r.position.y + r.size.y * 0.5), 0.46)
+	var tx = r.position.x + 42.0
+	if e.icons.size() > 1:
+		draw_upgrade_icon(e.icons[1], Vector2(r.position.x + 54, r.position.y + r.size.y * 0.5), 0.46)
+		tx = r.position.x + 74.0
+	var max_chars = maxi(8, int((r.position.x + r.size.x - 6.0 - tx) / 6.1))
+	var label: String = e.name
+	if label.length() > max_chars:
+		label = label.substr(0, max_chars)
+	text(label, Vector2(tx, r.position.y + 20), 12, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, r.position.x + r.size.x - tx)
+	text(pause_level_label(e), Vector2(tx, r.position.y + 37), 10, pause_level_color(e),
+		HORIZONTAL_ALIGNMENT_LEFT, r.position.x + r.size.x - tx)
+
+
 func draw_pause() -> void:
 	draw_menu_backdrop(0.88) # same deep veil as the draft
 	text_ink("PAUSED", Vector2(0, 62), 40, GOLD, 8)
@@ -20723,36 +20870,47 @@ func draw_pause() -> void:
 		int(player.hp), int(player.max_hp), player.damage * float(player.get("ship_cannon_mult", 1.0)),
 		player.fire_rate, int(player.crit * 100.0), int(player.speed), special_charges],
 		panel.position + Vector2(20, 54), 13, Color(0.75, 0.85, 0.97), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
+	# Ship inventory (Christopher, Dec 26, 2026): slot-based — equipped
+	# weapons and accessories with icons + levels, empty slots shown, and
+	# the ship special with its uses left.
 	var entries = build_entries()
-	if entries.is_empty():
-		text("No powers drafted yet.", panel.position + Vector2(20, 92), 14, Color(0.6, 0.68, 0.82),
-			HORIZONTAL_ALIGNMENT_LEFT, 400.0)
-	for i in entries.size():
-		var e: Dictionary = entries[i]
-		var col = i % 3
-		var row = i / 3
-		var x = panel.position.x + 20 + col * 272
-		var y = panel.position.y + 72 + row * 44
-		var border = CYAN if e.cat == "WEAPON" else GREEN
-		ink_poly(self, rounded_pts(Rect2(x, y, 258, 38), 8.0), Color(1, 1, 1, 0.06), 1.6, border)
-		draw_upgrade_icon(e.icons[0], Vector2(x + 20, y + 19), 0.42)
-		var tx = x + 38.0
-		if e.icons.size() > 1:
-			draw_upgrade_icon(e.icons[1], Vector2(x + 48, y + 19), 0.42)
-			tx = x + 66.0
-		var label: String = e.name
-		if label.length() > 26:
-			label = label.substr(0, 26)
-		text(label, Vector2(tx, y + 17), 11, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, x + 254 - tx)
-		if e.has("asc"):
-			var pdesc: String = str(e.get("desc", ""))
-			if pdesc.length() > 44:
-				pdesc = pdesc.substr(0, 44) + "…"
-			text(asc_tier_label(str(e.asc), int(e.lvl)) + " · " + pdesc, Vector2(tx, y + 32), 8, GOLD,
-				HORIZONTAL_ALIGNMENT_LEFT, x + 254 - tx)
-		else:
-			text("LV%d" % int(e.lvl), Vector2(tx, y + 32), 10, GOLD if int(e.lvl) >= 3 else Color(0.7, 0.8, 0.92),
-				HORIZONTAL_ALIGNMENT_LEFT, 60.0)
+	var slot_cats = [["WEAPONS", "WEAPON", CYAN, 84.0], ["ACCESSORIES", "PASSIVE", GREEN, 156.0]]
+	for sc in slot_cats:
+		var cat_entries: Array = []
+		for e in entries:
+			if e.cat == sc[1]:
+				cat_entries.append(e)
+		var n = maxi(1, weapon_slots if sc[1] == "WEAPON" else passive_slots)
+		text(sc[0], panel.position + Vector2(20, float(sc[3]) - 8.0), 12, sc[2], HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+		var cw = (panel.size.x - 40.0 - float(n - 1) * 12.0) / float(n)
+		for i in n:
+			var r = Rect2(panel.position.x + 20.0 + i * (cw + 12.0), panel.position.y + float(sc[3]), cw, 46.0)
+			var e: Dictionary = cat_entries[i] if i < cat_entries.size() else {}
+			var border: Color = sc[2]
+			if not e.is_empty():
+				if e.has("asc"):
+					border = GOLD
+				elif e.icons.size() > 1:
+					border = Color(0.78, 0.57, 1.0)
+			draw_pause_slot(e, r, border)
+	# Special weapon row: ship icon, name, uses left this run.
+	var spec_ship2 = ship_def(str(player.get("ship_id", selected_ship)))
+	var srow = Rect2(panel.position.x + 20, panel.position.y + 210, panel.size.x - 40, 38)
+	ink_poly(self, rounded_pts(srow, 8.0), Color(1, 1, 1, 0.06), 1.6, Color(GOLD, 0.65))
+	var stex = sprites.get("ship_" + str(player.get("ship_id", selected_ship)), null)
+	if stex != null:
+		var sts = stex.get_size()
+		var sk = 34.0 / maxf(sts.x, sts.y)
+		draw_texture_rect(stex, Rect2(Vector2(srow.position.x + 26, srow.position.y + 19) - sts * sk * 0.5, sts * sk), false)
+	text("SPECIAL", srow.position + Vector2(52, 16), 9, Color(0.75, 0.85, 0.97), HORIZONTAL_ALIGNMENT_LEFT, 120.0)
+	text(str(spec_ship2.get("special", "SPECIAL")), srow.position + Vector2(52, 33), 14, Color.WHITE,
+		HORIZONTAL_ALIGNMENT_LEFT, 430.0)
+	if special_charges > 0:
+		text("×%d LEFT" % special_charges, srow.position + Vector2(srow.size.x - 216, 26), 17, GOLD,
+			HORIZONTAL_ALIGNMENT_RIGHT, 200.0)
+	else:
+		text("×0 LEFT — EMPTY", srow.position + Vector2(srow.size.x - 216, 26), 15, Color(1.0, 0.5, 0.45),
+			HORIZONTAL_ALIGNMENT_RIGHT, 200.0)
 	# Ascension recipes you're partway to
 	var recipes: Array = []
 	for ev in EVOLUTIONS:
@@ -20778,18 +20936,18 @@ func draw_pause() -> void:
 				need.append(power_name(tr[ci]))
 		if have >= 1 and have < 3:
 			recipes.append("★★★ %s: need %s" % [tr[1], ", ".join(PackedStringArray(need))])
-	var ry = 72 + int(ceil(float(maxi(1, entries.size())) / 3.0)) * 44 + 14 # panel-relative
-	text("ASCENSION PATHS", panel.position + Vector2(20, ry), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
-	var max_lines = clampi(int((panel.size.y - 14 - (ry + 20)) / 16.0) + 1, 0, 4)
+	var ry = 258 # panel-relative; inventory rows above end at 248
+	text("ASCENSION PATHS", panel.position + Vector2(20, ry), 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+	var max_lines = 2
 	if recipes.is_empty() and max_lines > 0:
-		text("Draft a power to reveal its Ascension partners.", panel.position + Vector2(20, ry + 20), 12,
+		text("Draft a power to reveal its Ascension partners.", panel.position + Vector2(20, ry + 18), 12,
 			Color(0.6, 0.68, 0.82), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
 	var shown = mini(max_lines, recipes.size())
 	for i in shown:
 		var line: String = recipes[i]
 		if i == shown - 1 and recipes.size() > shown:
 			line = "+%d more Ascension paths" % (recipes.size() - shown + 1)
-		text(line, panel.position + Vector2(20, ry + 20 + i * 16), 12, Color(0.85, 0.9, 0.98),
+		text(line, panel.position + Vector2(20, ry + 18 + i * 15), 12, Color(0.85, 0.9, 0.98),
 			HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40)
 	text("Score %d · Kills %d · Time %s · F3 FPS · Quality Q%d" % [score, run_kills, fmt_time(total_run_time + run_time), quality],
 		Vector2(0, 456), 15, GOLD)
