@@ -99,6 +99,16 @@ const ZONE_DIFFICULTY := 0.68 # 1.0 = old 140-cap flood; level 1 runs thinner
 const WORLD_H := 2000.0
 const BOSS_ZOOM := 0.76 # arena pull-back: ~1263x842 world visible # corridor length (was one 640 screen)
 const WORLD_CX := 480.0 # corridor center x (== W/2)
+# Healing SUPPLY SHIP (Dec 26, 2026): level repair pickups removed —
+# the only in-level heal is this neutral vessel. A spawn roll every
+# SUPPLY_ROLL_INTERVAL seconds of open zone play, SUPPLY_CHANCE to
+# appear, at most SUPPLY_MAX_PER_ZONE per zone, never in the boss
+# runway or the boss fight. Restores SUPPLY_HEAL_FRAC of max hull.
+const SUPPLY_ROLL_INTERVAL := 50.0
+const SUPPLY_CHANCE := 0.35
+const SUPPLY_MAX_PER_ZONE := 2
+const SUPPLY_HEAL_FRAC := 0.30
+const SUPPLY_RANGE := 95.0 # fly this close (plus player radius) to receive it
 
 # Parked Dec 23, 2026 at Christopher's word: Gravity Well ("remove this one for now") + Nova Torpedoes ("remove 6")
 # + Singularity/Supernova ascensions; Lance Rounds, Heavy Pulse, Nova Rounds ("lance, heavy and nova rounds
@@ -333,6 +343,9 @@ var kills = 0
 var run_kills = 0
 var next_upgrade_at = FIRST_UPGRADE_AT
 var run_time = 0.0
+var supply_ship: Dictionary = {} # active supply vessel; empty = none on field
+var supply_timer = 40.0 # seconds until the next spawn-chance roll
+var supply_count = 0 # supply ships appeared this zone (cap SUPPLY_MAX_PER_ZONE)
 var score = 0
 var shards = 0
 var multiplier = 1.0
@@ -807,6 +820,7 @@ func _setup_graphics() -> void:
 			"reactor_barge", "reactor_barge_z2",
 			"prop_rig", "prop_buoy", "prop_crystal", "prop_deck",
 			"prop_containers", "prop_shuttle", "prop_derelict", "prop_sign",
+			"supply_ship",
 			"ship_standard07", "ship_lancer", "ship_bastion", "ship_wraith",
 			"ship_carrier", "ship_pyre", "ship_scavenger_ship", "ship_glasswing",
 			"icon_ion", "icon_railgun", "icon_seeker", "icon_tesla", "icon_chain",
@@ -1967,6 +1981,7 @@ func start_run(continued: bool = false) -> void:
 		contract_id = str(daily_contract().id) if contract_active else ""
 	mini_done = [false, false, false]; carrier_done = [false, false, false, false, false]; rush_done = [false, false]; list_mode = ""; surge_timer = 118.0
 	run_time = 0.0; multiplier = 1.0; mult_timer = 0.0
+	supply_ship = {}; supply_timer = 40.0; supply_count = 0
 	if continued:
 		score = int(keep.score); shards = int(keep.shards)
 		run_kills = int(keep.run_kills); best_chain = int(keep.best_chain)
@@ -2910,6 +2925,7 @@ func _process(delta: float) -> void:
 				update_enemies(delta)
 				update_bullets(delta)
 				update_pickups(delta)
+				update_supply_ship(delta)
 				if state == "playing":
 					update_spawning(delta)
 					# Fusion Reactors (Christopher, Dec 24: 1-2 more, earlier —
@@ -2931,32 +2947,32 @@ func _process(delta: float) -> void:
 					if reactor_spawn_cd <= 0.0 and not carrier_done[0] and (run_time >= bt * 0.13 or kills >= int(kg * 0.13)):
 						carrier_done[0] = true
 						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(55.0, 20.0)
+						spawn_reactor_carrier(55.0)
 					if reactor_spawn_cd <= 0.0 and not carrier_done[1] and (run_time >= bt * 0.25 or kills >= int(kg * 0.25)):
 						carrier_done[1] = true
 						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(75.0, 20.0)
+						spawn_reactor_carrier(75.0)
 					if reactor_spawn_cd <= 0.0 and not carrier_done[4] and (run_time >= bt * 0.31 or kills >= int(kg * 0.31)):
 						carrier_done[4] = true
 						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(90.0, 22.0)
+						spawn_reactor_carrier(90.0)
 					if reactor_spawn_cd <= 0.0 and not carrier_done[2] and (run_time >= bt * 0.49 or kills >= int(kg * 0.49)):
 						carrier_done[2] = true
 						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(105.0, 25.0)
+						spawn_reactor_carrier(105.0)
 					if reactor_spawn_cd <= 0.0 and not carrier_done[3] and (run_time >= bt * 0.73 or kills >= int(kg * 0.73)):
 						carrier_done[3] = true
 						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(140.0, 35.0)
+						spawn_reactor_carrier(140.0)
 					# REACTOR RUSH: two extra barges interleaved (19% / 55%)
 					if reactor_spawn_cd <= 0.0 and contract_active and contract_id == "reactor_rush" and not rush_done[0] and (run_time >= bt * 0.19 or kills >= int(kg * 0.19)):
 						rush_done[0] = true
 						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(65.0, 20.0)
+						spawn_reactor_carrier(65.0)
 					if reactor_spawn_cd <= 0.0 and contract_active and contract_id == "reactor_rush" and not rush_done[1] and (run_time >= bt * 0.55 or kills >= int(kg * 0.55)):
 						rush_done[1] = true
 						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(125.0, 30.0)
+						spawn_reactor_carrier(125.0)
 					if reactor_spawn_cd <= 0.0 and not mini_done[0] and (run_time >= bt * 0.37 or kills >= int(kg * 0.37)):
 						mini_done[0] = true
 						reactor_spawn_cd = REACTOR_SPAWN_GAP
@@ -9100,15 +9116,10 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 			if snd_reactor != null:
 				play_sfx_at(snd_reactor, -4.0, 1.0, e.pos)
 		pickups.append({"pos": e.pos, "vel": Vector2(0, 26), "r": 13.0, "reactor": true, "repair": 0.0})
-		if float(e.get("repair_drop", 0.0)) > 0.0:
-			# Repair beside the Fusion Reactor (+20 early carrier, +35 later)
-			pickups.append({"pos": e.pos + Vector2(34, 10), "vel": Vector2(20, 30), "r": 11.0, "reactor": false, "repair": float(e.repair_drop)})
-	elif float(e.get("repair_drop", 0.0)) > 0.0:
-		# Non-carrier mini-boss: big repair instead of a second Reactor
-		pickups.append({"pos": e.pos, "vel": Vector2(0, 30), "r": 11.0, "reactor": false, "repair": float(e.repair_drop)})
-	elif e.get("elite", false):
-		# Elites always drop repair (+25, raised Dec 24)
-		pickups.append({"pos": e.pos, "vel": Vector2(0, 30), "r": 10.0, "reactor": false, "repair": 25.0})
+		# Level repair pickups REMOVED (Dec 26, 2026): carriers no longer
+		# drop a repair beside the core, mini-bosses no longer drop a big
+		# repair, elites no longer drop +25 repair. In-level healing now
+		# comes only from the chance-based SUPPLY SHIP (update_supply_ship).
 	elif randf() < 0.55:
 		pickups.append({"pos": e.pos, "vel": Vector2(randf_range(-30, 30), 40), "r": 5.0, "reactor": false, "repair": 0.0})
 	# Scavenger Core: heal per kill, token-bucket capped per second
@@ -9377,8 +9388,8 @@ func update_pickups(delta: float) -> void:
 			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var p = pickups[pi]
 		var d: float = p.pos.distance_to(player.pos)
-		var repair_amt = float(p.get("repair", 0.0))
-		var magnet_r = maxf(player.magnet, 240.0) if repair_amt > 0.0 else player.magnet
+		var repair_amt = float(p.get("repair", 0.0)) # always 0.0 since Dec 26, 2026 (level repair pickups removed)
+		var magnet_r = player.magnet
 		if d < magnet_r:
 			# Vacuum: shards accelerate as they close in (snap, not drift)
 			var pull = 380.0 + (1.0 - clampf(d / maxf(magnet_r, 1.0), 0.0, 1.0)) * 780.0
@@ -9394,9 +9405,7 @@ func update_pickups(delta: float) -> void:
 			else:
 				pickup_combo = 0
 			pickup_combo_t = 0.9
-			if repair_amt > 0.0:
-				play_sfx(snd_upgrade, -3.0, 1.25)
-			elif p.reactor and snd_reactor != null:
+			if p.reactor and snd_reactor != null:
 				play_sfx(snd_reactor, -2.5)
 				duck_music(2.0)
 			elif time - last_ping_sfx >= 0.125:
@@ -9414,13 +9423,7 @@ func update_pickups(delta: float) -> void:
 			if repair_amt <= 0.0 and not p.reactor:
 				spawn_crystal_shards(p.pos, 2, 130.0)
 			rings.append({"pos": player.pos, "r": 8.0, "grow": 240.0, "life": 0.24, "max": 0.24, "color": GREEN if repair_amt > 0.0 else (PURPLE if p.reactor else GOLD)})
-			if repair_amt > 0.0:
-				var coll_lvl = effective_level("magnet")
-				var repair_mult = 1.0 + 0.3 * float(coll_lvl)
-				if upgrades.get("harvestfield", 0) > 0 or upgrades.get("carriongod", 0) > 0:
-					repair_mult *= 1.6
-				heal_player(repair_amt * repair_mult)
-			elif p.reactor:
+			if p.reactor:
 				pending_reactors += 1 # presented at frame end / after current pick
 				offer_grace_t = OFFER_GRACE # earn instant only; the queue itself protects nothing
 				# Never silent (Dec 26, 2026): if the offer cannot open
@@ -9449,10 +9452,86 @@ func update_pickups(delta: float) -> void:
 			# collected. Prompt collection keeps each offer near its
 			# carrier kill, now spread out.
 			p.vel = (player.pos - p.pos).normalized() * 320.0
-		elif repair_amt > 0.0 and d > magnet_r:
-			p.vel = (player.pos - p.pos).normalized() * 320.0 # repair never gets lost
-		elif not p.reactor and repair_amt <= 0.0 and d > 1300.0:
+		elif not p.reactor and d > 1300.0:
 			pickups.remove_at(pi)
+
+func spawn_supply_ship() -> void:
+	# Neutral medical vessel (Dec 26, 2026): enters above the player and
+	# drifts slowly down-corridor on a gentle, predictable sway. Not an
+	# enemy: nothing targets it, it takes no damage, enemies ignore it.
+	supply_count += 1
+	var sx = clampf(player.pos.x + randf_range(-260.0, 260.0), WORLD_CX - 380.0, WORLD_CX + 380.0)
+	var sy = maxf(70.0, player.pos.y - 540.0)
+	supply_ship = {"pos": Vector2(sx, sy), "vel": Vector2(0.0, 75.0),
+		"t": 0.0, "used": false, "leave": false, "r": 46.0}
+	add_floater(supply_ship.pos + Vector2(0, -70), "+ SUPPLY SHIP INBOUND", GREEN, 16, 1.8)
+	play_sfx(snd_upgrade, -9.0, 1.0)
+
+
+func update_supply_ship(delta: float) -> void:
+	if supply_ship.is_empty():
+		# Spawn rolls happen only in open zone play: never during the
+		# boss fight, the warning, or the pre-boss runway.
+		if state == "playing" and supply_count < SUPPLY_MAX_PER_ZONE and not boss_runway():
+			supply_timer -= delta
+			if supply_timer <= 0.0:
+				supply_timer = SUPPLY_ROLL_INTERVAL
+				if randf() < SUPPLY_CHANCE:
+					spawn_supply_ship()
+		return
+	var s = supply_ship
+	s.t = float(s.t) + delta
+	if bool(s.leave):
+		s.vel = Vector2(0.0, lerpf(float(s.vel.y), 320.0, minf(1.0, delta * 2.5)))
+	s.pos = Vector2(s.pos) + Vector2(s.vel) * delta
+	if not bool(s.leave):
+		# gentle predictable sway across the corridor while inbound
+		s.pos.x = clampf(float(s.pos.x) + sin(float(s.t) * 0.8) * 16.0 * delta,
+			WORLD_CX - 410.0, WORLD_CX + 410.0)
+		# soft beacon sparkle so it reads as HELP from a distance
+		if randf() < delta * 5.0:
+			var bp = mk_particle(Vector2(s.pos) + Vector2(randf_range(-40.0, 40.0), randf_range(-30.0, 30.0)),
+				Vector2(randf_range(-12.0, 12.0), randf_range(-20.0, -4.0)), Color(0.55, 1.0, 0.7), 0.7)
+			bp.r = 2.2
+			add_particle(bp)
+	supply_ship = s
+	# Delivery: fly close with hull missing and it restores 30% of max
+	# hull, once, then departs. Full hull = not consumed (save it).
+	if not bool(s.used) and player.hp > 0.0 and player.hp < player.max_hp - 0.5 \
+			and Vector2(s.pos).distance_to(player.pos) <= SUPPLY_RANGE + player.r:
+		s.used = true
+		s.leave = true
+		supply_ship = s
+		heal_player(player.max_hp * SUPPLY_HEAL_FRAC) # shows the +N HULL floater
+		add_floater(player.pos + Vector2(0, -64), "SUPPLY SHIP — HULL RESTORED", GREEN, 15, 1.5)
+		play_sfx(snd_upgrade, -3.0, 1.15)
+		burst(player.pos, GREEN, 14, 170.0)
+		return
+	# Despawn once it has drifted well past the player (delivered or missed)
+	if float(s.pos.y) > player.pos.y + 560.0 or float(s.pos.y) > WORLD_H + 90.0 or float(s.t) > 22.0:
+		supply_ship = {}
+
+
+func draw_supply_ship() -> void:
+	var s = supply_ship
+	var pos = Vector2(s.pos)
+	# soft pulsing beacon glow (green-white = aid, not danger)
+	var pulse = 0.55 + 0.25 * sin(time * 3.2)
+	glow_disc(self, pos, 125.0, Color(0.55, 1.0, 0.7), pulse * 0.33)
+	draw_circle(pos + Vector2(4, 9), 54.0, Color(0, 0, 0, 0.35))
+	var ang = Vector2(s.vel).angle()
+	if not draw_sprite("supply_ship", pos, ang, 150.0, Color.WHITE, shake_offset - cam):
+		# procedural fallback: white hull disc + green cross
+		draw_circle(pos, 46.0, Color(0.92, 0.95, 0.97))
+		draw_rect(Rect2(pos + Vector2(-6, -27), Vector2(12, 54)), GREEN)
+		draw_rect(Rect2(pos + Vector2(-27, -6), Vector2(54, 12)), GREEN)
+	# alternating beacon blinkers on the pods
+	var bl = 0.5 + 0.5 * sin(time * 6.0)
+	draw_circle(pos + Vector2(-60, 4), 4.2, Color(0.45, 1.0, 0.65, 0.35 + bl * 0.65))
+	draw_circle(pos + Vector2(60, 4), 4.2, Color(0.45, 1.0, 0.65, 1.0 - bl * 0.65))
+	if not bool(s.get("used", false)):
+		text_ink("SUPPLY", pos + Vector2(-40, -88), 13, GREEN, 4, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
+
 
 func power_cat(id: String) -> String:
 	for u in UPGRADES:
@@ -9559,7 +9638,7 @@ func owned_count(cat: String) -> int:
 	return n
 
 
-func spawn_reactor_carrier(hp: float, repair_amt: float) -> void:
+func spawn_reactor_carrier(hp: float) -> void:
 	# Prize ship (Christopher, Dec 24): a gold reactor BARGE on a slow
 	# heavy route across the arena — glowing core, containment rings,
 	# warning stripes, escort drones. It never chases; hunt it down.
@@ -9582,7 +9661,7 @@ func spawn_reactor_carrier(hp: float, repair_amt: float) -> void:
 		clampf(player.pos.y + randf_range(180.0, 520.0), 120.0, WORLD_H - 120.0))
 	var route_pos: Vector2 = c["route"]
 	c["face"] = (route_pos - at).angle()
-	c.repair_drop = repair_amt
+	# (repair_drop assignment removed Dec 26, 2026: no level repair pickups)
 	c["shield_hp"] = roundf(hp * 0.16) # bubble overshield: blocks hull until broken
 	c["shield_max"] = c["shield_hp"]
 	# Escort drones flank the barge (zone roster, no elites)
@@ -9616,7 +9695,6 @@ func spawn_miniboss_squadron() -> void:
 			mb["route"] = Vector2(WORLD_CX + (300.0 if at.x < WORLD_CX else -300.0),
 				clampf(player.pos.y + 420.0, 120.0, WORLD_H - 120.0))
 			mb.speed = 32.0
-		mb.repair_drop = 35.0
 		mb["shield_hp"] = 20.0
 		mb["shield_max"] = 20.0
 	# No spawn banner (Dec 25, 2026) — edge marker only.
@@ -12959,6 +13037,8 @@ func _draw() -> void:
 	for p in pickups:
 		if on_screen(p.pos, 70.0):
 			draw_pickup(p)
+	if not supply_ship.is_empty() and on_screen(supply_ship.pos, 170.0):
+		draw_supply_ship()
 	for a in (afterimages if fx_live else []):
 		draw_hero(a.pos, a.angle, Color(1, 1, 1, clampf(a.life * 1.6, 0.0, 0.55)), 0.8)
 	for e in enemies:
