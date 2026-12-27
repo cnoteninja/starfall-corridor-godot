@@ -13660,6 +13660,7 @@ const UI_GOLD = Color(1.0, 0.8, 0.36) # shard gold (== GOLD, named for UI use)
 const UI_GOLD_DEEP = Color(0.72, 0.5, 0.14)
 const UI_TEXT = Color(0.9, 0.94, 1.0)
 const UI_DIM = Color(0.58, 0.68, 0.84)
+const UI_LIT = Color(0.68, 0.97, 1.0) # pale cyan-white (== ICE): "switched-on" lit state — unlocked star-map nodes read lit in this, NEVER gold (Dec 27, 2026)
 
 
 func shard_pts(r: Rect2, cut: float = 10.0) -> PackedVector2Array:
@@ -16165,34 +16166,39 @@ func draw_stages() -> void:
 			# traveling energy pulse along the route
 		var pt = fmod(time * 0.22 + float(i) * 0.37, 1.0)
 		var pp = a2.lerp(b2, pt)
-		glow_disc(self, pp, 9.0, GOLD if route_open else CYAN, 0.75 if route_open else 0.4)
+		glow_disc(self, pp, 9.0, CYAN, 0.75 if route_open else 0.4)
 		# direction chevron at route midpoint
 		var mid_r = a2.lerp(b2, 0.5)
 		var rdir = (b2 - a2).normalized()
 		var rperp = Vector2(-rdir.y, rdir.x)
 		draw_polyline(PackedVector2Array([mid_r - rdir * 6.0 + rperp * 6.0, mid_r + rdir * 7.0,
-			mid_r - rdir * 6.0 - rperp * 6.0]), Color(GOLD, 0.85) if route_open else Color(CYAN, 0.5), 2.2, true)
-	# Zone nodes. Selected node eases up in scale/glow (map_sel_t).
+			mid_r - rdir * 6.0 - rperp * 6.0]), Color(UI_LIT, 0.9) if route_open else Color(CYAN, 0.5), 2.2, true)
+	# Zone nodes. Selected node eases up in scale (map_sel_t).
 	var sel_ease = 1.0 - pow(1.0 - map_sel_t, 3.0)
 	for i in STAGES.size():
 		var st: Dictionary = STAGES[i]
 		var c = stage_node_pos(i)
 		var unlocked: bool = zone_unlocked(i)
 		var selected = i == stage_sel
-		var node_col = GOLD if unlocked else Color(0.58, 0.64, 0.78)
+		var node_col = UI_LIT if unlocked else Color(0.58, 0.64, 0.78)
 		var nscale = 1.0 + (0.22 * sel_ease if selected else 0.0)
 		if sprites.has("zone" + str(i)):
 			var ztint = Color.WHITE if unlocked else Color(0.55, 0.6, 0.72)
 			if selected:
-				ztint = Color(1.15, 1.1, 1.0)
+				ztint = Color(1.12, 1.14, 1.15) # neutral bright, no warm/gold cast
 			draw_sprite("zone" + str(i), c, -PI / 2.0, 62.0 * nscale, ztint, Vector2.ZERO)
 		else:
 			detail_zone_vignette(i, c, unlocked)
 		if selected:
-			glow_disc(self, c, 48.0 * nscale, GOLD if unlocked else CYAN, 0.72)
-			draw_arc(c, 34.0 * nscale + sin(time * 5.0) * 2.0, time * 1.8, time * 1.8 + TAU * 0.82, 40, Color(GOLD, 0.95), 2.6, true)
+			# Selection = scale-up + gliding reticle + twin rotating arcs in
+			# lit cyan/white. No gold glow (Dec 27, 2026).
+			draw_arc(c, 36.0 * nscale + sin(time * 5.0) * 2.0, time * 1.8, time * 1.8 + TAU * 0.82, 40, Color(UI_LIT, 0.95), 3.0, true)
+			draw_arc(c, 36.0 * nscale + sin(time * 5.0) * 2.0, time * 1.8 + PI, time * 1.8 + PI + TAU * 0.82, 40, Color(CYAN, 0.9), 3.0, true)
 		elif unlocked:
-			glow_disc(self, c, 38.0 + sin(time * 3.2) * 4.0, GOLD, 0.62)
+			# Lit, not gold: full-brightness art + a crisp pale-cyan rim ring
+			# says "open" — no halo, no bloom (Dec 27, 2026).
+			draw_arc(c, 35.0, 0, TAU, 48, Color(UI_LIT, 0.9), 2.4, true)
+			draw_arc(c, 38.5, 0, TAU, 48, Color(CYAN, 0.35), 1.0, true)
 		# slowly rotating tick ring on every node
 		for tk in 12:
 			var ta = time * (0.35 if unlocked else 0.15) + TAU * float(tk) / 12.0
@@ -16218,20 +16224,20 @@ func draw_stages() -> void:
 		var badge = c + Vector2(-nr * 0.78, -nr * 0.78)
 		draw_circle(badge, 9.0, Color(0.03, 0.04, 0.12, 0.95))
 		draw_arc(badge, 9.0, 0, TAU, 24, node_col, 1.6, true)
-		text(str(i + 1), badge + Vector2(-9, 4), 11, GOLD if unlocked else Color(0.7, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 18.0)
+		text(str(i + 1), badge + Vector2(-9, 4), 11, UI_LIT if unlocked else Color(0.7, 0.75, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 18.0)
 		# label plate for legibility over chart art
 		var label_y = c.y + 38.0
 		var plate_h = 30.0 if not unlocked else 17.0
 		var plate_y = label_y - 13.0
 		var plate_x = clampf(c.x - 78.0, 34.0, 494.0)
-		ink_poly(self, shard_pts(Rect2(plate_x, plate_y, 156, plate_h), 5.0), Color(0.02, 0.03, 0.1, 0.78 if selected else 0.62), 1.0, Color(GOLD, 0.75) if selected else Color(node_col, 0.35))
+		ink_poly(self, shard_pts(Rect2(plate_x, plate_y, 156, plate_h), 5.0), Color(0.02, 0.03, 0.1, 0.78 if selected else 0.62), 1.0, Color(UI_LIT, 0.8) if selected else Color(node_col, 0.35))
 		text(str(st.name), Vector2(plate_x + 2, label_y), 11, Color.WHITE if unlocked or selected else Color(0.72, 0.77, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 152.0)
 		if not unlocked:
 			text("◆ BEAT ZONE 1" if i == 1 else "◆ LOCKED", Vector2(plate_x + 33, label_y + 15), 9, Color(0.88, 0.6, 0.52), HORIZONTAL_ALIGNMENT_CENTER, 90.0)
 	# Gliding selection reticle travels between nodes.
 	if map_cursor_pos.x > -100.0:
 		var cp = map_cursor_pos
-		draw_corner_brackets(Rect2(cp - Vector2(40, 40), Vector2(80, 80)), Color(GOLD, 0.9), 15.0, 2.4)
+		draw_corner_brackets(Rect2(cp - Vector2(40, 40), Vector2(80, 80)), Color(UI_LIT, 0.9), 15.0, 2.4)
 		draw_arc(cp, 44.0, -time * 1.2, -time * 1.2 + TAU * 0.3, 24, Color(CYAN, 0.8), 2.0, true)
 		draw_arc(cp, 44.0, -time * 1.2 + PI, -time * 1.2 + PI + TAU * 0.3, 24, Color(CYAN, 0.8), 2.0, true)
 	# Selected-zone detail panel.
@@ -16248,7 +16254,7 @@ func draw_stages() -> void:
 			Color.WHITE if sel_unlocked else Color(0.6, 0.65, 0.78), Vector2.ZERO)
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.65), 18.0, 2.2)
 	text("ZONE %d / 8" % (stage_sel + 1), panel.position + Vector2(18, 30), 12, CYAN, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
-	text_h_ink(str(sel.name), panel.position + Vector2(18, 62), 20, GOLD if sel_unlocked else Color(0.78, 0.82, 0.92), 5, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
+	text_h_ink(str(sel.name), panel.position + Vector2(18, 62), 20, UI_TEXT if sel_unlocked else Color(0.78, 0.82, 0.92), 5, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	text("FRAGMENT", panel.position + Vector2(18, 92), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	text(str(sel.fragment), panel.position + Vector2(18, 114), 19, Color(1.0, 0.78, 0.42), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	text("BOSS", panel.position + Vector2(18, 142), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
