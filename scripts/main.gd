@@ -6737,15 +6737,20 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 	warning_t = warning_dur
 	state = "warning"
 	# Dec 25, 2026 (Christopher): no reactor barges after the boss
-	# spawns — surviving carriers/minis warp out, reactor pickups and
-	# queued reactor offers are cleared so nothing pauses the fight.
+	# spawns — surviving carriers/minis warp out.
+	# Dec 26, 2026 fix: queued reactor offers and un-collected cores
+	# are NO LONGER cleared here. Clearing them silently destroyed
+	# reactors picked up in the boss runway (Christopher: "some
+	# reactors when picked up don't do anything"). Queued reactors
+	# now behave like queued drafts: they can never pause the fight
+	# (present_pending_offers refuses in boss state) and auto-convert
+	# to Power Shards when the boss dies. Field cores keep homing in
+	# and queue the same way.
 	for e in enemies:
 		if e.get("reactor", false) or e.get("mini", false):
 			burst(e.pos, Color(0.55, 0.85, 1.0), 18, 300.0)
 			e["dead"] = true
 	enemies = enemies.filter(func(e): return not e.get("dead", false))
-	pickups = pickups.filter(func(pk): return not pk.get("reactor", false))
-	pending_reactors = 0
 	boss_spawn_run_time = run_time
 	play_sfx(snd_warn, -2.5, 1.0, 3)
 	if snd_sting_boss_intro != null:
@@ -8284,7 +8289,7 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		if held_offers > 0:
 			run_auto_salvage += held_offers * AUTO_SALVAGE_AMOUNT
 			add_floater(player.pos + Vector2(0, -52),
-				"+◆%d QUEUED DRAFTS" % (held_offers * AUTO_SALVAGE_AMOUNT), GOLD, 16, 1.6)
+				"+◆%d QUEUED OFFERS" % (held_offers * AUTO_SALVAGE_AMOUNT), GOLD, 16, 1.6)
 		pending_draft = 0; pending_reactors = 0; pending_boss = false
 		fragments_recovered[zone_fragment_id()] = true # fragment recovered (unlocks next zone)
 		state = "win"
@@ -9412,6 +9417,13 @@ func update_pickups(delta: float) -> void:
 				heal_player(repair_amt * repair_mult)
 			elif p.reactor:
 				pending_reactors += 1 # presented at frame end / after current pick
+				# Never silent (Dec 26, 2026): if the offer cannot open
+				# this frame — pause gap, boss runway, or mid-boss —
+				# say so right at the pickup, or the core reads as a dud.
+				if state == "boss" or boss_runway():
+					add_floater(player.pos + Vector2(0, -52), "REACTOR QUEUED — CONVERTS AT BOSS KILL", PURPLE, 15, 1.6)
+				elif reactor_pause_cd > 0.0:
+					add_floater(player.pos + Vector2(0, -52), "REACTOR QUEUED", PURPLE, 15, 1.2)
 			else:
 				shards += 1
 				var coll_lvl2 = effective_level("magnet")
@@ -9971,14 +9983,16 @@ func reactor_has_meaningful_choices() -> bool:
 	return not surge_pool_empty()
 
 
-func auto_convert_salvage() -> void:
+func auto_convert_salvage(reason: String = "MAXED") -> void:
 	# QoL (Christopher, Dec 24): fully maxed = no draft pause. Grant
 	# the old Salvage card value as ◆ (banked with contract pay at
 	# run end) plus its repair/score, floater + sound, action flows.
+	# The reason label matters (Dec 26, 2026): a Reactor that converts
+	# because no fusion is ready is NOT "maxed" — say what happened.
 	run_auto_salvage += AUTO_SALVAGE_AMOUNT
 	score += 2000
 	heal_player(50.0, false)
-	add_floater(player.pos + Vector2(0, -52), "+◆%d POWER SHARDS (MAXED)" % AUTO_SALVAGE_AMOUNT, GOLD, 18, 1.6)
+	add_floater(player.pos + Vector2(0, -52), "+◆%d POWER SHARDS (%s)" % [AUTO_SALVAGE_AMOUNT, reason], GOLD, 18, 1.6)
 	burst(player.pos, Color(1.0, 0.82, 0.4), 22, 240.0)
 	play_sfx(snd_upgrade, -3.0, 1.25)
 
@@ -10111,7 +10125,7 @@ func offer_upgrades(from_reactor: bool) -> bool:
 			pending_draft += 1
 		return true
 	if from_reactor and not reactor_has_meaningful_choices():
-		auto_convert_salvage()
+		auto_convert_salvage("NO FUSION READY")
 		return false
 	if not from_reactor and draft_pool().is_empty():
 		auto_convert_salvage()
@@ -18546,6 +18560,9 @@ func draw_hud() -> void:
 		if pending_draft > 0:
 			text("POWERUP QUEUED x%d" % pending_draft, Vector2(W / 2 - 190, 110), 11,
 				Color(0.55, 0.98, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
+		if pending_reactors > 0:
+			text("REACTOR QUEUED x%d" % pending_reactors, Vector2(W / 2 - 190, 110 if pending_draft <= 0 else 126), 11,
+				Color(0.85, 0.7, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
 	if state == "boss" and not boss.is_empty():
 		var bw = 560.0
 		var bx = W / 2 - bw / 2
