@@ -159,3 +159,19 @@ and Meteor LV1 (impact weight).
 4. Accessory diminishing returns + weapon-track parity pass.
 5. Boss DPS-budget scaling with Ascension/Triple tier (power fantasy preserved,
    weak builds still challenged).
+
+---
+
+**Addendum — Dec 26, 2026: Black Hole redesigned as CRUSH CORE (Christopher's pick).**
+The Dec 24 gravity-delete is gone: no instant deletion, no shield zeroing, no
+one-chunk boss hit. The round now flies out ~1s, anchors, and pulls enemies
+(never the player). Ships held at the core take crush damage on 0.25s ticks
+that ramps with time held (LV1–4 base 2.2/3.0/4.0/5.6× player.damage/s,
++1.6/2.1/2.7/3.6×/s, cap 9/12/16/22×; overshields are chewed through
+damage_enemy normally). On expiry it collapses: 7/10/14/20× burst at the
+core scaling to 35% at the pull-radius rim. Bosses are not pulled; a boss in
+the radius takes crush ticks at 2.6/3.4/4.4/6.0×/s via damage_boss tick
+resistance (×0.55 + per-hit cap, so it stays under the armor DPS budget) plus
+a one-shot collapse burst of 10/13/18/25×. Twin Singularities now boosts
+interval/pull/crush cap/collapse instead of +1 delete; Frozen Singularity's
+crush ticks also chill (tesla_slow 0.5×). Harness: trailer/crush_core_check.gd.

@@ -109,7 +109,7 @@ I, and re-applied at II and III.
 | A | Tempest Beam | Ion + Chain Lightning | Max beam, beam hits arc lightning | Ion LV4, chain +2, tempest flag, damage ×1.15 | Chain +2 re-applies per tier (+6 by III). |
 | A | Cluster Sun | Nova Blaster + Flak | Orb crits 5x, flak bomblets re-detonate | crit_mult ≥5, damage ×1.2, bomblet flag | Bomblets are flag-only; tiers only add ×1.2 damage + surge. |
 | A | Locust Escort | Seekers + Hullborer Hive | +3 missiles, +2 bugs per volley | Seekers +3, damage ×1.15, seeker cooldown ×0.7, +2 bugs | Seekers +3 per tier = +9 by III. Swarm scaling. |
-| A | Twin Singularities | Black Hole + Singularity Mines | Faster/wider gravity rounds delete +1 ship; mines pull harder | Damage ×1.12, faster Black Hole timer, mine/blackhole params | Black Hole's only recipe. Strong control, weaker raw DPS. |
+| A | Twin Singularities | Black Hole + Singularity Mines | Faster/wider singularities, hotter crush, bigger collapse; mines pull harder | Damage ×1.12, faster Black Hole timer, mine/blackhole params | Black Hole's only recipe. Strong control, weaker raw DPS. (Updated Dec 26, 2026 for the Crush Core redesign — no more deletion.) |
 | B | Storm Field | Ion + Tesla Shield | Max beam inside huge electric bubble | Ion LV4, damage ×1.1, Tesla radius ×1.7 | Radius flag does not stack per tier; weakest Ion pair. |
 | B | Razor Storm | Tesla Shield + Plasma Saw | Extra faster blade in stronger bubble | Damage ×1.1, Tesla radius ×1.7, tick damage ×1.6, extra blade | Same radius flag as Storm Field; defensive melee. |
 | B | Cryo Storm | Sub-Zero + Tesla Shield | +2 faster ice shards, frost-nova shatters, harder bubble | Damage ×1.12, faster Sub-Zero timer, Tesla radius ×1.3, tick ×1.4 | Sub-Zero's only recipe. Control > damage. |
@@ -395,6 +395,105 @@ III, or another LV3 superweapon — superweapons can also be the
 sacrifice, stripping components + surges). Old LV4-5 superweapons
 normalize down to LV3 with excess surge stats reversed. Cards/pips
 read LV x / 3 (LV4 / 4 when overclocked).
+
+## Improvement pass (Dec 26, 2026 — Christopher: "take a look and improving all fusions and ascensions and overclocks")
+
+Full re-audit of all 30 authored pairs, 15 Triples, generic Fuse and all
+24 Overclock IVs against the CURRENT game (longer levels, boss HP +50%,
+Crush Core Black Hole). The Dec 25 resolutions held up: every authored
+form has a distinct visible mechanic, tier bonuses apply once, sacrifice
+strips cleanly, ABSOLUTE ZERO contains Sub-Zero. What was actually
+wrong this time: dead description text left over from the repair-pickup
+removal, one flag-only bonus package, several thin stat packages on the
+QoL/defense end, the weakest Overclock IV, and the generic Black Hole
+fusion trait still speaking the old pull-only language after the Crush
+Core redesign. Changes:
+
+### Descriptions fixed (text claimed effects that no longer exist)
+- **Salvage Collector** draft text and **LV4 Overclock** text promised
+  "repair pickups restore more" — level repair pickups were removed the
+  same day (supply-ship healing replaced them), so the clause was inert.
+  Replaced with a REAL effect (below); text now says supply ships
+  restore +5% more hull per collector level (LV4: +20%).
+- **Harvest Field** (card + plain desc): "repairs restore much more" →
+  "supply ships restore much more" (now mechanically true, below).
+- **Tractor Wing** plain desc: dropped the dead "and repairs" wording.
+
+### New mechanic — Collector/Harvest supply scaling
+- `supply_heal_frac()`: supply ship restores 30% of max hull base,
+  +5% per Salvage Collector level (LV3 45%, LV4 50%), +10% more with
+  Harvest Field (max 60% with both). Gives the magnet track a real
+  late-game payoff tied to the only in-level heal source, and makes
+  Harvest Field's sustain identity concrete again.
+
+### Ascension packages buffed (bonus at tier I; remove_ascension updated
+in exact symmetry for every one)
+- **Heat Slug** (was Overdrive): the ONLY remaining flag-only package —
+  ascending granted the heat/slug mechanic but zero stats, so its tiers
+  and its sacrifice value lagged every other pair. Now also +15%
+  damage, +10% fire rate.
+- **Storm Field**: damage ×1.1 → ×1.20, and the bubble now shocks
+  harder — `tesla_tick_damage()` ×1.5 with Storm Field owned (was no
+  tick bonus at all; Razor Storm had ×1.6, Cryo Storm ×1.4). Its
+  identity is the bubble; the bubble is now the weapon.
+- **Static Brood**: +10% damage added (was chain +2 / crit +5% only).
+- **Grinder Field**: damage ×1.15 → ×1.20 (Minefield keeps ×1.15 — it
+  also speeds Flak cadence ×0.75, Grinder had no second lever).
+- **Cluster Rounds**: damage ×1.10 → ×1.15.
+- **Tractor Wing**: damage ×1.10 → ×1.20, magnet +200 → +260. It was
+  the weakest drone package AND pure QoL; now it at least pays rent.
+- **Shockwave Protocol**: damage ×1.10 → ×1.20 (its repulser params —
+  cd ×0.65, +30 radius, 3.0× push damage — were already real).
+- **CARRION GOD**: damage ×1.15 → ×1.25. A Triple whose damage package
+  was smaller than several pairs'.
+
+### Overclock
+- **Reactor Core IV**: damage ×1.30 / fire ×1.10 → **×1.45 / ×1.15**.
+  It was the weakest IV in the game relative to its cost (sacrifice a
+  whole LV3); Reactor's identity is raw damage focus, so its IV is now
+  the biggest single-stat IV. Desc updated to match.
+- All other IVs re-verified against code (Scavenger 1.5/kill at 8/s
+  budget, Split +2, Sub-Zero LV4 params, Afterburner LV4 params,
+  Repulser 30s cd, etc. — all match their OVERCLOCK_DESC text).
+
+### Black Hole — Crush Core (verified against the final Dec 26 build,
+per Christopher's explicit instruction)
+- **Base/IV params**: crush DPS base/ramp/cap 4.0/2.7/16 at LV3,
+  5.6/3.6/22 at LV4; collapse 14× LV3 / 20× LV4; boss crush and boss
+  burst tables present. OVERCLOCK_DESC text matches.
+- **Twin Singularities**: already crush-aware in params (interval
+  ×0.75, pull +60, crush cap ×1.25, collapse ×1.3). Its periodic twin
+  pulses now also HOLD what they pull (slow factor 0.5) — the pulses
+  read as mini crush cores, not just tugs.
+- **Frozen Singularity**: crush core chills held ships (in
+  `update_black_holes`) — verified, unchanged.
+- **FROZEN HORIZON / EVENT HORIZON**: pulses pull + crush (10×) —
+  verified, unchanged.
+- **Generic Fuse trait (blackhole)**: was pull + flat 1.4× — the last
+  pull-only BH behavior left. Now a PACK CRUSH: ships in radius are
+  dragged to one point, each takes 1.4× + 0.35× per additional packed
+  ship, and all are held (slow 0.45 for 1.0s). Same design language as
+  the weapon: pack them, crush them, hold them.
+
+### Verified, deliberately unchanged
+- Tier scaling (bonus once, surge carries II/III, IV via Overclock),
+  subset-lock warnings, sacrifice stripping, hybrid LV1 = both LV3s
+  full with LV3 cap / IV by sacrifice — all re-checked in code.
+- Glass Cannon / GLASS STAR / ZEUS / Pinball-class top end: strong but
+  gated by hull caps, draft cost and the boss armor DPS budget; the
+  Dec 25 verdict stands.
+- Carrier Wing vs Hive Carrier: still near-identical drone packages —
+  flagged again, not merged; they differ in kept component (Split LV3
+  vs Reactor LV3) and Hive's +15% fire rate. Christopher's call.
+
+### Verification
+- New `trailer/improve_check.gd`: 30/30 PASS — package ratios and exact
+  strip symmetry for every changed Ascension, Storm Field tick ratio,
+  Reactor IV ratios, supply-heal fractions (0.30/0.45/0.55), Crush Core
+  params plain/Twin/IV, twin-pulse hold, BH trait pack crush + hold.
+- Regressions: `fusion_check` 114 PASS / FAILURES=0 (unchanged from
+  the pre-pass baseline), `acc_fusion_check` and `fusion_lv3_check`
+  re-run clean, `ascension_sim_check` focused-build sim re-run.
 
 ## Afterburner resolution (Dec 25, 2026 — Christopher)
 Ricochet Rounds replaced by Afterburner: dash faster/farther per level

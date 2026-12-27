@@ -124,7 +124,7 @@ const UPGRADES := [
 	{"id": "saw", "cat": "WEAPON", "name": "Plasma Saw", "desc": "Plasma blades orbit your ship, shredding and burning anything they touch. Blades cut enemy bullets out of the air. Dash to spin them faster and hit harder."},
 	{"id": "singmines", "cat": "WEAPON", "name": "Singularity Mines", "desc": "Drops mines behind you. They pull rogues in, then explode."},
 	{"id": "hullborer", "cat": "WEAPON", "name": "Hullborer Hive", "desc": "Launches little drone bugs that latch onto hulls and chew over time. Bugs chew overshields first, stack on one ship, and spread to a new ship when their host dies."},
-	{"id": "blackhole", "cat": "WEAPON", "name": "Black Hole", "desc": "Every few seconds, fires a slow gravity round in your aim direction. It pulls nearby enemy ships in and instantly deletes the first normal ship it touches (2 ships at LV3). Elites, mini-bosses and reactor barges resist deletion and take huge damage instead. Bosses take a heavy chunk; aim it at the weak point."},
+	{"id": "blackhole", "cat": "WEAPON", "name": "Black Hole", "desc": "Every few seconds, fires a gravity round in your aim direction. It flies out, anchors, and pulls nearby enemy ships in — anything held at its core is CRUSHED, taking damage that ramps up the longer it stays trapped. When it expires it COLLAPSES, bursting damage across its whole pull radius. It never pulls you. Bosses are not pulled, but a boss caught in the radius is ground down and takes the collapse too."},
 	{"id": "subzero", "cat": "WEAPON", "name": "Sub-Zero", "desc": "Fires ice shards that freeze enemies in place. Frozen ships cannot move or attack for 1.4s (1.8s LV2, 2.2s LV3) Damage while frozen shatters the ice for bonus AoE shard damage; killing a frozen ship chains the shatter. Elites freeze shorter; bosses resist and only stop briefly."},
 	{"id": "acidbomb", "cat": "WEAPON", "name": "Acid Bomb", "desc": "Lobs corrosive bombs that burst into a lingering acidic aerosol cloud. Ships inside melt over time and their armor softens: melted ships take bonus damage from everything. Higher levels: more bombs, bigger longer clouds."},
 	{"id": "rapid", "cat": "PASSIVE", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. Fire rate, pure and simple."},
@@ -135,7 +135,7 @@ const UPGRADES := [
 	{"id": "crit", "cat": "PASSIVE", "name": "Crit Core", "desc": "+10% crit chance and +0.7x crit damage. Gold starbursts."},
 	{"id": "scavenger", "cat": "PASSIVE", "name": "Scavenger Core", "desc": "Kills restore hull, capped per second. Sustain, not immortality."},
 	{"id": "detonator", "cat": "PASSIVE", "name": "Detonator Rounds", "desc": "Kills explode, damaging nearby rogues. Explosions can chain."},
-	{"id": "magnet", "cat": "PASSIVE", "name": "Salvage Collector", "desc": "Pulls shards and repairs in from much farther. Every few shards pays a bonus shard, and repair pickups restore 30% more hull per level."},
+	{"id": "magnet", "cat": "PASSIVE", "name": "Salvage Collector", "desc": "Pulls shards in from much farther. Every few shards pays a bonus shard, and supply ships restore +5% more hull per level."},
 	{"id": "dash", "cat": "PASSIVE", "name": "Dash Capacitor", "desc": "Dash recharges 20% faster per level. Dashing through ships damages and knocks them back."},
 	{"id": "repulser", "cat": "PASSIVE", "name": "Repulser Shield", "desc": "When your hull takes damage, a reflect bubble surrounds your ship for 2.5 seconds: enemy ships are pushed away and enemy fire is reflected back at them. Then it cools down for 50 seconds. Higher levels: shorter cooldown, wider bubble."},
 ]
@@ -152,7 +152,7 @@ const UPGRADES := [
 const EVOLUTIONS := [
 	# --- WEAPON track (weapon + weapon)
 	["tempestbeam", "Tempest Beam", "ion", "chain", "LV4 ion beam; beam hits arc lightning that re-hits. The storm feeds itself.", "WEAPON"],
-	["stormfield", "Storm Field", "ion", "tesla", "LV4 beam inside a giant Tesla bubble. Nothing enters, nothing leaves.", "WEAPON"],
+	["stormfield", "Storm Field", "ion", "tesla", "LV4 beam inside a giant Tesla bubble that shocks much harder. Nothing enters, nothing leaves.", "WEAPON"],
 	["homingsun", "Homing Sun", "railgun", "seeker", "Gold always-crit orb, bigger; +2 seekers that hit harder. A sun with escorts.", "WEAPON"],
 	["clustersun", "Cluster Sun", "railgun", "flak", "Orb crits at 5x; flak bursts into bomblets that detonate again.", "WEAPON"],
 	["skyfallswarm", "Locust Escort", "seeker", "hullborer", "+3 seekers and +2 drone bugs per volley. Missiles escort the swarm.", "WEAPON"],
@@ -161,24 +161,24 @@ const EVOLUTIONS := [
 	["minefield", "Minefield Barrage", "flak", "singmines", "Bomblet flak over armored creeping mines with huge pull. No safe ground.", "WEAPON"],
 	["grinderfield", "Grinder Field", "saw", "singmines", "Faster saw halo over armored creeping mines. Pulled in, ground up.", "WEAPON"],
 	["lanceofdawn", "Lance of Dawn", "ion", "railgun", "LV4 beam AND unstable orb, crits at 5x. Dawn breaks the line.", "WEAPON"],
-	["twinsing", "Twin Singularities", "blackhole", "singmines", "Black Hole fires faster with a wider pull and deletes +1 ship; Singularity Mines pull much harder and blast bigger.", "WEAPON"],
+	["twinsing", "Twin Singularities", "blackhole", "singmines", "Black Hole fires faster with a wider pull, a hotter crush and a bigger collapse; Singularity Mines pull much harder and blast bigger.", "WEAPON"],
 	["cryostorm", "Cryo Storm", "subzero", "tesla", "Sub-Zero fires +2 shards faster; frozen ships shatter in a frost nova that chills nearby ships inside a harder Tesla bubble.", "WEAPON"],
-	["frozensing", "Frozen Singularity", "blackhole", "subzero", "Gravity rounds drag ships into a freezing core; periodic frozen singularity pulls and chills everything near it.", "WEAPON"],
+	["frozensing", "Frozen Singularity", "blackhole", "subzero", "Singularities drag ships into a freezing core that crushes and chills them; periodic frozen singularity pulls and chills everything near it.", "WEAPON"],
 	["staticbrood2", "Brood Lightning", "chain", "saw", "Saw blades throw chain lightning to nearby ships as they orbit.", "WEAPON"],
 	["corrosionbarrage", "Corrosion Barrage", "acidbomb", "flak", "Acid bombs burst into wider clouds; flak bomblets rain into the melt and splash acid everywhere.", "WEAPON"],
 	["meltingbrood", "Melting Brood", "acidbomb", "hullborer", "Drone bugs chew melted hulls much harder and acid clouds hatch fresh bugs on ships inside.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
 	["glasscannon", "Glass Cannon", "reactor", "crit", "Huge damage and crit, hull capped low. Kill first or die.", "PASSIVE"],
-	["harvestfield", "Harvest Field", "magnet", "scavenger", "Huge collector field. Kills heal more, repairs restore much more, overheal becomes a shield.", "PASSIVE"],
+	["harvestfield", "Harvest Field", "magnet", "scavenger", "Huge collector field. Kills heal more, supply ships restore much more, overheal becomes a shield.", "PASSIVE"],
 	["pinball", "Solar Fan", "split", "afterburner", "+1 projectile; your dash solar-fire trail is wider, lasts longer and burns much harder.", "PASSIVE"],
 	["carrier", "Carrier Wing", "split", "drone", "+2 orbit drones, drones fire split shots. Your squadron.", "PASSIVE"],
-	["overdrive", "Heat Slug", "rapid", "reactor", "Hold fire to build heat. Every 10th shot is an overcharged slug. Release to vent.", "PASSIVE"],
+	["overdrive", "Heat Slug", "rapid", "reactor", "Hold fire to build heat. Every 10th shot is an overcharged slug. Release to vent. Cannons also hit 15% harder and cycle 10% faster.", "PASSIVE"],
 	["slipstream", "Slipstream", "dash", "rapid", "Dash recharges far faster, dash hits harder, cannons cycle 15% faster. Never stop moving.", "PASSIVE"],
 	["hive", "Hive Carrier", "drone", "reactor", "+2 drones, split drone shots, fire rate +15%.", "PASSIVE"],
 	["bulletstorm", "Afterburn Storm", "rapid", "afterburner", "Fire rate +35%, dash recharges far faster, solar fire trail burns much harder.", "PASSIVE"],
 	["clusterrounds", "Cluster Rounds", "detonator", "split", "+1 projectile; kill explosions are bigger and spray shrapnel.", "PASSIVE"],
 	["phaseassassin", "Phase Assassin", "dash", "crit", "Dash through ships for heavy damage; your next shots after a dash always crit.", "PASSIVE"],
-	["tractorwing", "Tractor Wing", "magnet", "drone", "+1 orbit drone and a huge collector field. Your wing sweeps the corridor clean.", "PASSIVE"],
+	["tractorwing", "Tractor Wing", "magnet", "drone", "+1 orbit drone, a huge collector field, +20% damage. Your wing sweeps the corridor clean.", "PASSIVE"],
 	["shockwave", "Shockwave Protocol", "repulser", "dash", "Repulser bubble is wider, pushes harder, damages ships it pushes, and cools down much faster.", "PASSIVE"],
 	["blastwave", "Blastwave Protocol", "repulser", "detonator", "Ships pushed by your reflect bubble explode and chain into nearby ships.", "PASSIVE"],
 	["thornharvest", "Thorn Harvest", "repulser", "scavenger", "Your reflect bubble damages ships it pushes and heals you.", "PASSIVE"],
@@ -218,18 +218,18 @@ const OVERCLOCK_DESC := {
 	"saw": "LV4: dual huge blades on a wide, fast orbit. A blender halo that eats bullets.",
 	"singmines": "LV4: rapid drops, enormous pull radius, crushing blasts.",
 	"hullborer": "LV4: six bugs per volley, faster chewing, longer latch, hosts can hold 8 bugs.",
-	"blackhole": "LV4: a round every 4s, huge pull, deletes 3 ships, resisting ships take even more damage.",
+	"blackhole": "LV4: a round every 4s, huge pull and crush radius, crush damage ramps far higher, and the collapse burst hits much harder.",
 	"subzero": "LV4: six ice shards about every second, freezes ships in place for 2.8s, weakened ships take +28% hull damage.",
 	"acidbomb": "LV4: UNSTABLE — three huge bombs, enormous long-lived clouds that melt armor fast.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
 	"afterburner": "LV4: UNSTABLE — dash is much faster and farther, recharges in a blink, and the solar fire trail is huge and burns hard.",
 	"drone": "LV4: +2 sparking overdrive drones. Your own escort wing.",
-	"reactor": "LV4: +30% damage and +10% fire rate.",
+	"reactor": "LV4: +45% damage and +15% fire rate.",
 	"crit": "LV4: +15% crit chance and +1.2x crit damage.",
 	"scavenger": "LV4: 1.5 hull per kill, up to 8 hull/sec.",
 	"detonator": "LV4: huge kill explosions that chain deep.",
-	"magnet": "LV4: enormous collector field, bonus shard every 2 shards, repairs restore +120%.",
+	"magnet": "LV4: enormous collector field, bonus shard every 2 shards, supply ships restore +20% hull.",
 	"dash": "LV4: dash recharges in under half a second and hits like a lance.",
 	"repulser": "LV4: reflect bubble lasts 3 seconds, huge and hard-pushing, 30s cooldown.",
 }
@@ -270,7 +270,7 @@ func asc_next_gain(id: String, lvl: int) -> String:
 
 const ASC_PLAIN_DESC := {
 	"tempestbeam": "Ion Cannon + Chain Lightning: max beam, and beam hits arc lightning to nearby enemies.",
-	"stormfield": "Ion Cannon + Tesla Shield: max beam inside a huge electric bubble that shocks enemies.",
+	"stormfield": "Ion Cannon + Tesla Shield: max beam inside a huge electric bubble that shocks enemies much harder.",
 	"homingsun": "Nova Blaster + Seeker Missiles: huge always-crit orb, plus 2 stronger homing missiles.",
 	"clustersun": "Nova Blaster + Flak Cannon: orb crits for 5x, flak bursts into exploding bomblets.",
 	"skyfallswarm": "Seeker Missiles + Hullborer Hive: +3 homing missiles and +2 drone bugs every volley.",
@@ -279,10 +279,10 @@ const ASC_PLAIN_DESC := {
 	"minefield": "Flak Cannon + Singularity Mines: bomblet flak plus armored mines that pull enemies in.",
 	"grinderfield": "Plasma Saw + Singularity Mines: faster saw halo plus mines that pull enemies into it.",
 	"lanceofdawn": "Ion Cannon + Nova Blaster: max beam and max orb, crits deal 5x damage.",
-	"twinsing": "Black Hole + Singularity Mines: faster gravity rounds with wider pull that delete an extra ship; mines pull much harder and blast bigger.",
+	"twinsing": "Black Hole + Singularity Mines: faster singularities with wider pull, hotter crush and bigger collapse; mines pull much harder and blast bigger.",
 	"cryostorm": "Sub-Zero + Tesla Shield: +2 faster ice shards, frozen ships shatter into a frost nova, electric bubble shocks harder.",
 	"glasscannon": "Reactor Core + Crit Core: much more damage and crit, but your max hull is capped low.",
-	"harvestfield": "Salvage Collector + Scavenger Core: huge pickup field, kills heal more, repair pickups restore much more, healing past full hull becomes a shield.",
+	"harvestfield": "Salvage Collector + Scavenger Core: huge pickup field, kills heal more, supply ships restore much more, healing past full hull becomes a shield.",
 	"pinball": "Split Shot + Afterburner: +1 projectile, and dashing leaves a wider, longer, harder-burning solar fire trail.",
 	"carrier": "Split Shot + Orbit Drone: +2 drones, and your drones fire split shots.",
 	"overdrive": "Overclocked Cannons + Reactor Core: holding fire builds heat and fire rate; every 10th shot is a huge piercing slug, releasing vents a shockwave.",
@@ -291,7 +291,7 @@ const ASC_PLAIN_DESC := {
 	"bulletstorm": "Overclocked Cannons + Afterburner: 35% faster fire, dash recharges far faster, solar fire trail burns much harder.",
 	"clusterrounds": "Detonator Rounds + Split Shot: +1 projectile, kill explosions are bigger and spray shrapnel.",
 	"phaseassassin": "Dash Capacitor + Crit Core: dashing through ships deals heavy damage and your next shots always crit.",
-	"tractorwing": "Salvage Collector + Orbit Drone: +1 drone and a huge field that pulls shards and repairs to you.",
+	"tractorwing": "Salvage Collector + Orbit Drone: +1 drone, +20% damage, and a huge field that pulls shards to you.",
 	"shockwave": "Repulser Shield + Dash Capacitor: reflect bubble is wider, damaging, and cools down much faster.",
 	"zeus": "Ion + Chain + Tesla: max beam, huge electric bubble, lightning strikes hit enemies across the screen.",
 	"solar": "Nova Blaster + Seekers + Flak: giant always-crit orb that explodes, missile swarm, bomblet flak.",
@@ -301,7 +301,7 @@ const ASC_PLAIN_DESC := {
 	"corrosionbarrage": "Acid Bomb + Flak Cannon: wider acid clouds, and flak bomblets splash acid into the melt.",
 	"meltingbrood": "Acid Bomb + Hullborer Hive: bugs chew melted hulls harder, acid clouds hatch bugs on ships inside.",
 	"meltdown": "Acid Bomb + Flak + Singularity Mines: mines pull ships into huge acid clouds under bomblet rain.",
-	"frozensing": "Black Hole + Sub-Zero: gravity pulls ships in and freezes them; a frozen singularity pulses ahead of you.",
+	"frozensing": "Black Hole + Sub-Zero: gravity pulls ships into the crush core and chills them; a frozen singularity pulses ahead of you.",
 	"staticbrood2": "Chain Lightning + Plasma Saw: orbiting saw blades arc lightning to nearby ships.",
 	"blastwave": "Repulser Shield + Detonator Rounds: ships pushed by the reflect bubble explode into their neighbours.",
 	"thornharvest": "Repulser Shield + Scavenger Core: reflect bubble damages pushed ships and heals you.",
@@ -388,7 +388,8 @@ var overclock_target = ""
 var list_mode = "" # "overclock" / "fuse" / "ascend" list screens
 var fusions: Array = [] # generic SUPERWEAPON hybrids: {comps: [ids], level: 1-3 (4 if overclocked), cat, overclocked} (LV1 = both LV3 abilities full)
 var sing_mines: Array = []
-var black_holes: Array = [] # Black Hole rounds: {pos, vel, life, deletes, seed} # Singularity Mines: {pos, arm_t, fuse_t, life, scan_t}
+var black_holes: Array = [] # Crush Core singularities: {pos, vel, age, life, seed, hid, boss_tick, boss_noted} # Singularity Mines: {pos, arm_t, fuse_t, life, scan_t}
+var blackhole_seq := 0 # per-hole id: crush state lives on the enemy dict, keyed by this (Dictionary keys/== are content-based — never key by dict)
 var hull_bugs: Array = [] # Hullborer drone bugs: {pos, vel, state, target, boss, part_id, latch_t, tick_t, seed}
 var acid_bombs: Array = [] # Acid Bomb lobbed bombs: {pos, vel, target, t, fuse, seed}
 var acid_clouds: Array = [] # aerosol clouds: {pos, r, life, max, dps, tick_t, seed, rot}
@@ -3595,7 +3596,7 @@ func trait_word(id: String) -> String:
 	var words = {"ion": "beam hits", "railgun": "orb blasts", "seeker": "homing missiles",
 		"tesla": "electric bubble shocks", "chain": "lightning arcs", "flak": "bomblet blasts",
 		"saw": "saw cuts", "singmines": "gravity mines", "hullborer": "drone bugs",
-		"blackhole": "gravity pull", "subzero": "freeze in place", "acidbomb": "acid aerosol clouds", "rapid": "rapid volleys",
+		"blackhole": "gravity crush", "subzero": "freeze in place", "acidbomb": "acid aerosol clouds", "rapid": "rapid volleys",
 		"split": "split shots", "afterburner": "solar fire trail", "drone": "drone shots",
 		"reactor": "reactor bursts", "crit": "crit bursts", "scavenger": "healing",
 		"detonator": "kill explosions", "magnet": "pickup pull", "dash": "dash shockwaves",
@@ -3827,11 +3828,21 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 			else:
 				spawn_hull_bugs(2, true)
 		"blackhole":
+			# Crush Core language (Dec 26 redesign): the trait drags a
+			# pack into one point and CRUSHES it — the more ships packed
+			# in, the harder each one is crushed — and holds them there
+			# briefly, like a miniature of the real singularity.
 			fusion_fx(pos, Color(0.78, 0.57, 1.0), 180.0)
+			var pack: Array = []
 			for e in enemies.duplicate():
 				if not e.get("dead", false) and e.get("entered", true) and e.pos.distance_to(pos) < 230.0 + e.r:
-					e.pos = e.pos.lerp(pos, 0.35)
-					damage_enemy(e, player.damage * 1.4, true, true, 0, pos)
+					pack.append(e)
+			var crush_mult = 1.4 + 0.35 * float(maxi(0, pack.size() - 1)) # +0.35 per extra packed ship
+			for e in pack:
+				e.pos = e.pos.lerp(pos, 0.35)
+				e["tesla_slow_t"] = 1.0 # held by the crush
+				e["tesla_slow_factor"] = 0.45
+				damage_enemy(e, player.damage * crush_mult, true, true, 0, pos)
 		"subzero":
 			if target != null:
 				apply_cryo_enemy(target, 2)
@@ -4041,8 +4052,8 @@ func update_fusions(delta: float) -> void:
 				if fusion_ready(id, 2.8, delta):
 					var ahead = player.pos + Vector2.from_angle(player.angle) * 300.0
 					var perp = Vector2.from_angle(player.angle).orthogonal() * 130.0
-					fusion_pulse(id, 190.0, 1.8, Color(0.78, 0.57, 1.0), 0.0, 0.0, 0.35, 0.0, ahead + perp)
-					fusion_pulse(id, 190.0, 1.8, Color(0.78, 0.57, 1.0), 0.0, 0.0, 0.35, 0.0, ahead - perp)
+					fusion_pulse(id, 190.0, 1.8, Color(0.78, 0.57, 1.0), 0.5, 0.0, 0.35, 0.0, ahead + perp)
+					fusion_pulse(id, 190.0, 1.8, Color(0.78, 0.57, 1.0), 0.5, 0.0, 0.35, 0.0, ahead - perp)
 			"cryostorm":
 				if fusion_ready(id, 2.2, delta): fusion_pulse(id, 260.0, 1.8, Color(0.68, 0.97, 1.0), 0.4)
 			"frozensing":
@@ -4179,12 +4190,14 @@ func remove_ascension(id: String) -> void:
 	# reverse bonus package
 	match id:
 		"tempestbeam": player.tempest = 0; player.chain = maxi(0, player.chain - 2); player.damage /= 1.15; player.ion = mini(player.ion, 3)
-		"stormfield": player.damage /= 1.1; player.ion = mini(player.ion, 3)
+		"stormfield": player.damage /= 1.2; player.ion = mini(player.ion, 3)
 		"homingsun": player.seekers = maxi(0, player.seekers - 2); player.damage /= 1.2
 		"clustersun": player.damage /= 1.2
 		"skyfallswarm": player.seekers = maxi(0, player.seekers - 3); player.damage /= 1.15
-		"razorstorm", "minefield", "grinderfield": player.damage /= 1.15 if id != "razorstorm" else 1.1
-		"judgementstorm": player.chain = maxi(0, player.chain - 2); player.crit = maxf(0.0, player.crit - 0.05)
+		"razorstorm": player.damage /= 1.1
+		"minefield": player.damage /= 1.15
+		"grinderfield": player.damage /= 1.2
+		"judgementstorm": player.chain = maxi(0, player.chain - 2); player.crit = maxf(0.0, player.crit - 0.05); player.damage /= 1.1
 		"lanceofdawn": player.damage /= 1.25; player.ion = mini(player.ion, 3); player.railgun = mini(player.railgun, 3)
 		"twinsing", "cryostorm", "frozensing", "staticbrood2", "blastwave", "corrosionbarrage", "meltingbrood": player.damage /= 1.12; player.acid_bonus = maxi(0, int(player.get("acid_bonus", 0)) - 1)
 		"glasscannon":
@@ -4194,14 +4207,15 @@ func remove_ascension(id: String) -> void:
 		"harvestfield": player.magnet = maxf(190.0, player.magnet - 220.0); player.damage /= 1.1
 		"pinball": player.projectiles = maxi(1, player.projectiles - 1); player.afterburner_bonus = maxi(0, int(player.get("afterburner_bonus", 0)) - 1); player.damage /= 1.25
 		"carrier": player.drones = maxi(0, player.drones - 2); player.drone_split = 0
-		"overdrive": player.overdrive = 0; player.heat = 0.0
+		"overdrive": player.overdrive = 0; player.heat = 0.0; player.damage /= 1.15; player.fire_rate /= 1.1
 		"slipstream": player.dash_cd_max /= 0.7; player.fire_rate /= 1.15
 		"hive": player.drones = maxi(0, player.drones - 2); player.drone_split = 0; player.fire_rate /= 1.15
 		"bulletstorm": player.fire_rate /= 1.35; player.dash_cd_max /= 0.75; player.afterburner_bonus = maxi(0, int(player.get("afterburner_bonus", 0)) - 1); player.damage /= 1.2
-		"clusterrounds": player.projectiles = maxi(1, player.projectiles - 1); player.damage /= 1.1
+		"clusterrounds": player.projectiles = maxi(1, player.projectiles - 1); player.damage /= 1.15
 		"phaseassassin": player.crit = maxf(0.0, player.crit - 0.15); player.crit_mult = maxf(3.0, player.crit_mult - 1.0)
-		"tractorwing": player.drones = maxi(0, player.drones - 1); player.magnet = maxf(190.0, player.magnet - 200.0); player.damage /= 1.1
-		"shockwave", "thornharvest": player.damage /= 1.1
+		"tractorwing": player.drones = maxi(0, player.drones - 1); player.magnet = maxf(190.0, player.magnet - 260.0); player.damage /= 1.2
+		"shockwave": player.damage /= 1.2
+		"thornharvest": player.damage /= 1.1
 		"zeus": player.chain = maxi(0, player.chain - 4); player.damage /= 1.25; player.ion = mini(player.ion, 3)
 		"solar": player.seekers = maxi(0, player.seekers - 3); player.damage /= 1.3; player.railgun = mini(player.railgun, 3)
 		"horizon": player.damage /= 1.3; player.magnet = maxf(190.0, player.magnet - 240.0); player.ion = mini(player.ion, 3); player.railgun = mini(player.railgun, 3)
@@ -4212,7 +4226,7 @@ func remove_ascension(id: String) -> void:
 			player.crit_mult = maxf(3.0, player.crit_mult - 2.0); player.fire_rate /= 1.5
 			player.bullet_r = maxf(4.0, player.bullet_r - 2.0); player.hull_cap = 0.0
 		"slipstreamsov": player.dash_cd_max /= 0.45; player.magnet = maxf(190.0, player.magnet - 320.0); player.fire_rate /= 1.35; player.damage /= 1.2
-		"carriongod": player.magnet = maxf(190.0, player.magnet - 260.0); player.damage /= 1.15
+		"carriongod": player.magnet = maxf(190.0, player.magnet - 260.0); player.damage /= 1.25
 		"swarmsovereign":
 			player.drones = maxi(0, player.drones - 4); player.drone_split = 0
 			player.projectiles = maxi(1, player.projectiles - 2); player.afterburner_bonus = maxi(0, int(player.get("afterburner_bonus", 0)) - 2); player.damage /= 1.2
@@ -5096,22 +5110,34 @@ func update_subzero(delta: float) -> void:
 			play_sfx_at(snd_subzero, -7.0, randf_range(0.95, 1.12), player.pos)
 
 
-# --- Black Hole (Christopher, Dec 24: gravity delete; Ball x Pit
-# Black Hole inspired). Slow round in aim direction, pulls ENEMIES
-# only (never player movement), deletes first normal ship touched.
-# Balance: cd 7/6/5/4s LV1-4, deletes 1/1/2/3, pull r 170/200/235/285.
-# Spectacle/control pick: value is deletion + grouping for AoE, not
-# sustained DPS. Elites/mini/carrier resist: huge damage, no delete.
+# --- Black Hole: CRUSH CORE (Christopher, Dec 26, 2026 redesign —
+# replaces the Dec 24 gravity-delete). The round flies out in the aim
+# direction, ANCHORS, and pulls ENEMIES only (never player movement).
+# Ships held at the core are CRUSHED: damage ramps up the longer they
+# are trapped. On expiry the singularity COLLAPSES: an implosion burst
+# across the pull radius, proximity-scaled. Bosses are never pulled,
+# but one caught in the radius takes crush ticks + the collapse.
+# Balance: cd 7/6/5/4s LV1-4, pull r 170/200/235/285, life
+# 4.6/5.2/5.9/6.8s (1.05s of it flight), crush DPS (x player.damage)
+# base 2.2/3.0/4.0/5.6 ramping +1.6/2.1/2.7/3.6 per second held to a
+# cap of 9/12/16/22, collapse 7/10/14/20x at center (35% at rim),
+# boss crush 2.6/3.4/4.4/6.0x per second, boss collapse 10/13/18/25x.
 func blackhole_params() -> Dictionary:
 	var lvl = clampi(effective_level("blackhole"), 1, 4)
 	var twin = upgrades.get("twinsing", 0) > 0
 	return {"lvl": lvl, "interval": [7.0, 6.0, 5.0, 4.0][lvl - 1] * (0.75 if twin else 1.0),
 		"pull_r": [170.0, 200.0, 235.0, 285.0][lvl - 1] + (60.0 if twin else 0.0),
 		"pull_speed": [260.0, 320.0, 390.0, 500.0][lvl - 1] * (1.25 if twin else 1.0),
-		"deletes": [1, 1, 2, 3][lvl - 1] + (1 if twin else 0),
 		"core_r": [18.0, 21.0, 25.0, 30.0][lvl - 1],
-		"resist_mult": [20.0, 26.0, 34.0, 48.0][lvl - 1],
-		"boss_mult": [14.0, 18.0, 24.0, 34.0][lvl - 1]}
+		"travel_t": 1.05,
+		"life": [4.6, 5.2, 5.9, 6.8][lvl - 1],
+		"crush_r": [52.0, 60.0, 70.0, 84.0][lvl - 1] + (14.0 if twin else 0.0),
+		"crush_base": [2.2, 3.0, 4.0, 5.6][lvl - 1],
+		"crush_ramp": [1.6, 2.1, 2.7, 3.6][lvl - 1],
+		"crush_cap": [9.0, 12.0, 16.0, 22.0][lvl - 1] * (1.25 if twin else 1.0),
+		"collapse_mult": [7.0, 10.0, 14.0, 20.0][lvl - 1] * (1.3 if twin else 1.0),
+		"boss_dps": [2.6, 3.4, 4.4, 6.0][lvl - 1],
+		"boss_burst": [10.0, 13.0, 18.0, 25.0][lvl - 1]}
 
 
 func blackhole_implode(pos: Vector2, big: bool = false) -> void:
@@ -5127,6 +5153,27 @@ func blackhole_implode(pos: Vector2, big: bool = false) -> void:
 	duck_music(3.0 if big else 1.8)
 
 
+func blackhole_collapse(h: Dictionary, bp: Dictionary) -> void:
+	# Crush Core expiry payoff: the implode ceremony (matter snaps
+	# INWARD, ring collapses) plus an outward shockwave ring, and a
+	# proximity-scaled burst — full collapse_mult at the core, 35% at
+	# the pull-radius rim. Boss in radius takes the boss burst once.
+	blackhole_implode(h.pos, true)
+	rings.append({"pos": h.pos, "r": 24.0, "grow": 620.0, "life": 0.34, "max": 0.34, "color": Color(0.85, 0.72, 1.0)})
+	add_floater(h.pos + Vector2(0, -40), "COLLAPSE!", Color(0.85, 0.72, 1.0), 17, 0.9)
+	var cr = float(bp.pull_r)
+	for e in enemies_near(h.pos, cr + 44.0).duplicate():
+		if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+			continue
+		var d = h.pos.distance_to(e.pos)
+		if d > cr + e.r:
+			continue
+		var prox = 1.0 - 0.65 * clampf(maxf(d - e.r, 0.0) / cr, 0.0, 1.0)
+		damage_enemy(e, player.damage * float(bp.collapse_mult) * prox, true, true, 0, h.pos)
+	if state == "boss" and not boss.is_empty() and boss_bullet_hit(h.pos, cr):
+		damage_boss(player.damage * float(bp.boss_burst), h.pos, false, false, 1.0, h.pos)
+
+
 func update_black_holes(delta: float) -> void:
 	if effective_level("blackhole") > 0:
 		player.blackhole_timer -= delta
@@ -5134,8 +5181,10 @@ func update_black_holes(delta: float) -> void:
 			var bp = blackhole_params()
 			player.blackhole_timer = float(bp.interval)
 			var dir = Vector2.from_angle(player.angle)
+			blackhole_seq += 1
 			black_holes.append({"pos": player.pos + dir * 30.0, "vel": dir * 300.0,
-				"life": 3.4, "deletes": int(bp.deletes), "seed": randf() * TAU})
+				"age": 0.0, "life": float(bp.life), "seed": randf() * TAU,
+				"hid": blackhole_seq, "boss_tick": 0.0, "boss_noted": false})
 			burst(player.pos + dir * 34.0, Color(0.78, 0.57, 1.0), 12, 220.0)
 			play_sfx_at(snd_blackhole, -6.0, randf_range(1.1, 1.25), player.pos)
 	elif not black_holes.is_empty():
@@ -5143,12 +5192,16 @@ func update_black_holes(delta: float) -> void:
 	if black_holes.is_empty():
 		return
 	var bp2 = blackhole_params()
+	var frozen_core = upgrades.get("frozensing", 0) > 0
 	for hi in range(black_holes.size() - 1, -1, -1):
 		if hi >= black_holes.size():
 			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var h = black_holes[hi]
+		h.age = float(h.age) + delta
 		h.life = float(h.life) - delta
-		h.pos += h.vel * delta
+		# Flight phase, then it ANCHORS where it stops.
+		if float(h.age) < float(bp2.travel_t):
+			h.pos += h.vel * delta
 		# Pull enemies only — player movement is never touched.
 		for e in enemies_near(h.pos, float(bp2.pull_r) + 44.0):
 			if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
@@ -5165,41 +5218,51 @@ func update_black_holes(delta: float) -> void:
 				Color(1.0, 0.82, 0.4) if randf() < 0.4 else Color(0.78, 0.57, 1.0), 0.4)
 			pp.r = randf_range(1.8, 3.4)
 			add_particle(pp)
-		var consumed = false
-		# Boss contact: heavy chunk, weak-point bonus via hit_pos, escorts pulled above.
-		if state == "boss" and not boss.is_empty() and boss_bullet_hit(h.pos, float(bp2.core_r)):
-			blackhole_implode(h.pos, true)
-			add_floater(h.pos + Vector2(0, -44), "GRAVITY CRUSH!", Color(0.85, 0.72, 1.0), 18, 1.1)
-			damage_boss(player.damage * float(bp2.boss_mult), h.pos, false, false, 1.0, h.pos)
-			consumed = true
-		else:
-			for e in enemies_near(h.pos, float(bp2.core_r) + 44.0).duplicate():
-				if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
-					continue
-				if h.pos.distance_to(e.pos) > float(bp2.core_r) + e.r:
-					continue
-				if e.get("elite", false) or e.get("mini", false) or e.get("reactor", false) or e.type == "carrier":
-					# Resists deletion: huge damage instead, round spent.
-					blackhole_implode(e.pos, true)
-					add_floater(e.pos + Vector2(0, -e.r - 20), "RESISTED — CRUSHED!", Color(0.85, 0.72, 1.0), 16, 1.0)
-					if float(e.get("shield_hp", 0.0)) > 0.0:
-						e["shield_hp"] = 0.0
-						e["vuln_t"] = 3.0
-					damage_enemy(e, player.damage * float(bp2.resist_mult), false, true, 0, h.pos)
-					consumed = true
-					break
-				# Normal ship: deleted outright, overshield and all.
-				blackhole_implode(e.pos)
-				add_floater(e.pos + Vector2(0, -e.r - 20), "DELETED!", Color(0.85, 0.72, 1.0), 18, 1.0)
-				e["shield_hp"] = 0.0
-				damage_enemy(e, 99999.0, false, false, 0, h.pos)
-				h.deletes = int(h.deletes) - 1
-				if int(h.deletes) <= 0:
-					consumed = true
-				break
-		if consumed or float(h.life) <= 0.0 or h.pos.y < -80.0 or h.pos.y > WORLD_H + 80.0 or h.pos.x < -180.0 or h.pos.x > W + 180.0:
-			if not consumed and float(h.life) <= 0.0:
-				blackhole_implode(h.pos) # fizzles out with a final collapse
+		# --- CRUSH: ships held at/near the core are ground down on
+		# 0.25s ticks; DPS ramps with time held in THIS core. Crush
+		# state lives on the enemy dict keyed by the hole's hid —
+		# slipping out of the core (or into another hole) resets it.
+		for e in enemies_near(h.pos, float(bp2.crush_r) + 44.0).duplicate():
+			if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+				continue
+			if h.pos.distance_to(e.pos) > float(bp2.crush_r) + e.r * 0.5:
+				if int(e.get("crush_hid", -1)) == int(h.hid):
+					e["crush_t"] = 0.0 # slipped out of this core: ramp resets
+					e["crush_hid"] = -1
+				continue
+			if int(e.get("crush_hid", -1)) != int(h.hid):
+				e["crush_hid"] = int(h.hid)
+				e["crush_t"] = 0.0
+				e["crush_tick"] = 0.0
+			e["crush_t"] = float(e.get("crush_t", 0.0)) + delta
+			e["crush_tick"] = float(e.get("crush_tick", 0.0)) - delta
+			if float(e["crush_tick"]) <= 0.0:
+				e["crush_tick"] = 0.25
+				var dps = player.damage * minf(float(bp2.crush_base) + float(bp2.crush_ramp) * float(e["crush_t"]), float(bp2.crush_cap))
+				if frozen_core:
+					e["tesla_slow_t"] = 0.35 # Frozen Singularity: the core chills what it crushes
+					e["tesla_slow_factor"] = 0.5
+				if randf() < 0.5:
+					burst(e.pos, Color(0.78, 0.57, 1.0), 2, 170.0) # crush sparks
+				damage_enemy(e, dps * 0.25, true, false, 0, h.pos)
+		# --- Boss: never pulled, but a boss inside the pull radius is
+		# ground down on 0.25s ticks (tick=true resistance + per-hit
+		# cap inside damage_boss keep it useful, not a melter).
+		if state == "boss" and not boss.is_empty() and boss_bullet_hit(h.pos, float(bp2.pull_r)):
+			if not bool(h.boss_noted):
+				h.boss_noted = true
+				add_floater(h.pos + Vector2(0, -44), "GRAVITY CRUSH!", Color(0.85, 0.72, 1.0), 18, 1.1)
+			h.boss_tick = float(h.boss_tick) - delta
+			if float(h.boss_tick) <= 0.0:
+				h.boss_tick = 0.25
+				damage_boss(player.damage * float(bp2.boss_dps) * 0.25 / 0.55, h.pos, true, false, 1.0, h.pos)
+		# --- Expiry COLLAPSES (in-bounds); out-of-bounds just leaves.
+		var oob = h.pos.y < -80.0 or h.pos.y > WORLD_H + 80.0 or h.pos.x < -180.0 or h.pos.x > W + 180.0
+		if float(h.life) <= 0.0:
+			if not oob:
+				blackhole_collapse(h, bp2)
+			black_holes.remove_at(hi)
+		elif oob:
 			black_holes.remove_at(hi)
 
 
@@ -5256,6 +5319,10 @@ func draw_black_holes(ci) -> void:
 		# lensing glow + pull-radius hint
 		glow_disc(ci, h.pos, cr * 3.4, PURPLE, 0.55)
 		ci.draw_arc(h.pos, float(bp.pull_r), spin * 0.4, spin * 0.4 + PI * 1.25, 48, Color(0.78, 0.57, 1.0, 0.16), 2.0, true)
+		# Crush Core: once anchored, a counter-rotating arc marks the
+		# crush radius — inside it, ships are ground down.
+		if float(h.get("age", 0.0)) >= float(bp.travel_t):
+			ci.draw_arc(h.pos, float(bp.crush_r), -spin * 0.7, -spin * 0.7 + PI * 1.5, 40, Color(0.91, 0.84, 1.0, 0.30), 2.4, true)
 		# debris spiral streaking inward
 		if quality < 2:
 			for sk in 7:
@@ -9468,6 +9535,17 @@ func spawn_supply_ship() -> void:
 	play_sfx(snd_upgrade, -9.0, 1.0)
 
 
+func supply_heal_frac() -> float:
+	# Base 30% of max hull. Salvage Collector rigs strip more from the
+	# ship: +5% per collector level (LV4 = 50%). Harvest Field adds
+	# +10% on top. (Replaces the old repair-pickup scaling — level
+	# repair pickups were removed Dec 26, 2026.)
+	var frac = SUPPLY_HEAL_FRAC + 0.05 * float(effective_level("magnet"))
+	if upgrades.get("harvestfield", 0) > 0:
+		frac += 0.10
+	return frac
+
+
 func update_supply_ship(delta: float) -> void:
 	if supply_ship.is_empty():
 		# Spawn rolls happen only in open zone play: never during the
@@ -9502,7 +9580,7 @@ func update_supply_ship(delta: float) -> void:
 		s.used = true
 		s.leave = true
 		supply_ship = s
-		heal_player(player.max_hp * SUPPLY_HEAL_FRAC) # shows the +N HULL floater
+		heal_player(player.max_hp * supply_heal_frac()) # shows the +N HULL floater
 		add_floater(player.pos + Vector2(0, -64), "SUPPLY SHIP — HULL RESTORED", GREEN, 15, 1.5)
 		play_sfx(snd_upgrade, -3.0, 1.15)
 		burst(player.pos, GREEN, 14, 170.0)
@@ -9776,7 +9854,7 @@ func tesla_tick_damage() -> float:
 	if lvl <= 0:
 		return 0.0
 	# Ticks every 0.25s, so DPS = 2.2x / 3.4x / 4.8x / 8.0x player.damage.
-	return player.damage * [0.55, 0.85, 1.2, 2.0][lvl - 1] * (2.2 if upgrades.get("zeus", 0) > 0 else (1.6 if upgrades.get("razorstorm", 0) > 0 else (1.4 if upgrades.get("cryostorm", 0) > 0 else 1.0)))
+	return player.damage * [0.55, 0.85, 1.2, 2.0][lvl - 1] * (2.2 if upgrades.get("zeus", 0) > 0 else (1.6 if upgrades.get("razorstorm", 0) > 0 else (1.5 if upgrades.get("stormfield", 0) > 0 else (1.4 if upgrades.get("cryostorm", 0) > 0 else 1.0))))
 
 
 func tesla_slow_factor() -> float:
@@ -10576,7 +10654,7 @@ func apply_overclock(id: String) -> void:
 		"pierce": player.pierce += 3
 		"chain": player.chain += 2
 		"drone": player.drones += 2
-		"reactor": player.fire_rate *= 1.10; player.damage *= 1.30
+		"reactor": player.fire_rate *= 1.15; player.damage *= 1.45
 		"targeting":
 			player.crit += 0.20
 			player.crit_mult = maxf(player.crit_mult, 4.5)
@@ -10740,14 +10818,14 @@ func apply_upgrade(id: String) -> void:
 				add_floater(player.pos + Vector2(0, -44), "SURGE x" + str(n), Color(0.78, 0.57, 1.0), 18, 1.4)
 		# --- Weapon Ascensions (weapon+weapon; merged LV3 effects kept)
 		"tempestbeam": player.ion = 4; player.chain += 2; player.tempest = 1; player.damage *= 1.15
-		"stormfield": player.ion = 4; player.damage *= 1.1 # bubble x1.7 via tesla_radius()
+		"stormfield": player.ion = 4; player.damage *= 1.2 # bubble x1.7 via tesla_radius(), tick x1.5 via tesla_tick_damage()
 		"homingsun": player.seekers += 2; player.crit_mult = maxf(player.crit_mult, 6.0); player.damage *= 1.2
 		"clustersun": player.crit_mult = maxf(player.crit_mult, 5.0); player.damage *= 1.2 # bomblets via explode_flak
 		"skyfallswarm": player.seekers += 3; player.damage *= 1.15 # +2 bugs via hullborer_params()
 		"razorstorm": player.damage *= 1.1 # extra blade + bubble via saw_params()/tesla_radius()
-		"judgementstorm": player.chain += 2; player.crit += 0.05 # bugs hunt elites/parts via judge flag
+		"judgementstorm": player.chain += 2; player.crit += 0.05; player.damage *= 1.1 # bugs hunt elites/parts via judge flag
 		"minefield": player.damage *= 1.15 # bomblets + armored creeping mines via flags
-		"grinderfield": player.damage *= 1.15 # faster halo + armored creeping mines via flags
+		"grinderfield": player.damage *= 1.2 # faster halo + armored creeping mines via flags
 		"lanceofdawn": player.ion = 4; player.railgun = 4; player.crit_mult = maxf(player.crit_mult, 5.0); player.damage *= 1.25
 		"twinsing": player.damage *= 1.12; player.blackhole_timer = minf(player.blackhole_timer, 0.6) # faster/wider/+1 delete via blackhole_params(); mines via mine_params()
 		"cryostorm": player.damage *= 1.12; player.subzero_timer = minf(player.subzero_timer, 0.35) # +2 shards/frost nova via subzero_params()/shatter
@@ -10760,14 +10838,14 @@ func apply_upgrade(id: String) -> void:
 		"harvestfield": player.magnet += 220.0; player.damage *= 1.1 # overheal/repair via flags
 		"pinball": player.projectiles += 1; player.afterburner_bonus = int(player.get("afterburner_bonus", 0)) + 1; player.damage *= 1.25 # Solar Fan
 		"carrier": player.drones += 2; player.drone_split = 1
-		"overdrive": player.overdrive = 1; player.heat = 0.0; player.heat_shots = 0
+		"overdrive": player.overdrive = 1; player.heat = 0.0; player.heat_shots = 0; player.damage *= 1.15; player.fire_rate *= 1.1 # Heat Slug: heat/slug mechanic PLUS a real stat package (was flag-only)
 		"slipstream": player.dash_cd_max *= 0.7; player.fire_rate *= 1.15
 		"hive": player.drones += 2; player.drone_split = 1; player.fire_rate *= 1.15
 		"bulletstorm": player.fire_rate *= 1.35; player.dash_cd_max *= 0.75; player.afterburner_bonus = int(player.get("afterburner_bonus", 0)) + 1; player.damage *= 1.2 # Afterburn Storm
-		"clusterrounds": player.projectiles += 1; player.damage *= 1.1 # bigger kill explosions + shrapnel via kill_enemy
+		"clusterrounds": player.projectiles += 1; player.damage *= 1.15 # bigger kill explosions + shrapnel via kill_enemy
 		"phaseassassin": player.crit += 0.15; player.crit_mult += 1.0 # post-dash crit via update_player
-		"tractorwing": player.drones += 1; player.magnet += 200.0; player.damage *= 1.1
-		"shockwave": player.repulser_cd = 0.0; player.damage *= 1.1 # bigger/faster/damaging repulse via repulser_params(); dash resets cd
+		"tractorwing": player.drones += 1; player.magnet += 260.0; player.damage *= 1.2
+		"shockwave": player.repulser_cd = 0.0; player.damage *= 1.2 # bigger/faster/damaging repulse via repulser_params(); dash resets cd
 		"corrosionbarrage", "meltingbrood": player.damage *= 1.12; player.acid_bonus = int(player.get("acid_bonus", 0)) + 1; player.acidbomb_timer = minf(float(player.get("acidbomb_timer", 0.6)), 0.6)
 		"meltdown": player.damage *= 1.25; player.acid_bonus = int(player.get("acid_bonus", 0)) + 2; player.acidbomb_timer = minf(float(player.get("acidbomb_timer", 0.6)), 0.6)
 		"frozensing": player.damage *= 1.12; player.blackhole_timer = minf(player.blackhole_timer, 0.6); player.subzero_timer = minf(player.subzero_timer, 0.35)
@@ -10815,7 +10893,7 @@ func apply_upgrade(id: String) -> void:
 		"slipstreamsov":
 			player.dash_cd_max *= 0.45; player.magnet += 320.0; player.fire_rate *= 1.35; player.damage *= 1.2
 		"carriongod":
-			player.magnet += 260.0; player.damage *= 1.15 # overheal/explosions/repair via flags
+			player.magnet += 260.0; player.damage *= 1.25 # overheal/explosions via flags
 		"swarmsovereign":
 			player.drones += 4; player.drone_split = 1; player.projectiles += 2
 			player.afterburner_bonus = int(player.get("afterburner_bonus", 0)) + 2; player.damage *= 1.2
@@ -19369,12 +19447,17 @@ func draw_weapon_bodies() -> void:
 		var bh_nose = player.pos + Vector2.from_angle(player.angle) * (34.0 + bh_cr * lerpf(0.3, 1.0, bh_frac) * 0.4)
 		weapon_sprite(self, "weapon_blackhole", bh_nose, time * lerpf(2.0, 7.0, bh_frac), bh_cr * 5.4 * lerpf(0.3, 1.0, bh_frac), Color(1, 1, 1, lerpf(0.45, 1.0, bh_frac)))
 	# Black holes: violet spiral vortex, black center (icon match).
+	# Crush Core: anchored holes spin faster with a breathing pulse.
 	for h in black_holes:
 		if not on_screen(h.pos, 160.0):
 			continue
-		var cr = float(blackhole_params().core_r)
+		var bhpars = blackhole_params()
+		var cr = float(bhpars.core_r)
+		var anchored = float(h.get("age", 0.0)) >= float(bhpars.travel_t)
+		var spin2 = 5.2 if anchored else 3.2
+		var pulse = 1.0 + (0.07 * sin(time * 9.0 + float(h.seed)) if anchored else 0.0)
 		weapon_sprite(self, "weapon_blackhole", h.pos,
-			time * 3.2 + float(h.seed), cr * 5.4)
+			time * spin2 + float(h.seed), cr * 5.4 * pulse)
 	# Chain Lightning orb at each struck node (blue arcs only; Tesla
 	# arcs are purple and get no orb).
 	for a in arcs:
