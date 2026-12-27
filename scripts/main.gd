@@ -404,7 +404,7 @@ var acid_bombs: Array = [] # Acid Bomb lobbed bombs: {pos, vel, target, t, fuse,
 var acid_clouds: Array = [] # aerosol clouds: {pos, r, life, max, dps, tick_t, seed, rot}
 var solar_trail: Array = [] # Afterburner dash fire: {pos, r, life, max, dps, tick_t, seed}
 var pending_blasts: Array = [] # Cluster Cathedral bomblets: {pos, t, radius, dmg}
-var cryo_bombs: Array = [] # Lancer CRYO BOMB pending shatter: {pos, t, radius}
+var cryo_bombs: Array = [] # Lancer CRYO BOMB pending shatter: {pos, t, radius (visual), frozen (targets)}
 var ascended_components: Array = [] # powers consumed by Ascensions (no re-draft stacking)
 var fusion_count = 0
 var rerolls = 1
@@ -466,13 +466,13 @@ const SHIPS := [
 		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall built the reactors that cracked the sun. Ember Runner is their merc: collect the eight shards and restart the sunrise they broke.", "plan": "PLAN: Restart the reactors. Bring back the sunrise they broke.", "ending": "The reactors drink again, slower this time. Vespera gets its sunrise back - owned by the company that broke it.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "faction_id": "iron_concord", "faction_short": "IRON CONCORD", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
-		"loadout": "Energy Bolts — piercing, slows enemies", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 90. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
+		"loadout": "Energy Bolts — piercing, slows enemies", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 90. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Screen-wide cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound", "faction_id": "dawnbound", "faction_short": "DAWNBOUND", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
-		"loadout": "Dawnlight Bolts — light-infused shots + Dash/Collector LV1", "perk": "Hull 180 · dash + collector start", "weak": "22% slower · bigger target.", "demo": true, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
+		"loadout": "Dawnlight Bolts — light-infused shots + Dash/Collector LV1", "perk": "Hull 180 · dash + collector start", "weak": "22% slower · bigger target.", "demo": true, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Screen-wide shockwave + shield + repair. Weak vs boss ships."},
 	{"id": "wraith", "name": "WRAITH", "faction": "The Listener", "faction_id": "listener", "faction_short": "LISTENER", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
-		"loadout": "Void Needles — deletes ships it kills", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 85. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
+		"loadout": "Void Needles — deletes ships it kills", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 85. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through every enemy on screen. Weak vs boss ships."},
 	{"id": "carrier", "name": "CARRIER", "faction": "Wakeborn Fleet", "faction_id": "wakeborn", "faction_short": "WAKEBORN", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
 		"loadout": "Dual Unguided Missiles — light splash + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Missiles -25% · hull 110.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
@@ -4952,7 +4952,10 @@ func apply_cryo_boss(hit_pos: Vector2) -> void:
 
 
 # --- Lancer CRYO BOMB (Christopher, Dec 24: replaces Lancefall).
-# Aimed area blast, two beats: freeze/weaken now, shatter 0.55s later.
+# Screen-wide blast, two beats: freeze/weaken now, shatter 0.55s later.
+# (Coverage was a 320px aimed circle until Dec 27, 2026 — Christopher's
+# ruling: all specials screen-wide. CRYO_BOMB_R now sizes VISUALS only:
+# the detonation rings and the pending-shatter ice dome flourish.)
 # Weak ships (not elite/mini/reactor/carrier) freeze solid and shatter
 # dead (+1 bonus shard each). Tough ships are NOT frozen: max chill
 # stacks, +50% hull damage taken for 6s, overshield brittle (60%
@@ -4999,10 +5002,11 @@ func cryo_bomb_detonate(center: Vector2) -> void:
 	if snd_subzero != null:
 		play_sfx_at(snd_subzero, -2.0, 0.55, center, 4) # deep freeze crack
 	var frozen_n = 0
+	var frozen_list: Array = [] # weak ships THIS bomb froze (shatter targets)
 	for e in enemies.duplicate():
 		if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 			continue
-		if e.pos.distance_to(center) > CRYO_BOMB_R + e.r:
+		if not on_screen(e.pos, 60.0):
 			continue
 		if cryo_bomb_tough(e):
 			cryo_bomb_weaken_enemy(e)
@@ -5021,11 +5025,12 @@ func cryo_bomb_detonate(center: Vector2) -> void:
 			e["weaken_pct"] = maxf(float(e.get("weaken_pct", 0.0)), CRYO_BOMB_WEAKEN)
 			e.vel = Vector2.ZERO
 			frozen_n += 1
+			frozen_list.append(e)
 			burst(e.pos, Color(0.85, 0.98, 1.0), 12, 240.0)
 			spawn_debris(e.pos, Color(0.68, 0.97, 1.0), 6, 200.0)
 	if frozen_n > 0:
 		add_floater(center + Vector2(0, -70), "FROZEN x%d" % frozen_n, Color(0.68, 0.97, 1.0), 18, 1.1)
-	if not boss.is_empty() and state == "boss" and boss.pos.distance_to(center) < CRYO_BOMB_R + boss.r:
+	if not boss.is_empty() and state == "boss":
 		boss["cryo_stacks"] = 8 # max chill: attack cadence at the -28% cap
 		boss["cryo_t"] = maxf(float(boss.get("cryo_t", 0.0)), CRYO_BOMB_DUR)
 		boss["weaken_t"] = maxf(float(boss.get("weaken_t", 0.0)), CRYO_BOMB_DUR)
@@ -5041,10 +5046,10 @@ func cryo_bomb_detonate(center: Vector2) -> void:
 		burst(boss.pos, Color(0.68, 0.97, 1.0), 40, 420.0)
 		add_floater(boss.pos + Vector2(0, -104), "CRYO WEAKENED +50% — HIT HIM NOW!", Color(0.68, 0.97, 1.0), 18, 1.6)
 		special_boss_chip(0.012) # weak direct damage by design
-	cryo_bombs.append({"pos": center, "t": 0.55, "radius": CRYO_BOMB_R})
+	cryo_bombs.append({"pos": center, "t": 0.55, "radius": CRYO_BOMB_R, "frozen": frozen_list})
 
 
-func cryo_bomb_shatter(center: Vector2) -> void:
+func cryo_bomb_shatter(center: Vector2, frozen_list: Array = []) -> void:
 	# Beat 2: frozen weak ships shatter dead; brittle shields break first.
 	rings.append({"pos": center, "r": CRYO_BOMB_R * 0.55, "grow": CRYO_BOMB_R / 0.16, "life": 0.4, "max": 0.4, "color": Color(0.85, 0.98, 1.0)})
 	starbursts.append({"pos": center, "r": 20.0, "grow": 1100.0, "life": 0.36, "max": 0.36, "color": Color(0.85, 0.98, 1.0)})
@@ -5055,12 +5060,12 @@ func cryo_bomb_shatter(center: Vector2) -> void:
 	if snd_subzero != null:
 		play_sfx_at(snd_subzero, -1.5, 1.3, center, 4) # shatter crackle
 	var shattered = 0
-	for e in enemies.duplicate():
+	# Screen-wide: shatter exactly the weak ships this bomb froze, wherever
+	# they are — no radius gate (Dec 27 screen-wide ruling).
+	for e in frozen_list:
 		if e.get("dead", false) or cryo_bomb_tough(e):
 			continue
 		if float(e.get("frozen_t", 0.0)) <= 0.0:
-			continue
-		if e.pos.distance_to(center) > CRYO_BOMB_R + e.r:
 			continue
 		shattered += 1
 		if float(e.get("shield_hp", 0.0)) > 0.0:
@@ -5082,7 +5087,7 @@ func update_cryo_bombs(delta: float) -> void:
 		cb.t = float(cb.t) - delta
 		if float(cb.t) <= 0.0:
 			cryo_bombs.remove_at(i)
-			cryo_bomb_shatter(cb.pos)
+			cryo_bomb_shatter(cb.pos, cb.get("frozen", []))
 
 
 func boss_chill_factor() -> float:
@@ -8135,34 +8140,39 @@ func use_special() -> void:
 				else:
 					damage_enemy(e, 99999.0, false)
 			special_boss_chip(0.015)
-		"lancer": # CRYO BOMB: aimed blast ahead — freeze/shatter weak,
-			# greatly weaken tough + boss (see cryo_bomb_detonate)
+		"lancer": # CRYO BOMB: screen-wide freeze/shatter — weak freeze and
+			# shatter, tough + boss greatly weakened (see cryo_bomb_detonate).
+			# The aimed point ahead is only the visual origin flourish now
+			# (Christopher Dec 27: all specials screen-wide).
 			var cryo_center = player.pos + Vector2.from_angle(player.angle) * 300.0
-			# Keep the blast on screen so the aim always pays off visibly.
+			# Keep the flourish on screen so it always reads visibly.
 			cryo_center.x = clampf(cryo_center.x, cam.x + 70.0, cam.x + W - 70.0)
 			cryo_center.y = clampf(cryo_center.y, cam.y + 70.0, cam.y + H - 70.0)
 			beams.append({"from": player.pos, "to": cryo_center, "life": 0.22, "max": 0.22, "color": Color(0.68, 0.97, 1.0)})
 			cryo_bomb_detonate(cryo_center)
-		"bastion": # CATHEDRAL BELL: shockwave, shield, repair
+		"bastion": # CATHEDRAL BELL: screen-wide shockwave, shield, repair
+			# (Christopher Dec 27: all specials screen-wide — no radius limit)
 			special_flash(Color(1.0, 0.92, 0.65))
 			special_ring(player.pos, GOLD)
 			for bk in 8:
 				var ba = TAU * float(bk) / 8.0
 				beams.append({"from": player.pos + Vector2.from_angle(ba) * 30.0, "to": player.pos + Vector2.from_angle(ba) * 340.0, "life": 0.34, "max": 0.34, "color": GOLD})
-			rings.append({"pos": player.pos, "r": 120.0, "grow": 620.0, "life": 0.55, "max": 0.55, "color": Color(1.0, 0.92, 0.65)})
+			rings.append({"pos": player.pos, "r": 120.0, "grow": 1500.0, "life": 0.55, "max": 0.55, "color": Color(1.0, 0.92, 0.65)})
 			player.shield = int(player.shield) + 2
 			heal_player(35.0)
 			player.invuln = maxf(player.invuln, 1.6)
 			for e in enemies.duplicate():
-				if e.pos.distance_to(player.pos) < 340.0:
-					if e.get("mini", false) or e.get("reactor", false):
-						damage_enemy(e, e.max_hp * 0.04, false, true)
-					elif e.get("elite", false):
-						damage_enemy(e, e.max_hp * 0.35, false, true)
-					else:
-						damage_enemy(e, 99999.0, false)
+				if not on_screen(e.pos, 60.0):
+					continue
+				if e.get("mini", false) or e.get("reactor", false):
+					damage_enemy(e, e.max_hp * 0.04, false, true)
+				elif e.get("elite", false):
+					damage_enemy(e, e.max_hp * 0.35, false, true)
+				else:
+					damage_enemy(e, 99999.0, false)
 			special_boss_chip(0.01)
-		"wraith": # VOID BLOSSOM: one press, blink-strike chain, no setup
+		"wraith": # VOID BLOSSOM: one press, screen-wide blink-strike chain,
+			# no setup, no target cap (Christopher Dec 27: all specials screen-wide)
 			special_flash(Color(0.62, 0.55, 1.0))
 			var targets: Array = []
 			for e in enemies:
@@ -8172,8 +8182,6 @@ func use_special() -> void:
 			var struck = 0
 			var prev = player.pos
 			for e in targets:
-				if struck >= 16:
-					break
 				struck += 1
 				afterimages.append({"pos": e.pos, "angle": (e.pos - prev).angle(), "life": 0.45})
 				ghosts.append({"pos": e.pos, "angle": (e.pos - prev).angle(), "life": 0.4, "max": 0.4})
