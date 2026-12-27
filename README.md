@@ -141,7 +141,7 @@ procedural synthesis remains as fallback if a file is missing.
   repair), **Bastion** ◆800 (Dawnbound, hull 150, Aegis + Spite start, slow),
   **Wraith** ◆900 (Wakeborn, cloak dash/backstab crit, hull 70), **Carrier**
   ◆1000 (Helion, Orbit Drone start/+45% drone damage, weak cannons), **Pyre**
-  ◆1100 (Dawnbound splinter, Flak start, Flak/Hullborer +35%, heat/overheat),
+  ◆1100 (Dawnbound splinter, Flak start, Flak/Hullborer +35%, heat/FULL BURN),
   **Glasswing** ◆1200 (independent, +55% damage/+15% crit, hull 45).
   Selected ship + unlocks persist in the save; HUD/loadout show the hull.
 - **Meta-progression (light):** contract pay (salvage) earned every run win or lose

@@ -478,7 +478,7 @@ const SHIPS := [
 		"loadout": "Dual Unguided Missiles — light splash + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Missiles -25% · hull 110.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Helion Combine", "faction_id": "helion", "faction_short": "HELION", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
-		"loadout": "Flaming Rounds + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · regular shot on fire, cooled rounds -5% damage; firing builds gun heat, full heat fires overheated burn rounds", "weak": "Hull 95 · stop firing to cool the main gun.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
+		"loadout": "Flaming Rounds + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · regular shot on fire, cooled rounds -5% damage; firing builds gun heat, full heat fires FULL BURN rounds", "weak": "Hull 95 · stop firing to cool the main gun.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "JACKAL", "faction": "The Cartel", "faction_id": "cartel", "faction_short": "CARTEL", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
 		"loadout": ".45 Ballistic Rounds + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 110.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
@@ -3149,7 +3149,7 @@ func update_player(delta: float) -> void:
 			player.pyre_heat = minf(1.0, float(player.pyre_heat) + delta / 4.0)
 			if float(player.pyre_heat) >= 1.0:
 				player.pyre_overheated = true
-				add_floater(player.pos + Vector2(0, -46), "OVERHEATED", Color(1.0, 0.47, 0.28), 18, 1.0)
+				add_floater(player.pos + Vector2(0, -46), "FULL BURN", Color(1.0, 0.47, 0.28), 18, 1.0)
 				burst(player.pos, Color(1.0, 0.47, 0.28), 28, 300.0)
 				play_sfx(snd_nova, -6.0, 1.3)
 		else:
@@ -18882,7 +18882,7 @@ func draw_hud() -> void:
 	text("SHIP  " + str(ship_def(str(player.get("ship_id", selected_ship))).name), Vector2(18, 96), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 240.0)
 	if player.get("ship_id", "") == "pyre":
 		var pyre_hot_hud = bool(player.get("pyre_overheated", false))
-		text("OVERHEATED" if pyre_hot_hud else "GUN HEAT %d%%" % int(float(player.get("pyre_heat", 0.0)) * 100.0), Vector2(150, 96), 13, Color(1.0, 0.42, 0.16) if pyre_hot_hud else ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 110.0)
+		text("FULL BURN" if pyre_hot_hud else "GUN HEAT %d%%" % int(float(player.get("pyre_heat", 0.0)) * 100.0), Vector2(150, 96), 13, Color(1.0, 0.42, 0.16) if pyre_hot_hud else ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 110.0)
 	# dash bar + ready glow
 	var dash_f = 1.0 - player.dash_cd / player.dash_cd_max
 	draw_shard_bar(Rect2(18, H - 26, 90, 8), dash_f, ICE, Color(0.3, 0.55, 0.75), 6, Color(0, 0, 0, 0.55))
@@ -18904,7 +18904,7 @@ func draw_hud() -> void:
 			pyre_col = Color.WHITE
 		draw_rect(Rect2(19, H - 49, 138.0 * pyre_f, 8), pyre_col)
 		draw_rect(Rect2(18, H - 50, 140, 10), INK, false, 1.2)
-		text("OVERHEATED" if pyre_hot_bar else ("GUN COOLING..." if pyre_f > 0.02 and not player.was_firing else "GUN HEAT"), Vector2(164, H - 41), 12, pyre_col, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+		text("FULL BURN" if pyre_hot_bar else ("GUN COOLING..." if pyre_f > 0.02 and not player.was_firing else "GUN HEAT"), Vector2(164, H - 41), 12, pyre_col, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 	var spec_ship = ship_def(str(player.get("ship_id", selected_ship)))
 	text("%s  [Q]" % str(spec_ship.get("special", "SPECIAL")), Vector2(18, H - 62), 13,
 		GOLD if special_charges > 0 else Color(0.55, 0.5, 0.45), HORIZONTAL_ALIGNMENT_LEFT, 230.0)
