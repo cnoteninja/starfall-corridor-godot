@@ -487,13 +487,83 @@ per Christopher's explicit instruction)
   vs Reactor LV3) and Hive's +15% fire rate. Christopher's call.
 
 ### Verification
-- New `trailer/improve_check.gd`: 30/30 PASS — package ratios and exact
-  strip symmetry for every changed Ascension, Storm Field tick ratio,
-  Reactor IV ratios, supply-heal fractions (0.30/0.45/0.55), Crush Core
-  params plain/Twin/IV, twin-pulse hold, BH trait pack crush + hold.
-- Regressions: `fusion_check` 114 PASS / FAILURES=0 (unchanged from
-  the pre-pass baseline), `acc_fusion_check` and `fusion_lv3_check`
-  re-run clean, `ascension_sim_check` focused-build sim re-run.
+- New `trailer/improve_check.gd`: 40/40 PASS — package ratios and exact
+  strip symmetry for every changed Ascension, Storm Field tick ratios
+  (idle ×1.8 total, beam-fed ×2.64), Reactor IV ratios, supply-heal
+  fractions (0.30/0.45/0.55), Crush Core params plain/Twin/IV,
+  twin-pulse hold, BH trait pack crush + hold, Homing Sun flare weaken,
+  Carrier focus strike, Tractor collapse, Glass shard fan, and the
+  Fuse-menu authored-pair exclusion.
+- Regressions: `fusion_check` FAILURES=0 (128 PASS lines),
+  `acc_fusion_check` ALL PASS / FAILURES=0, `fusion_lv3_check`
+  1299 PASS / FAILURES=0, `ascension_sim_check` focused-build sim
+  re-run clean.
+- Harness fix (not a game change): `fusion_lv3_check`'s boss-TTK sim
+  never ticked the Dec 26 boss status timers, so phase-break RAGE made
+  the boss invulnerable forever in the sim (300s cap, 1 failure). The
+  sim now calls `status_tick` like a real fight; TTK floor at infinite
+  raw DPS is 57.9s (band 25–120s) with boss HP 2100. The failure
+  predated this pass (statuses landed after the check's Dec 25 run).
+
+## Evolution rule pass (Dec 26, 2026 — Christopher's design rule)
+
+**ASCENSIONS AND FUSIONS ARE DIFFERENT SYSTEMS.** Fuse = two powers
+combined, both abilities side by side in one slot (generic superweapon
+— unchanged). Ascend = the two powers EVOLVE into a new, distinct power
+with its own core behavior — not both parents at once, not a stat bump.
+Applied across the whole authored menu:
+
+### Availability rule (UI-enforced)
+- A pair WITH an authored Ascension no longer appears in the Fuse
+  menu: at the second pick, authored partners of the first pick are
+  hidden (`authored_pair_id()` + filter in `overclock_options()`).
+  Those pairs EVOLVE via ASCEND. Pairs without an authored Ascension
+  fuse freely, as do cross-track pairs, chain fusions and
+  Ascension/superweapon onward-fusions. Reactor card and list headers
+  now say so in plain words: FUSE = "COMBINE … both abilities together
+  in one slot", ASCEND = "EVOLVE … a brand-new power — more than both
+  together", ascend header: "Components are CONSUMED and EVOLVE into a
+  new power — greater than the sum of its parts."
+
+### Reworked into true evolutions (were "both parents at once")
+- **Storm Field** — was LV4 beam + bigger bubble. Now the beam FEEDS
+  the dome: Tesla tick ×1.5 idle, **×2.2 while the ion beam is
+  firing**. The dome is the weapon; the beam is its fuel.
+- **Homing Sun** — was always-crit orb + more seekers. Now it
+  periodically **SOLAR FLARES**: a blast at the densest target that
+  softens everything caught (+25% damage taken, 3s) — a blinding sun,
+  not just a bigger orb. Seekers kept as the escort.
+- **Carrier Wing** — was drones + split volleys (= Hive Carrier).
+  Now the wing **converges**: periodic SQUADRON STRIKE, every drone
+  arcs into the toughest ship in range at once (damage scales with
+  drone count). Hive Carrier keeps the split-shot volleys — the two
+  drone evolutions are finally different systems.
+- **Tractor Wing** — was +1 drone and a bigger magnet (pure QoL).
+  Now the field itself fights: periodic **TRACTOR COLLAPSE** drags
+  ships toward the player while the drone fires.
+- **Slipstream** — was pure stats (dash cd, fire rate). Now momentum
+  is ammunition: **cannons cycle 45% faster while dashing**
+  (SLIPSTREAM SOVEREIGN: 60%), on top of the stat package.
+- **Glass Cannon / GLASS STAR** — were pure stat packages with a
+  radial crit ring. Their delivery is now an **aimed fan of
+  forced-crit glass shards** at the nearest ship — the build hunts
+  like glass: fragile, aimed, lethal.
+- **Locust Escort** — reframed honestly: missiles and bugs volley
+  together in combined strikes, a delivery neither parent has.
+
+### Already true evolutions (verified, unchanged)
+Tempest Beam (beam arcs), Heat Slug (heat/slug), Cryo Storm (frost
+nova), Frozen Singularity + FROZEN HORIZON (freezing crush), Twin
+Singularities (twin crush cores), Static Brood (hunting arc-bugs),
+Brood Lightning (arcing blades), Minefield/Grinder (creeping armored
+mines), Corrosion Barrage / Melting Brood / MELTDOWN (acid systems),
+Harvest Field + CARRION GOD (overheal shield), Phase Assassin
+(dash-crit), Shockwave/Blastwave/Thorn Harvest + THORN SOVEREIGN
+(reflect-bubble weapons), Blood Engine (momentum heat), ZEUS /
+EVENT HORIZON / ABSOLUTE ZERO / GRINDER CATHEDRAL / STATIC SWARM
+(screen systems), Lance of Dawn (dual-LV4 line-breaker), Solar
+Eclipse (detonating sun). Stat packages remain only as seasoning on
+top of a behavior, never as the whole Ascension.
 
 ## Afterburner resolution (Dec 25, 2026 — Christopher)
 Ricochet Rounds replaced by Afterburner: dash faster/farther per level

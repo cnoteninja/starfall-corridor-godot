@@ -1207,7 +1207,11 @@ func update_graphics_nodes() -> void:
 		if alive and not player.is_empty():
 			var dir2 = Vector2.from_angle(player.angle)
 			engine_fx.position = w2s(player.pos - dir2 * 34.0)
-			engine_fx.rotation = player.angle + PI
+			# Process material emits along local -X; rotating the node by
+			# the ship angle alone points that BEHIND the ship. The old
+			# + PI flipped it forward, so the plume streamed into the
+			# hull (Christopher screenshot, Dec 26, 2026).
+			engine_fx.rotation = player.angle
 			engine_fx.amount_ratio = (1.0 if player.dash_time > 0.0 else 0.55) * [1.0, 0.65, 0.4][quality]
 
 
