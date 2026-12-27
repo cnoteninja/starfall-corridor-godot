@@ -496,8 +496,14 @@ per Christopher's explicit instruction)
   Fuse-menu authored-pair exclusion.
 - Regressions: `fusion_check` FAILURES=0 (128 PASS lines),
   `acc_fusion_check` ALL PASS / FAILURES=0, `fusion_lv3_check`
-  1299 PASS / FAILURES=0, `ascension_sim_check` focused-build sim
-  re-run clean.
+  1299 PASS / FAILURES=0. `ascension_sim_check` runs error-free but
+  its RESULT is "NO ASCENSION BEFORE BOSS" (seeds 1–2) — verified
+  IDENTICAL on the pristine pre-pass code (31a6236), so it is a
+  pre-existing sim-autopilot limitation (its damage-throttled
+  autopilot under-kills reactor carriers; the post-pass run actually
+  got further, both LV3 at t=163.6 vs never on baseline), not a
+  regression from this pass. This pass changed no draft/reactor
+  pacing; carrier-hunting realism in that harness is a separate job.
 - Harness fix (not a game change): `fusion_lv3_check`'s boss-TTK sim
   never ticked the Dec 26 boss status timers, so phase-break RAGE made
   the boss invulnerable forever in the sim (300s cap, 1 failure). The

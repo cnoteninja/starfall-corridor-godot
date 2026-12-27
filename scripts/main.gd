@@ -793,17 +793,18 @@ func _ready() -> void:
 	font_display_med = font
 	# UI identity (Dec 26, 2026): Rajdhani body + Orbitron display.
 	# OFL-licensed, bundled in assets/fonts. Fallbacks keep ◆/★/JP glyphs.
+	var ui_fallbacks: Array[Font] = [ThemeDB.fallback_font]
 	var f_body = load("res://assets/fonts/Rajdhani-SemiBold.ttf")
 	if f_body != null:
-		f_body.fallbacks = [ThemeDB.fallback_font]
+		f_body.fallbacks = ui_fallbacks
 		font = f_body
 	var f_disp = load("res://assets/fonts/Orbitron-ExtraBold.ttf")
 	if f_disp != null:
-		f_disp.fallbacks = [ThemeDB.fallback_font]
+		f_disp.fallbacks = ui_fallbacks
 		font_display = f_disp
 	var f_disp_med = load("res://assets/fonts/Orbitron-SemiBold.ttf")
 	if f_disp_med != null:
-		f_disp_med.fallbacks = [ThemeDB.fallback_font]
+		f_disp_med.fallbacks = ui_fallbacks
 		font_display_med = f_disp_med
 	_load_best()
 	if fullscreen_pref:
@@ -6053,8 +6054,11 @@ func spawn_point() -> Vector2:
 # Reusable per-zone difficulty curve (Christopher, Dec 23: "trickle the
 # enemies in at a more manageable pace to begin the levels"). Future zones
 # reuse this shape; tune by passing a different zone length / intensity.
-#   0:00-0:40  trickle: cap ~30, 1 per ~0.9s, drifters/darts, no packs,
-#               no surges, no elites, HP 0.8x, speed 0.85x
+#   0:00-0:40  trickle: cap ~36, 1 per ~0.84s, drifters/darts, no packs,
+#               no surges, no elites, HP 0.9x, speed 0.85x
+# Global difficulty step-up (Dec 26, 2026, tester Jon: "too easy"):
+# hp_scale now peaks 2.55x (was 2.2x), elites from 1:20 and ~+1.5pts
+# more common, standard enemy bullets 6 dmg (was 5), contact 6 (was 5).
 #   0:40-2:50  smooth ramp (smoothstep) to full level-1 intensity
 #   2:50+      full: cap ~95, batch 5 per 0.24s, packs, surges, elites
 # Difficulty 4-6 (Dec 23): thinner mid-run, slower enemies, 5:00 boss.
@@ -6065,15 +6069,15 @@ func zone_ramp(t: float, difficulty := ZONE_DIFFICULTY) -> Dictionary:
 	var peak_cap = int(roundf(140.0 * difficulty)) # 95 at level 1
 	var ramp = {
 		"f": f,
-		"cap": int(lerpf(30.0, float(peak_cap), f)),
-		"interval": lerpf(0.95, 0.16 / difficulty, pow(f, 1.15)), # floor 0.24s at L1
+		"cap": int(lerpf(36.0, float(peak_cap), f)), # trickle cap 30->36 (global difficulty, Dec 26, 2026: tester "too easy")
+		"interval": lerpf(0.84, 0.148 / difficulty, pow(f, 1.15)), # floor 0.24s at L1; opening + peak spawn pace up (global difficulty, Dec 26, 2026)
 		"batch": 1 + int(f * 6.0 * difficulty), # 1 -> 5 at L1 (7 at difficulty 1.0)
 		"pack_chance": 0.0 if t < 60.0 else lerpf(0.12, 0.30 * difficulty + 0.04, f),
 		"pack_size": 3 + int(f * 6.0 * difficulty), # 3 -> 7 at L1
 		"surge_ok": t >= 85.0,
 		"surge_size": mini(8 + int(maxf(t - 85.0, 0.0) / 12.0), int(roundf(30.0 * difficulty))), # 8 -> 20 at L1
-		"elite_chance": 0.0 if t < 95.0 else lerpf(0.015, 0.06 * difficulty + 0.005, f),
-		"hp_scale": lerpf(0.8, 2.2, clampf(t / zone_boss_time(), 0.0, 1.0)),
+		"elite_chance": 0.0 if t < 80.0 else lerpf(0.02, 0.06 * difficulty + 0.02, f), # elites earlier + more common (global difficulty, Dec 26, 2026)
+		"hp_scale": lerpf(0.9, 2.55, clampf(t / zone_boss_time(), 0.0, 1.0)), # was 0.8->2.2 (global difficulty, Dec 26, 2026: tester "too easy")
 		"speed_scale": lerpf(0.85, 1.0, smoothstep(0.0, 100.0, t)),
 	}
 	# Late-run density (Dec 26, 2026): zones are ~33% longer, so the
@@ -6325,7 +6329,7 @@ func update_enemies(delta: float) -> void:
 				e.fire -= delta
 				if e.fire <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 40.0):
 					e.fire = 2.2 + randf()
-					ebullets.append({"pos": e.pos, "vel": dir * 210.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
+					ebullets.append({"pos": e.pos, "vel": dir * 210.0, "r": 5.0, "life": 4.0, "dmg": 6.0}) # bullet dmg 5->6 (global difficulty, Dec 26, 2026)
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -8.0, randf_range(0.92, 1.08), e.pos)
 			"bulwark":
@@ -6334,7 +6338,7 @@ func update_enemies(delta: float) -> void:
 				if e.fire <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 40.0):
 					e.fire = 2.8
 					for a in [-0.25, 0.0, 0.25]:
-						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 185.0, "r": 5.0, "life": 4.0, "dmg": 5.0})
+						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 185.0, "r": 5.0, "life": 4.0, "dmg": 6.0}) # bullet dmg 5->6 (global difficulty, Dec 26, 2026)
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -7.0, 0.78, e.pos)
 			"mine":
@@ -6545,7 +6549,7 @@ func update_enemies(delta: float) -> void:
 						if absf(angle_difference(ba, gap_a)) < 0.42:
 							continue
 						ebullets.append({"pos": e.pos + Vector2.from_angle(ba) * 30.0,
-							"vel": Vector2.from_angle(ba) * 175.0, "r": 5.0, "life": 4.5, "dmg": 5.0})
+							"vel": Vector2.from_angle(ba) * 175.0, "r": 5.0, "life": 4.5, "dmg": 6.0}) # bullet dmg 5->6 (global difficulty, Dec 26, 2026)
 					burst(e.pos, Color(1.0, 0.82, 0.4), 14, 260.0)
 		var slow_t = float(e.get("tesla_slow_t", 0.0))
 		if slow_t > 0.0:
@@ -6609,13 +6613,13 @@ func update_enemies(delta: float) -> void:
 					aoe_damage(e.pos, 95.0, player.damage * 1.5, false, 0, false, false)
 					if snd_z2.has("fuel"):
 						play_sfx_at(snd_z2["fuel"], -4.0, 1.0, e.pos)
-			var contact_dmg = 5.0
+			var contact_dmg = 6.0 # was 5.0 (global difficulty, Dec 26, 2026)
 			if e.type == "bulwark": contact_dmg = 7.0
 			if e.type == "mine": contact_dmg = 7.0
 			if e.type == "fuelpod": contact_dmg = 10.0
 			if e.type == "boarder": contact_dmg = 10.0 if float(e.get("dash_t", 0.0)) > 0.0 else 6.0
 			if e.type in ["tug", "magnet"]: contact_dmg = 8.0
-			if e.get("elite", false): contact_dmg = 8.0
+			if e.get("elite", false): contact_dmg = 9.0 # was 8.0 (global difficulty, Dec 26, 2026)
 			if e.reactor: contact_dmg = 8.0 if e.type == "carrier" else 10.0 # barge is a prize, not a ram
 			damage_player(contact_dmg, e)
 
@@ -12962,7 +12966,7 @@ func boss_element_colors() -> Array:
 func fit_text_size(s: String, size: int, width: float) -> int:
 	# draw_string clips overflow instead of wrapping — shrink to fit so
 	# story/title/card words are never cut off at the edge.
-	if width <= 0.0 or s.length() * float(size) * 0.42 <= width:
+	if width <= 0.0 or s.length() * float(size) * 0.55 <= width:
 		return size
 	var w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	if w <= width:
@@ -13455,7 +13459,7 @@ func _draw() -> void:
 		"win": draw_end(true)
 		_: draw_hud()
 	if banner_t > 0.0 and state in ["playing", "boss"]:
-		text_ink(banner_text, Vector2(0, 126), 34, Color(GOLD, clampf(banner_t, 0.0, 1.0)), 7)
+		text_h_ink(banner_text, Vector2(0, 126), 30, Color(GOLD, clampf(banner_t, 0.0, 1.0)), 7)
 	if sector_t > 0.0 and state == "playing":
 		draw_sector_card()
 	draw_vignette()
@@ -15212,9 +15216,14 @@ func draw_menu_backdrop(veil: float = 0.62) -> void:
 	detail_debris()
 	# (Dec 24: diagonal teal speed-lines removed -- read as scratches
 	# across the key art; painted debris clusters carry the motion)
-	# letterbox hairlines + frame brackets
-	draw_line(Vector2(0, 26), Vector2(W, 26), Color(GOLD, 0.35), 1.6)
-	draw_line(Vector2(0, H - 26), Vector2(W, H - 26), Color(GOLD, 0.35), 1.6)
+	# letterbox hairlines + frame brackets (SHARDLINE: gold rules broken
+	# by a shard diamond at center — the frame's signature)
+	draw_line(Vector2(0, 26), Vector2(W / 2 - 12, 26), Color(GOLD, 0.35), 1.6)
+	draw_line(Vector2(W / 2 + 12, 26), Vector2(W, 26), Color(GOLD, 0.35), 1.6)
+	draw_line(Vector2(0, H - 26), Vector2(W / 2 - 12, H - 26), Color(GOLD, 0.35), 1.6)
+	draw_line(Vector2(W / 2 + 12, H - 26), Vector2(W, H - 26), Color(GOLD, 0.35), 1.6)
+	shard_diamond(Vector2(W / 2, 26), 4.0, Color(GOLD, 0.5))
+	shard_diamond(Vector2(W / 2, H - 26), 4.0, Color(GOLD, 0.5))
 	draw_corner_brackets(Rect2(14, 14, W - 28, H - 28), Color(CYAN, 0.5), 26.0, 2.2)
 	# reticle ticks + stencil labels: signature contract-board frame
 	for i in 12:
@@ -15244,15 +15253,15 @@ func draw_card_frame(r: Rect2, selected: bool, border: Color, fill: Color) -> vo
 	if selected:
 		var pulse = 0.55 + 0.45 * sin(time * 5.0)
 		ink_poly(self, shard_pts(r.grow(5.0), 13.0), Color(GOLD, 0.10 + 0.08 * pulse), 0.0)
-	var pts = shard_pts(r, 9.0)
+	var pts = shard_pts(r, 11.0)
 	grad_poly(self, pts, Color(fill, fill.a).lerp(UI_VOID_TOP, 0.4), fill,
 		r.position.y, r.position.y + r.size.y, 3.2 if selected else 1.7,
 		Color.WHITE if selected else border)
 	# accent rule riding the top edge, cut to cut
-	draw_line(r.position + Vector2(16, 3), r.position + Vector2(r.size.x - 22, 3),
+	draw_line(r.position + Vector2(18, 3), r.position + Vector2(r.size.x - 26, 3),
 		Color(border, 0.85 if selected else 0.45), 2.4, true)
-	outline_pts(self, shard_pts(r.grow(-3.5), 7.0), Color(border, 0.3 if selected else 0.16), 1.0)
-	shard_diamond(Vector2(r.position.x + r.size.x - 9.0 * 1.7 * 0.5, r.position.y + 9.0 * 1.7 * 0.5),
+	outline_pts(self, shard_pts(r.grow(-3.5), 8.0), Color(border, 0.3 if selected else 0.16), 1.0)
+	shard_diamond(Vector2(r.position.x + r.size.x - 11.0 * 1.7 * 0.5, r.position.y + 11.0 * 1.7 * 0.5),
 		3.0, Color(UI_GOLD, 0.9 if selected else 0.5))
 	if selected:
 		draw_corner_brackets(r.grow(3.0), Color(GOLD, 0.9), 18.0, 2.6)
@@ -15264,7 +15273,7 @@ func draw_stages() -> void:
 	draw_menu_backdrop(0.58)
 	text_h_ink("STAR MAP — CONTRACT ROUTE", Vector2(0, 50), 32, GOLD, 7)
 	text("Eight shards. Eight factions. Eight mercs. One sun.", Vector2(0, 78), 15, Color(0.87, 0.96, 1.0))
-	text("D-pad/stick chart · A: choose zone · X: daily contract · B: back" if pad_active else "Arrows/WASD chart · Enter/click: choose zone · C: daily contract · ESC: back", Vector2(0, 98), 12, Color(0.55, 0.62, 0.75))
+	text("D-pad chart · A: choose zone · X: daily contract · B: back" if pad_active else "Arrows chart · Enter: choose zone · C: daily contract · ESC: back", Vector2(0, 98), 12, Color(0.55, 0.62, 0.75))
 	var map_r = Rect2(28, 108, 628, 438)
 	draw_shard_panel(map_r, Color(CYAN, 0.6), Color(UI_VOID, 0.72), 14.0)
 	detail_panel_chrome(map_r, CYAN, "CHART 07 // SHATTERED-SUN CORRIDOR")
@@ -18818,14 +18827,14 @@ func draw_sector_card() -> void:
 	draw_line(Vector2(0, H / 2 - 92), Vector2(W, H / 2 - 92), Color(GOLD, 0.7 * a), 2.0)
 	draw_line(Vector2(0, H / 2 + 92), Vector2(W, H / 2 + 92), Color(GOLD, 0.7 * a), 2.0)
 	if selected_stage == 1:
-		text("ZONE 2 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 58), 15, Color(CYAN, a))
-		text_ink("DERELICT FLEET", Vector2(0, H / 2 - 6), 54, Color(0.55, 0.98, 0.88, a), 8)
+		text_hm("ZONE 2 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 58), 14, Color(CYAN, a))
+		text_h_ink("DERELICT FLEET", Vector2(0, H / 2 - 6), 46, Color(0.55, 0.98, 0.88, a), 8)
 		text("Target: TEMPEST FANG  ·  Fragment: KEELSTAR", Vector2(0, H / 2 + 28), 19, Color(1, 1, 1, a))
 		text("JUNE PARK: \"Helion filed a claim. Wakeborn families live in those hulls. Get Keelstar first.\"", Vector2(0, H / 2 + 56), 14, Color(0.85, 0.95, 0.92, a))
 		text("TEMPEST FANG: \"Every wreck is mine. So is the storm.\"", Vector2(0, H / 2 + 80), 14, Color(1.0, 0.82, 0.55, a))
 	else:
-		text("ZONE 1 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 48), 15, Color(CYAN, a))
-		text_ink("ASTEROID BELT", Vector2(0, H / 2 + 4), 54, Color(GOLD, a), 8)
+		text_hm("ZONE 1 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 48), 14, Color(CYAN, a))
+		text_h_ink("ASTEROID BELT", Vector2(0, H / 2 + 4), 46, Color(GOLD, a), 8)
 		text("Target: STONEHEART TITAN  ·  Fragment: STONEHEART", Vector2(0, H / 2 + 38), 19, Color(1, 1, 1, a))
 		text("Recover the fragment. Bring Vespera a sunrise.", Vector2(0, H / 2 + 66), 16, Color(0.85, 0.9, 1.0, a))
 
@@ -19396,10 +19405,8 @@ func draw_title() -> void:
 	# Logo treatment — SHARDLINE (Dec 26, 2026): the shattered sun itself
 	# behind an Orbitron wordmark, shard-gold gradient passes.
 	if sprites.has("shattered_sun"):
-		glow_disc(self, Vector2(W / 2, 96), 120.0, GOLD, 0.4)
-		intro_painted("shattered_sun", Vector2(W / 2, 96), 196.0, Color(1, 1, 1, 0.5))
-	for g in 3:
-		text_h("STARFALL CORRIDOR", Vector2(0, 116), 56 + g * 5, Color(1.0, 0.55, 0.2, 0.10))
+		glow_disc(self, Vector2(W / 2, 96), 120.0, GOLD, 0.32)
+		intro_painted("shattered_sun", Vector2(W / 2, 96), 176.0, Color(1, 1, 1, 0.38))
 	text_h_ink("STARFALL CORRIDOR", Vector2(0, 118), 56, Color(1.0, 0.47, 0.28), 9)
 	text_h("STARFALL CORRIDOR", Vector2(0, 116), 56, GOLD)
 	text_h("STARFALL CORRIDOR", Vector2(0, 114), 56, Color(1.0, 0.97, 0.9))
@@ -19501,10 +19508,10 @@ func draw_warning() -> void:
 	draw_rect(Rect2(8, H / 2 - 84, W - 16, 168), RED, false, 4.0)
 	text_ink("警 告", Vector2(0, H / 2 + 8), 76, Color.WHITE, 10)
 	if selected_stage == 1:
-		text_ink("WARNING — TEMPEST FANG APPROACHING", Vector2(0, H / 2 + 52), 30, Color(0.55, 0.98, 0.88), 7)
+		text_h_ink("WARNING — TEMPEST FANG APPROACHING", Vector2(0, H / 2 + 52), 26, Color(0.55, 0.98, 0.88), 7)
 		text("TEMPEST FANG: \"Every wreck is mine. So is the storm.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
 	else:
-		text_ink("WARNING — STONEHEART TITAN APPROACHING", Vector2(0, H / 2 + 52), 30, GOLD, 7)
+		text_h_ink("WARNING — STONEHEART TITAN APPROACHING", Vector2(0, H / 2 + 52), 26, GOLD, 7)
 		text("STONEHEART TITAN: \"YOU ARE STANDING ON ME.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
 
 
@@ -20328,7 +20335,7 @@ func draw_overclock_list() -> void:
 		draw_upgrade_header("CHOOSE SACRIFICE", power_name(overclock_target) + " climbs one tier. The sacrificed power is lost entirely.", ORANGE)
 	var br = back_rect()
 	var br_hover = br.has_point(mouse)
-	ink_poly(self, rounded_pts(br, 8.0), Color(0.1, 0.16, 0.3, 0.95) if br_hover else Color(0.04, 0.05, 0.12, 0.92),
+	ink_poly(self, shard_pts(br, 7.0), Color(0.1, 0.16, 0.3, 0.95) if br_hover else Color(0.04, 0.05, 0.12, 0.92),
 		2.4 if br_hover else 1.6, Color.WHITE if br_hover else ICE)
 	text("< BACK" + ("  (B)" if pad_active else "  (ESC)"), br.position + Vector2(0, 21), 14, Color.WHITE,
 		HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
@@ -20370,7 +20377,7 @@ func draw_overclock_list() -> void:
 			banner = "✕ SACRIFICE · " + cat_label
 		else:
 			banner = "▲ OVERCLOCK · " + cat_label
-		ink_poly(self, rounded_pts(Rect2(r.position + Vector2(8, 8), Vector2(r.size.x - 16, 22)), 7.0),
+		ink_poly(self, shard_pts(Rect2(r.position + Vector2(8, 8), Vector2(r.size.x - 16, 22)), 6.0),
 			Color(accent, 0.2 if hover else 0.13), 1.2, Color(accent, 0.75))
 		text(banner, r.position + Vector2(8, 24), 11 if compact else 12, accent,
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
@@ -20498,7 +20505,7 @@ func draw_wrapped_text_fit(s: String, pos: Vector2, size: int, color: Color, wid
 func draw_loadout() -> void:
 	var y = 462.0
 	var load_r = Rect2(70, y, W - 140, 150)
-	ink_poly(self, rounded_pts(load_r, 12.0), Color(0.024, 0.012, 0.086, 0.92), 1.8, Color(0.49, 0.98, 1.0, 0.5))
+	draw_shard_panel(load_r, Color(0.49, 0.98, 1.0, 0.6), Color(0.024, 0.012, 0.086, 0.92), 12.0)
 	detail_panel_chrome(load_r, CYAN, "LOADOUT MANIFEST // PLANETFALL COMMAND")
 	detail_scanlines(load_r, 0.014)
 	draw_corner_brackets(load_r.grow(3.0), Color(GOLD, 0.55), 18.0, 2.0)
@@ -20714,7 +20721,7 @@ func draw_meta() -> void:
 		var tw = 0.25 + 0.75 * absf(sin(time * (0.7 + float(i % 5) * 0.23) + float(i) * 1.71))
 		draw_circle(Vector2(sx, sy), 1.0 + float(i % 3) * 0.55, Color(0.82, 0.92, 1.0, 0.5 * tw))
 	# header
-	text_ink("MERC SHARDWORKS", Vector2(0, 46), 34, GOLD, 7)
+	text_h_ink("MERC SHARDWORKS", Vector2(0, 46), 30, GOLD, 7)
 	text("Captain · Ship · Crew — unlock all 15, equip only 5", Vector2(0, 70), 13, Color(0.62, 0.72, 0.88))
 	text("Trillions of power shards infused everything when the sun exploded.", Vector2(0, 89), 11, Color(1.0, 0.82, 0.45, 0.85))
 	text("\"No refunds. No questions. Shards only.\"", Vector2(0, 107), 11, Color(1.0, 0.55, 0.45, 0.9))
@@ -20732,14 +20739,14 @@ func draw_meta() -> void:
 			GREEN, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 	# contract-pay balance, prominent top-right with shard glyph
 	var bal = Rect2(W - 252, 22, 218, 46)
-	ink_poly(self, rounded_pts(bal, 10.0), Color(0.05, 0.04, 0.12, 0.92), 1.8, Color(GOLD, 0.75))
+	draw_shard_panel(bal, Color(GOLD, 0.85), Color(UI_VOID, 0.92), 9.0)
 	draw_corner_brackets(bal.grow(2.0), Color(GOLD, 0.65), 13.0, 2.0)
 	var shard_c = bal.position + Vector2(30, 23)
 	if sprites.has("pickup_shard"):
 		draw_sprite("pickup_shard", shard_c, -PI / 2.0, 34.0, Color.WHITE, Vector2.ZERO)
 	text("POWER SHARDS", bal.position + Vector2(52, 19), 10, Color(0.68, 0.78, 0.95),
 		HORIZONTAL_ALIGNMENT_LEFT, 150.0)
-	text_ink("◆ %d" % int(roundf(meta_salvage_shown)), bal.position + Vector2(52, 41), 21, GOLD, 4,
+	text_h_ink("◆ %d" % int(roundf(meta_salvage_shown)), bal.position + Vector2(52, 41), 19, GOLD, 4,
 		HORIZONTAL_ALIGNMENT_LEFT, 160.0)
 	# orbit rings (cost tiers) behind everything
 	for ring_r in [120.0, 170.0, 220.0, 258.0]:
@@ -20882,7 +20889,7 @@ func draw_meta() -> void:
 	var sel_afford = salvage >= int(sel_node.cost)
 	var sel_col = meta_branch_color(sel_node.kind)
 	var panel = Rect2(52, 482, W - 104, 126)
-	ink_poly(self, rounded_pts(panel, 12.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(sel_col, 0.65))
+	draw_shard_panel(panel, Color(sel_col, 0.75), Color(UI_VOID, 0.94), 12.0)
 	detail_panel_chrome(panel, sel_col, "STAR FILE // MERC SHARDWORKS")
 	detail_scanlines(panel, 0.026)
 	draw_corner_brackets(panel.grow(3.0), Color(GOLD, 0.8), 17.0, 2.4)
@@ -21096,7 +21103,7 @@ func draw_end(won: bool) -> void:
 	draw_menu_backdrop(0.62)
 	if won:
 		draw_fragment_reveal(Vector2(W - 92.0, 58.0))
-	text_ink("FRAGMENT RECOVERED" if won else "SHIP DESTROYED", Vector2(0, 64), 44, GREEN if won else RED, 9)
+	text_h_ink("FRAGMENT RECOVERED" if won else "SHIP DESTROYED", Vector2(0, 64), 38, GREEN if won else RED, 9)
 	var flown: Dictionary = ship_def(str(player.get("ship_id", selected_ship)))
 	if won:
 		text("%s secured for %s. %s" % [str(STAGES[selected_stage].fragment), str(flown.faction), str(flown.plan)],
@@ -21106,7 +21113,7 @@ func draw_end(won: bool) -> void:
 			Vector2(60, 92), 14, Color(0.88, 0.9, 0.96), HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
 	# summary panel
 	var panel = Rect2(70, 108, W - 140, 348)
-	ink_poly(self, rounded_pts(panel, 14.0), Color(0.02, 0.03, 0.1, 0.94), 1.8, Color(GOLD, 0.55))
+	draw_shard_panel(panel, Color(GOLD, 0.65), Color(UI_VOID, 0.94), 14.0)
 	detail_panel_chrome(panel, GOLD, "CONTRACT DEBRIEF // " + str(flown.faction).to_upper())
 	detail_scanlines(panel, 0.024)
 	if won:
@@ -21128,7 +21135,7 @@ func draw_end(won: bool) -> void:
 		var x = panel.position.x + 22 + (i % 4) * 196
 		var y = panel.position.y + 66 + (i / 4) * 52
 		text(str(stats[i][0]), Vector2(x, y), 11, Color(0.6, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 186.0)
-		text(str(stats[i][1]), Vector2(x, y + 26), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 186.0)
+		text_h(str(stats[i][1]), Vector2(x, y + 26), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 186.0)
 	var pay = "POWER SHARDS ◆ %d    BANKED TOTAL ◆ %d" % [last_salvage, salvage]
 	if last_auto_salvage > 0:
 		pay += "    (includes bonus Power Shards ◆ %d)" % last_auto_salvage
@@ -21172,7 +21179,7 @@ func draw_end(won: bool) -> void:
 		var x = panel.position.x + 22 + (i % 4) * 196
 		var y = panel.position.y + 282 + (i / 4) * 34
 		var border = CYAN if e.cat == "WEAPON" else GREEN
-		ink_poly(self, rounded_pts(Rect2(x, y, 186, 32), 7.0), Color(1, 1, 1, 0.06), 1.4, border)
+		ink_poly(self, shard_pts(Rect2(x, y, 186, 32), 6.0), Color(1, 1, 1, 0.06), 1.4, border)
 		draw_upgrade_icon(e.icons[0], Vector2(x + 17, y + 16), 0.38)
 		var tx = x + 32.0
 		if e.icons.size() > 1:
@@ -21213,11 +21220,11 @@ func draw_end(won: bool) -> void:
 
 func draw_records() -> void:
 	draw_menu_backdrop(0.66)
-	text_ink("RECORDS", Vector2(0, 56), 40, GOLD, 8)
+	text_h_ink("RECORDS", Vector2(0, 56), 36, GOLD, 8)
 	text("Every contract leaves a mark. ESC / B / click: back", Vector2(0, 84), 14, Color(0.65, 0.72, 0.85))
 	var overall = record_for("overall")
 	var panel = Rect2(70, 100, W - 140, 118)
-	ink_poly(self, rounded_pts(panel, 12.0), Color(0.16, 0.12, 0.02, 0.94), 1.8, Color(GOLD, 0.6))
+	draw_shard_panel(panel, Color(GOLD, 0.7), Color(0.1, 0.08, 0.02, 0.94), 12.0)
 	detail_panel_chrome(panel, GOLD, "CONTRACT LEDGER // ALL RUNNERS")
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.6), 16.0, 2.0)
 	text("OVERALL", panel.position + Vector2(20, 30), 17, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 200.0)
@@ -21259,7 +21266,7 @@ func draw_records() -> void:
 		var r = Rect2(70 + (i % 2) * 420, 232 + (i / 2) * 92, 400, 86)
 		var owned = ship_unlocked(ship.id)
 		var demo_locked = not owned and not bool(ship.get("demo", true))
-		ink_poly(self, rounded_pts(r, 10.0), Color(0.03, 0.05, 0.12, 0.93), 1.6,
+		ink_poly(self, shard_pts(r, 9.0), Color(0.03, 0.05, 0.12, 0.93), 1.6,
 			Color(GOLD, 0.7) if selected_ship == ship.id else Color(1, 1, 1, 0.22))
 		detail_rivets(r, ship_faction_color(str(ship.id)))
 		draw_line(r.position + Vector2(10, 3), r.position + Vector2(r.size.x - 10, 3),
