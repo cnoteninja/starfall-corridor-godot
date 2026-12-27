@@ -317,3 +317,45 @@ keep the old name as historical record only.
 ## Addendum Dec 26, 2026 — Keelstar strike telegraph redone (no circle)
 
 Christopher: "There was another attack with a lightning bolt and a circle — redo that as something better." The Keelstar Strikes telegraph (painted bolt inside a blue target circle + white contracting ring, drawn in `draw_shard_strikes`) is replaced by a charge-gathering telegraph in the new `draw_keelstar_telegraph`: a charge glow swells at the strike point, hair-thin arcs crawl outward across the ground (reaching ~the strike radius at full charge, so the danger zone still reads), feeder arcs snap in from the surrounding air/wreckage, static spark particles pop off the point faster as the strike peaks, and the painted bolt still gathers above and falls. No circle, ring, or disc marker anywhere in the telegraph. Timing (0.85s), radius (58), and damage (18) unchanged; grounding-rod strikes (r=100) use the same telegraph, scaled. This supersedes the "Keelstar strike rings are blue" note in the no-red-rings addendum above — there are no Keelstar rings now. Captures: `trailer/keelstar_before.png` (bolt in circle + contracting ring) vs `trailer/keelstar_after.png` (charge arcs, no circles).
+
+## Addendum Dec 27, 2026 — Zone 3: THE VEILMOTHER (Boss 3) flat audit
+
+Zone 3 (Nebula Shallows) shipped with its boss, THE VEILMOTHER
+(Boss 3 Option 1, the recommended concept pick). Full attack audit at
+build time, per the standing SOP:
+
+- **Veil Sweeps** (all phases): fan of water orbs + shoved wreckage.
+  Bodies: painted `boss_wave_orb` sprite; wreckage uses the painted
+  `boss_debris` sprite (the existing "wreck" bullet kind). No flat
+  shapes.
+- **Faces in the Water** (all phases): spawns mistwraith adds —
+  painted `z3_mistwraith` sprite. No body drawn procedurally.
+- **Drowning Bell** (P2+): the hazard is a dome of water. Telegraph is
+  charge-gathering style (Keelstar precedent): a glow that SWELLS over
+  1.15s at the target point — no ring, no circle marker. The fallen
+  dome is translucent water shading + rim arcs (timing/edge overlay
+  class, same exception as lane edges), over the painted-orb burst.
+- **Drowning Choir** (P2+, the one extra designed attack): rotating
+  twin-arm spiral — every orb is the painted `boss_wave_orb`.
+- **Tidal Sermon** (P3+): three concentric rings of painted wave
+  orbs, gap at a random angle. Rings are bullet patterns, not
+  telegraph graphics.
+- **The Stillness** (P3+): no projectile body at all — her lights go
+  out (draw state), then two fast Drowning Bells land on the position
+  the player held when the quiet began.
+- **Boss body**: single painted sprite `boss_veilmother` (faceless
+  bell of dark water, two inner lights, Veilfire at the core) at
+  600px. Breakables are the two inner lights (drawn as glow overlays
+  on the painted body; broken = dark socket from the generic parts
+  pass). No bubble on the boss; Rage = crimson aura + label,
+  Defensive = GUARDED label only (bosses-only status system).
+- **Zone 3 mob projectiles**: drowner bolts, siren song rings,
+  geyser eruptions and tidemine bursts all use the painted
+  `boss_wave_orb` (flag `wave_orb`). The Zone 2 addition, the Storm
+  Capacitor Hulk, discharges `charged` orbs — the painted
+  `boss_arc_orb` path Tempest Fang already uses.
+- Contact sheet reviewed at build: Zone 1 drifter/bulwark, Zone 2
+  tug, capacitor, all nine Zone 3 sprites, Veilmother, wave orb —
+  one painted style throughout.
+- Verification: `trailer/zone3_check.gd` — 50 assertions, ALL PASS
+  (roster purity, boss set by phase, lights, music variants).

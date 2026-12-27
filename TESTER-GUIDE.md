@@ -71,7 +71,7 @@ In menus: mouse, arrow keys + **Enter**, or the controller all work.
 - Shards also bank permanently between runs and are spent in the **Shardworks** (from the title screen) on lasting upgrades.
 - Sometimes a big **reactor carrier** ship arrives with an escort. Kill it, grab the core it drops, and you can **fuse** two maxed-out powers into one stronger power.
 - Each zone ends with a **boss**. Beat it to move on.
-- A white **supply ship** with red crosses sometimes passes through — fly close with a damaged hull and it repairs you. It doesn't stop, so don't wait.
+- Killed enemies sometimes drop a **green repair cell** — fly over it with a damaged hull to restore hull. It waits on the field for a while, and it isn't used up if your hull is already full.
 
 ## What to test
 

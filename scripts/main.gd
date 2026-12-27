@@ -104,16 +104,20 @@ const ZONE_DIFFICULTY := 0.68 # 1.0 = old 140-cap flood; level 1 runs thinner
 const WORLD_H := 2000.0
 const BOSS_ZOOM := 0.76 # arena pull-back: ~1263x842 world visible # corridor length (was one 640 screen)
 const WORLD_CX := 480.0 # corridor center x (== W/2)
-# Healing SUPPLY SHIP (Dec 26, 2026): level repair pickups removed —
-# the only in-level heal is this neutral vessel. A spawn roll every
-# SUPPLY_ROLL_INTERVAL seconds of open zone play, SUPPLY_CHANCE to
-# appear, at most SUPPLY_MAX_PER_ZONE per zone, never in the boss
-# runway or the boss fight. Restores SUPPLY_HEAL_FRAC of max hull.
-const SUPPLY_ROLL_INTERVAL := 50.0
-const SUPPLY_CHANCE := 0.35
-const SUPPLY_MAX_PER_ZONE := 2
-const SUPPLY_HEAL_FRAC := 0.30
-const SUPPLY_RANGE := 95.0 # fly this close (plus player radius) to receive it
+# Healing = ENEMY HEAL DROPS (Dec 27, 2026, Job D — the Ball x Pit
+# standard, Christopher's direction): NO supply ship anymore, no
+# regen. Killed enemies can drop a repair cell (painted pickup_medkit);
+# it magnetizes/collects like a shard, lives HEAL_DROP_LIFE seconds,
+# restores heal_drop_amount() hull, caps at max hull, and is NOT
+# consumed at full hull. Scarcity tuned against the old supply-ship
+# budget (max 2 events x 30% max hull, chance-gated): a Zone 1 run's
+# ~920 kills at 1.5% expect ~14 drops x 6 hull = ~84 hull on the
+# field, ~60-70 collected — same band, spread across the fight.
+const HEAL_DROP_CHANCE := 0.015 # normal enemies
+const HEAL_DROP_CHANCE_ELITE := 0.06 # elites
+const HEAL_DROP_CHANCE_MINI := 0.25 # mini-bosses / carriers
+const HEAL_DROP_BASE := 6.0 # hull per cell before Collector scaling
+const HEAL_DROP_LIFE := 25.0 # seconds on the field
 
 # Parked Dec 23, 2026 at Christopher's word: Gravity Well ("remove this one for now") + Nova Torpedoes ("remove 6")
 # + Singularity/Supernova ascensions; Lance Rounds, Heavy Pulse, Nova Rounds ("lance, heavy and nova rounds
@@ -132,6 +136,7 @@ const UPGRADES := [
 	{"id": "blackhole", "cat": "WEAPON", "name": "Black Hole", "desc": "Every few seconds, fires a gravity round in your aim direction. It flies out, anchors, and pulls nearby enemy ships in — anything held at its core is CRUSHED, taking damage that ramps up the longer it stays trapped. When it expires it COLLAPSES, bursting damage across its whole pull radius. It never pulls you. Bosses are not pulled, but a boss caught in the radius is ground down and takes the collapse too."},
 	{"id": "subzero", "cat": "WEAPON", "name": "Sub-Zero", "desc": "Fires ice shards that freeze enemies in place. Frozen ships cannot move or attack for 1.4s (1.8s LV2, 2.2s LV3) Damage while frozen shatters the ice for bonus AoE shard damage; killing a frozen ship chains the shatter. Elites freeze shorter; bosses resist and only stop briefly."},
 	{"id": "acidbomb", "cat": "WEAPON", "name": "Acid Bomb", "desc": "Lobs corrosive bombs that burst into a lingering acidic aerosol cloud. Ships inside melt over time and their armor softens: melted ships take bonus damage from everything. Higher levels: more bombs, bigger longer clouds."},
+	{"id": "soulsteal", "cat": "WEAPON", "name": "Soul Steal Rounds", "desc": "Fires pale soul-light bolts at the nearest rogue. Shots can steal life force — stolen light from the shattered sun: 4.5% chance per hit to send a wisp home that restores 1 hull. Steals dim an enemy; 3 steals leave it HOLLOW — slower, and its death bursts into healing wisps."},
 	{"id": "rapid", "cat": "PASSIVE", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. Fire rate, pure and simple."},
 	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan. With Ion Cannon, splits the beam into extra beams instead."},
 	{"id": "afterburner", "cat": "PASSIVE", "name": "Afterburner", "desc": "Dash is faster and goes farther, and recharges quicker per level. Dashing leaves a trail of solar fire that burns enemies who fly through it."},
@@ -140,7 +145,7 @@ const UPGRADES := [
 	{"id": "crit", "cat": "PASSIVE", "name": "Crit Core", "desc": "+10% crit chance and +0.7x crit damage. Gold starbursts."},
 	{"id": "scavenger", "cat": "PASSIVE", "name": "Scavenger Core", "desc": "Kills restore hull, capped per second. Sustain, not immortality."},
 	{"id": "detonator", "cat": "PASSIVE", "name": "Detonator Rounds", "desc": "Kills explode, damaging nearby rogues. Explosions can chain."},
-	{"id": "magnet", "cat": "PASSIVE", "name": "Salvage Collector", "desc": "Pulls shards in from much farther. Every few shards pays a bonus shard, and supply ships restore +5% more hull per level."},
+	{"id": "magnet", "cat": "PASSIVE", "name": "Salvage Collector", "desc": "Pulls shards in from much farther. Every few shards pays a bonus shard, and repair cells restore +20% more hull per level."},
 	{"id": "dash", "cat": "PASSIVE", "name": "Dash Capacitor", "desc": "Dash recharges 20% faster per level. Dashing through ships damages and knocks them back."},
 	{"id": "repulser", "cat": "PASSIVE", "name": "Repulser Shield", "desc": "When your hull takes damage, a reflect bubble surrounds your ship for 2.5 seconds: enemy ships are pushed away and enemy fire is reflected back at them. Then it cools down for 50 seconds. Higher levels: shorter cooldown, wider bubble."},
 ]
@@ -174,7 +179,7 @@ const EVOLUTIONS := [
 	["meltingbrood", "Melting Brood", "acidbomb", "hullborer", "Drone bugs chew melted hulls much harder and acid clouds hatch fresh bugs on ships inside.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
 	["glasscannon", "Glass Cannon", "reactor", "crit", "Reactor Core + Crit Core EVOLVE: huge damage and crit, and periodic fans of forced-crit glass shards. Hull capped low. Kill first or die.", "PASSIVE"],
-	["harvestfield", "Harvest Field", "magnet", "scavenger", "Huge collector field. Kills heal more, supply ships restore much more, overheal becomes a shield.", "PASSIVE"],
+	["harvestfield", "Harvest Field", "magnet", "scavenger", "Huge collector field. Kills heal more, repair cells restore 50% more, overheal becomes a shield.", "PASSIVE"],
 	["pinball", "Solar Fan", "split", "afterburner", "+1 projectile; your dash solar-fire trail is wider, lasts longer and burns much harder.", "PASSIVE"],
 	["carrier", "Carrier Wing", "split", "drone", "Split Shot + Orbit Drone EVOLVE into a squadron: +2 drones with split shots that periodically converge in one coordinated strike on the toughest ship in range.", "PASSIVE"],
 	["overdrive", "Heat Slug", "rapid", "reactor", "Hold fire to build heat. Every 10th shot is an overcharged slug. Release to vent. Cannons also hit 15% harder and cycle 10% faster.", "PASSIVE"],
@@ -226,6 +231,7 @@ const OVERCLOCK_DESC := {
 	"blackhole": "LV4: a round every 4s, huge pull and crush radius, crush damage ramps far higher, and the collapse burst hits much harder.",
 	"subzero": "LV4: six ice shards about every second, freezes ships in place for 2.8s, weakened ships take +28% hull damage.",
 	"acidbomb": "LV4: UNSTABLE — three huge bombs, enormous long-lived clouds that melt armor fast.",
+	"soulsteal": "LV4: UNSTABLE — 8% steal chance, wisps restore 2 hull, bolts fly in threes.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
 	"afterburner": "LV4: UNSTABLE — dash is much faster and farther, recharges in a blink, and the solar fire trail is huge and burns hard.",
@@ -234,7 +240,7 @@ const OVERCLOCK_DESC := {
 	"crit": "LV4: +15% crit chance and +1.2x crit damage.",
 	"scavenger": "LV4: 1.5 hull per kill, up to 8 hull/sec.",
 	"detonator": "LV4: huge kill explosions that chain deep.",
-	"magnet": "LV4: enormous collector field, bonus shard every 2 shards, supply ships restore +20% hull.",
+	"magnet": "LV4: enormous collector field, bonus shard every 2 shards, repair cells restore +80% hull.",
 	"dash": "LV4: dash recharges in under half a second and hits like a lance.",
 	"repulser": "LV4: reflect bubble lasts 3 seconds, huge and hard-pushing, 30s cooldown.",
 }
@@ -287,7 +293,7 @@ const ASC_PLAIN_DESC := {
 	"twinsing": "Black Hole + Singularity Mines: faster singularities with wider pull, hotter crush and bigger collapse; mines pull much harder and blast bigger.",
 	"cryostorm": "Sub-Zero + Tesla Shield: +2 faster ice shards, frozen ships shatter into a frost nova, electric bubble shocks harder.",
 	"glasscannon": "Reactor Core + Crit Core EVOLVE: much more damage and crit, periodic fans of forced-crit glass shards, but your max hull is capped low.",
-	"harvestfield": "Salvage Collector + Scavenger Core: huge pickup field, kills heal more, supply ships restore much more, healing past full hull becomes a shield.",
+	"harvestfield": "Salvage Collector + Scavenger Core: huge pickup field, kills heal more, repair cells restore much more, healing past full hull becomes a shield.",
 	"pinball": "Split Shot + Afterburner: +1 projectile, and dashing leaves a wider, longer, harder-burning solar fire trail.",
 	"carrier": "Split Shot + Orbit Drone EVOLVE: +2 drones with split shots; the wing periodically converges in a coordinated strike on the toughest ship in range.",
 	"overdrive": "Overclocked Cannons + Reactor Core: holding fire builds heat and fire rate; every 10th shot is a huge piercing slug, releasing vents a shockwave.",
@@ -336,6 +342,7 @@ var ebullets: Array = []
 var enemies: Array = []
 var particles: Array = []
 var pickups: Array = []
+var wisps: Array = [] # Soul Steal: stolen soul-light in flight home
 var floaters: Array = []
 var rings: Array = []
 var arcs: Array = [] # lightning polylines {pts, life, color, width}
@@ -347,9 +354,6 @@ var upgrades = {}
 var kills = 0
 var run_kills = 0
 var run_time = 0.0
-var supply_ship: Dictionary = {} # active supply vessel; empty = none on field
-var supply_timer = 40.0 # seconds until the next spawn-chance roll
-var supply_count = 0 # supply ships appeared this zone (cap SUPPLY_MAX_PER_ZONE)
 var score = 0
 var shards = 0
 var multiplier = 1.0
@@ -500,7 +504,7 @@ var special_flash_col = Color.WHITE # where ship-select Back goes: title or stag
 const STAGES := [
 	{"name": "ASTEROID BELT", "boss": "Stoneheart Titan", "fragment": "STONEHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall reactors cracked the sun here", "lore": "Core heat is rationed and the sky stays black. Planetfall wants its sunrise back. Every faction is listening.", "taunt": "YOU ARE STANDING ON ME."},
 	{"name": "DERELICT FLEET", "boss": "Tempest Fang", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Cartel salvage claim · Wakeborn wrecks", "lore": "The Cartel claims every wreck here, Keelstar included. Wakeborn families in the hulls need that shard for a home.", "taunt": "Every wreck is mine. So is the storm."},
-	{"name": "NEBULA SHALLOWS", "boss": "Nebula Witch", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false, "pos": Vector2(348, 388), "threat": 2, "faction": "Dawnbound sacred site", "lore": "To the Dawnbound, Veilfire is a piece of their dead god. Their plan is resurrection, not repair.", "taunt": "The god is scattered. Come and kneel in the pieces."},
+	{"name": "NEBULA SHALLOWS", "boss": "The Veilmother", "fragment": "VEILFIRE", "note": "The Dawnbound are already singing here.", "unlocked": false, "pos": Vector2(348, 388), "threat": 3, "faction": "Dawnbound sacred site", "lore": "To the Dawnbound, Veilfire is a piece of their dead god. Their plan is resurrection, not repair. What guards it is not a witch — the witch was sailors' name for HER.", "taunt": "The god is scattered. Come and kneel in the pieces."},
 	{"name": "ICE RING", "boss": "Frost Admiral", "fragment": "PALE CROWN", "note": "What Vespera becomes, if you fail.", "unlocked": false, "pos": Vector2(428, 282), "threat": 3, "faction": "Iron Concord naval blockade", "lore": "The Concord rings cold fire with guns. Their plan: a forged sun no fleet would dare challenge.", "taunt": "Turn back, mercenary. Winter has a fleet now."},
 	{"name": "SOLAR FLARE RUN", "boss": "Forge Tyrant", "fragment": "FORGEHEART", "note": "The Iron Concord forge never cools.", "unlocked": false, "pos": Vector2(518, 338), "threat": 4, "faction": "Dravos foundry-ship", "lore": "Forgeheart is the Concord plan made metal: a sun with a throttle, a foundry, and a threat.", "taunt": "Bring me the heart. I will give it work."},
 	{"name": "BLACK MARKET PORT", "boss": "Dockmaster", "fragment": "GILDED SEED", "note": "The Cartel prices everything. Even suns.", "unlocked": false, "pos": Vector2(586, 224), "threat": 4, "faction": "Cartel auction · every faction present", "lore": "The Cartel will auction the Gilded Seed to the highest bidder. Every faction sends a buyer. Nobody sends a fleet.", "taunt": "No credit. No mercy. Bidding starts at a sunrise."},
@@ -795,6 +799,7 @@ func _ready() -> void:
 	var pads = Input.get_connected_joypads()
 	if pads.size() > 0:
 		pad_id = pads[0]
+	refresh_pad_family()
 	font = ThemeDB.fallback_font
 	font_display = font
 	font_display_med = font
@@ -843,6 +848,10 @@ func _setup_graphics() -> void:
 			"miniboss", "boss", "asteroid1", "asteroid2", "asteroid3", "gate", "wreck",
 			"z2_scrap", "z2_boarder", "z2_welder", "z2_sniper", "z2_tug",
 			"z2_minelayer", "z2_magnet", "z2_fuelpod", "z2_scrapmine",
+			"z2_capacitor",
+			"z3_mistwraith", "z3_skimmer", "z3_drowner", "z3_siren",
+			"z3_belldiver", "z3_geyser", "z3_lantern", "z3_tidecaller",
+			"z3_tidemine", "boss_veilmother", "boss_wave_orb", "soul_bolt",
 			"z2_baron", "z2_pod", "z2_cranehead", "z2_weldarm", "z2_tank",
 			"reactor_barge", "reactor_barge_z2",
 			"prop_rig", "prop_buoy", "prop_crystal", "prop_deck",
@@ -852,7 +861,7 @@ func _setup_graphics() -> void:
 			"ship_carrier", "ship_pyre", "ship_scavenger_ship", "ship_glasswing",
 			"icon_ion", "icon_railgun", "icon_seeker", "icon_tesla", "icon_chain",
 			"icon_flak", "icon_saw", "icon_singmines", "icon_hullborer",
-			"icon_blackhole", "icon_subzero", "icon_acidbomb", "icon_rapid", "icon_split",
+			"icon_blackhole", "icon_subzero", "icon_acidbomb", "icon_soulsteal", "icon_rapid", "icon_split",
 			"icon_afterburner", "icon_drone", "icon_reactor", "icon_crit",
 			"icon_scavenger", "icon_detonator", "icon_magnet", "icon_dash",
 			"icon_repulser",
@@ -1359,6 +1368,7 @@ func reset_player() -> void:
 		"flak": 0, "flak_timer": 0.0, "saw": 0, "saw_angle": 0.0, "saw_tick": 0.0, "saw_sfx_t": 0.0,
 		"singmines": 0, "mines_timer": 0.0, "hullborer": 0, "hullborer_timer": 0.0, "hullborer_sfx_t": 0.0,
 		"subzero": 0, "subzero_timer": 0.0, "subzero_sfx_t": 0.0, "blackhole": 0, "blackhole_timer": 0.0, "acidbomb": 0, "acidbomb_timer": 0.0, "acid_bonus": 0,
+		"soulsteal": 0, "soulsteal_timer": 0.0,
 		"scavenger": 0, "scav_budget": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
 		"collector": 0, "collector_count": 0, "dashcap": 0, "dash_hits": [], "repulser": 0, "repulser_cd": 0.0, "repulser_flash": 0.0, "repulser_active_t": 0.0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
 		"blood_heat": 0.0, "hull_cap": 0.0, "fusion_t": {}, "fusion_fired": {}, "fusion_hit_count": 0, "fusion_guard": false, # 0 = no cap; Glass Cannon/GLASS STAR set it
@@ -1733,15 +1743,25 @@ func zone_unlocked(i: int) -> bool:
 		return true
 	if i == 1:
 		return bool(fragments_recovered.get("emberheart", false))
+	if i == 2:
+		return bool(fragments_recovered.get("keelstar", false))
 	return false
 
 
 func zone_goal() -> int:
-	return 1030 if selected_stage == 1 else GOAL
+	if selected_stage == 2:
+		return 1150 # Zone 3 Nebula Shallows (Dec 27, 2026)
+	if selected_stage == 1:
+		return 1030
+	return GOAL
 
 
 func zone_boss_time() -> float:
-	return 425.0 if selected_stage == 1 else BOSS_TIME
+	if selected_stage == 2:
+		return 450.0 # Zone 3: longer run, denser sky (Dec 27, 2026)
+	if selected_stage == 1:
+		return 425.0
+	return BOSS_TIME
 
 
 func zone_difficulty() -> float:
@@ -1749,14 +1769,24 @@ func zone_difficulty() -> float:
 	# more challenging than stage 1"): 0.78 -> 0.88 — peak cap 109->123,
 	# spawn interval 0.205s->0.182s, batch 5->6, packs 7->8, surges
 	# 23->26, elite chance 5.2%->5.8% (Zone 1 stays 0.68 / cap 95).
+	# Zone 3 step-up (Dec 27, 2026, Christopher: "greater density of
+	# mobs and at a faster clip"): 1.00 — peak cap 140 (+14 late = 154
+	# vs Zone 2's 137), spawn interval floor 0.148s (vs 0.168), batch
+	# 7 (vs 6), packs 10 (vs 8), surges 30 (vs 26), elites ~8%.
+	if selected_stage == 2:
+		return 1.00
 	return 0.88 if selected_stage == 1 else ZONE_DIFFICULTY
 
 
 func zone_boss_id() -> String:
+	if selected_stage == 2:
+		return "veilmother"
 	return "salvage_baron" if selected_stage == 1 else "boulder_king"
 
 
 func zone_fragment_id() -> String:
+	if selected_stage == 2:
+		return "veilfire"
 	return "keelstar" if selected_stage == 1 else "emberheart"
 
 
@@ -1799,13 +1829,13 @@ func summary_button_rect(i: int) -> Rect2:
 
 
 func can_continue() -> bool:
-	# Next zone exists in the demo only after Zone 1 (Stoneheart opens 2).
-	return state == "win" and selected_stage == 0 and zone_unlocked(1)
+	# Continue chain: beating a zone opens the next (fragment = unlock).
+	return state == "win" and selected_stage < 2 and zone_unlocked(selected_stage + 1)
 
 
 func summary_labels() -> Array:
 	if state == "win":
-		var cont = "CONTINUE TO ZONE 2" if can_continue() else "ZONE 3 — COMING SOON"
+		var cont = ("CONTINUE TO ZONE %d" % (selected_stage + 2)) if can_continue() else ("ZONE %d — COMING SOON" % (selected_stage + 3))
 		return [cont, "REPLAY ZONE %d" % (selected_stage + 1), "STAR MAP", "TITLE"]
 	return ["RUN AGAIN", "CHANGE SHIP", "TITLE"]
 
@@ -1927,8 +1957,8 @@ func continue_to_next_zone() -> void:
 	# carry over. Same ship, salvage already banked, contract continues.
 	run_zones_cleared += 1
 	total_run_time += run_time
-	selected_stage = 1
-	stage_sel = 1
+	selected_stage += 1
+	stage_sel = selected_stage
 	play_sfx(snd_ui_confirm, -4.0)
 	start_run(true)
 
@@ -2019,7 +2049,6 @@ func start_run(continued: bool = false) -> void:
 		contract_id = str(daily_contract().id) if contract_active else ""
 	list_mode = ""; surge_timer = 118.0
 	run_time = 0.0; multiplier = 1.0; mult_timer = 0.0
-	supply_ship = {}; supply_timer = 40.0; supply_count = 0
 	if continued:
 		score = int(keep.score); shards = int(keep.shards)
 		run_kills = int(keep.run_kills); best_chain = int(keep.best_chain)
@@ -2034,7 +2063,7 @@ func start_run(continued: bool = false) -> void:
 	overclock_step = 0; overclock_target = ""
 	banner_text = "FRESH BUILD — UPGRADES DO NOT CARRY OVER" if continued else ""
 	banner_t = 2.6 if continued else 0.0
-	sector_t = 4.6 if selected_stage == 1 else 3.4
+	sector_t = 4.6 if selected_stage >= 1 else 3.4
 	paused = false
 	apply_ship()
 	apply_contract_loadout()
@@ -2044,7 +2073,7 @@ func start_run(continued: bool = false) -> void:
 	music_intensity = 0.0; music_pressure = 0.0; music_duck = 0.0; music_duck_hold = 0.0
 	music_loops = 0; music_bar = 0; music_last_pos = 0.0
 	if music_on:
-		set_music_variant(7 if selected_stage == 1 else 0, 0.0)
+		set_music_variant(11 if selected_stage == 2 else (7 if selected_stage == 1 else 0), 0.0)
 
 
 func corridor_half(y: float) -> float:
@@ -2499,6 +2528,61 @@ func _on_joy_connection_changed(device: int, connected: bool) -> void:
 		pad_id = pads[0] if pads.size() > 0 else -1
 		if pad_id == -1:
 			pad_active = false
+	refresh_pad_family()
+
+
+var pad_family := "xbox" # "ps" | "xbox" — DISPLAY LABELS ONLY (Dec 27, 2026)
+
+
+func refresh_pad_family() -> void:
+	# Which controller family is plugged in (Job C, Dec 27, 2026 —
+	# Christopher testing on a PS5 DualSense): PlayStation pads get
+	# PlayStation button names; Xbox and everything else get the
+	# Xbox-style generic set. Bindings never change — labels only.
+	if pad_id < 0:
+		return
+	var nm = (Input.get_joy_name(pad_id) + " " + Input.get_joy_guid(pad_id)).to_lower()
+	# Xbox first: an "Xbox Wireless Controller" must not trip the
+	# PlayStation "Wireless Controller" tag (DualShock 4's bare name).
+	if "xbox" in nm or "xinput" in nm or "microsoft" in nm:
+		pad_family = "xbox"
+		return
+	for tag in ["dualsense", "dualshock", "wireless controller", "sony", "playstation", "ps5", "ps4"]:
+		if tag in nm:
+			pad_family = "ps"
+			return
+	pad_family = "xbox"
+
+
+func pad_label(action: String) -> String:
+	# The ONE place button names live. Every player-facing pad hint
+	# composes from here so a controller swap relabels the whole game.
+	if pad_family == "ps":
+		match action:
+			"confirm": return "✕ Cross"
+			"back": return "○ Circle"
+			"x": return "□ Square"
+			"y": return "△ Triangle"
+			"pause": return "Options"
+			"view": return "Create"
+			"fire": return "R2"
+			"l1": return "L1"
+			"r1": return "R1"
+			"l2": return "L2"
+			"r2": return "R2"
+	match action:
+		"confirm": return "A"
+		"back": return "B"
+		"x": return "X"
+		"y": return "Y"
+		"pause": return "Menu"
+		"view": return "View"
+		"fire": return "RT"
+		"l1": return "LB"
+		"r1": return "RB"
+		"l2": return "LT"
+		"r2": return "RT"
+	return action
 
 
 func pad_axis(axis: int) -> float:
@@ -2923,12 +3007,14 @@ func _process(delta: float) -> void:
 			var hull_frac = clampf(player.hp / player.max_hp, 0.0, 0.25)
 			low_hull_t = lerpf(0.7, 1.15, hull_frac / 0.25)
 			play_sfx(snd_low_hull, -4.0, lerpf(1.08, 0.92, hull_frac / 0.25))
-	if selected_stage == 1 and state in ["playing", "boss"] and not paused:
+	if selected_stage >= 1 and state in ["playing", "boss"] and not paused:
 		hull_groan_t -= delta
 		if hull_groan_t <= 0.0:
 			hull_groan_t = randf_range(11.0, 19.0)
 			if snd_z2.has("hull_groan"):
-				play_sfx(snd_z2["hull_groan"], -13.0, randf_range(0.85, 1.05))
+				# Zone 3: the same drowned timbers, pitched down —
+				# the wrecks down there are older and deeper.
+				play_sfx(snd_z2["hull_groan"], -13.0, randf_range(0.6, 0.8) if selected_stage == 2 else randf_range(0.85, 1.05))
 	if state in ["playing", "boss"] and snd_mine_beep != null:
 		mine_beep_t -= delta
 		if mine_beep_t <= 0.0:
@@ -2962,7 +3048,7 @@ func _process(delta: float) -> void:
 				update_enemies(delta)
 				update_bullets(delta)
 				update_pickups(delta)
-				update_supply_ship(delta)
+				update_wisps(delta)
 				if state == "playing":
 					update_spawning(delta)
 					# Reactor EVENTS (Dec 26, 2026 redesign): scheduled
@@ -3597,7 +3683,7 @@ func trait_word(id: String) -> String:
 	var words = {"ion": "beam hits", "railgun": "orb blasts", "seeker": "homing missiles",
 		"tesla": "electric bubble shocks", "chain": "lightning arcs", "flak": "bomblet blasts",
 		"saw": "saw cuts", "singmines": "gravity mines", "hullborer": "drone bugs",
-		"blackhole": "gravity crush", "subzero": "freeze in place", "acidbomb": "acid aerosol clouds", "rapid": "rapid volleys",
+		"blackhole": "gravity crush", "subzero": "freeze in place", "acidbomb": "acid aerosol clouds", "soulsteal": "soul-light bolts", "rapid": "rapid volleys",
 		"split": "split shots", "afterburner": "solar fire trail", "drone": "drone shots",
 		"reactor": "reactor bursts", "crit": "crit bursts", "scavenger": "healing",
 		"detonator": "kill explosions", "magnet": "pickup pull", "dash": "dash shockwaves",
@@ -3865,6 +3951,10 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 				apply_cryo_enemy(target, 2)
 				damage_enemy(target, player.damage * 1.2, true, true, 0, player.pos)
 			fusion_fx(pos, Color(0.68, 0.97, 1.0), 90.0)
+		"soulsteal":
+			fusion_mark("trait_soulsteal")
+			fire_soul_bolts(2, target)
+			burst(pos, Color(0.85, 0.93, 1.0), 8, 190.0)
 		"acidbomb":
 			var acid_scale = 1.0 + (0.3 if "flak" in comps else 0.0) + (0.3 if "singmines" in comps else 0.0) + (0.25 if "blackhole" in comps else 0.0)
 			lay_acid_cloud(pos, acid_scale, "crit" in comps or "reactor" in comps)
@@ -5123,6 +5213,127 @@ func tick_boss_cryo(delta: float) -> void:
 			part["weaken_pct"] = 0.0
 
 
+func soul_params() -> Dictionary:
+	# Soul Steal Rounds (Job E, Dec 27, 2026): Ball x Pit Vampire values.
+	# LV1 4.5%/1, LV2 6%/1, LV3 6%/2, Overclock IV 8%/2.
+	var lvl = clampi(effective_level("soulsteal"), 1, 4)
+	return {"lvl": lvl, "interval": [0.36, 0.32, 0.28, 0.22][lvl - 1],
+		"bolts": [1, 2, 2, 3][lvl - 1], "dmg_mult": 0.85,
+		"chance": [0.045, 0.06, 0.06, 0.08][lvl - 1], "heal": [1, 1, 2, 2][lvl - 1]}
+
+
+func fire_soul_bolts(n: int, target) -> void:
+	# Pale soul-light bolts at the target (or the nearest rogue / aim).
+	var sp = soul_params()
+	for i in n:
+		var dest: Vector2
+		if target != null and typeof(target) == TYPE_DICTIONARY and not target.get("dead", false):
+			dest = target.pos
+		elif state == "boss" and not boss.is_empty():
+			dest = boss_weak_pos()
+		else:
+			var near = nearest_enemy(player.pos)
+			dest = near.pos if near != null else player.pos + Vector2.from_angle(player.angle) * 320.0
+		var a = (dest - player.pos).angle() + randf_range(-0.04, 0.04) + (float(i) - float(n - 1) * 0.5) * 0.09
+		bullets.append({"pos": player.pos + Vector2.from_angle(player.angle) * 22.0,
+			"vel": Vector2.from_angle(a) * 660.0, "r": 5.5,
+			"dmg": player.damage * float(sp.dmg_mult), "pierce": 0, "ricochet": 0,
+			"life": 1.35, "hit": [], "soul": true, "target": target if (target != null and typeof(target) == TYPE_DICTIONARY) else null})
+	burst(player.pos + Vector2.from_angle(player.angle) * 26.0, Color(0.85, 0.93, 1.0), 4, 130.0)
+
+
+func update_soulsteal(delta: float) -> void:
+	if effective_level("soulsteal") <= 0:
+		return
+	player.soulsteal_timer = float(player.get("soulsteal_timer", 0.0)) - delta
+	if player.soulsteal_timer > 0.0:
+		return
+	var sp = soul_params()
+	player.soulsteal_timer = float(sp.interval)
+	var target = nearest_enemy(player.pos)
+	if target == null and not (state == "boss" and not boss.is_empty()):
+		return # hold fire with nothing to hunt
+	fire_soul_bolts(int(sp.bolts), target)
+
+
+func spawn_wisp(from_pos: Vector2, heal_amt: int) -> void:
+	if wisps.size() < 80:
+		wisps.append({"pos": from_pos, "vel": Vector2(randf_range(-50.0, 50.0), randf_range(-90.0, -30.0)),
+			"heal": heal_amt, "t": 0.0})
+
+
+func update_wisps(delta: float) -> void:
+	# Stolen soul-light flies home; the hull restore lands on arrival.
+	for wi in range(wisps.size() - 1, -1, -1):
+		var w: Dictionary = wisps[wi]
+		w["t"] = float(w.t) + delta
+		var to_p: Vector2 = player.pos - Vector2(w.pos)
+		var spd = 360.0 + float(w.t) * 700.0
+		w["vel"] = Vector2(w.vel).lerp(to_p.normalized() * spd, minf(1.0, delta * 5.0)) if to_p.length() > 1.0 else w.vel
+		w["pos"] = Vector2(w.pos) + Vector2(w.vel) * delta
+		if to_p.length() < player.r + 16.0:
+			wisps.remove_at(wi)
+			if player.hp > 0.0:
+				heal_player(float(w.heal), false)
+				burst(player.pos, Color(0.85, 0.93, 1.0), 5, 120.0)
+			continue
+		if float(w.t) > 3.5:
+			wisps.remove_at(wi)
+			continue
+		wisps[wi] = w
+
+
+func soul_on_hit(e: Dictionary, forced: bool = false) -> bool:
+	# One steal roll for a Soul Steal hit on a rogue. On a steal the
+	# rogue DIMS one step; 3 steals = HOLLOW (bosses never hollow —
+	# they are not routed through here).
+	var sp = soul_params()
+	if not forced and randf() >= float(sp.chance):
+		return false
+	spawn_wisp(e.pos, int(sp.heal))
+	if not e.get("dead", false):
+		e["soul_stacks"] = mini(3, int(e.get("soul_stacks", 0)) + 1)
+		if int(e["soul_stacks"]) >= 3 and not bool(e.get("hollow", false)):
+			e["hollow"] = true
+			add_floater(e.pos + Vector2(0, -e.r - 20.0), "HOLLOW", Color(0.85, 0.93, 1.0), 15, 1.2)
+			burst(e.pos, Color(0.85, 0.93, 1.0), 10, 170.0)
+	return true
+
+
+func soul_on_boss_hit() -> void:
+	# Bosses give up light when struck, but they can NEVER go Hollow:
+	# the steal heals, nothing stacks, nothing dims. Boss proc chance
+	# is HALVED (Job E tune): a boss soaks every bolt, so at full wave
+	# values a lone boss would feed ~0.86 hull/s — a fountain, not the
+	# specced trickle. Halved: ~0.43 hull/s at LV3, Ball x Pit band.
+	var sp = soul_params()
+	if randf() < float(sp.chance) * 0.5:
+		spawn_wisp(boss.pos + Vector2(randf_range(-40.0, 40.0), randf_range(-30.0, 30.0)), int(sp.heal))
+
+
+func draw_soul_dim(e: Dictionary) -> void:
+	# Hollowing visual: each steal lays a dark copy of the painted body
+	# over the rogue — its light visibly leaving, step by step.
+	var stacks = int(e.get("soul_stacks", 0))
+	if stacks <= 0:
+		return
+	var a = 0.17 * float(stacks)
+	var nm = ""
+	if e.type in Z2_TYPES:
+		nm = "z2_" + e.type
+	elif e.type in Z3_TYPES:
+		nm = "z3_" + e.type
+	elif sprites.has(e.type):
+		nm = e.type
+	var ang = (player.pos - e.pos).angle()
+	if nm != "" and sprites.has(nm):
+		draw_sprite(nm, e.pos, ang, enemy_sprite_len(e.type, e.r, bool(e.get("reactor", false))), Color(0.02, 0.02, 0.05, a), shake_offset - cam)
+	else:
+		draw_circle(e.pos, enemy_visual_radius(e) * 0.9, Color(0.02, 0.02, 0.05, a * 0.85))
+	if bool(e.get("hollow", false)):
+		draw_arc(e.pos, e.r + 8.0, 0, TAU, 28, Color(0.85, 0.93, 1.0, 0.4), 1.6, true)
+
+
 func update_subzero(delta: float) -> void:
 	player.subzero_sfx_t = maxf(0.0, float(player.get("subzero_sfx_t", 0.0)) - delta)
 	if effective_level("subzero") <= 0:
@@ -5810,6 +6021,7 @@ func update_new_weapons(delta: float) -> void:
 	update_solar_trail(delta)
 	update_acid(delta)
 	update_subzero(delta)
+	update_soulsteal(delta)
 	update_black_holes(delta)
 	update_cryo_bombs(delta) # Lancer cryo bomb shatter beat
 	# --- Hullborer Hive drone bugs
@@ -6078,7 +6290,9 @@ func update_spawning(delta: float) -> void:
 			# pack: same type, clustered, one direction (none in the opening)
 			var anchor = spawn_point()
 			var ptype = "drifter"
-			if selected_stage == 1:
+			if selected_stage == 2:
+				ptype = ["mistwraith", "skimmer", "drowner"][randi() % 3] if t > 75.0 else "mistwraith"
+			elif selected_stage == 1:
 				ptype = ["scrap", "boarder", "welder"][randi() % 3] if t > 75.0 else "scrap"
 			elif t > 75.0:
 				ptype = ["drifter", "dart", "weaver"][randi() % 3]
@@ -6104,7 +6318,7 @@ func update_spawning(delta: float) -> void:
 			var half = corridor_half(pos.y) - 30.0
 			pos.x = clampf(pos.x, WORLD_CX - half, WORLD_CX + half)
 			pos.y = clampf(pos.y, 30.0, WORLD_H - 30.0)
-			spawn_enemy(("boarder" if k % 3 == 0 else "scrap") if selected_stage == 1 else ("dart" if k % 3 == 0 else "drifter"), pos)
+			spawn_enemy(("skimmer" if k % 3 == 0 else "mistwraith") if selected_stage == 2 else (("boarder" if k % 3 == 0 else "scrap") if selected_stage == 1 else ("dart" if k % 3 == 0 else "drifter")), pos)
 		# Dec 25, 2026 (Christopher): no spawn audio alerts and no
 		# spawn banners — only the big boss gets a banner.
 
@@ -6117,15 +6331,29 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		# Type mix follows the ramp: opening is mostly drifters/darts so the
 		# player learns the space; weavers/bulwarks/mines join gradually.
 		var weights = {"drifter": 85.0, "dart": 15.0, "weaver": 0.0, "bulwark": 0.0, "mine": 0.0}
-		if selected_stage == 1:
+		if selected_stage == 2:
+			# Nebula Shallows roster only — no Zone 1/2 types in Zone 3.
+			weights = {"mistwraith": 82.0, "skimmer": 18.0}
+			if run_time >= 95.0:
+				weights = {"mistwraith": 26.0, "skimmer": 19.0, "drowner": 15.0,
+					"lantern": 10.0, "geyser": 9.0, "siren": 7.0, "tidecaller": 7.0, "belldiver": 7.0}
+			elif run_time >= 60.0:
+				weights = {"mistwraith": 32.0, "skimmer": 20.0, "drowner": 15.0,
+					"lantern": 9.0, "geyser": 8.0, "siren": 6.0, "tidecaller": 5.0, "belldiver": 5.0}
+			elif run_time >= 35.0:
+				weights = {"mistwraith": 44.0, "skimmer": 22.0, "drowner": 16.0,
+					"lantern": 10.0, "geyser": 8.0}
+			elif run_time >= 20.0:
+				weights = {"mistwraith": 58.0, "skimmer": 24.0, "drowner": 18.0}
+		elif selected_stage == 1:
 			# Derelict Fleet roster only — no Zone 1 types in Zone 2.
 			weights = {"scrap": 82.0, "boarder": 18.0}
 			if run_time >= 95.0:
-				weights = {"scrap": 24.0, "boarder": 16.0, "welder": 15.0, "sniper": 11.0,
-					"tug": 10.0, "minelayer": 9.0, "magnet": 8.0, "fuelpod": 7.0}
+				weights = {"scrap": 18.0, "boarder": 16.0, "welder": 15.0, "sniper": 11.0,
+					"tug": 10.0, "minelayer": 9.0, "magnet": 8.0, "fuelpod": 7.0, "capacitor": 6.0}
 			elif run_time >= 60.0:
-				weights = {"scrap": 34.0, "boarder": 18.0, "welder": 14.0, "sniper": 9.0,
-					"tug": 7.0, "minelayer": 8.0, "magnet": 5.0, "fuelpod": 5.0}
+				weights = {"scrap": 30.0, "boarder": 18.0, "welder": 14.0, "sniper": 9.0,
+					"tug": 7.0, "minelayer": 8.0, "magnet": 5.0, "fuelpod": 5.0, "capacitor": 4.0}
 			elif run_time >= 35.0:
 				weights = {"scrap": 46.0, "boarder": 20.0, "welder": 13.0, "minelayer": 8.0,
 					"fuelpod": 7.0, "sniper": 6.0}
@@ -6169,6 +6397,26 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"scrapmine": e.merge({"r": 12.0, "hp": 2.0, "speed": 0.0, "score": 100, "color": Color(1.0, 0.4, 0.3), "arm_t": 0.8})
 		"magnet": e.merge({"r": 22.0, "hp": 12.0, "speed": 44.0, "score": 500, "color": Color(0.75, 0.45, 1.0), "pulse_t": 2.5})
 		"fuelpod": e.merge({"r": 15.0, "hp": 3.0, "speed": 58.0, "score": 150, "color": Color(1.0, 0.45, 0.15)})
+		# STORM CAPACITOR HULK (Zone 2 addition, Dec 27, 2026 —
+		# Christopher: "add a new mob... don't sub it"): a derelict
+		# capacitor-bank hulk that CHARGES as it takes fire (and slowly
+		# on its own), then discharges a telegraphed fan of charged
+		# orbs. Killing it at high charge cooks off a smaller fan —
+		# focus it early or respect the discharge. Never touches
+		# player flight; the threat is pure area pressure.
+		"capacitor": e.merge({"r": 20.0, "hp": 10.0, "speed": 46.0, "score": 450, "color": Color(0.5, 0.8, 1.0), "charge": 0.0, "cap_state": "", "cap_t": 0.0})
+		# --- Zone 3 Nebula Shallows roster (all-new, Dec 27, 2026):
+		# drowned ships, fog shapes and things that sing — every type
+		# echoes the Veilmother (water, fog, song, drowning).
+		"mistwraith": e.merge({"r": 15.0, "hp": 3.0, "speed": 74.0, "score": 120, "color": Color(0.45, 0.9, 0.88)})
+		"skimmer": e.merge({"r": 11.0, "hp": 2.0, "speed": 158.0, "score": 150, "color": Color(0.4, 0.85, 0.9)})
+		"drowner": e.merge({"r": 15.0, "hp": 5.0, "speed": 70.0, "score": 280, "color": Color(0.5, 0.75, 0.85), "fire_t": randf_range(1.2, 2.2)})
+		"siren": e.merge({"r": 16.0, "hp": 6.0, "speed": 52.0, "score": 380, "color": Color(0.55, 0.95, 0.9), "song_t": randf_range(2.4, 3.6), "song_state": "", "song_count": 0})
+		"belldiver": e.merge({"r": 26.0, "hp": 18.0, "speed": 40.0, "score": 550, "color": Color(0.6, 0.8, 0.7), "shield_hp": 14.0, "shield_max": 14.0, "dive_t": randf_range(2.4, 3.6), "dive_state": "", "dive_dir": Vector2.DOWN})
+		"geyser": e.merge({"r": 17.0, "hp": 8.0, "speed": 36.0, "score": 350, "color": Color(0.45, 0.8, 0.85), "erupt_t": randf_range(1.8, 3.0), "erupt_state": ""})
+		"lantern": e.merge({"r": 13.0, "hp": 4.0, "speed": 96.0, "score": 260, "color": Color(0.4, 0.9, 0.85), "lunge_t": randf_range(1.4, 2.4), "lunge_state": "", "lunge_dir": Vector2.DOWN})
+		"tidecaller": e.merge({"r": 19.0, "hp": 10.0, "speed": 56.0, "score": 450, "color": Color(0.5, 0.9, 0.8), "drop_t": randf_range(1.6, 2.8)})
+		"tidemine": e.merge({"r": 12.0, "hp": 2.0, "speed": 0.0, "score": 100, "color": Color(0.5, 0.9, 0.85), "arm_t": 0.8})
 		# Cable-whelp (Raiju-9's Pack Voltage, Dec 26, 2026): a storm-drone
 		# shed from the wolf's cable mass. Hunts the player and bites with
 		# a charged arc — see the "whelp" arm in update_enemies.
@@ -6187,6 +6435,9 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		# assign directly, same as the carrier/miniboss grants.
 		e["shield_hp"] = 12.0
 		e["shield_max"] = 12.0
+	if type == "belldiver":
+		e["shield_hp"] = 14.0
+		e["shield_max"] = 14.0
 	var ramp = zone_ramp(run_time, zone_difficulty())
 	e.hp = roundf(e.hp * ramp.hp_scale) # 0.8x opening -> 2.2x at boss
 	e.speed *= ramp.speed_scale # gentler approach speed early
@@ -6200,6 +6451,15 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		if type == "tug":
 			e["shield_hp"] = 15.0
 			e["shield_max"] = 15.0
+	# Zone 3 step-up (Dec 27, 2026): Shallows hulls are tougher again
+	# and quicker than Fleet fare, on top of the denser/faster ramp
+	# (difficulty 1.00). Open play only — boss summons keep boss tuning.
+	if selected_stage == 2 and state == "playing":
+		e.hp = roundf(e.hp * 1.4)
+		e.speed *= 1.10
+		if type == "belldiver":
+			e["shield_hp"] = 18.0
+			e["shield_max"] = 18.0
 	# Elite variants only once the ramp is well underway (~1:35+)
 	if force_type == "" and randf() < ramp.elite_chance:
 		e.elite = true
@@ -6334,6 +6594,32 @@ func update_enemies(delta: float) -> void:
 						e["dash_dir"] = dir
 						if snd_z2.has("board"):
 							play_sfx_at(snd_z2["board"], -8.0, randf_range(0.95, 1.1), e.pos)
+			"capacitor":
+				# Storm Capacitor Hulk: slow heavy drift at the player.
+				# Charge rises on its own and faster under fire; at full
+				# charge it stops, crackles for 0.7s (the tell), and
+				# discharges a 5-orb charged fan at the player.
+				if str(e.get("cap_state", "")) == "tell":
+					e.vel = Vector2.ZERO
+					e["cap_t"] = float(e.get("cap_t", 0.0)) - delta
+					if randf() < 0.7:
+						burst(e.pos + Vector2(randf_range(-16, 16), randf_range(-16, 16)), Color(0.55, 0.8, 1.0), 1, 130.0)
+					if float(e.get("cap_t", 0.0)) <= 0.0:
+						e["cap_state"] = ""
+						e["charge"] = 0.0
+						var base_a = to_player.angle()
+						for k in 5:
+							var fa = base_a + (float(k) - 2.0) * 0.17
+							ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 26.0, "vel": Vector2.from_angle(fa) * 235.0, "r": 6.0, "life": 4.5, "dmg": 6.0, "charged": true})
+						burst(e.pos, Color(0.55, 0.8, 1.0), 16, 300.0)
+						if snd_zap != null:
+							play_sfx_at(snd_zap, -6.0, 0.8, e.pos)
+				else:
+					e.vel = dir * e.speed + perp * sin(e.t * 1.4 + e.seed * 9.0) * 14.0
+					e["charge"] = minf(100.0, float(e.get("charge", 0.0)) + delta * 6.5)
+					if float(e.get("charge", 0.0)) >= 100.0 and e.entered and e.grace <= 0.0:
+						e["cap_state"] = "tell"
+						e["cap_t"] = 0.7
 			"welder":
 				var wd = to_player.length()
 				e.vel = dir * e.speed if wd > 270.0 else (-dir * e.speed * 0.7 if wd < 205.0 else perp * e.speed * 0.55)
@@ -6469,6 +6755,163 @@ func update_enemies(delta: float) -> void:
 					shard_strikes.append({"pos": zat, "r": 100.0, "life": 0.85, "max": 0.85, "kind": "lightning"})
 					if snd_z2.has("magnet"):
 						play_sfx_at(snd_z2["magnet"], -9.0, 1.3, e.pos)
+			# --- Zone 3 Nebula Shallows behaviors (Dec 27, 2026)
+			"mistwraith":
+				# Drowned-crew water shape: drifts through the fog at
+				# the player, swaying like something swimming.
+				e.vel = dir * e.speed + perp * sin(e.t * 2.2 + e.seed * 9.0) * 44.0
+			"skimmer":
+				# Fog skimmer: very fast, low, hops side to side.
+				e.vel = dir * e.speed + perp * sin(e.t * 6.0 + e.seed * 9.0) * 95.0
+			"drowner":
+				# Drowned gunner: keeps its range and fires 2-bolt
+				# water bursts (painted wave orbs).
+				var dd = to_player.length()
+				e.vel = dir * e.speed if dd > 400.0 else (-dir * e.speed * 0.7 if dd < 320.0 else perp * sin(e.t * 0.8 + e.seed * 7.0) * e.speed * 0.5)
+				e["fire_t"] = float(e.get("fire_t", 2.0)) - delta
+				if float(e.get("fire_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0 and dd < 620.0:
+					e["fire_t"] = randf_range(2.2, 3.0)
+					for k in 2:
+						var fa = to_player.angle() + (float(k) - 0.5) * 0.13
+						ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 20.0, "vel": Vector2.from_angle(fa) * 245.0, "r": 5.5, "life": 4.0, "dmg": 6.0, "wave_orb": true})
+					if snd_enemy_shot != null:
+						play_sfx_at(snd_enemy_shot, -9.0, 0.7, e.pos)
+			"siren":
+				# The singing lure: slow, deliberate. Its song is a ring
+				# of slow water orbs with a gap at the player's bearing
+				# — fly the gap or eat the ring. Every other song, the
+				# fog answers: a mistwraith condenses nearby.
+				e.vel = dir * e.speed
+				if str(e.get("song_state", "")) == "tell":
+					e.vel = Vector2.ZERO
+					e["song_t"] = float(e.get("song_t", 0.0)) - delta
+					if randf() < 0.6:
+						burst(e.pos + Vector2(randf_range(-14, 14), randf_range(-14, 14)), Color(0.5, 0.95, 0.9), 1, 110.0)
+					if float(e.get("song_t", 0.0)) <= 0.0:
+						e["song_state"] = ""
+						e["song_t"] = randf_range(3.4, 4.4)
+						e["song_count"] = int(e.get("song_count", 0)) + 1
+						var gap_a = to_player.angle()
+						for k in 12:
+							var oa = TAU * float(k) / 12.0
+							if absf(angle_difference(oa, gap_a)) < 0.42:
+								continue # the gap in the song — your way out
+							ebullets.append({"pos": e.pos + Vector2.from_angle(oa) * 24.0, "vel": Vector2.from_angle(oa) * 128.0, "r": 5.5, "life": 5.0, "dmg": 6.0, "wave_orb": true})
+						rings.append({"pos": e.pos, "r": 12.0, "grow": 300.0, "life": 0.5, "max": 0.5, "color": Color(0.5, 0.95, 0.9)})
+						if int(e.get("song_count", 0)) % 2 == 0 and enemies.size() < 150:
+							var w = spawn_enemy("mistwraith", e.pos + Vector2(randf_range(-70, 70), randf_range(-70, 70)))
+							w.entered = true
+							w.grace = 0.35
+						if snd_zap != null:
+							play_sfx_at(snd_zap, -8.0, 0.55, e.pos)
+				else:
+					e["song_t"] = float(e.get("song_t", 3.0)) - delta
+					if float(e.get("song_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0:
+						e["song_state"] = "tell"
+						e["song_t"] = 0.6
+			"belldiver":
+				# Diving-bell heavy: bubble shield up front (standard
+				# shield rules), and it DIVES — a telegraphed lunge
+				# along the player's bearing, bell-first.
+				if str(e.get("dive_state", "")) == "tell":
+					e.vel = Vector2.ZERO
+					e["dive_t"] = float(e.get("dive_t", 0.0)) - delta
+					e["dive_dir"] = dir
+					if float(e.get("dive_t", 0.0)) <= 0.0:
+						e["dive_state"] = "dive"
+						e["dive_t"] = 0.5
+				elif str(e.get("dive_state", "")) == "dive":
+					e.vel = Vector2(e.get("dive_dir", Vector2.DOWN)) * 430.0
+					e["dive_t"] = float(e.get("dive_t", 0.0)) - delta
+					if randf() < 0.8:
+						burst(e.pos, Color(0.5, 0.9, 0.9), 2, 140.0)
+					if float(e.get("dive_t", 0.0)) <= 0.0:
+						e["dive_state"] = ""
+						e["dive_t"] = randf_range(2.8, 4.0)
+				else:
+					e.vel = dir * e.speed
+					e["dive_t"] = float(e.get("dive_t", 3.0)) - delta
+					if float(e.get("dive_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0 and to_player.length() < 480.0:
+						e["dive_state"] = "tell"
+						e["dive_t"] = 0.6
+			"geyser":
+				# Geyser buoy: near-stationary pressure vent. Gathers
+				# (spray + rising hiss of bubbles) then ERUPTS a narrow
+				# cone of fast water orbs at the player's position.
+				e.vel = dir * e.speed * 0.4
+				if str(e.get("erupt_state", "")) == "tell":
+					e.vel = Vector2.ZERO
+					e["erupt_t"] = float(e.get("erupt_t", 0.0)) - delta
+					if randf() < 0.9:
+						burst(e.pos + Vector2(randf_range(-10, 10), randf_range(-16, 4)), Color(0.6, 0.95, 0.95), 2, 120.0)
+					if float(e.get("erupt_t", 0.0)) <= 0.0:
+						e["erupt_state"] = ""
+						e["erupt_t"] = randf_range(2.6, 3.6)
+						var ea = to_player.angle()
+						for k in 7:
+							var fa2 = ea + (float(k) - 3.0) * 0.055
+							ebullets.append({"pos": e.pos + Vector2.from_angle(fa2) * 22.0, "vel": Vector2.from_angle(fa2) * 330.0, "r": 5.0, "life": 3.2, "dmg": 6.0, "wave_orb": true})
+						burst(e.pos, Color(0.6, 0.95, 0.95), 14, 260.0)
+						if snd_enemy_shot != null:
+							play_sfx_at(snd_enemy_shot, -7.0, 0.6, e.pos)
+				else:
+					e["erupt_t"] = float(e.get("erupt_t", 2.4)) - delta
+					if float(e.get("erupt_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0:
+						e["erupt_state"] = "tell"
+						e["erupt_t"] = 0.8
+			"lantern":
+				# Lanternfish hunter: drifts in dark, lure brightens
+				# (the tell), then it lunges teeth-first.
+				if str(e.get("lunge_state", "")) == "tell":
+					e.vel = Vector2.ZERO
+					e["lunge_t"] = float(e.get("lunge_t", 0.0)) - delta
+					e["lunge_dir"] = dir
+					if float(e.get("lunge_t", 0.0)) <= 0.0:
+						e["lunge_state"] = "lunge"
+						e["lunge_t"] = 0.45
+						if snd_z2.has("board"):
+							play_sfx_at(snd_z2["board"], -9.0, 0.7, e.pos)
+				elif str(e.get("lunge_state", "")) == "lunge":
+					e.vel = Vector2(e.get("lunge_dir", Vector2.DOWN)) * 520.0
+					e["lunge_t"] = float(e.get("lunge_t", 0.0)) - delta
+					if float(e.get("lunge_t", 0.0)) <= 0.0:
+						e["lunge_state"] = ""
+						e["lunge_t"] = randf_range(2.2, 3.2)
+				else:
+					e.vel = dir * e.speed + perp * sin(e.t * 1.8 + e.seed * 9.0) * 30.0
+					e["lunge_t"] = float(e.get("lunge_t", 2.0)) - delta
+					if float(e.get("lunge_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0 and to_player.length() < 460.0:
+						e["lunge_state"] = "tell"
+						e["lunge_t"] = 0.45
+			"tidecaller":
+				# Ritual barge: keeps its distance and seeds the water
+				# behind it with tide-mines.
+				var td = to_player.length()
+				e.vel = dir * e.speed if td > 360.0 else (-dir * e.speed * 0.6 if td < 280.0 else perp * sin(e.t * 0.7 + e.seed * 7.0) * e.speed * 0.5)
+				e["drop_t"] = float(e.get("drop_t", 2.2)) - delta
+				if float(e.get("drop_t", 0.0)) <= 0.0 and e.entered:
+					e["drop_t"] = randf_range(2.4, 3.4)
+					var mines_out = 0
+					for o in enemies:
+						if o.type == "tidemine" and not o.get("dead", false):
+							mines_out += 1
+					if mines_out < 8:
+						var m = spawn_enemy("tidemine", e.pos - dir * 34.0)
+						m.entered = true
+						if snd_mine_beep != null:
+							play_sfx_at(snd_mine_beep, -10.0, 0.8, e.pos)
+			"tidemine":
+				e.vel = Vector2.ZERO
+				e["arm_t"] = maxf(0.0, float(e.get("arm_t", 0.8)) - delta)
+				if float(e["arm_t"]) <= 0.0 and e.entered and to_player.length() < 92.0:
+					e["dead"] = true
+					enemies.erase(e)
+					burst(e.pos, e.color, 22, 280.0)
+					for k in 8:
+						var ma = TAU * float(k) / 8.0
+						ebullets.append({"pos": e.pos + Vector2.from_angle(ma) * 14.0, "vel": Vector2.from_angle(ma) * 165.0, "r": 5.0, "life": 3.4, "dmg": 6.0, "wave_orb": true})
+					damage_player(7.0, e)
+					continue
 			"carrier":
 				# Prize barge: slow heavy route across the arena, never chases.
 				# Core vents periodically; when hurt it boosts along its route
@@ -6537,6 +6980,13 @@ func update_enemies(delta: float) -> void:
 			for timer_key in ["fire", "charge_t", "beam_t", "aim_t", "drop_t", "pulse_t", "radial_t"]:
 				if e.has(timer_key):
 					e[timer_key] = float(e[timer_key]) + delta * chill_slow
+		if bool(e.get("hollow", false)):
+			# HOLLOW (Soul Steal): running on empty — moves 25% slower,
+			# weapons cycle slower (timer give-back, cryo/repulser style).
+			e.vel *= 0.75
+			for timer_key in ["fire", "fire_t", "charge_t", "beam_t", "aim_t", "drop_t", "pulse_t", "radial_t", "song_t", "erupt_t", "dive_t", "lunge_t", "zap_t", "bite_t"]:
+				if e.has(timer_key):
+					e[timer_key] = float(e[timer_key]) + delta * 0.25
 		var burn_t = float(e.get("saw_burn_t", 0.0))
 		if burn_t > 0.0 and not e.get("dead", false):
 			e["saw_burn_t"] = maxf(0.0, burn_t - delta)
@@ -6580,6 +7030,8 @@ func update_enemies(delta: float) -> void:
 			if e.type == "mine": contact_dmg = 7.0
 			if e.type == "fuelpod": contact_dmg = 10.0
 			if e.type == "boarder": contact_dmg = 10.0 if float(e.get("dash_t", 0.0)) > 0.0 else 6.0
+			if e.type == "belldiver": contact_dmg = 10.0 if str(e.get("dive_state", "")) == "dive" else 7.0
+			if e.type == "lantern": contact_dmg = 9.0 if str(e.get("lunge_state", "")) == "lunge" else 6.0
 			if e.type in ["tug", "magnet"]: contact_dmg = 8.0
 			if e.get("elite", false): contact_dmg = 9.0 # was 8.0 (global difficulty, Dec 26, 2026)
 			if e.reactor: contact_dmg = 8.0 if e.type == "carrier" else 10.0 # barge is a prize, not a ram
@@ -6617,6 +7069,20 @@ const BOSS_DEFS := {
 	# shorten Keelstar Strikes; pods gate the Overcharge). Defense is
 	# the RAGE/DEFENSIVE status cycle, not a shield pool: phase breaks
 	# rage him, crane grabs brace him.
+	# THE VEILMOTHER (Zone 3, Dec 27, 2026 — Boss 3 Option 1, the
+	# recommended concept pick): a faceless bell of dark nebula water,
+	# two inner lights for organs, the Veilfire burning teal at her
+	# core. COMPLETE attack set is the concept set — Veil Sweeps,
+	# Drowning Bell, Faces in the Water, Tidal Sermon, The Stillness —
+	# plus ONE extra designed attack: Drowning Choir (a rotating
+	# twin-arm spiral of water orbs). NO legacy Nebula Witch attacks.
+	# HP 2850: above Tempest Fang's 2475, sized by the boss check
+	# against a Zone-3-strength build (armor budget below governs TTK).
+	"veilmother": {"name": "THE VEILMOTHER", "hp": 2850.0, "r": 84.0,
+		"contact": 12.0, "charge_contact": 12.0, "bullet_dmg": 8.0,
+		"hit_cap_frac": 0.055,
+		"armor_dps": [36.0, 42.0, 49.0, 58.0],
+		"front_factor": [1.0, 1.0, 1.0, 1.0]},
 	"salvage_baron": {"name": "TEMPEST FANG", "hp": 2475.0, "r": 74.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26 (was 1650)
 		"contact": 12.0, "charge_contact": 12.0, "bullet_dmg": 8.0,
 		"hit_cap_frac": 0.055,
@@ -6634,6 +7100,15 @@ func boss_def() -> Dictionary:
 # damage that bypasses the armor DPS budget from a per-window pool, so
 # aim and build power show up in boss TTK again.
 func boss_make_parts(def_id: String) -> Array:
+	if def_id == "veilmother":
+		# Her only organs: the two lights inside the water. They are
+		# her tracking — breaking one halves the lead on her aimed
+		# attacks (concept). Offsets are in her drawn art space
+		# (600px bell, lights high in the hood).
+		return [
+			{"id": "light_l", "name": "LEFT INNER LIGHT", "short": "LIGHT", "off": Vector2(-34, -192), "r": 32.0, "hp": 110.0, "max_hp": 110.0, "broken": false, "flash": 0.0},
+			{"id": "light_r", "name": "RIGHT INNER LIGHT", "short": "LIGHT", "off": Vector2(34, -192), "r": 32.0, "hp": 110.0, "max_hp": 110.0, "broken": false, "flash": 0.0},
+		]
 	if def_id == "salvage_baron":
 		return [
 			{"id": "pod_l", "name": "LEFT RIBCAGE REACTOR", "short": "POD", "off": Vector2(-52, -18), "r": 46.0, "hp": 120.0, "max_hp": 120.0, "broken": false, "flash": 0.0},
@@ -6770,6 +7245,10 @@ func break_boss_part(part: Dictionary) -> float:
 			add_floater(pp + Vector2(0, -78), "OVERCHARGE DEAD!", Color(0.45, 0.98, 0.88), 16, 1.3)
 	if str(part.id) == "crown":
 		add_floater(pp + Vector2(0, -82), "ROCK SLAMS WEAKENED!", Color(0.49, 0.98, 1.0), 16, 1.3)
+	if str(part.id) in ["light_l", "light_r"] and boss.get("def_id", "") == "veilmother":
+		# An inner light goes out: her aim lead halves (concept).
+		add_floater(pp + Vector2(0, -82), "A LIGHT GOES OUT — HER AIM WANES!", Color(0.5, 0.95, 0.9), 16, 1.3)
+		boss.vuln_t = maxf(float(boss.get("vuln_t", 0.0)), 3.0)
 	return boss.max_hp * 0.025
 
 
@@ -6855,6 +7334,37 @@ func update_boss_entrance(delta: float) -> void:
 				if snd_boss_roar != null:
 					play_sfx_at(snd_boss_roar, -3.0, 0.7, boss.pos)
 		return
+	if boss.get("def_id", "") == "veilmother":
+		# THE VEILMOTHER: the fog thickens, the drowned wrecks groan
+		# aside, and she RISES — a bell of dark water standing up out
+		# of the shallows while the corridor floods open around her.
+		if e > 2.6 and stage == 0:
+			boss.enter_stage = 1
+			if snd_boss_roar != null:
+				play_sfx_at(snd_boss_roar, -4.0, 0.5, boss.pos) # a drowned, low moan
+		if stage >= 1:
+			var t3 = clampf((e - 2.6) / 2.8, 0.0, 1.0)
+			var ease3 = 1.0 - pow(1.0 - t3, 3.0)
+			boss.enter_sink = (1.0 - ease3) * 200.0
+			boss.enter_scale = lerpf(0.7, 1.0, ease3)
+			if randf() < 0.8:
+				var wp3 = boss.pos + Vector2(randf_range(-1.0, 1.0) * (corridor_half(boss.pos.y) - 30.0), randf_range(-300.0, 300.0))
+				burst(wp3, Color(0.45, 0.9, 0.88), 3, 260.0)
+				spawn_debris(wp3, Color(0.3, 0.45, 0.48), 1, 220.0)
+			if randf() < 0.7:
+				burst(boss.pos + Vector2(randf_range(-150, 150), randf_range(40, 180)), Color(0.5, 0.92, 0.9), 3, 280.0)
+		if e > 4.4 and stage == 1:
+			boss.enter_stage = 2
+			burst(boss.pos, Color(0.5, 0.92, 0.9), 44, 480.0)
+			spawn_debris(boss.pos, Color(0.3, 0.45, 0.48), 14, 420.0)
+			rings.append({"pos": boss.pos, "r": 30.0, "grow": 700.0, "life": 0.5, "max": 0.5, "color": Color(0.5, 0.95, 0.9)})
+			add_shake(12.0)
+			if snd_boss_roar != null:
+				play_sfx_at(snd_boss_roar, -3.0, 0.55, boss.pos)
+		if e > 5.4:
+			boss.enter_sink = 0.0
+			boss.enter_scale = 1.0
+		return
 	# DAIDARA: the mountain bursts up out of the belt rock and the
 	# corridor walls crack and fall away around it.
 	if e > 2.6 and stage == 0:
@@ -6918,7 +7428,7 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 	if music_on:
 		# Queue boss score for the next bar boundary (warning is 2.6s, so
 		# it lands inside the warning) — no mid-bar cut.
-		music_pending = 9 if def_id == "salvage_baron" else 4
+		music_pending = 13 if def_id == "veilmother" else (9 if def_id == "salvage_baron" else 4)
 		music_riser_done = false
 	var def = BOSS_DEFS[def_id]
 	var bhp = float(def.hp)
@@ -6971,6 +7481,9 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		boss.enter_scale = 0.55
 	elif def_id == "salvage_baron":
 		boss.enter_hide = true
+	elif def_id == "veilmother":
+		boss.enter_sink = 200.0 # she rises out of the shallows
+		boss.enter_scale = 0.7
 	make_arena_rubble()
 
 
@@ -6985,7 +7498,7 @@ func boss_adds_alive() -> int:
 func boss_spawn_adds(n: int, kind: String = "") -> void:
 	# kind == "whelp": Raiju-9's Pack Voltage sheds cable-whelp drones
 	# (Dec 26, 2026 concept set) instead of generic zone adds.
-	var types = ["scrap", "boarder", "welder", "scrap", "fuelpod", "tug"] if selected_stage == 1 else ["drifter", "dart", "weaver", "drifter", "dart", "bulwark"]
+	var types = ["mistwraith", "skimmer", "drowner", "mistwraith", "geyser", "belldiver"] if selected_stage == 2 else (["scrap", "boarder", "welder", "scrap", "fuelpod", "tug"] if selected_stage == 1 else ["drifter", "dart", "weaver", "drifter", "dart", "bulwark"])
 	if kind != "":
 		types = [kind]
 	for i in n:
@@ -7047,6 +7560,35 @@ func boss_enter_phase(new_phase: int) -> void:
 			boss.rod_t = minf(float(boss.get("rod_t", 6.0)), 2.5)
 		if new_phase >= 3:
 			boss.lash_t = minf(float(boss.get("lash_t", 8.0)), 3.0)
+		return
+	if boss.get("def_id", "") == "veilmother":
+		# The water shudders and re-forms, darker. Phase breaks only
+		# deepen the concept set (never announced): P2 unlocks the
+		# Drowning Bell + Drowning Choir, P3 unlocks Tidal Sermon +
+		# The Stillness, P4 quickens everything. She RAGES like every
+		# boss (Dec 26 statuses), then the WEAKENED window pays out.
+		ebullets.clear()
+		boss["bells"] = []
+		boss["sermon_state"] = ""
+		boss["choir_state"] = ""
+		burst(boss.pos, Color(0.5, 0.95, 0.9), 55, 440.0)
+		burst(boss.pos, Color(0.3, 0.6, 0.75), 40, 380.0)
+		spawn_debris(boss.pos, Color(0.3, 0.45, 0.48), 16, 360.0)
+		rings.append({"pos": boss.pos, "r": 30.0, "grow": 760.0, "life": 0.5, "max": 0.5, "color": Color(0.5, 0.95, 0.9)})
+		flashes.append({"pos": boss.pos, "r": 200.0, "life": 0.2, "max": 0.2, "color": Color(0.5, 0.95, 0.9)})
+		add_shake(12.0)
+		add_hitstop(0.09, 0.6)
+		rumble(0.6, 0.9, 0.45)
+		if snd_boss_roar != null:
+			play_sfx(snd_boss_roar, -2.5, 0.55, 4) # drowned moan
+		duck_music(4.0, 0.45)
+		status_start_rage(boss, true)
+		if new_phase >= 2:
+			boss["bell_t"] = minf(float(boss.get("bell_t", 9.0)), 2.5)
+			boss["choir_t"] = minf(float(boss.get("choir_t", 11.0)), 3.5)
+		if new_phase >= 3:
+			boss["sermon_t"] = minf(float(boss.get("sermon_t", 10.0)), 3.0)
+			boss["still_t"] = minf(float(boss.get("still_t", 14.0)), 5.0)
 		return
 	# STRATA SHED (Daidara concept, Dec 26, 2026): at every phase break
 	# he sheds a rock layer — painted strata bursts off him, he raises
@@ -7550,6 +8092,9 @@ func update_boss(delta: float) -> void:
 	if float(boss.get("frozen_t", 0.0)) > 0.0:
 		return # boss resisted freeze: brief full stop, no move/attacks
 	var chill_delta = delta * boss_chill_factor()
+	if boss.get("def_id", "") == "veilmother":
+		update_veilmother(chill_delta)
+		return
 	if boss.get("def_id", "") == "salvage_baron":
 		update_baron(chill_delta)
 		return
@@ -7738,6 +8283,227 @@ func update_boss(delta: float) -> void:
 #  shell (invulnerable) > crit resistance > tick resistance > per-hit
 #  cap > VISIBLE SHIELD (blocks hull until broken; flank/pods bypass) >
 #  vulnerable +25% window > armor DPS budget. from_pos = hit origin.
+
+
+
+func update_veilmother(delta: float) -> void:
+	# THE VEILMOTHER — a faceless bell of dark nebula water. COMPLETE
+	# attack set (Dec 27, 2026, concept Boss 3 Option 1 + one extra):
+	#   Veil Sweeps (all phases) — fans of water orbs + wreck debris
+	#     shoved across the arena into hazard lanes.
+	#   Faces in the Water (all phases) — she sheds drowned-crew
+	#     water-shapes (mistwraiths) that drift at the player.
+	#   Drowning Bell (P2+) — a dome of water GATHERS over the
+	#     player's lead (swelling glow, no ring telegraph), falls,
+	#     and lingers as a drowning zone. Burst it is not an option:
+	#     be somewhere else.
+	#   Drowning Choir (P2+, THE EXTRA) — she sings and the water
+	#     answers: a rotating twin-arm spiral of water orbs.
+	#   Tidal Sermon (P3+) — three concentric orb rings, gap at a
+	#     RANDOM angle (never aimed at the player), surf the gaps.
+	#   The Stillness (P3+) — her lights go OUT, the fog thickens,
+	#     and she strikes where the sound stops: fast bells on the
+	#     position you held when the quiet began.
+	# Her two inner lights are her tracking: each broken light halves
+	# the lead on every aimed attack. DEFENSIVE comes from sustained
+	# fire (she gathers the water around herself), RAGE at phase
+	# breaks — the standard bosses-only status cycle.
+	var def = boss_def()
+	var phase = int(boss.phase)
+	boss.t += delta
+	boss.fight_t += delta
+	update_boss_parts(delta)
+	boss.flash = maxf(0.0, float(boss.flash) - delta * 5.0)
+	var dps_cap = float(def.armor_dps[phase - 1])
+	var brittle = 1.0 + (float(boss.get("weaken_pct", 0.0)) if float(boss.get("weaken_t", 0.0)) > 0.0 else 0.0)
+	boss.armor_budget = minf(dps_cap * 1.6 * brittle, float(boss.armor_budget) + dps_cap * brittle * delta)
+	boss.armor_note_t = maxf(0.0, float(boss.armor_note_t) - delta)
+	boss.vuln_t = maxf(0.0, float(boss.get("vuln_t", 0.0)) - delta)
+	status_tick(boss, delta, true)
+	boss["fire_acc"] = maxf(0.0, float(boss.get("fire_acc", 0.0)) - delta * 30.0)
+	if float(boss.get("def_cd", 0.0)) <= 0.0 and float(boss.get("def_t", 0.0)) <= 0.0 and float(boss.get("rage_t", 0.0)) <= 0.0 and float(boss.get("status_weak_t", 0.0)) <= 0.0 and float(boss.get("fire_acc", 0.0)) >= 120.0:
+		status_start_defensive(boss, true) # the water closes around her
+	boss.dmg_acc_t -= delta
+	if boss.dmg_acc_t <= 0.0:
+		boss.dmg_acc_t = 0.3
+		if float(boss.dmg_acc) >= 1.0:
+			add_floater(boss.pos + Vector2(randf_range(-30, 30), -82),
+				str(int(float(boss.dmg_acc) * 10.0)), Color(0.6, 0.98, 0.94), 16, 0.55)
+		boss.dmg_acc = 0.0
+	if not boss.enraged and boss.fight_t > (35.0 if contract_active and contract_id == "early_enrage" else 90.0):
+		boss.enraged = true
+		if snd_boss_roar != null:
+			play_sfx(snd_boss_roar, -2.0, 0.5)
+	var rate = 0.8 if boss.enraged else 1.0
+	# bolt_fx housekeeping (normally ticked by the shard-infusion
+	# system, which she does not use).
+	for bi in range(bolt_fx.size() - 1, -1, -1):
+		if bi >= bolt_fx.size():
+			continue
+		bolt_fx[bi].life -= delta
+		if bolt_fx[bi].life <= 0.0:
+			bolt_fx.remove_at(bi)
+	# Movement: a slow loom above the player, swaying like something
+	# standing in a current. She never rushes; the water does.
+	var hover = player.pos + Vector2(sin(boss.t * 0.4) * 205.0, -352.0 + sin(boss.t * 0.8) * 26.0)
+	hover.x = clampf(hover.x, WORLD_CX - 290.0, WORLD_CX + 290.0)
+	hover.y = clampf(hover.y, 170.0, WORLD_H - 170.0)
+	var track = [0.6, 0.68, 0.76, 0.85][phase - 1]
+	boss.pos = boss.pos.lerp(hover, minf(1.0, delta * track))
+	boss.face = PI / 2.0
+	if randf() < 0.5:
+		burst(boss.pos + Vector2(randf_range(-120, 120), randf_range(60, 190)), Color(0.5, 0.9, 0.9), 1, 120.0) # the veil drips
+	# Tracking: each drowned light halves her lead.
+	var lights_down = (1 if boss_part_broken("light_l") else 0) + (1 if boss_part_broken("light_r") else 0)
+	var lead_f = 0.45 * pow(0.5, float(lights_down))
+	var out_mult = status_out_mult(boss)
+	# --- VEIL SWEEPS (all phases) ---
+	boss["sweep_t"] = float(boss.get("sweep_t", 4.2)) - delta
+	if float(boss.get("sweep_t", 0.0)) <= 0.0:
+		boss["sweep_t"] = [5.2, 4.6, 4.0, 3.5][phase - 1] * rate
+		var aim = (player.pos + player.vel * lead_f - boss.pos).angle()
+		var fan = 5 + phase # 6 / 7 / 8 / 9 orbs
+		for k in fan:
+			var fa = aim + (float(k) - float(fan - 1) * 0.5) * 0.15
+			ebullets.append({"pos": boss.pos + Vector2.from_angle(fa) * 80.0, "vel": Vector2.from_angle(fa) * 218.0, "r": 5.5, "life": 5.0, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
+		# The sweep shoves drowned wreckage across the arena with it.
+		for k in 2 + (1 if phase >= 3 else 0):
+			var wa = aim + randf_range(-0.5, 0.5)
+			ebullets.append({"pos": boss.pos + Vector2.from_angle(wa) * 90.0, "vel": Vector2.from_angle(wa) * 148.0, "r": 15.0, "life": 6.5, "dmg": 10.0 * out_mult, "wreck": true, "rot": randf() * TAU})
+		burst(boss.pos, Color(0.5, 0.92, 0.9), 14, 300.0)
+		if snd_z2.has("hull_groan"):
+			play_sfx_at(snd_z2["hull_groan"], -8.0, 0.7, boss.pos)
+	# --- FACES IN THE WATER (all phases) ---
+	boss["faces_t"] = float(boss.get("faces_t", 6.0)) - delta
+	if float(boss.get("faces_t", 0.0)) <= 0.0:
+		boss["faces_t"] = [7.5, 6.8, 6.0, 5.4][phase - 1] * rate
+		if boss_adds_alive() < 6:
+			boss_spawn_adds(2 + (1 if phase >= 3 else 0), "mistwraith")
+	# --- DROWNING BELLS (tick existing, spawn new P2+) ---
+	var bells: Array = boss.get("bells", [])
+	for bi in range(bells.size() - 1, -1, -1):
+		if bi >= bells.size():
+			continue
+		var bell = bells[bi]
+		bell.t = float(bell.get("t", 0.0)) - delta
+		if str(bell.get("state", "gather")) == "gather":
+			if randf() < 0.75:
+				burst(bell.pos + Vector2(randf_range(-40, 40), randf_range(-30, 30)), Color(0.5, 0.93, 0.9), 2, 130.0)
+			if float(bell.t) <= 0.0:
+				# THE BELL FALLS: one heavy hit inside the dome,
+				# then the dome itself drowns whatever lingers.
+				bell.state = "dome"
+				bell.t = 2.2
+				bell["tick"] = 0.0
+				burst(bell.pos, Color(0.5, 0.93, 0.9), 26, 380.0)
+				rings.append({"pos": bell.pos, "r": 16.0, "grow": 520.0, "life": 0.35, "max": 0.35, "color": Color(0.5, 0.95, 0.9)})
+				add_shake(5.0)
+				if player.pos.distance_to(bell.pos) < 100.0:
+					damage_player(18.0 * out_mult, boss, bell.pos)
+				if snd_booms_big.size() > 0:
+					play_sfx_at(snd_booms_big[0], -8.0, 0.6, bell.pos)
+		elif str(bell.get("state", "")) == "dome":
+			bell["tick"] = float(bell.get("tick", 0.0)) - delta
+			if float(bell.get("tick", 0.0)) <= 0.0:
+				bell["tick"] = 0.5
+				if player.pos.distance_to(bell.pos) < 100.0:
+					damage_player(7.0 * out_mult, boss, bell.pos)
+			if float(bell.t) <= 0.0:
+				bells.remove_at(bi)
+				burst(bell.pos, Color(0.5, 0.93, 0.9), 18, 300.0)
+				continue
+		bells[bi] = bell
+	boss["bells"] = bells
+	if phase >= 2:
+		boss["bell_t"] = float(boss.get("bell_t", 8.0)) - delta
+		if float(boss.get("bell_t", 0.0)) <= 0.0:
+			boss["bell_t"] = [0.0, 9.0, 8.0, 7.0][phase - 1] * rate
+			var bpos = player.pos + player.vel * lead_f
+			bpos.x = clampf(bpos.x, 90.0, W - 90.0)
+			bpos.y = clampf(bpos.y, 90.0, WORLD_H - 90.0)
+			bells = boss.get("bells", [])
+			bells.append({"pos": bpos, "t": 1.15, "state": "gather", "tick": 0.0})
+			boss["bells"] = bells
+			add_floater(bpos + Vector2(0, -120), "THE WATER GATHERS…", Color(0.5, 0.95, 0.9), 15, 0.9)
+	# --- DROWNING CHOIR (P2+, the extra attack): rotating spiral ---
+	if phase >= 2:
+		if str(boss.get("choir_state", "")) == "sing":
+			boss["choir_t2"] = float(boss.get("choir_t2", 0.0)) - delta
+			boss["choir_step"] = float(boss.get("choir_step", 0.0)) - delta
+			boss["choir_a"] = float(boss.get("choir_a", 0.0)) + delta * 2.5
+			if float(boss.get("choir_step", 0.0)) <= 0.0:
+				boss["choir_step"] = 0.14
+				for arm in 2:
+					var ca = float(boss.get("choir_a", 0.0)) + float(arm) * PI
+					ebullets.append({"pos": boss.pos + Vector2.from_angle(ca) * 78.0, "vel": Vector2.from_angle(ca) * 172.0, "r": 5.5, "life": 5.5, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
+			if float(boss.get("choir_t2", 0.0)) <= 0.0:
+				boss["choir_state"] = ""
+				boss["choir_t"] = [0.0, 11.0, 10.0, 9.0][phase - 1] * rate
+		else:
+			boss["choir_t"] = float(boss.get("choir_t", 10.0)) - delta
+			if float(boss.get("choir_t", 0.0)) <= 0.0:
+				boss["choir_state"] = "sing"
+				boss["choir_t2"] = 2.6
+				boss["choir_a"] = randf() * TAU
+				add_floater(boss.pos + Vector2(0, -170), "SHE SINGS…", Color(0.5, 0.95, 0.9), 16, 1.0)
+				if snd_boss_roar != null:
+					play_sfx_at(snd_boss_roar, -6.0, 0.5, boss.pos)
+	# --- TIDAL SERMON (P3+): three rings, random gap ---
+	if phase >= 3:
+		if str(boss.get("sermon_state", "")) == "tell":
+			boss["sermon_t2"] = float(boss.get("sermon_t2", 0.0)) - delta
+			if randf() < 0.8:
+				burst(boss.pos + Vector2(randf_range(-90, 90), randf_range(-50, 50)), Color(0.5, 0.93, 0.9), 2, 200.0)
+			if float(boss.get("sermon_t2", 0.0)) <= 0.0:
+				boss["sermon_state"] = "fire"
+				boss["sermon_rings"] = 3
+				boss["sermon_step"] = 0.0
+		elif str(boss.get("sermon_state", "")) == "fire":
+			boss["sermon_step"] = float(boss.get("sermon_step", 0.0)) - delta
+			if float(boss.get("sermon_step", 0.0)) <= 0.0 and int(boss.get("sermon_rings", 0)) > 0:
+				boss["sermon_step"] = 0.55
+				boss["sermon_rings"] = int(boss.get("sermon_rings", 0)) - 1
+				var gap_a = randf() * TAU # the gap is HERS to choose — never aimed
+				for k in 26:
+					var oa = TAU * float(k) / 26.0
+					if absf(angle_difference(oa, gap_a)) < 0.3:
+						continue
+					ebullets.append({"pos": boss.pos + Vector2.from_angle(oa) * 82.0, "vel": Vector2.from_angle(oa) * 158.0, "r": 5.5, "life": 6.0, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
+				if snd_z2.has("hull_groan"):
+					play_sfx_at(snd_z2["hull_groan"], -6.0, 0.6, boss.pos)
+			if int(boss.get("sermon_rings", 0)) <= 0 and float(boss.get("sermon_step", 0.0)) <= 0.0:
+				boss["sermon_state"] = ""
+				boss["sermon_t"] = [0.0, 0.0, 10.5, 9.0][phase - 1] * rate
+		else:
+			boss["sermon_t"] = float(boss.get("sermon_t", 9.0)) - delta
+			if float(boss.get("sermon_t", 0.0)) <= 0.0:
+				boss["sermon_state"] = "tell"
+				boss["sermon_t2"] = 0.7
+	# --- THE STILLNESS (P3+): lights out, then she strikes ---
+	if phase >= 3:
+		if str(boss.get("still_state", "")) == "dim":
+			boss["still_t2"] = float(boss.get("still_t2", 0.0)) - delta
+			if float(boss.get("still_t2", 0.0)) <= 0.0:
+				boss["still_state"] = ""
+				boss["still_dim"] = false
+				boss["still_t"] = [0.0, 0.0, 15.0, 13.0][phase - 1] * rate
+				# She strikes where the sound stopped: the position
+				# you held when the quiet began, plus one beside it.
+				var held: Vector2 = boss.get("still_pos", player.pos)
+				var bells2: Array = boss.get("bells", [])
+				bells2.append({"pos": held, "t": 0.55, "state": "gather", "tick": 0.0})
+				bells2.append({"pos": held + Vector2(randf_range(-130, 130), randf_range(-90, 90)), "t": 0.8, "state": "gather", "tick": 0.0})
+				boss["bells"] = bells2
+				bolt_fx.append({"pos": held, "life": 0.25})
+				burst(held, Color(0.5, 0.93, 0.9), 20, 340.0)
+		else:
+			boss["still_t"] = float(boss.get("still_t", 13.0)) - delta
+			if float(boss.get("still_t", 0.0)) <= 0.0:
+				boss["still_state"] = "dim"
+				boss["still_t2"] = 1.6
+				boss["still_dim"] = true
+				boss["still_pos"] = player.pos # the sound stops HERE
+				add_floater(boss.pos + Vector2(0, -170), "…THE WATER GOES QUIET.", Color(0.6, 0.9, 0.95), 16, 1.4)
 
 
 func update_baron(delta: float) -> void:
@@ -8452,7 +9218,7 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		# present_pending(), before the summary is interacted with.
 		fragments_recovered[zone_fragment_id()] = true # fragment recovered (unlocks next zone)
 		state = "win"
-		summary_sel = 0 if selected_stage == 0 else 1 # CONTINUE preselected; REPLAY after Zone 2
+		summary_sel = 0 if can_continue() else 1 # CONTINUE preselected when a next zone is open
 		save_best()
 		# Title theme returns at the next bar boundary (update_music), so the
 		# boss-death sting rings out before the menu score crossfades in.
@@ -8706,6 +9472,8 @@ func update_bullets(delta: float) -> void:
 					apply_lancer_slow_enemy(e)
 				if b.get("cryo", false):
 					apply_cryo_enemy(e, 1)
+				if b.get("soul", false):
+					soul_on_hit(e)
 				if b.get("light", false):
 					burst(e.pos, Color(1.0, 0.85, 0.45), 8, 240.0) # dawnlight impact
 				if b.get("burn", false):
@@ -8786,6 +9554,8 @@ func update_bullets(delta: float) -> void:
 					apply_lancer_slow_boss()
 				if b.get("cryo", false):
 					apply_cryo_boss(b.pos)
+				if b.get("soul", false):
+					soul_on_boss_hit()
 				if b.get("burn", false):
 					var boss_burn_dps = player.damage * 2.4 * float(b.get("burn_mult", 1.0))
 					if float(boss.get("burn_t", 0.0)) <= 0.0 or boss_burn_dps >= float(boss.get("burn_dps", 0.0)):
@@ -9119,6 +9889,8 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		add_floater(e.pos + Vector2(0, -e.r - 6), str(int(dmg * 10)), Color(0.87, 0.96, 1.0), 14, 0.6)
 	e.hp -= dmg
 	e.flash = 1.0
+	if e.type == "capacitor":
+		e["charge"] = minf(100.0, float(e.get("charge", 0.0)) + dmg * 2.2)
 	fusion_on_hit(e)
 	if show_number and not void_delete and randf() < 0.4:
 		impact_detail(e.pos, (e.pos - player.pos).normalized(), Color(1.0, 0.85, 0.6), 0.7)
@@ -9169,6 +9941,10 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 		e["frozen_t"] = 0.0
 		cryo_shatter_enemy(e, true) # frozen kill shatters into neighbours
 	release_bugs_from(e) # hullborer bugs spread off the dying hull
+	if bool(e.get("hollow", false)) and not void_delete:
+		# HOLLOW death: the last of its stolen light bursts out as wisps.
+		for wi in 3:
+			spawn_wisp(e.pos + Vector2(randf_range(-14.0, 14.0), randf_range(-14.0, 14.0)), 1)
 	e["dead"] = true
 	enemies.erase(e)
 	run_kills += 1
@@ -9229,6 +10005,15 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 		elif big:
 			add_hitstop(0.07, 0.5) # small kills: no hitstop (stutter at density)
 			rumble(0.4, 0.65, 0.25)
+	if e.type == "capacitor" and not void_delete and float(e.get("charge", 0.0)) >= 55.0:
+		# Cook-off: a charged hulk goes down discharging — a ragged
+		# 4-orb fan toward the player. Kill it early or back off.
+		var cbase = (player.pos - e.pos).angle()
+		for k in 4:
+			var ca2 = cbase + (float(k) - 1.5) * 0.22 + randf_range(-0.05, 0.05)
+			ebullets.append({"pos": e.pos + Vector2.from_angle(ca2) * 22.0, "vel": Vector2.from_angle(ca2) * 225.0, "r": 6.0, "life": 4.0, "dmg": 6.0, "charged": true})
+		if snd_zap != null:
+			play_sfx_at(snd_zap, -5.0, 0.7, e.pos)
 	if e.type == "fuelpod":
 		if void_delete:
 			# Deleted before cook-off: implosion still hurts nearby rogues,
@@ -9242,6 +10027,17 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 				damage_player(8.0, e)
 			if snd_z2.has("fuel"):
 				play_sfx_at(snd_z2["fuel"], -4.0, randf_range(0.92, 1.05), e.pos)
+	# Heal drop roll (Job D): any real kill can drop a repair cell —
+	# elites and mini-bosses/carriers carry better odds. Void-deleted
+	# enemies drop nothing (they are unmade, not killed).
+	if not void_delete and state in ["playing", "boss", "warning"]:
+		var drop_chance = HEAL_DROP_CHANCE
+		if e.get("mini", false) or e.get("reactor", false):
+			drop_chance = HEAL_DROP_CHANCE_MINI
+		elif e.get("elite", false):
+			drop_chance = HEAL_DROP_CHANCE_ELITE
+		if randf() < drop_chance:
+			pickups.append({"pos": e.pos, "vel": Vector2(randf_range(-26, 26), 34), "r": 11.0, "reactor": false, "repair": heal_drop_amount(), "life": HEAL_DROP_LIFE})
 	score += int(e.score * multiplier)
 	shards += 8 if big else 1
 	multiplier = minf(9.0, multiplier + 0.25)
@@ -9255,10 +10051,8 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 			if snd_reactor != null:
 				play_sfx_at(snd_reactor, -4.0, 1.0, e.pos)
 		pickups.append({"pos": e.pos, "vel": Vector2(0, 26), "r": 13.0, "reactor": true, "repair": 0.0})
-		# Level repair pickups REMOVED (Dec 26, 2026): carriers no longer
-		# drop a repair beside the core, mini-bosses no longer drop a big
-		# repair, elites no longer drop +25 repair. In-level healing now
-		# comes only from the chance-based SUPPLY SHIP (update_supply_ship).
+		# (Dec 27, 2026: in-level healing is the heal-drop roll at the
+		# top of kill_enemy — carriers roll at the mini chance there.)
 	elif randf() < 0.55:
 		pickups.append({"pos": e.pos, "vel": Vector2(randf_range(-30, 30), 40), "r": 5.0, "reactor": false, "repair": 0.0})
 	# Scavenger Core: heal per kill, token-bucket capped per second
@@ -9539,7 +10333,13 @@ func update_pickups(delta: float) -> void:
 			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var p = pickups[pi]
 		var d: float = p.pos.distance_to(player.pos)
-		var repair_amt = float(p.get("repair", 0.0)) # always 0.0 since Dec 26, 2026 (level repair pickups removed)
+		var repair_amt = float(p.get("repair", 0.0)) # >0 only on heal-drop cells (Dec 27, 2026)
+		if repair_amt > 0.0:
+			# Heal cells expire; shards/reactor cores never do.
+			p["life"] = float(p.get("life", HEAL_DROP_LIFE)) - delta
+			if float(p["life"]) <= 0.0:
+				pickups.remove_at(pi)
+				continue
 		var magnet_r = player.magnet
 		if d < magnet_r:
 			# Vacuum: shards accelerate as they close in (snap, not drift)
@@ -9549,8 +10349,16 @@ func update_pickups(delta: float) -> void:
 				var gp = mk_particle(p.pos, (player.pos - p.pos).normalized() * 60.0 + Vector2(randf_range(-24, 24), randf_range(-24, 24)), GREEN if repair_amt > 0.0 else (PURPLE if p.reactor else Color(1.0, 0.82, 0.4)), 0.3)
 				gp.r = 1.8; add_particle(gp)
 		p.pos += p.vel * delta
-		if d < player.r + p.r + 6.0:
+		if d < player.r + p.r + 6.0 and not (repair_amt > 0.0 and player.hp >= player.max_hp - 0.5):
+			# (Heal cells are NOT consumed at full hull — fly over one
+			# with a full bar and it stays on the field for later.)
 			pickups.remove_at(pi)
+			if repair_amt > 0.0:
+				heal_player(repair_amt) # caps at max hull, shows +N HULL
+				play_sfx(snd_upgrade, -6.0, 1.2)
+				burst(p.pos, GREEN, 12, 150.0)
+				rings.append({"pos": player.pos, "r": 8.0, "grow": 240.0, "life": 0.24, "max": 0.24, "color": GREEN})
+				continue
 			if pickup_combo_t > 0.0:
 				pickup_combo = mini(pickup_combo + 1, 5) # capped low: narrow pitch range, no climbing bell
 			else:
@@ -9600,95 +10408,16 @@ func update_pickups(delta: float) -> void:
 		elif not p.reactor and d > 1300.0:
 			pickups.remove_at(pi)
 
-func spawn_supply_ship() -> void:
-	# Neutral medical vessel (Dec 26, 2026): enters above the player and
-	# drifts slowly down-corridor on a gentle, predictable sway. Not an
-	# enemy: nothing targets it, it takes no damage, enemies ignore it.
-	supply_count += 1
-	var sx = clampf(player.pos.x + randf_range(-260.0, 260.0), WORLD_CX - 380.0, WORLD_CX + 380.0)
-	var sy = maxf(70.0, player.pos.y - 540.0)
-	supply_ship = {"pos": Vector2(sx, sy), "vel": Vector2(0.0, 75.0),
-		"t": 0.0, "used": false, "leave": false, "r": 46.0}
-	add_floater(supply_ship.pos + Vector2(0, -70), "+ SUPPLY SHIP INBOUND", GREEN, 16, 1.8)
-	play_sfx(snd_upgrade, -9.0, 1.0)
-
-
-func supply_heal_frac() -> float:
-	# Base 30% of max hull. Salvage Collector rigs strip more from the
-	# ship: +5% per collector level (LV4 = 50%). Harvest Field adds
-	# +10% on top. (Replaces the old repair-pickup scaling — level
-	# repair pickups were removed Dec 26, 2026.)
-	var frac = SUPPLY_HEAL_FRAC + 0.05 * float(effective_level("magnet"))
+func heal_drop_amount() -> float:
+	# Hull per repair cell. Salvage Collector conversion (Dec 27, 2026):
+	# the old supply-ship bonus becomes drop scaling — each Collector
+	# level makes every cell restore +20% more (LV4 = +80%), and
+	# Harvest Field adds +50% on top. Drop CHANCE never scales: the
+	# scarcity is the design (Ball x Pit standard).
+	var amt = HEAL_DROP_BASE * (1.0 + 0.2 * float(effective_level("magnet")))
 	if upgrades.get("harvestfield", 0) > 0:
-		frac += 0.10
-	return frac
-
-
-func update_supply_ship(delta: float) -> void:
-	if supply_ship.is_empty():
-		# Spawn rolls happen only in open zone play: never during the
-		# boss fight or the warning, and not once the boss is queued or
-		# imminent (the old boss-runway window).
-		if state == "playing" and supply_count < SUPPLY_MAX_PER_ZONE \
-				and not pending_boss and run_time < zone_boss_time() - 45.0:
-			supply_timer -= delta
-			if supply_timer <= 0.0:
-				supply_timer = SUPPLY_ROLL_INTERVAL
-				if randf() < SUPPLY_CHANCE:
-					spawn_supply_ship()
-		return
-	var s = supply_ship
-	s.t = float(s.t) + delta
-	if bool(s.leave):
-		s.vel = Vector2(0.0, lerpf(float(s.vel.y), 320.0, minf(1.0, delta * 2.5)))
-	s.pos = Vector2(s.pos) + Vector2(s.vel) * delta
-	if not bool(s.leave):
-		# gentle predictable sway across the corridor while inbound
-		s.pos.x = clampf(float(s.pos.x) + sin(float(s.t) * 0.8) * 16.0 * delta,
-			WORLD_CX - 410.0, WORLD_CX + 410.0)
-		# soft beacon sparkle so it reads as HELP from a distance
-		if randf() < delta * 5.0:
-			var bp = mk_particle(Vector2(s.pos) + Vector2(randf_range(-40.0, 40.0), randf_range(-30.0, 30.0)),
-				Vector2(randf_range(-12.0, 12.0), randf_range(-20.0, -4.0)), Color(0.55, 1.0, 0.7), 0.7)
-			bp.r = 2.2
-			add_particle(bp)
-	supply_ship = s
-	# Delivery: fly close with hull missing and it restores 30% of max
-	# hull, once, then departs. Full hull = not consumed (save it).
-	if not bool(s.used) and player.hp > 0.0 and player.hp < player.max_hp - 0.5 \
-			and Vector2(s.pos).distance_to(player.pos) <= SUPPLY_RANGE + player.r:
-		s.used = true
-		s.leave = true
-		supply_ship = s
-		heal_player(player.max_hp * supply_heal_frac()) # shows the +N HULL floater
-		add_floater(player.pos + Vector2(0, -64), "SUPPLY SHIP — HULL RESTORED", GREEN, 15, 1.5)
-		play_sfx(snd_upgrade, -3.0, 1.15)
-		burst(player.pos, GREEN, 14, 170.0)
-		return
-	# Despawn once it has drifted well past the player (delivered or missed)
-	if float(s.pos.y) > player.pos.y + 560.0 or float(s.pos.y) > WORLD_H + 90.0 or float(s.t) > 22.0:
-		supply_ship = {}
-
-
-func draw_supply_ship() -> void:
-	var s = supply_ship
-	var pos = Vector2(s.pos)
-	# soft pulsing beacon glow (green-white = aid, not danger)
-	var pulse = 0.55 + 0.25 * sin(time * 3.2)
-	glow_disc(self, pos, 125.0, Color(0.55, 1.0, 0.7), pulse * 0.33)
-	draw_circle(pos + Vector2(4, 9), 54.0, Color(0, 0, 0, 0.35))
-	var ang = Vector2(s.vel).angle()
-	if not draw_sprite("supply_ship", pos, ang, 150.0, Color.WHITE, shake_offset - cam):
-		# procedural fallback: white hull disc + green cross
-		draw_circle(pos, 46.0, Color(0.92, 0.95, 0.97))
-		draw_rect(Rect2(pos + Vector2(-6, -27), Vector2(12, 54)), GREEN)
-		draw_rect(Rect2(pos + Vector2(-27, -6), Vector2(54, 12)), GREEN)
-	# alternating beacon blinkers on the pods
-	var bl = 0.5 + 0.5 * sin(time * 6.0)
-	draw_circle(pos + Vector2(-60, 4), 4.2, Color(0.45, 1.0, 0.65, 0.35 + bl * 0.65))
-	draw_circle(pos + Vector2(60, 4), 4.2, Color(0.45, 1.0, 0.65, 1.0 - bl * 0.65))
-	if not bool(s.get("used", false)):
-		text_ink("SUPPLY", pos + Vector2(-40, -88), 13, GREEN, 4, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
+		amt *= 1.5
+	return amt
 
 
 func power_cat(id: String) -> String:
@@ -9860,7 +10589,7 @@ func spawn_reactor_event(idx: int) -> void:
 	# barges and it never chases; hunt it down, kill it, and its core
 	# drops — pickup opens the fusion menu immediately.
 	# Zone 1 = asteroid hauler, Zone 2 = derelict tug-barge (drawn).
-	var hp = (70.0 + 15.0 * float(idx)) * (1.25 if selected_stage == 1 else 1.0)
+	var hp = (70.0 + 15.0 * float(idx)) * (1.5 if selected_stage == 2 else (1.25 if selected_stage == 1 else 1.0))
 	var side = 1.0 if randf() < 0.5 else -1.0
 	var at = Vector2(player.pos.x + side * 380.0, player.pos.y - 460.0)
 	at.x = clampf(at.x, 130.0, 830.0)
@@ -9884,8 +10613,8 @@ func spawn_reactor_event(idx: int) -> void:
 	c["shield_max"] = c["shield_hp"]
 	# Escort guard: a real wave, not two drones — zone roster with
 	# shooters mixed in (weaver Z1 / sniper + welder Z2).
-	var escort_types = ["sniper", "boarder", "welder", "scrap"] if selected_stage == 1 \
-		else ["weaver", "dart", "weaver", "drifter"]
+	var escort_types = ["siren", "drowner", "geyser", "mistwraith"] if selected_stage == 2 else (["sniper", "boarder", "welder", "capacitor", "scrap"] if selected_stage == 1 \
+		else ["weaver", "dart", "weaver", "drifter"])
 	for k in escort_types.size():
 		var esc = spawn_enemy(escort_types[k],
 			at + Vector2(side * (70.0 + 34.0 * float(k % 2)), -64.0 + 62.0 * float(k)))
@@ -10779,6 +11508,7 @@ func remove_power(id: String) -> void:
 		"subzero": player.subzero = maxi(0, player.subzero - 3); bullets = bullets.filter(func(b): return not b.get("cryo", false))
 		"blackhole": player.blackhole = maxi(0, player.blackhole - 3); black_holes.clear()
 		"acidbomb": player.acidbomb = maxi(0, int(player.get("acidbomb", 0)) - 3); acid_bombs.clear(); acid_clouds.clear()
+		"soulsteal": player.soulsteal = maxi(0, int(player.get("soulsteal", 0)) - 3); bullets = bullets.filter(func(b): return not b.get("soul", false))
 		"scavenger": player.scavenger = maxi(0, player.scavenger - 3); player.scav_budget = 0.0
 		"detonator": player.detonator = maxi(0, player.detonator - 3)
 		"magnet": player.collector = maxi(0, player.collector - 3); player.magnet = maxf(190.0, player.magnet - 450.0)
@@ -10820,6 +11550,7 @@ func apply_overclock(id: String) -> void:
 		"singmines": player.singmines = 4; player.mines_timer = minf(player.mines_timer, 0.4)
 		"hullborer": player.hullborer = 4; player.hullborer_timer = minf(player.hullborer_timer, 0.4)
 		"subzero": player.subzero = 4; player.subzero_timer = minf(player.subzero_timer, 0.35)
+		"soulsteal": player.soulsteal = 4; player.soulsteal_timer = minf(float(player.get("soulsteal_timer", 0.3)), 0.3)
 		"blackhole": player.blackhole = 4; player.blackhole_timer = minf(player.blackhole_timer, 0.6)
 		"acidbomb": player.acidbomb = 4; player.acidbomb_timer = minf(float(player.get("acidbomb_timer", 0.6)), 0.6)
 		"scavenger": player.scavenger = 4
@@ -10916,6 +11647,10 @@ func apply_upgrade(id: String) -> void:
 			player.subzero += 1
 			if player.subzero == 1:
 				player.subzero_timer = 0.45
+		"soulsteal":
+			player.soulsteal = int(player.get("soulsteal", 0)) + 1
+			if int(player.soulsteal) == 1:
+				player.soulsteal_timer = 0.3
 		"blackhole":
 			player.blackhole += 1
 			if player.blackhole == 1:
@@ -11956,6 +12691,16 @@ func _make_audio() -> void:
 		var fleet = _load_wav("res://assets/music_fleet_%s.ogg" % fleet_name, true)
 		var fallback_idx = {"sparse": 0, "groove": 1, "boss": 4, "surge": 2}[fleet_name]
 		music_streams.append(fleet if fleet != null else music_streams[fallback_idx])
+	# Zone 3 Nebula Shallows score (tools/render_zone3_music.py):
+	# variants 11 sparse / 12 groove / 13 boss / 14 surge — DARK,
+	# moody, aggressive, pumping bass over submerged weight (Dec 27,
+	# 2026, Christopher's direction). Rendered at the fleet tempo
+	# (132 BPM) so the >= 7 per-family timing keeps crossfades
+	# phase-locked. Fallback = Zone 1 set.
+	for shal_name in ["sparse", "groove", "boss", "surge"]:
+		var shal = _load_wav("res://assets/music_shallows_%s.ogg" % shal_name, true)
+		var shal_fb = {"sparse": 0, "groove": 1, "boss": 4, "surge": 2}[shal_name]
+		music_streams.append(shal if shal != null else music_streams[shal_fb])
 	# Zone 2 SFX with Zone 1 fallbacks (never silent if a file is missing).
 	var z2_files = {"latch": "sfx_z2_latch", "welder": "sfx_z2_welder",
 		"magnet": "sfx_z2_magnet", "mine_arm": "sfx_z2_mine_arm",
@@ -12100,14 +12845,31 @@ func desired_music_variant() -> int:
 	# switched at bar boundaries with the existing crossfade. Hysteresis
 	# bands keep it from flapping when density hovers at a threshold.
 	if state in ["warning", "boss"]:
+		if selected_stage == 2:
+			return 13 # Veilmother: the shallows boss loop
 		return 9 if selected_stage == 1 else 4
 	if state == "intro":
 		return 5 # dedicated story score, one-shot arc over the 8 beats
 	if state in ["title", "options", "stages", "ships", "meta", "records", "dead", "win"]:
 		return 6 # title theme, continuous across menus, returns after a run
 	if state == "upgrade":
-		return music_variant if music_variant in [0, 1, 2, 3, 4, 7, 8, 9, 10] else 1 # hold through drafts
+		return music_variant if music_variant in [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14] else 1 # hold through drafts
 	var i = music_intensity
+	if selected_stage == 2:
+		# Nebula Shallows set: 11 sparse -> 12 groove -> 14 surge,
+		# same enter-high / exit-low hysteresis as the Fleet branch
+		# (Dec 26 audio pass: no beat-smearing flapping).
+		if music_variant == 14:
+			return 14 if i >= 0.46 else (12 if i >= 0.11 else 11)
+		if music_variant == 12:
+			if i >= 0.58:
+				return 14
+			return 12 if i >= 0.11 else 11
+		if i >= 0.58:
+			return 14
+		if i >= 0.19:
+			return 12
+		return 11
 	if selected_stage == 1:
 		# Derelict Fleet set: 7 sparse -> 8 groove -> 10 surge.
 		# Hysteresis (Dec 26, 2026 audio pass): Zone 1's branch sticks
@@ -12981,9 +13743,11 @@ func text_h_ink(s: String, pos: Vector2, size: int, color: Color, outline: int =
 func boss_element_colors() -> Array:
 	# [top, bottom] gradient for the boss bar, keyed to the zone's magic:
 	# Zone 1 Stoneheart = earth/ember, Zone 2 Keelstar = lightning.
+	if selected_stage == 2:
+		return [Color(0.35, 0.95, 0.9), Color(0.1, 0.45, 0.6)] # Veilfire teal
 	if selected_stage == 1:
 		return [Color(0.62, 0.88, 1.0), Color(0.36, 0.38, 1.0)]
-	return [Color(1.0, 0.62, 0.28), Color(0.88, 0.26, 0.1)]
+	return [Color(1.0, 0.62, 0.28), Color(0.88, 0.26, 1.0)]
 
 
 func fit_text_size(s: String, size: int, width: float) -> int:
@@ -13362,8 +14126,13 @@ func _draw() -> void:
 	for p in pickups:
 		if on_screen(p.pos, 70.0):
 			draw_pickup(p)
-	if not supply_ship.is_empty() and on_screen(supply_ship.pos, 170.0):
-		draw_supply_ship()
+	for w in wisps:
+		# Soul Steal wisps: pale stolen light flying home to the ship.
+		if on_screen(w.pos, 60.0):
+			var wp: Vector2 = w.pos + shake_offset - cam
+			glow_disc(self, wp, 17.0, Color(0.85, 0.93, 1.0), 0.75)
+			draw_circle(wp, 4.2, Color(0.94, 0.98, 1.0))
+			draw_circle(wp, 2.0, Color.WHITE)
 	for a in (afterimages if fx_live else []):
 		draw_hero(a.pos, a.angle, Color(1, 1, 1, clampf(a.life * 1.6, 0.0, 0.55)), 0.8)
 	for e in enemies:
@@ -13387,9 +14156,14 @@ func _draw() -> void:
 			var void_ghost: bool = g.get("void", false)
 			var ghost_scale = (0.12 + 0.88 * ga) if void_ghost else (1.0 + (1.0 - ga) * 0.35)
 			var ghost_tint = Color(0.72, 0.5, 1.25, ga * 0.9) if void_ghost else Color(2.2, 2.0, 1.8, ga * 0.75)
-			if g.type in Z2_TYPES and not g.reactor and sprites.has("z2_" + g.type):
+			var zone_spr = ""
+			if g.type in Z2_TYPES and sprites.has("z2_" + g.type):
+				zone_spr = "z2_" + g.type
+			elif g.type in Z3_TYPES and sprites.has("z3_" + g.type):
+				zone_spr = "z3_" + g.type
+			if zone_spr != "" and not g.reactor:
 				# painted death ghost, same as Zone 1 (art SOP Dec 24)
-				draw_sprite("z2_" + g.type, g.pos, g.angle,
+				draw_sprite(zone_spr, g.pos, g.angle,
 					enemy_sprite_len(g.type, g.r, false) * ghost_scale,
 					ghost_tint, shake_offset - cam)
 			else:
@@ -13633,7 +14407,7 @@ func draw_background() -> void:
 			-fmod(cam.y * 0.045 + 400.0, 80.0) - 40.0)
 		# No sun in this system: Zone 1 base is cold starlight; warm light
 		# only comes from fixtures, the Stoneheart fragment, Vespera canopy.
-		var neb_tint = Color(0.45, 0.8, 0.78) if selected_stage == 1 else Color(0.55, 0.72, 0.98)
+		var neb_tint = Color(0.3, 0.62, 0.72) if selected_stage == 2 else (Color(0.45, 0.8, 0.78) if selected_stage == 1 else Color(0.55, 0.72, 0.98)) # Zone 3: deeper, darker water
 		draw_texture_rect(tex, Rect2(off + shake_offset, Vector2(dw, dh)), false, neb_tint)
 		if quality < 2:
 			# second, nearer nebula layer (GPU quad) for background depth
@@ -13642,7 +14416,7 @@ func draw_background() -> void:
 			var tint2 = Color(neb_tint.r, neb_tint.g, neb_tint.b, 0.32)
 			draw_texture_rect(tex, Rect2(off2 + shake_offset, Vector2(dw * 1.35, dh * 1.35)), false, tint2)
 		draw_rect(Rect2(-24, -24, W + 48, H + 48),
-			Color(0.0, 0.09, 0.1, 0.44) if selected_stage == 1 else Color(0.01, 0.03, 0.09, 0.46))
+			Color(0.0, 0.07, 0.1, 0.5) if selected_stage == 2 else (Color(0.0, 0.09, 0.1, 0.44) if selected_stage == 1 else Color(0.01, 0.03, 0.09, 0.46)))
 	else:
 		draw_sky_procedural()
 	draw_far_scenery()
@@ -13682,10 +14456,10 @@ func draw_background_fx() -> void:
 	for i in 6:
 		var hp = Vector2(scatter01(i, 389) * W, scatter01(i, 397) * H)
 		glow_disc(self, hp, 120.0 + scatter01(i, 401) * 150.0,
-			Color(0.2, 0.5, 0.48) if selected_stage == 1 else Color(0.24, 0.16, 0.46), 0.1)
+			Color(0.1, 0.38, 0.45) if selected_stage == 2 else (Color(0.2, 0.5, 0.48) if selected_stage == 1 else Color(0.24, 0.16, 0.46)), 0.1)
 	# zone tint: cold dark belt (artificial pools) vs teal/rust graveyard
 	draw_rect(Rect2(0, 0, W, H),
-		Color(0.04, 0.34, 0.32, 0.21) if selected_stage == 1 else Color(0.04, 0.1, 0.26, 0.2))
+		Color(0.02, 0.22, 0.3, 0.24) if selected_stage == 2 else (Color(0.04, 0.34, 0.32, 0.21) if selected_stage == 1 else Color(0.04, 0.1, 0.26, 0.2)))
 	# far parallax star layer (hash scatter, slow; clustered density)
 	for i in [90, 40, 18][quality]:
 		var fx = fmod(scatter01(i, 11) * W + time * (5.0 + scatter01(i, 13) * 8.0), W)
@@ -13759,8 +14533,8 @@ func draw_corridor() -> void:
 		pts_l.append(Vector2(WORLD_CX - corridor_half(y), y))
 		pts_r.append(Vector2(WORLD_CX + corridor_half(y), y))
 	# gradient trench walls (dark outward, translucent at rail)
-	var wall_dark = Color(0.05, 0.11, 0.12) if selected_stage == 1 else Color(0.035, 0.05, 0.09)
-	var wall_edge = Color(0.1, 0.22, 0.23) if selected_stage == 1 else Color(0.09, 0.13, 0.2)
+	var wall_dark = Color(0.02, 0.08, 0.11) if selected_stage == 2 else (Color(0.05, 0.11, 0.12) if selected_stage == 1 else Color(0.035, 0.05, 0.09))
+	var wall_edge = Color(0.08, 0.2, 0.24) if selected_stage == 2 else (Color(0.1, 0.22, 0.23) if selected_stage == 1 else Color(0.09, 0.13, 0.2))
 	var wall_l = PackedVector2Array([Vector2(WORLD_CX - 580.0, y0)]) # outer beyond max half (520): no bowtie/triangulation error
 	wall_l.append_array(pts_l)
 	wall_l.append(Vector2(WORLD_CX - 580.0, y1))
@@ -13816,7 +14590,7 @@ func draw_corridor() -> void:
 				draw_circle(Vector2(bx - 0.8, rib + 15.2), 1.1, Color(0.85, 0.9, 0.94, 0.7))
 		rib += 108.0
 	# neon rails: artificial rail lighting (fixtures, not sunlight)
-	var rail_col = Color(0.2, 0.95, 0.82) if selected_stage == 1 else Color(1.0, 0.62, 0.28)
+	var rail_col = Color(0.3, 0.95, 0.9) if selected_stage == 2 else (Color(0.2, 0.95, 0.82) if selected_stage == 1 else Color(1.0, 0.62, 0.28))
 	draw_polyline(pts_l, Color(rail_col, 0.32), 8.0, true)
 	draw_polyline(pts_r, Color(rail_col, 0.32), 8.0, true)
 	draw_polyline(pts_l, Color(rail_col, 0.92), 3.0, true)
@@ -14272,6 +15046,27 @@ func draw_far_scenery() -> void:
 			var fp2 = Vector2(scatter01(fi, 409) * W,
 				fmod(scatter01(fi, 419) * (H + 200.0) + time * 12.0, H + 200.0) - 100.0)
 			glow_disc(self, fp2, 130.0 + scatter01(fi, 421) * 130.0, Color(0.35, 0.65, 0.62), 0.09)
+	elif selected_stage == 2:
+		# The Shallows: drowned hull silhouettes in the fog, and the
+		# Veilfire seeping teal through the murk — brighter as the
+		# boss nears (fragment glow rule), never sunlight.
+		if sprites.has("prop_derelict"):
+			draw_sprite("prop_derelict", Vector2(150.0 + px, 120.0), -PI / 2.0 + 0.5, 300.0, Color(0.3, 0.42, 0.5, 0.85), Vector2.ZERO)
+			draw_sprite("prop_derelict", Vector2(880.0 + px, 560.0), -PI / 2.0 - 0.9, 380.0, Color(0.24, 0.36, 0.44, 0.8), Vector2.ZERO)
+		var frag_f3 = clampf(run_time / maxf(1.0, zone_boss_time()), 0.0, 1.0)
+		if state == "boss":
+			frag_f3 = 1.0
+		var sc3 = Vector2(118.0 + px, 96.0)
+		var pulse3 = 0.75 + 0.25 * sin(time * 1.8)
+		glow_disc(self, sc3, (30.0 + 52.0 * frag_f3) * pulse3, Color(0.35, 0.95, 0.88), 0.16 + 0.34 * frag_f3)
+		glow_disc(self, sc3, (16.0 + 24.0 * frag_f3) * pulse3, Color(0.7, 1.0, 0.95), 0.28 + 0.36 * frag_f3)
+		if sprites.has(fragment_icon(selected_stage)):
+			draw_sprite(fragment_icon(selected_stage), sc3, -PI / 2.0 + sin(time * 0.7) * 0.08,
+				44.0 + 30.0 * frag_f3, Color(1, 1, 1, 0.55 + 0.45 * frag_f3), Vector2.ZERO)
+		for fi in [5, 4, 2][quality]:
+			var fp3 = Vector2(scatter01(fi, 409) * W,
+				fmod(scatter01(fi, 419) * (H + 200.0) + time * 9.0, H + 200.0) - 100.0)
+			glow_disc(self, fp3, 130.0 + scatter01(fi, 421) * 130.0, Color(0.2, 0.5, 0.55), 0.08) # fog banks
 	else:
 		# Vespera limb: painted frozen planet, dimmed, corner-cropped;
 		# canopy city lights are in the art (no flat disc/bands).
@@ -14329,7 +15124,7 @@ func draw_mid_scenery(y0: float, y1: float) -> void:
 			var x = WORLD_CX + side * (corridor_half(y) + 44.0 + scatter01(row * 2 + (1 if side > 0.0 else 0), 97) * 72.0)
 			var kind = (hsh + sector) % 3
 			var pc = Vector2(x, y)
-			var prop_name = ["prop_deck", "prop_containers", "prop_shuttle"][kind] if selected_stage == 1 else ["prop_rig", "prop_buoy", "prop_crystal"][kind]
+			var prop_name = ["prop_derelict", "prop_buoy", "prop_containers"][kind] if selected_stage == 2 else (["prop_deck", "prop_containers", "prop_shuttle"][kind] if selected_stage == 1 else ["prop_rig", "prop_buoy", "prop_crystal"][kind]) # Zone 3: drowned wrecks
 			if sprites.has(prop_name):
 				# Painted prop sprite (Dec 24 flat-scenery fix); hash varies
 				# rotation/tint, beacon overlay stays dynamic below.
@@ -14696,7 +15491,7 @@ func draw_rail_detail(y0: float, y1: float) -> void:
 			draw_rect(Rect2(sx - 34, sy - 16, 68, 32), Color(accent, 0.85), false, 1.8)
 			for bolt2 in [Vector2(-33, -15), Vector2(33, -15), Vector2(-33, 15), Vector2(33, 15)]:
 				draw_circle(Vector2(sx, sy) + bolt2, 2.0, Color(0.07, 0.09, 0.11))
-			var zone_name = "FLEET" if selected_stage == 1 else "BELT"
+			var zone_name = "SHALLOWS" if selected_stage == 2 else ("FLEET" if selected_stage == 1 else "BELT")
 			text(zone_name + " " + str(absi(sec) % 9 + 1).pad_zeros(2),
 				Vector2(sx - 34.0, sy + 1.0), 12, Color(accent, 0.98),
 				HORIZONTAL_ALIGNMENT_CENTER, 68.0)
@@ -15296,7 +16091,7 @@ func draw_stages() -> void:
 	draw_menu_backdrop(0.58)
 	text_h_ink("STAR MAP — CONTRACT ROUTE", Vector2(0, 50), 32, GOLD, 7)
 	text("Eight shards. Eight factions. Eight mercs. One sun.", Vector2(0, 78), 15, Color(0.87, 0.96, 1.0))
-	text("D-pad chart · A: choose zone · X: daily contract · B: back" if pad_active else "Arrows chart · Enter: choose zone · C: daily contract · ESC: back", Vector2(0, 98), 12, Color(0.55, 0.62, 0.75))
+	text(("D-pad chart · %s: choose zone · %s: daily contract · %s: back" % [pad_label("confirm"), pad_label("x"), pad_label("back")]) if pad_active else "Arrows chart · Enter: choose zone · C: daily contract · ESC: back", Vector2(0, 98), 12, Color(0.55, 0.62, 0.75))
 	var map_r = Rect2(28, 108, 628, 438)
 	draw_shard_panel(map_r, Color(CYAN, 0.6), Color(UI_VOID, 0.72), 14.0)
 	detail_panel_chrome(map_r, CYAN, "CHART 07 // SHATTERED-SUN CORRIDOR")
@@ -15467,10 +16262,10 @@ func draw_stages() -> void:
 	draw_wrapped_text(str(sel.note), panel.position + Vector2(18, 262), 13, Color.WHITE, 224.0)
 	draw_wrapped_text(str(sel.lore), panel.position + Vector2(18, 306), 12, Color(0.78, 0.85, 0.96), 224.0)
 	draw_wrapped_text("\"" + str(sel.taunt) + "\"", panel.position + Vector2(18, 368), 12, Color(1.0, 0.82, 0.55), 224.0)
-	var lock_txt = "BEAT ZONE 1 TO UNLOCK" if stage_sel == 1 else "LOCKED — DEMO"
-	var action = "ENTER / A — CHOOSE SHIP" if sel_unlocked else lock_txt
+	var lock_txt = "BEAT ZONE 1 TO UNLOCK" if stage_sel == 1 else ("BEAT ZONE 2 TO UNLOCK" if stage_sel == 2 else "LOCKED — DEMO")
+	var action = ("ENTER / %s — CHOOSE SHIP" % pad_label("confirm")) if sel_unlocked else lock_txt
 	if pad_active and sel_unlocked:
-		action = "A — CHOOSE SHIP"
+		action = "%s — CHOOSE SHIP" % pad_label("confirm")
 	draw_card_frame(Rect2(panel.position + Vector2(18, 398), Vector2(224, 30)), sel_unlocked, GREEN if sel_unlocked else Color(0.65, 0.45, 0.45), Color(0.04, 0.12, 0.08, 0.95) if sel_unlocked else Color(0.08, 0.04, 0.06, 0.95))
 	text(action, panel.position + Vector2(18, 418), 12, GREEN if sel_unlocked else Color(0.85, 0.62, 0.58), HORIZONTAL_ALIGNMENT_CENTER, 224.0)
 	# dossier stamp, rotated, bottom-right of panel
@@ -15488,7 +16283,7 @@ func draw_stages() -> void:
 	draw_card_frame(cr, contract_on, GOLD if contract_on else Color(1, 1, 1, 0.3), Color(0.16, 0.12, 0.02, 0.95) if contract_on else Color(0.03, 0.05, 0.12, 0.94))
 	var done_txt = " · BONUS CLAIMED TODAY" if bool(contract_done.get(today_key(), false)) else ""
 	text("DAILY CONTRACT %s: %s (+◆%d on win)%s" % ["ON" if contract_on else "OFF", dc2.name, int(dc2.bonus), done_txt], cr.position + Vector2(12, 24), 15, GOLD if contract_on else Color(0.75, 0.8, 0.9), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 24)
-	text("%s  [%s to toggle]" % [dc2.desc, "X" if pad_active else "C / click"], cr.position + Vector2(12, 46), 12, Color(0.82, 0.88, 0.97), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 24)
+	text("%s  [%s to toggle]" % [dc2.desc, pad_label("x") if pad_active else "C / click"], cr.position + Vector2(12, 46), 12, Color(0.82, 0.88, 0.97), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 24)
 
 
 
@@ -15497,7 +16292,7 @@ func draw_ships() -> void:
 	var browse = ships_return != "stages"
 	text_h_ink("SHIP SELECT", Vector2(0, 42), 32, GOLD, 7)
 	text("Power Shards ◆ %d · flying: %s (%s) · %s" % [salvage, str(ship_def().name), str(ship_def().faction), "browse / buy / select your merc" if browse else "Zone %d — choose your merc" % (selected_stage + 1)], Vector2(0, 66), 14, Color(0.87, 0.96, 1.0))
-	text("D-pad/stick choose · A: %s · B/Y: back" % ("select / unlock" if browse else "launch / unlock") if pad_active else "Arrows/WASD choose · Enter/click: %s · ESC: back" % ("select / unlock" if browse else "launch / unlock"), Vector2(0, 86), 12, Color(0.55, 0.62, 0.75))
+	text(("D-pad/stick choose · %s: %s · %s/%s: back" % [pad_label("confirm"), "select / unlock" if browse else "launch / unlock", pad_label("back"), pad_label("y")]) if pad_active else "Arrows/WASD choose · Enter/click: %s · ESC: back" % ("select / unlock" if browse else "launch / unlock"), Vector2(0, 86), 12, Color(0.55, 0.62, 0.75))
 	var sel: Dictionary = SHIPS[ship_sel]
 	var sel_owned = ship_unlocked(sel.id)
 	var sel_locked = not sel_owned and not bool(sel.get("demo", true))
@@ -15705,6 +16500,16 @@ func enemy_sprite_len(type: String, r: float, reactor: bool) -> float:
 		"minelayer": return 56.0 * r / 18.0
 		"magnet": return 58.0 * r / 22.0
 		"fuelpod": return 48.0 * r / 15.0
+		"capacitor": return 64.0 * r / 20.0
+		"mistwraith": return 56.0 * r / 15.0
+		"skimmer": return 58.0 * r / 11.0
+		"drowner": return 62.0 * r / 15.0
+		"siren": return 64.0 * r / 16.0
+		"belldiver": return 72.0 * r / 26.0
+		"geyser": return 62.0 * r / 17.0
+		"lantern": return 58.0 * r / 13.0
+		"tidecaller": return 66.0 * r / 19.0
+		"tidemine": return 46.0 * r / 12.0
 		"scrapmine": return 46.0 * r / 12.0
 		"whelp": return 46.0 * r / 11.0
 		"rodwreck": return 62.0 * r / 26.0
@@ -15712,7 +16517,11 @@ func enemy_sprite_len(type: String, r: float, reactor: bool) -> float:
 
 
 const Z2_TYPES := ["scrap", "boarder", "welder", "sniper", "tug", "minelayer",
-	"scrapmine", "magnet", "fuelpod"]
+	"scrapmine", "magnet", "fuelpod", "capacitor"]
+
+
+const Z3_TYPES := ["mistwraith", "skimmer", "drowner", "siren", "belldiver",
+	"geyser", "lantern", "tidecaller", "tidemine"]
 
 
 func overshield_radius(body_r: float) -> float:
@@ -15732,6 +16541,8 @@ func boss_visual_radius() -> float:
 	# Farthest visual extent incl. articulated art (Dec 26 redesign).
 	if boss.get("def_id", "") == "salvage_baron":
 		return 282.0
+	if boss.get("def_id", "") == "veilmother":
+		return 300.0
 	return 258.0 if sprites.has("daidara_body") else 224.0
 
 
@@ -16173,18 +16984,28 @@ func draw_enemy(e: Dictionary) -> void:
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
+		draw_soul_dim(e)
 		return
 	if e.type == "carrier":
 		draw_carrier(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
+		draw_soul_dim(e)
+		return
+	if e.type in Z3_TYPES and not e.get("reactor", false):
+		draw_enemy_z3(e)
+		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
+		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
+		draw_shield_overlay(e)
+		draw_soul_dim(e)
 		return
 	if e.type in Z2_TYPES and not e.get("reactor", false):
 		draw_enemy_z2(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
+		draw_soul_dim(e)
 		return
 	var ename = "miniboss" if e.get("reactor", false) else e.type
 	if sprites.has(ename):
@@ -16218,11 +17039,13 @@ func draw_enemy(e: Dictionary) -> void:
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
+		draw_soul_dim(e)
 		return
 	draw_enemy_procedural(e)
 	draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 	draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 	draw_shield_overlay(e)
+	draw_soul_dim(e)
 
 
 func draw_enemy_procedural(e: Dictionary) -> void:
@@ -16597,6 +17420,15 @@ func draw_enemy_z2_sprite(e: Dictionary, pos: Vector2, r: float, ang: float) -> 
 		"fuelpod":
 			var pulse = 1.0 + sin(time * 9.0 + e.seed * 20.0) * 0.08
 			glow_disc(self, pos, 30.0 * pulse, Color(1.0, 0.5, 0.18), 0.5)
+		"capacitor":
+			# Core brightness IS the charge meter; the tell crackles.
+			var chg = clampf(float(e.get("charge", 0.0)) / 100.0, 0.0, 1.0)
+			glow_disc(self, pos, 20.0 + chg * 22.0, Color(0.45, 0.75, 1.0), 0.25 + chg * 0.55)
+			if str(e.get("cap_state", "")) == "tell":
+				for ci in 3:
+					var ca3 = e.t * 9.0 + float(ci) * 2.1
+					var cp0 = pos + Vector2.from_angle(ca3) * r * 0.8
+					draw_line(cp0, cp0 + Vector2.from_angle(ca3 + 0.9) * 12.0, Color(0.7, 0.88, 1.0, 0.85), 2.0, true)
 		"scrapmine":
 			var armed = float(e.get("arm_t", 0.0)) <= 0.0
 			if armed and int(time * 1000.0 / 260.0) % 2 == 0:
@@ -16647,6 +17479,65 @@ func draw_enemy_z2_sprite(e: Dictionary, pos: Vector2, r: float, ang: float) -> 
 				cp3 + Vector2.from_angle(ca2 + 0.1) * r * 0.62]),
 				Color(0.05, 0.05, 0.07, 0.8), 1.8, true)
 			draw_circle(cp3, r * 0.2, Color(0.08, 0.07, 0.07, 0.4))
+	if e.flash > 0.0:
+		var ring = PackedVector2Array()
+		for i in 12:
+			ring.append(pos + Vector2.from_angle(e.t * 4.0 + TAU * float(i) / 12.0) * (r + 3.0))
+		outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
+
+
+
+func draw_enemy_z3(e: Dictionary) -> void:
+	# Nebula Shallows PAINTED sprites (art SOP: same pipeline/style as
+	# Zones 1-2). Telegraphs/FX/hp bars are overlays; the hull is the
+	# painted sprite or nothing ships.
+	var pos: Vector2 = e.pos
+	var r: float = e.r
+	var ang = (player.pos - pos).angle()
+	# --- telegraphs under hull ---
+	match e.type:
+		"siren":
+			if str(e.get("song_state", "")) == "tell":
+				# The song gathers: core swells, mist pulls inward.
+				var sw = 1.0 + 0.35 * sin(time * 22.0)
+				glow_disc(self, pos, 44.0 * sw, Color(0.5, 0.95, 0.9), 0.65)
+		"geyser":
+			if str(e.get("erupt_state", "")) == "tell":
+				glow_disc(self, pos + Vector2(0, -r * 0.7), 26.0, Color(0.6, 0.95, 0.95), 0.6 + 0.3 * sin(time * 20.0))
+		"lantern":
+			if str(e.get("lunge_state", "")) == "tell":
+				# The lure brightens — that brightness is the warning.
+				glow_disc(self, pos + Vector2.from_angle(ang) * r * 1.5, 20.0, Color(0.55, 1.0, 0.95), 0.9)
+			elif str(e.get("lunge_state", "")) == "lunge":
+				glow_disc(self, pos + Vector2.from_angle(ang) * r * 1.5, 13.0, Color(0.55, 1.0, 0.95), 0.5)
+		"belldiver":
+			if str(e.get("dive_state", "")) == "tell":
+				glow_disc(self, pos, r * 1.5, Color(0.5, 0.9, 0.9), 0.35 + 0.25 * sin(time * 18.0))
+		"tidemine":
+			var armed = float(e.get("arm_t", 0.0)) <= 0.0
+			if armed and int(time * 1000.0 / 260.0) % 2 == 0:
+				glow_disc(self, pos, 15.0, Color(0.5, 0.95, 0.9), 0.45)
+	# engine glow behind hull (not for mine/wraith)
+	if e.type not in ["tidemine", "mistwraith"]:
+		var back = pos - Vector2.from_angle(ang) * r * 1.25
+		draw_circle(back, r * 0.42, Color(0.3, 0.8, 0.8, 0.30))
+		draw_circle(back, r * 0.22, Color(0.8, 1.0, 0.97, 0.55))
+	# --- painted hull ---
+	var variant_tints = [Color.WHITE, Color(1.08, 0.96, 0.85), Color(0.9, 1.05, 0.95), Color(1.05, 0.88, 0.95)]
+	var etint = variant_tints[int(e.get("variant", 0)) % 4]
+	if e.type == "mistwraith":
+		# Drowned shapes fade in and out of the fog.
+		etint.a = 0.6 + 0.4 * (0.5 + 0.5 * sin(e.t * 1.25 + e.seed * TAU))
+	if e.flash > 0.0:
+		etint = etint.lerp(Color(2.4, 2.4, 2.4, etint.a), clampf(e.flash, 0.0, 1.0) * 0.85)
+	var sang = e.t * 0.8 if e.type == "tidemine" else ang
+	draw_sprite("z3_" + e.type, pos, sang, enemy_sprite_len(e.type, r, false),
+		etint, shake_offset - cam)
+	# --- hp bars for the heavies ---
+	if e.type in ["belldiver", "tidecaller"] and e.hp < e.max_hp:
+		draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(pos.x - 25, pos.y - r - 15, 50.0 * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), Color(0.5, 0.95, 0.9))
+		draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), INK, false, 1.0)
 	if e.flash > 0.0:
 		var ring = PackedVector2Array()
 		for i in 12:
@@ -17104,8 +17995,66 @@ func draw_daidara() -> void:
 		draw_sprite("asteroid" + str(1 + i % 3), op, time * 0.7 + float(i) * 1.9, 44.0 + float(i) * 9.0, Color(0.9, 0.85, 0.8), shake_offset - cam)
 
 
+
+func draw_veilmother() -> void:
+	# THE VEILMOTHER: one painted bell of dark water (600px), her two
+	# inner lights glowing through it, the Veilfire burning at her
+	# core, and her Drowning Bells drawn as gathering/descended water
+	# — no rings, no flat bodies (boss-attack flat audit).
+	if bool(boss.get("enter_hide", false)):
+		return
+	var c: Vector2 = boss.pos + boss_draw_offset()
+	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
+	var dim = bool(boss.get("still_dim", false))
+	# --- drowning bells (world hazards, under the body) ---
+	for bell in boss.get("bells", []):
+		var bp: Vector2 = bell.pos
+		if str(bell.get("state", "gather")) == "gather":
+			# The water GATHERS: a swelling dome of glow + rising
+			# weight. The swell rate is the telegraph — no circle.
+			var gt = 1.15 if not bell.get("still", false) else 0.55
+			var gf = 1.0 - clampf(float(bell.get("t", 0.0)) / gt, 0.0, 1.0)
+			glow_disc(self, bp, lerpf(26.0, 105.0, gf), Color(0.45, 0.92, 0.9), 0.16 + gf * 0.3)
+			draw_circle(bp, lerpf(10.0, 44.0, gf), Color(0.4, 0.85, 0.88, 0.20 + gf * 0.25))
+			draw_circle(bp, lerpf(4.0, 18.0, gf), Color(0.75, 1.0, 0.97, 0.35 + gf * 0.3))
+		else:
+			# The descended dome: a standing bell of water.
+			var pulse = 1.0 + sin(time * 3.2 + bp.x * 0.01) * 0.03
+			draw_circle(bp, 100.0 * pulse, Color(0.3, 0.75, 0.85, 0.16))
+			draw_arc(bp, 100.0 * pulse, 0, TAU, 40, Color(0.6, 0.97, 0.94, 0.5), 2.6, true)
+			draw_arc(bp, 78.0 * pulse, 0, TAU, 32, Color(0.6, 0.97, 0.94, 0.22), 1.8, true)
+			glow_disc(self, bp, 60.0, Color(0.45, 0.92, 0.9), 0.18)
+	# --- the body ---
+	var sway = sin(time * 0.5) * 0.03
+	var btint = Color.WHITE.lerp(Color(1.15, 0.8, 0.75), (1.0 - frac) * 0.4)
+	if dim:
+		btint = btint * Color(0.5, 0.55, 0.62) # her lights are OUT
+	if boss.flash > 0.0:
+		btint = btint.lerp(Color(2.2, 2.2, 2.2), clampf(boss.flash, 0.0, 1.0) * 0.7)
+	var blen = 600.0 * float(boss.get("enter_scale", 1.0))
+	if not draw_sprite("boss_veilmother", c, -PI / 2.0 + sway, blen, btint, shake_offset - cam):
+		draw_circle(c, 120.0, Color(0.1, 0.3, 0.4, 0.8))
+	# --- the Veilfire at her core ---
+	var core_pulse = 0.75 + 0.25 * sin(time * 2.6) + (1.0 - frac) * 0.5
+	glow_disc(self, c + Vector2(0, 26), 52.0 * core_pulse, Color(0.4, 0.98, 0.9), 0.4 if not dim else 0.15)
+	# --- her two inner lights ---
+	for part in boss.get("parts", []):
+		if bool(part.broken):
+			continue # a drowned light: dark socket (parts pass draws it)
+		var pp = boss_part_pos(part)
+		var is_weak = str(boss.get("weak_id", "")) == str(part.id)
+		var la = 0.95 if is_weak else 0.6
+		if dim:
+			la = 0.06 # the Stillness: the lights go out
+		glow_disc(self, pp, 30.0 if is_weak else 21.0, Color(0.55, 1.0, 0.95), la)
+		draw_circle(pp, 5.5, Color(0.85, 1.0, 0.98, la))
+
+
 func draw_boss() -> void:
 	if bool(boss.get("enter_hide", false)):
+		return
+	if boss.get("def_id", "") == "veilmother":
+		draw_veilmother()
 		return
 	if boss.get("def_id", "") == "salvage_baron":
 		draw_baron()
@@ -18223,6 +19172,13 @@ func draw_fx_layer(ci) -> void:
 				ci.draw_circle(fpos + dir * 14.0, 3.6, Color.WHITE)
 				ci.draw_circle(fpos - dir * 2.0, 2.8, Color(1.0, 0.82, 0.4))
 			continue
+		if b.get("soul", false):
+			var spos: Vector2 = b.pos
+			glow_disc(ci, spos, 26.0, Color(0.85, 0.93, 1.0), 0.7)
+			ci.draw_line(spos - dir * 46.0, spos, Color(0.85, 0.93, 1.0, 0.35), 5.0, true)
+			if not weapon_sprite(ci, "soul_bolt", spos, dir.angle(), 64.0):
+				ci.draw_circle(spos, 6.5, Color(0.92, 0.97, 1.0))
+			continue
 		if b.get("cryo", false):
 			var cpos: Vector2 = b.pos
 			var cperp = dir.orthogonal()
@@ -18350,9 +19306,9 @@ func draw_fx_layer(ci) -> void:
 	# enemy bullet halos
 	for b in ebullets:
 		glow_disc(ci, b.pos, b.r * (1.5 if b.get("boulder", false) else 2.4),
-			Color(0.45, 0.7, 1.0) if b.get("charged", false) else (Color(1.0, 0.55, 0.25) if b.get("junk", false) or b.get("boulder", false) or b.get("rock", false) else PINK),
+			Color(0.4, 0.9, 0.9) if b.get("wave_orb", false) else (Color(0.45, 0.7, 1.0) if b.get("charged", false) else (Color(1.0, 0.55, 0.25) if b.get("junk", false) or b.get("boulder", false) or b.get("rock", false) else PINK)),
 			0.22 if b.get("boulder", false) else 0.4)
-		if not b.get("wreck", false) and not b.get("junk", false) and not b.get("junk_shard", false) and not b.get("boulder", false) and not b.get("charged", false) and not b.get("rock", false):
+		if not b.get("wreck", false) and not b.get("junk", false) and not b.get("junk_shard", false) and not b.get("boulder", false) and not b.get("charged", false) and not b.get("rock", false) and not b.get("wave_orb", false):
 			var edir = b.vel.normalized()
 			ci.draw_line(b.pos - edir * b.r * 3.2, b.pos, Color(1.0, 0.3, 0.55, 0.35), b.r * 0.9, true)
 			ci.draw_arc(b.pos, b.r * 1.45, time * 7.0 + b.pos.x * 0.02, time * 7.0 + b.pos.x * 0.02 + PI * 1.2, 18, Color(1.0, 0.55, 0.75, 0.55), 1.8, true)
@@ -18522,6 +19478,13 @@ func draw_junk_chunk(pos: Vector2, r: float, kind: String, rot: float) -> void:
 
 
 func draw_ebullet(b: Dictionary) -> void:
+	if b.get("wave_orb", false):
+		# Veilmother / Shallows water shot: painted orb of living
+		# nebula water (boss-attack flat audit: painted bodies only).
+		if not draw_sprite("boss_wave_orb", b.pos, time * 2.2 + b.pos.x * 0.01,
+				float(b.r) * 4.6, Color(1.05, 1.05, 1.1), shake_offset - cam):
+			draw_circle(b.pos, float(b.r), Color(0.4, 0.85, 0.9))
+		return
 	if b.get("rock", false):
 		# Daidara's meteor/rock shot (fan + spiral): painted asteroid
 		# body, tumbling — earth projectile, never an energy orb.
@@ -18699,12 +19662,17 @@ func draw_pickup(p: Dictionary) -> void:
 		draw_circle(cp + Vector2(3, 6), 16.0 * pulsep, Color(0, 0, 0, 0.35))
 		if p.reactor:
 			glow_disc(self, cp, 30.0 * pulsep, PURPLE, 0.7)
-		elif float(p.get("repair", 0.0)) <= 0.0:
+		elif float(p.get("repair", 0.0)) > 0.0:
+			glow_disc(self, cp, 26.0 * pulsep, Color(0.5, 1.0, 0.65), 0.55) # heal cell: aid-green
+		else:
 			glow_disc(self, cp, 13.0 * pulsep, GOLD, 0.4)
 		var plen = (44.0 if p.reactor else (40.0 if float(p.get("repair", 0.0)) > 0.0 else 27.0)) * pulsep
 		# Dec 24 tune: single crystal per pickup (was main + 2 orbiting
 		# satellites = triple clusters carpeting dense fights)
-		draw_sprite(pk, cp, -PI / 2.0 + sin(time * 2.2 + p.pos.x) * 0.12, plen, Color.WHITE, shake_offset - cam)
+		var pk_tint = Color.WHITE
+		if float(p.get("repair", 0.0)) > 0.0 and float(p.get("life", HEAL_DROP_LIFE)) < 4.0:
+			pk_tint.a = 0.45 + 0.4 * sin(time * 14.0) # expiry blink
+		draw_sprite(pk, cp, -PI / 2.0 + sin(time * 2.2 + p.pos.x) * 0.12, plen, pk_tint, shake_offset - cam)
 		if pk == "pickup_shard":
 			var glint = 0.5 + 0.5 * sin(time * 7.0 + p.pos.x * 0.13)
 			var gl = 7.0 + glint * 8.0
@@ -18855,7 +19823,13 @@ func draw_sector_card() -> void:
 	draw_rect(Rect2(0, H / 2 - 92, W, 184), Color(0.02, 0.0, 0.08, 0.62 * a))
 	draw_line(Vector2(0, H / 2 - 92), Vector2(W, H / 2 - 92), Color(GOLD, 0.7 * a), 2.0)
 	draw_line(Vector2(0, H / 2 + 92), Vector2(W, H / 2 + 92), Color(GOLD, 0.7 * a), 2.0)
-	if selected_stage == 1:
+	if selected_stage == 2:
+		text_hm("ZONE 3 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 58), 14, Color(CYAN, a))
+		text_h_ink("NEBULA SHALLOWS", Vector2(0, H / 2 - 6), 46, Color(0.45, 0.95, 0.9, a), 8)
+		text("Target: THE VEILMOTHER  ·  Fragment: VEILFIRE", Vector2(0, H / 2 + 28), 19, Color(1, 1, 1, a))
+		text("JUNE PARK: \"The Dawnbound are singing in the fog. Whatever answers them is not a witch.\"", Vector2(0, H / 2 + 56), 14, Color(0.85, 0.95, 0.92, a))
+		text("THE VEILMOTHER: \"Come and kneel in the pieces.\"", Vector2(0, H / 2 + 80), 14, Color(1.0, 0.82, 0.55, a))
+	elif selected_stage == 1:
 		text_hm("ZONE 2 // PLANETFALL COMMAND CONTRACT", Vector2(0, H / 2 - 58), 14, Color(CYAN, a))
 		text_h_ink("DERELICT FLEET", Vector2(0, H / 2 - 6), 46, Color(0.55, 0.98, 0.88, a), 8)
 		text("Target: TEMPEST FANG  ·  Fragment: KEELSTAR", Vector2(0, H / 2 + 28), 19, Color(1, 1, 1, a))
@@ -19027,7 +20001,7 @@ func draw_hud() -> void:
 		# Plain HP bar only — phases are discovered, not announced (Dec 23)
 	draw_reactor_markers()
 	if run_time < 26.0 and state == "playing" and run_zones_cleared == 0:
-		var hints = ["Left stick move — right stick aim + fire", "A dash through danger",
+		var hints = ["Left Stick move — Right Stick aim + fire", "%s dash through danger" % pad_label("confirm"),
 			"Powers cap at LV3 — 3 weapons + 3 accessories", "Gold carriers + mini-bosses drop Fusion Reactors"] if pad_active else ["WASD move — mouse aim — hold click fire", "SHIFT / SPACE dash through danger",
 			"Powers cap at LV3 — 3 weapons + 3 accessories", "Gold carriers + mini-bosses drop Fusion Reactors"]
 		var hi = int(run_time / 6.5) % 4
@@ -19398,7 +20372,7 @@ func draw_intro() -> void:
 			break
 	var hint = "ENTER / CLICK — NEXT · HOLD / ESC — SKIP"
 	if pad_active:
-		hint = "A — NEXT · HOLD A / B — SKIP"
+		hint = "%s — NEXT · HOLD %s / %s — SKIP" % [pad_label("confirm"), pad_label("confirm"), pad_label("back")]
 	text(hint, Vector2(0, H - 58), 12,
 		Color(0.65, 0.72, 0.85, 0.7 + sin(time * 4.0) * 0.2))
 	if intro_out_t >= 0.0: # fade to black into the title screen
@@ -19474,7 +20448,7 @@ func draw_title() -> void:
 	var dc = daily_contract()
 	var dc_done = bool(contract_done.get(today_key(), false))
 	text("DAILY CONTRACT: %s — %s (+◆%d on win%s)" % [dc.name, dc.desc, int(dc.bonus), ", DONE TODAY" if dc_done else ", toggle on star map"], Vector2(70, 574), 13, Color(1.0, 0.82, 0.4), HORIZONTAL_ALIGNMENT_CENTER, W - 140.0)
-	text("D-pad/stick choose · A select · Y ships · X loadout · Back records" if pad_active else "Arrows/WASD choose · Enter/click select · U loadout · R records · M music", Vector2(0, 604), 12, Color(0.62, 0.7, 0.84))
+	text(("D-pad/stick choose · %s select · %s ships · %s loadout · %s records" % [pad_label("confirm"), pad_label("y"), pad_label("x"), pad_label("view")]) if pad_active else "Arrows/WASD choose · Enter/click select · U loadout · R records · M music", Vector2(0, 604), 12, Color(0.62, 0.7, 0.84))
 	text("WASD move · mouse aim/fire · SHIFT/SPACE dash · Q special x3 · P pause", Vector2(0, 624), 11, Color(0.5, 0.58, 0.72))
 
 
@@ -19490,7 +20464,7 @@ func draw_options() -> void:
 	detail_scanlines(opt_panel, 0.022)
 	text_h_ink("OPTIONS", Vector2(0, 72), 38, GOLD, 8)
 	text("Tune the ship. The corridor stays hostile.", Vector2(0, 102), 15, Color(0.87, 0.96, 1.0))
-	text("D-pad/stick choose · ◀ ▶ adjust · A cycle · B back" if pad_active else "Arrows/WASD choose · ◀ ▶ adjust · Enter cycle · ESC back", Vector2(0, 126), 12, Color(0.55, 0.62, 0.75))
+	text(("D-pad/stick choose · ◀ ▶ adjust · %s cycle · %s back" % [pad_label("confirm"), pad_label("back")]) if pad_active else "Arrows/WASD choose · ◀ ▶ adjust · Enter cycle · ESC back", Vector2(0, 126), 12, Color(0.55, 0.62, 0.75))
 	var music_pct = int(roundf((music_vol_db + 24.0) / 26.0 * 100.0))
 	var sfx_pct = int(roundf((sfx_vol_db + 24.0) / 30.0 * 100.0))
 	var quality_txt = "AUTO (Q%d)" % quality if quality_auto else ["HIGH", "MEDIUM", "LOW"][quality]
@@ -19504,7 +20478,7 @@ func draw_options() -> void:
 		["FULLSCREEN", "ON" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "OFF", "G key"],
 		["QUALITY", quality_txt, "particles / lights / glow"],
 		["SHIP RETICLE", "ON" if reticle_on else "OFF", "unique aim reticle per ship"],
-		["BACK", "title screen", "ESC / B"],
+		["BACK", "title screen", "ESC / " + pad_label("back")],
 	]
 	for i in rows.size():
 		var r = options_rect(i)
@@ -19535,7 +20509,10 @@ func draw_warning() -> void:
 	draw_rect(Rect2(0, H / 2 - 92, W, 184), band)
 	draw_rect(Rect2(8, H / 2 - 84, W - 16, 168), RED, false, 4.0)
 	text_ink("警 告", Vector2(0, H / 2 + 8), 76, Color.WHITE, 10)
-	if selected_stage == 1:
+	if selected_stage == 2:
+		text_h_ink("WARNING — THE VEILMOTHER IS RISING", Vector2(0, H / 2 + 52), 26, Color(0.45, 0.95, 0.9), 7)
+		text("THE VEILMOTHER: \"Come and kneel in the pieces.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
+	elif selected_stage == 1:
 		text_h_ink("WARNING — TEMPEST FANG APPROACHING", Vector2(0, H / 2 + 52), 26, Color(0.55, 0.98, 0.88), 7)
 		text("TEMPEST FANG: \"Every wreck is mine. So is the storm.\"", Vector2(0, H / 2 + 82), 16, Color(1.0, 0.82, 0.55))
 	else:
@@ -20177,10 +21154,10 @@ func draw_upgrade() -> void:
 	var accent = PURPLE if reactor_mode else CYAN
 	draw_upgrade_header("FUSION REACTOR" if reactor_mode else "CHOOSE AN UPGRADE",
 		("Triple / Weapon Ascend / Accessory Ascend / Fuse / Overclock / Surge." if reactor_mode else "Base powers and superweapons cap LV3. Ascended I already beats LV3 — Ascended tiers cap at III."), accent)
-	text(("D-pad + A to pick." if pad_active else ("Pick 1-6 or click." if reactor_mode else "Pick 1-3 or click.")), Vector2(0, 116), 13, Color(0.6, 0.78, 0.92))
+	text((("D-pad + %s to pick." % pad_label("confirm")) if pad_active else ("Pick 1-6 or click." if reactor_mode else "Pick 1-3 or click.")), Vector2(0, 116), 13, Color(0.6, 0.78, 0.92))
 	if not reactor_mode:
-		for btn in [[reroll_rect(), "↻ REROLL ×" + str(rerolls) + (" (X)" if pad_active else " (R)"), rerolls > 0],
-				[banish_rect(), "✕ BANISH ×" + str(banishes) + (" (Y)" if pad_active else " (B)"), banishes > 0]]:
+		for btn in [[reroll_rect(), "↻ REROLL ×" + str(rerolls) + ((" (" + pad_label("x") + ")") if pad_active else " (R)"), rerolls > 0],
+				[banish_rect(), "✕ BANISH ×" + str(banishes) + ((" (" + pad_label("y") + ")") if pad_active else " (B)"), banishes > 0]]:
 			var br: Rect2 = btn[0]
 			var bcol = CYAN if btn[2] else Color(1, 1, 1, 0.25)
 			draw_card_frame(br, false, bcol, Color(0.04, 0.1, 0.22, 0.94) if btn[2] else Color(0.05, 0.05, 0.08, 0.7))
@@ -20365,9 +21342,9 @@ func draw_overclock_list() -> void:
 	var br_hover = br.has_point(mouse)
 	ink_poly(self, shard_pts(br, 7.0), Color(0.1, 0.16, 0.3, 0.95) if br_hover else Color(0.04, 0.05, 0.12, 0.92),
 		2.4 if br_hover else 1.6, Color.WHITE if br_hover else ICE)
-	text("< BACK" + ("  (B)" if pad_active else "  (ESC)"), br.position + Vector2(0, 21), 14, Color.WHITE,
+	text("< BACK" + (("  (" + pad_label("back") + ")") if pad_active else "  (ESC)"), br.position + Vector2(0, 21), 14, Color.WHITE,
 		HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
-	text("D-pad + A pick — B: BACK to Reactor menu (not consumed)." if pad_active else "Click / 1-8 pick — ESC / right-click / BACK: Reactor menu (not consumed).",
+	text(("D-pad + %s pick — %s: BACK to Reactor menu (not consumed)." % [pad_label("confirm"), pad_label("back")]) if pad_active else "Click / 1-8 pick — ESC / right-click / BACK: Reactor menu (not consumed).",
 		Vector2(180, 124), 12, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 752.0)
 	for i in opts.size():
 		var u: Dictionary = opts[i]
@@ -20942,13 +21919,13 @@ func draw_meta() -> void:
 	var prompt = ""
 	if sel_owned:
 		if sel_active:
-			prompt = "Enter / A / click: unequip"
+			prompt = "Enter / %s / click: unequip" % pad_label("confirm")
 		elif meta_loadout.size() >= META_LOADOUT_MAX:
 			prompt = "LOADOUT FULL — unequip first"
 		else:
-			prompt = "Enter / A / click: equip (%d/%d)" % [meta_loadout.size(), META_LOADOUT_MAX]
+			prompt = "Enter / %s / click: equip (%d/%d)" % [pad_label("confirm"), meta_loadout.size(), META_LOADOUT_MAX]
 	elif sel_afford:
-		prompt = "Enter / A / click: UNLOCK" + (" + equip" if meta_loadout.size() < META_LOADOUT_MAX else "")
+		prompt = ("Enter / %s / click: UNLOCK" % pad_label("confirm")) + (" + equip" if meta_loadout.size() < META_LOADOUT_MAX else "")
 	else:
 		prompt = "Need ◆ %d more" % (int(sel_node.cost) - salvage)
 	text(prompt, panel.position + Vector2(panel.size.x - 238, 74), 13,
@@ -20956,8 +21933,8 @@ func draw_meta() -> void:
 	text("Only equipped nodes apply at launch.",
 		panel.position + Vector2(panel.size.x - 238, 98), 10, Color(0.5, 0.58, 0.72),
 		HORIZONTAL_ALIGNMENT_CENTER, 220.0)
-	text("Arrows / WASD / D-pad: travel · Enter / A / click: unlock / equip / unequip · ESC / B: back" if not pad_active else
-		"D-pad / stick: travel · A: unlock / equip / unequip · B: back",
+	text(("Arrows / WASD / D-pad: travel · Enter / %s / click: unlock / equip / unequip · ESC / %s: back" % [pad_label("confirm"), pad_label("back")]) if not pad_active else
+		("D-pad / stick: travel · %s: unlock / equip / unequip · %s: back" % [pad_label("confirm"), pad_label("back")]),
 		Vector2(0, H - 12), 12, Color(0.55, 0.62, 0.75))
 
 
@@ -21011,7 +21988,7 @@ func draw_pause_slot(e: Dictionary, r: Rect2, border: Color) -> void:
 func draw_pause() -> void:
 	draw_menu_backdrop(0.88) # same deep veil as the draft
 	text_h_ink("PAUSED", Vector2(0, 62), 36, GOLD, 8)
-	text("D-pad choose    A select    B / Start resume    Back restart" if pad_active else "Arrows / A D choose    Enter select    P / ESC resume    R restart", Vector2(0, 90), 16, Color(0.87, 0.96, 1.0))
+	text(("D-pad choose    %s select    %s / %s resume    %s restart" % [pad_label("confirm"), pad_label("back"), pad_label("pause"), pad_label("view")]) if pad_active else "Arrows / A D choose    Enter select    P / ESC resume    R restart", Vector2(0, 90), 16, Color(0.87, 0.96, 1.0))
 	text("Music (M): %s    SFX (V): %s    Autofire (F): %s    Shake (X): %s" % [
 		"ON" if music_on else "OFF", "ON" if sfx_on else "OFF",
 		"ON" if autofire else "OFF", "ON" if shake_on else "OFF"], Vector2(0, 114), 14, Color(0.75, 0.78, 0.9))
@@ -21121,7 +22098,7 @@ func draw_pause() -> void:
 			draw_corner_brackets(br.grow(3.0), Color(GOLD, 0.85), 13.0, 2.0)
 		text_hm("CONFIRM QUIT?" if armed else pause_labels[i], br.position + Vector2(0, 28), 13 if not armed else 12,
 			Color.WHITE if sel or armed else Color(0.75, 0.85, 0.97), HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
-	text("Quit ends this run. Press a quit button twice to confirm." if pause_confirm < 0 else "Press again to confirm — ESC / B cancels.",
+	text("Quit ends this run. Press a quit button twice to confirm." if pause_confirm < 0 else "Press again to confirm — ESC / %s cancels." % pad_label("back"),
 		Vector2(0, 552), 13, Color(1.0, 0.65, 0.6) if pause_confirm >= 0 else Color(0.6, 0.68, 0.82))
 	if contract_active:
 		text("DAILY CONTRACT ACTIVE: %s" % str(daily_contract().name), Vector2(0, 578), 14, Color(1.0, 0.82, 0.4))
@@ -21230,11 +22207,11 @@ func draw_end(won: bool) -> void:
 			break
 	if cheapest >= 0:
 		text("New Merc Loadout unlock available — U on the title screen.", Vector2(0, 468), 14, GREEN)
-	text("Arrows/D-pad choose · Enter/A confirm · R run again · ESC/B title" if pad_active else "Arrows choose · Enter/click confirm · R run again · ESC title",
+	text(("Arrows/D-pad choose · Enter/%s confirm · R run again · ESC/%s title" % [pad_label("confirm"), pad_label("back")]) if pad_active else "Arrows choose · Enter/click confirm · R run again · ESC title",
 		Vector2(0, 496), 13, Color(0.55, 0.62, 0.75))
 	if won:
 		# Plain fresh-start terms (Christopher, Dec 24): no upgrade carry-over.
-		var cont_note = "CONTINUE: fresh build in Zone 2 — upgrades do not carry over · same ship · Power Shards already banked" if can_continue() else "Zone 3 is not in this demo yet. Keelstar is secured."
+		var cont_note = ("CONTINUE: fresh build in Zone %d — upgrades do not carry over · same ship · Power Shards already banked" % (selected_stage + 2)) if can_continue() else ("Zone %d is not built yet. %s is secured." % [selected_stage + 3, str(STAGES[selected_stage].fragment)])
 		text(cont_note, Vector2(0, 526), 14, Color(0.85, 0.95, 0.92))
 	var labels = summary_labels()
 	for i in labels.size():
@@ -21249,7 +22226,7 @@ func draw_end(won: bool) -> void:
 func draw_records() -> void:
 	draw_menu_backdrop(0.66)
 	text_h_ink("RECORDS", Vector2(0, 56), 36, GOLD, 8)
-	text("Every contract leaves a mark. ESC / B / click: back", Vector2(0, 84), 14, Color(0.65, 0.72, 0.85))
+	text("Every contract leaves a mark. ESC / %s / click: back" % pad_label("back"), Vector2(0, 84), 14, Color(0.65, 0.72, 0.85))
 	var overall = record_for("overall")
 	var panel = Rect2(70, 100, W - 140, 118)
 	draw_shard_panel(panel, Color(GOLD, 0.7), Color(0.1, 0.08, 0.02, 0.94), 12.0)

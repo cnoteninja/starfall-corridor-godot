@@ -88,10 +88,10 @@ procedural synthesis remains as fallback if a file is missing.
   Mini-bosses/carriers get the light version: frontal armor, per-hit
   cap, phase 2 at 50% (faster + radial bursts).
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
-  3 accessory slots**. Roster (Dec 23, 2026 rework): **12 weapons** (Ion
+  3 accessory slots**. Roster (Dec 23, 2026 rework): **13 weapons** (Ion
   Cannon, **Nova Blaster**, Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
-  Hullborer Hive, Sub-Zero, Black Hole, Acid Bomb**) + **11 accessories** (Overclocked Cannons, Split Shot,
+  Hullborer Hive, Sub-Zero, Black Hole, Acid Bomb, Soul Steal Rounds**) + **11 accessories** (Overclocked Cannons, Split Shot,
   Afterburner, Orbit Drone, Reactor Core, Crit Core,
   **Scavenger Core, Detonator Rounds, Salvage Collector, Dash Capacitor,
   Repulser Shield**).
@@ -154,7 +154,7 @@ procedural synthesis remains as fallback if a file is missing.
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —
-  12 weapons, 11 accessories, 30 ascensions (16 weapon + 14 accessory,
+  13 weapons, 11 accessories, 30 ascensions (16 weapon + 14 accessory,
   separate tracks), 15 triples (9 weapon + 6 accessory). Overdrive
   (rapid+reactor): heat, every 10th volley an overcharged slug, release
   to vent a shockwave. Salvage Collector widens the pickup field, pays bonus
@@ -205,4 +205,5 @@ Sub-Zero (Dec 24, 2026): periodic ice shards chill/weaken ships; 3 stacks freeze
 
 Black Hole — CRUSH CORE (redesigned Dec 26, 2026; originally Dec 24 gravity-delete): gravity round every 7/6/5/4s in aim direction flies out, anchors, and pulls enemy ships in (never the player). Ships held at the core are crushed — damage ramps the longer they're trapped (2.2/3.0/4.0/5.6× base DPS, capping at 9/12/16/22×) — and on expiry the singularity collapses, bursting 7/10/14/20× damage at the center (35% at the rim) across its pull radius. Bosses are never pulled but take crush ticks (2.6/3.4/4.4/6.0×/s) and the collapse burst (10/13/18/25×) when caught in the radius. Ascends with Singularity Mines into Twin Singularities; with Sub-Zero into Frozen Singularity (crush also chills).
 
+Soul Steal Rounds (Dec 27, 2026, Christopher: 13th weapon): pale soul-light bolts hunt the nearest rogue; every hit can steal life force (Ball x Pit Vampire values: LV1 4.5%/+1 hull, LV2 6%/+1, LV3 6%/+2, Overclock IV 8%/+2) — a wisp of stolen light flies home and restores hull on arrival, capped at max. Steals DIM the victim; 3 steals leave it HOLLOW (moves 25% slower, weapons cycle slower) and a Hollow death bursts into 3 healing wisps. Bosses can be stolen from at half proc chance but never hollow. No authored Ascensions yet (Christopher's call later); generic Fusion works, its trait fires bonus soul bolts.
 Acid Bomb (Dec 25, 2026, Christopher: 12th weapon): lobbed corrosive bombs burst into a lingering acidic aerosol cloud; ships inside melt over time and armor softens (+8% damage taken per melt stack, cap 5; boss +6%). LV3 lobs 2 bombs, Overclock IV 3 huge ones. Ascends with Flak (Corrosion Barrage) and Hullborer (Melting Brood); Triple MELTDOWN PROTOCOL with Flak + Singularity Mines.
