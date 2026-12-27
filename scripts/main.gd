@@ -1348,7 +1348,7 @@ func reset_player() -> void:
 	player = {
 		"pos": Vector2(WORLD_CX, WORLD_H - 420.0), "vel": Vector2.ZERO, "r": 14.0,
 		"hp": 120.0, "max_hp": 120.0, "speed": 285.0, "fire_rate": 8.0, "fire_timer": 0.0,
-		"damage": 1.8060, "projectiles": 1, "ricochet": 0, "afterburner": 0, "afterburner_bonus": 0, "afterburner_trail_t": 0.0, "magnet": 190.0, "shield": 0, # base damage +15% (Dec 23 playtest); magnet 190 = base QoL (Shard Vacuum cut Dec 23)
+		"damage": 1.8963, "projectiles": 1, "ricochet": 0, "afterburner": 0, "afterburner_bonus": 0, "afterburner_trail_t": 0.0, "magnet": 190.0, "shield": 0, # base damage +15% (Dec 23 playtest) +5% (Dec 27 playtest); magnet 190 = base QoL (Shard Vacuum cut Dec 23)
 		"crit": 0.05, "crit_mult": 3.0, "bullet_r": 4.0, "explosive": 0, "pierce": 0,
 		"chain": 0, "drones": 0, "drone_split": 0, "drone_timer": 0.0, "storm_nova": 0,
 		"ion": 0, "ion_tick": 0.0, "seekers": 0, "seeker_timer": 0.0,
