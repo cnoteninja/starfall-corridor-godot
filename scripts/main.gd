@@ -79,6 +79,7 @@ const RUNWAY_KILL_MARGIN := 130 # the runway ALSO engages this many kills
 # were landing inside the boss's real final 45s (human pacing sim,
 # Zone 1: boss by kills at t=174 of a 400s zone, 2 offers in final 45s).
 const REACTOR_PAUSE_GAP := 20.0 # seconds of play between reactor pauses
+const OFFER_GRACE := 0.5 # seconds of damage protection the instant an offer is earned (Christopher, Dec 26, 2026: grace window ONLY — a queued offer sitting in the queue grants no protection)
 const REACTOR_SPAWN_GAP := 25.0 # min seconds between reactor-source
 # spawns: fraction gates alone still cluster on very fast runs (kill
 # rate snowballs), so spawns themselves are spaced by a hard floor
@@ -364,6 +365,7 @@ var drafts_earned = 0 # drafts earned this zone (drives widening intervals)
 var draft_prev_at = 0 # kills at last draft threshold (HUD progress)
 var draft_pause_cd = 0.0 # play-seconds before the next draft may pause
 var pending_reactors = 0 # queued Fusion Reactor offers
+var offer_grace_t = 0.0 # remaining earn-instant grace (see OFFER_GRACE); ticked in playing/boss
 var reactor_pause_cd = 0.0 # play-seconds before the next reactor may pause
 var reactor_spawn_cd = 0.0 # play-seconds before the next reactor source spawns
 var pending_boss = false # GOAL/timer boss queued behind pending offers
@@ -1939,6 +1941,7 @@ func start_run(continued: bool = false) -> void:
 	hazard_zones.clear(); rock_slams.clear(); shard_strikes.clear(); bolt_fx.clear(); grave_rocks.clear(); faultline = {}; latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_draft = 0; pending_reactors = 0; pending_boss = false
+	offer_grace_t = 0.0
 	special_charges = 3; special_flash_t = 0.0
 	kills = 0; run_kills = 0; next_upgrade_at = FIRST_UPGRADE_AT
 	drafts_earned = 0; draft_pause_cd = 0.0; draft_prev_at = 0
@@ -2897,6 +2900,7 @@ func _process(delta: float) -> void:
 		match state:
 			"playing", "boss":
 				run_time += delta
+				offer_grace_t = maxf(0.0, offer_grace_t - delta)
 				draft_pause_cd = maxf(0.0, draft_pause_cd - delta)
 				reactor_pause_cd = maxf(0.0, reactor_pause_cd - delta)
 				reactor_spawn_cd = maxf(0.0, reactor_spawn_cd - delta)
@@ -9169,6 +9173,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 			next_upgrade_at += mini(DRAFT_INTERVAL_MAX,
 				DRAFT_INTERVAL_BASE + drafts_earned * DRAFT_INTERVAL_GROWTH)
 			pending_draft += 1 # presented at frame end, never mid-frame
+			offer_grace_t = OFFER_GRACE # earn instant only; the queue itself protects nothing
 		if state == "playing" and kills >= zone_goal():
 			pending_boss = true # after any queued draft/reactor
 
@@ -9303,8 +9308,8 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 		return # reflect bubble up: no hull damage gets through
 	if player.invuln > 0.0 or player.dash_time > 0.0 or state in ["dead", "win", "upgrade"]:
 		return
-	if pending_draft > 0 or pending_reactors > 0:
-		return # an offer is queued this frame: no lethal damage under it
+	if offer_grace_t > 0.0:
+		return # brief grace the instant an offer is earned (Christopher, Dec 26, 2026) — a queued offer sitting in the queue grants NO protection
 	if attacker != null and typeof(attacker) == TYPE_DICTIONARY and float(attacker.get("weaken_t", 0.0)) > 0.0:
 		amount *= 0.8 # Sub-Zero weakened ships deal less contact damage
 	if attacker != null and typeof(attacker) == TYPE_DICTIONARY:
@@ -9417,6 +9422,7 @@ func update_pickups(delta: float) -> void:
 				heal_player(repair_amt * repair_mult)
 			elif p.reactor:
 				pending_reactors += 1 # presented at frame end / after current pick
+				offer_grace_t = OFFER_GRACE # earn instant only; the queue itself protects nothing
 				# Never silent (Dec 26, 2026): if the offer cannot open
 				# this frame — pause gap, boss runway, or mid-boss —
 				# say so right at the pickup, or the core reads as a dud.
