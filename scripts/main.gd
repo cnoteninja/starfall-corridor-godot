@@ -466,25 +466,25 @@ const SHIPS := [
 		"loadout": "Balanced cannons", "perk": "No weakness. Reliable in every build.", "weak": "No specialty perk.", "demo": true, "story": "Planetfall built the reactors that cracked the sun. Ember Runner is their merc: collect the eight shards and restart the sunrise they broke.", "plan": "PLAN: Restart the reactors. Bring back the sunrise they broke.", "ending": "The reactors drink again, slower this time. Vespera gets its sunrise back - owned by the company that broke it.", "special": "NOVA BOMB", "special_desc": "Clears the screen of trash mobs. Weak vs boss ships."},
 	{"id": "lancer", "name": "LANCER", "faction": "Iron Concord", "faction_id": "iron_concord", "faction_short": "IRON CONCORD", "cost": 600,
 		"tint": Color(0.72, 0.86, 1.12), "sx": 1.16, "sy": 0.72,
-		"loadout": "Energy Bolts — piercing, slows enemies", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 75. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
+		"loadout": "Energy Bolts — piercing, slows enemies", "perk": "+18% speed · dash recharges 35% faster · +10% crit", "weak": "Hull 90. Fast, fragile.", "demo": true, "story": "The Iron Concord hired Lancer, one of the best mercs in the galaxy. Collect the shards. Nobody else gets to own the sun.", "plan": "PLAN: Forge the shards into a weapon no fleet dares challenge.", "ending": "The shards become a forge-heart no fleet dares challenge. The sun returns with a throttle, and the Concord holds it.", "special": "CRYO BOMB", "special_desc": "Aim a cryo blast: weak ships freeze solid and shatter. Tough ships and bosses take +50% damage and attack slower for 6s. Weak direct damage vs boss ships."},
 	{"id": "bastion", "name": "BASTION", "faction": "Dawnbound", "faction_id": "dawnbound", "faction_short": "DAWNBOUND", "cost": 800,
 		"tint": Color(1.12, 0.98, 0.72), "sx": 0.88, "sy": 1.28,
-		"loadout": "Dawnlight Bolts — light-infused shots + Dash/Collector LV1", "perk": "Hull 150 · dash + collector start", "weak": "22% slower · bigger target.", "demo": true, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
+		"loadout": "Dawnlight Bolts — light-infused shots + Dash/Collector LV1", "perk": "Hull 180 · dash + collector start", "weak": "22% slower · bigger target.", "demo": true, "story": "The Dawnbound hired Bastion to gather the holy remains. To them the shards are not power. They are their dead god.", "plan": "PLAN: Resurrect their star-god.", "ending": "The god opens its eyes over Vespera. The Dawnbound call it resurrection. Everyone else learns to live under it.", "special": "CATHEDRAL BELL", "special_desc": "Shockwave + shield + repair. Weak vs boss ships."},
 	{"id": "wraith", "name": "WRAITH", "faction": "The Listener", "faction_id": "listener", "faction_short": "LISTENER", "cost": 900,
 		"tint": Color(0.72, 0.62, 1.05), "sx": 1.06, "sy": 0.78,
-		"loadout": "Void Needles — deletes ships it kills", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 70. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
+		"loadout": "Void Needles — deletes ships it kills", "perk": "+12% speed · post-dash shots backstab crit", "weak": "Hull 85. One mistake hurts.", "demo": true, "story": "The Listener hired Wraith. Nobody knows where the Listener came from, or why it wants the shards carried out of the dark.", "plan": "PLAN: Take the sun away to wherever they came from.", "ending": "The shards leave the system with the Listener. The dark stays forever, and all life here ends with it.", "special": "VOID BLOSSOM", "special_desc": "Blink-strike chain through the nearest enemies. Weak vs boss ships."},
 	{"id": "carrier", "name": "CARRIER", "faction": "Wakeborn Fleet", "faction_id": "wakeborn", "faction_short": "WAKEBORN", "cost": 1000,
 		"tint": Color(0.72, 1.08, 1.02), "sx": 0.96, "sy": 1.18,
-		"loadout": "Dual Unguided Missiles — light splash + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Missiles -25% · hull 90.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
+		"loadout": "Dual Unguided Missiles — light splash + Orbit Drone LV1", "perk": "Drone damage +45% · wingmate from launch", "weak": "Missiles -25% · hull 110.", "demo": true, "story": "The Wakeborn Fleet hired Carrier. A nomad fleet with no home world wants a sun it can carry with it.", "plan": "PLAN: A portable sun. A home for the fleet.", "ending": "The fleet anchors around its own small sun. The Wakeborn finally have a home - and it moves with them.", "special": "WINGMATE STRIKE", "special_desc": "Drone swarm barrage on everything. Weak vs boss ships."},
 	{"id": "pyre", "name": "PYRE", "faction": "Helion Combine", "faction_id": "helion", "faction_short": "HELION", "cost": 1100,
 		"tint": Color(1.18, 0.72, 0.48), "sx": 1.0, "sy": 1.06,
-		"loadout": "Flaming Rounds + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · regular shot on fire, cooled rounds -5% damage; firing builds gun heat, full heat fires overheated burn rounds", "weak": "Hull 80 · stop firing to cool the main gun.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
+		"loadout": "Flaming Rounds + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · regular shot on fire, cooled rounds -5% damage; firing builds gun heat, full heat fires overheated burn rounds", "weak": "Hull 95 · stop firing to cool the main gun.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "JACKAL", "faction": "The Cartel", "faction_id": "cartel", "faction_short": "CARTEL", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
-		"loadout": ".45 Ballistic Rounds + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 90.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
+		"loadout": ".45 Ballistic Rounds + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 110.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
-		"loadout": "Prism Repeater — beam pulses beam out to nearby ships on hit", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 45. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
+		"loadout": "Prism Repeater — beam pulses beam out to nearby ships on hit", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 55. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
 ]
 var selected_ship = "standard07"
 var ship_unlocks = {"standard07": true}
@@ -1347,7 +1347,7 @@ func _make_stars() -> void:
 func reset_player() -> void:
 	player = {
 		"pos": Vector2(WORLD_CX, WORLD_H - 420.0), "vel": Vector2.ZERO, "r": 14.0,
-		"hp": 100.0, "max_hp": 100.0, "speed": 285.0, "fire_rate": 8.0, "fire_timer": 0.0,
+		"hp": 120.0, "max_hp": 120.0, "speed": 285.0, "fire_rate": 8.0, "fire_timer": 0.0,
 		"damage": 1.8060, "projectiles": 1, "ricochet": 0, "afterburner": 0, "afterburner_bonus": 0, "afterburner_trail_t": 0.0, "magnet": 190.0, "shield": 0, # base damage +15% (Dec 23 playtest); magnet 190 = base QoL (Shard Vacuum cut Dec 23)
 		"crit": 0.05, "crit_mult": 3.0, "bullet_r": 4.0, "explosive": 0, "pierce": 0,
 		"chain": 0, "drones": 0, "drone_split": 0, "drone_timer": 0.0, "storm_nova": 0,
@@ -1414,28 +1414,28 @@ func apply_ship() -> void:
 	player.ship_id = selected_ship
 	match selected_ship:
 		"lancer":
-			player.max_hp = 75.0; player.hp = 75.0; player.speed *= 1.18
+			player.max_hp = 90.0; player.hp = 90.0; player.speed *= 1.18
 			player.dash_cd_max *= 0.65; player.crit += 0.10
 		"bastion":
-			player.max_hp = 150.0; player.hp = 150.0; player.speed *= 0.78; player.r = 16.0
+			player.max_hp = 180.0; player.hp = 180.0; player.speed *= 0.78; player.r = 16.0
 			apply_start_power("dash") # armor accessories removed Dec 24: mobility + collector start
 			apply_start_power("magnet")
 		"wraith":
-			player.max_hp = 70.0; player.hp = 70.0; player.speed *= 1.12; player.dash_cd_max *= 0.8
+			player.max_hp = 85.0; player.hp = 85.0; player.speed *= 1.12; player.dash_cd_max *= 0.8
 		"carrier":
-			player.max_hp = 90.0; player.hp = 90.0; player.speed *= 0.95; player.ship_cannon_mult = 0.75 # cannons only: drone keeps its +45%
+			player.max_hp = 110.0; player.hp = 110.0; player.speed *= 0.95; player.ship_cannon_mult = 0.75 # cannons only: drone keeps its +45%
 			player.ship_drone_mult = 1.45
 			apply_start_power("drone")
 		"pyre":
-			player.max_hp = 80.0; player.hp = 80.0
+			player.max_hp = 95.0; player.hp = 95.0
 			player.ship_flak_mult = 1.35; player.ship_hullborer_mult = 1.35
 			apply_start_power("flak")
 		"scavenger_ship":
-			player.max_hp = 90.0; player.hp = 90.0; player.damage *= 0.9
+			player.max_hp = 110.0; player.hp = 110.0; player.damage *= 0.9
 			player.magnet += 260.0; player.ship_salvage_mult = 1.35
 			apply_start_power("scavenger")
 		"glasswing":
-			player.max_hp = 45.0; player.hp = 45.0; player.speed *= 1.08; player.r = 12.0
+			player.max_hp = 55.0; player.hp = 55.0; player.speed *= 1.08; player.r = 12.0
 			player.damage *= 1.55; player.crit += 0.15
 	player.ship_base_hp = player.max_hp # remove_power hull floor = this ship, not 100
 
