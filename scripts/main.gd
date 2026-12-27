@@ -24,13 +24,20 @@ extends Node2D
 ## Core / Detonator Rounds accessories added. Cuts same day:
 ## Armor+Repair merged, Shard Vacuum -> base magnet QoL, Ion Thrusters /
 ## Dash Capacitor / Targeting Computer removed from draft (code parked).
-## Fusion Reactors spread across the run (Christopher, Dec 24: 1-2 more,
-## earlier — 6/run. Dec 26, 2026 rebalance: zones ~25% longer and the
-## six reactor sources now spawn at even fractions of the run
-## (13/25/37/49/61/73% of boss time or kill goal; later that day 8/run —
-## barges 13/25/31/49/73%, minis 37/61/67%) instead of absolute
-## gates whose kill thresholds all tripped in the final minute, and
-## reactor offers pause at most once per REACTOR_PAUSE_GAP seconds):
+## Fusion Reactors are EVENTS (Dec 26, 2026 redesign, Christopher: the
+## Ball x Pit model — fusion comes from elite-class kills, on the spot):
+## a heavy reactor carrier + escort guard warps in at spread fractions
+## of the run (REACTOR_EVENT_FRACS — main beats interleaved with offset
+## in-between events so reactor fights spread through the run instead
+## of clustering). Kill the carrier -> its core drops -> picking the
+## core up opens the fusion menu IMMEDIATELY. Only ONE fusion
+## opportunity may exist at a time (active event, un-collected core, or
+## open fusion menu): a scheduled event that trips while one is active
+## is HELD and spawns when the current one resolves. No queues, no
+## conversion of held reactors, no runway deletion. (History: reactor
+## sources were plain carrier/miniboss drops feeding a queued offer
+## system with pause gaps and boss-runway holds — all removed in this
+## redesign.) The reactor menu itself:
 ## Ascend an authored LV3
 ## pair on its own track (CONSUMES both, slots freed, evolved form keeps
 ## merged effects + bonus), Triple-Ascend three LV3 weapons OR accessories into a
@@ -51,42 +58,40 @@ const GOAL := 920 # kill gate for boss (6:40 timer also guarantees it)
 const BOSS_TIME := 400.0 # boss guaranteed by 6:40 (Dec 26, 2026: zones
 # ~33% longer again — Christopher playtest: level end came too fast and
 # Ascensions were hard to reach; longer run + more picks, below)
-# Draft pacing (Dec 25, 2026, Christopher: too fast/too many, constant
-# pausing late): first draft at 10 kills, then intervals widen every
-# draft so late game breathes. Plus a minimum gap between draft pauses.
-# Dec 26, 2026 rebalance: intervals tightened (18, 22, 26 ... capped 56)
-# so the longer zones present ~14-15 drafts instead of ~11-12 — a focused
-# build can realistically complete an Ascension pair before the boss.
-# (Ascension sim, Zone 1: 13 drafts + 3 reactors presented at base 20 —
-# the 20s pause gap + 45s runway cap how many offers fit in a zone, so
-# thresholds earn slightly ahead of presentation and the queue feeds it.)
-const FIRST_UPGRADE_AT := 10 # first draft very early, build starts assembling fast
-const DRAFT_INTERVAL_BASE := 18
-const DRAFT_INTERVAL_GROWTH := 4
-const DRAFT_INTERVAL_MAX := 56
-const DRAFT_PAUSE_GAP := 20.0 # seconds of play between draft pauses
-# (Dec 26, 2026: raised 14 -> 20. In human-paced runs the kill-based
-# thresholds compress in TIME late — build snowball + denser waves trip
-# an 80-kill interval in ~14s of play — so the pause gap was the only
-# spacing left and drafts landed every 14s through the whole endgame.)
-const BOSS_RUNWAY := 45.0 # final seconds before the boss: NO new offer
-# pauses at all. Queued drafts/reactors stay held and auto-convert to
-# Power Shards when the boss dies (boss-death conversion), so nothing
-# is lost — the pre-boss queue dump is gone (Dec 26, 2026).
-const RUNWAY_KILL_MARGIN := 130 # the runway ALSO engages this many kills
-# short of the kill goal: a fast run reaches the boss by kills long
-# before the timer runway, and offers presented in its last seconds
-# were landing inside the boss's real final 45s (human pacing sim,
-# Zone 1: boss by kills at t=174 of a 400s zone, 2 offers in final 45s).
-const REACTOR_PAUSE_GAP := 20.0 # seconds of play between reactor pauses
-const OFFER_GRACE := 0.5 # seconds of damage protection the instant an offer is earned (Christopher, Dec 26, 2026: grace window ONLY — a queued offer sitting in the queue grants no protection)
-const REACTOR_SPAWN_GAP := 25.0 # min seconds between reactor-source
+# Upgrade progression (Dec 26, 2026 redesign, Christopher: "treat it
+# like a leveling up system" + "take the Ball x Pit model on that",
+# simplified at his direction to ONE drop: "just have ONE thing
+# dropping from the enemies like we've had" — never called levels/XP
+# anywhere player-facing): the ONE enemy drop stays the existing Power
+# Shard pickups. COLLECTING shard pickups fills the upgrade progress
+# bar; the instant it fills, the upgrade choice (pick 1 of 3, the
+# existing draft pool with reroll/banish) presents — game pauses,
+# player picks, back in. Shard banking/currency is EXACTLY as before
+# (collected shards still bank and still spend in Shardworks); the
+# only change is collections now visibly drive upgrade progress
+# instead of invisible kill thresholds. NO queue, NO pause gaps, NO
+# boss runway, NO shard-conversion of held offers (all of that was
+# the old system and is gone). The ONLY hold-over: a choice earned
+# during the boss fight presents right after the boss dies. Cost
+# escalates Ball x Pit style, in shard amounts: first choice at
+# FIRST_UPGRADE_COST collected shards, each next costs
+# UPGRADE_COST_BASE + earned * UPGRADE_COST_GROWTH, capped — the old
+# draft interval curve (18/+4/56) converted to shard costs.
+const FIRST_UPGRADE_COST := 10 # collected shards for the first upgrade: build starts fast
+const UPGRADE_COST_BASE := 18
+const UPGRADE_COST_GROWTH := 4
+const UPGRADE_COST_MAX := 56
+const OFFER_GRACE := 0.5 # seconds of damage protection the instant an upgrade/core is earned (Christopher, Dec 26, 2026: grace window ONLY — nothing about a pending choice protects beyond it)
+const REACTOR_SPAWN_GAP := 25.0 # min seconds between reactor EVENT
 # spawns: fraction gates alone still cluster on very fast runs (kill
-# rate snowballs), so spawns themselves are spaced by a hard floor
-# (Dec 26, 2026, Christopher: fusions bombarded at the end of the level.
-# Reactor offers had NO gap at all, so queued reactor pickups presented
-# back-to-back; now they breathe like drafts, and any presented offer
-# also re-arms the other queue's gap so pauses can't alternate-chain.)
+# rate snowballs), so event spawns themselves are spaced by a hard
+# floor. (The one-at-a-time rule in reactor_busy() does the rest.)
+const REACTOR_EVENT_FRACS := [0.11, 0.20, 0.29, 0.38, 0.48, 0.57, 0.67, 0.76]
+# 8 reactor events per zone: main beats interleaved with offset
+# in-between events (Christopher, Dec 26, 2026: "a couple in between"),
+# filling the early-mid and late-mid gaps; the last at 76% leaves a
+# reactor-free stretch before the boss. Reactor Rush contract adds its
+# two interleaved fractions on top (see build_reactor_fracs).
 # Seeker linger (Dec 25, 2026, Christopher: targetless seekers stack up
 # all over the screen): generous lock-search window, hard cap on how many
 # may wait at once, oldest boost off first. Locked seekers unchanged.
@@ -341,7 +346,6 @@ var choices: Array = []
 var upgrades = {}
 var kills = 0
 var run_kills = 0
-var next_upgrade_at = FIRST_UPGRADE_AT
 var run_time = 0.0
 var supply_ship: Dictionary = {} # active supply vessel; empty = none on field
 var supply_timer = 40.0 # seconds until the next spawn-chance roll
@@ -373,14 +377,19 @@ var music_on = true
 var sfx_on = true
 var reticle_on = true # ship aiming reticle (Options, saved, default on)
 var reactor_mode = false
-var pending_draft = 0 # queued draft offers (presented at frame end / after a pick)
-var drafts_earned = 0 # drafts earned this zone (drives widening intervals)
-var draft_prev_at = 0 # kills at last draft threshold (HUD progress)
-var draft_pause_cd = 0.0 # play-seconds before the next draft may pause
-var pending_reactors = 0 # queued Fusion Reactor offers
+var pending_choices = 0 # upgrade choices earned, not yet presented: normally zero between frames (presentation is immediate); only accrues during the boss fight, then presents on boss death
+var upgrades_earned = 0 # upgrade choices earned this zone (drives the escalating shard cost)
+var upgrade_progress = 0 # collected shards banked toward the next upgrade choice
+var upgrade_cost = FIRST_UPGRADE_COST # collected shards the next upgrade choice costs
+var upgrade_flash_t = 0.0 # HUD progress-bar flash timer when a choice triggers
+var held_core = false # a reactor core collected while a presentation was open: its fusion menu follows on resume (the only reactor hold, and it is instant)
+var force_offer_win = false # one-frame flag: present a boss-fight-held upgrade choice over the win summary
 var offer_grace_t = 0.0 # remaining earn-instant grace (see OFFER_GRACE); ticked in playing/boss
-var reactor_pause_cd = 0.0 # play-seconds before the next reactor may pause
-var reactor_spawn_cd = 0.0 # play-seconds before the next reactor source spawns
+var reactor_spawn_cd = 0.0 # play-seconds before the next reactor EVENT may spawn
+var next_reactor_event = 0 # index into reactor_fracs: next scheduled event to trip
+var reactor_events_owed = 0 # scheduled events tripped but held by the one-at-a-time rule
+var reactor_events_fired = 0 # reactor events actually spawned this zone (drives event HP scaling)
+var reactor_fracs: Array = [] # this run's event fractions (built lazily; Reactor Rush interleaves two more)
 var pending_boss = false # GOAL/timer boss queued behind pending offers
 var offer_mouse_pos = Vector2(-9999, -9999)
 var overclock_step = 0 # 0 off, 1 pick first, 2 pick second (list screens)
@@ -401,8 +410,7 @@ var fusion_count = 0
 var rerolls = 1
 var banishes = 1
 var banished = {}
-var mini_done = [false, false, false] # mini-boss squadrons at 37% / 61% / 67% of the run
-var carrier_done = [false, false, false, false, false] # reactor barges at 13/25/49/73% + 31%
+
 # --- contract unlocks (Dec 25, 2026 redesign, Christopher): three
 # playstyle branches -- CAPTAIN (cybernetics/implants/tools), SHIP
 # (black-market mods), CREW (hire contracts). Merc Shardworks is a
@@ -578,7 +586,6 @@ var banked_shards = 0
 var banked_auto_salvage = 0
 var last_auto_salvage = 0 # auto-salvage included in latest zone pay
 var run_record_counted = false # overall runs+1 once per continuous run
-var rush_done = [false, false]
 var ship_bar_t = 0.0
 var title_sel = 0
 var options_sel = 0
@@ -1982,12 +1989,15 @@ func start_run(continued: bool = false) -> void:
 	sing_mines.clear(); hull_bugs.clear(); solar_trail.clear(); acid_bombs.clear(); acid_clouds.clear(); pending_blasts.clear(); black_holes.clear(); cryo_bombs.clear()
 	hazard_zones.clear(); rock_slams.clear(); shard_strikes.clear(); bolt_fx.clear(); grave_rocks.clear(); faultline = {}; latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
-	pending_draft = 0; pending_reactors = 0; pending_boss = false
+	pending_choices = 0; held_core = false; pending_boss = false
 	offer_grace_t = 0.0
 	special_charges = 3; special_flash_t = 0.0
-	kills = 0; run_kills = 0; next_upgrade_at = FIRST_UPGRADE_AT
-	drafts_earned = 0; draft_pause_cd = 0.0; draft_prev_at = 0
-	reactor_pause_cd = 0.0; reactor_spawn_cd = 0.0
+	kills = 0; run_kills = 0
+	upgrades_earned = 0; upgrade_progress = 0; upgrade_cost = FIRST_UPGRADE_COST
+	upgrade_flash_t = 0.0
+	reactor_spawn_cd = 0.0
+	next_reactor_event = 0; reactor_events_owed = 0; reactor_events_fired = 0
+	reactor_fracs = [] # rebuilt lazily by the event scheduler (contract known by then)
 	fusions = []; fusion_count = 0; banished = {}; ascended_components = []
 	# Contract loadout snapshot: only the 5 equipped nodes apply.
 	run_loadout = meta_loadout.duplicate()
@@ -2007,7 +2017,7 @@ func start_run(continued: bool = false) -> void:
 		contract_active = contract_on
 		contract_date = today_key()
 		contract_id = str(daily_contract().id) if contract_active else ""
-	mini_done = [false, false, false]; carrier_done = [false, false, false, false, false]; rush_done = [false, false]; list_mode = ""; surge_timer = 118.0
+	list_mode = ""; surge_timer = 118.0
 	run_time = 0.0; multiplier = 1.0; mult_timer = 0.0
 	supply_ship = {}; supply_timer = 40.0; supply_count = 0
 	if continued:
@@ -2944,8 +2954,7 @@ func _process(delta: float) -> void:
 			"playing", "boss":
 				run_time += delta
 				offer_grace_t = maxf(0.0, offer_grace_t - delta)
-				draft_pause_cd = maxf(0.0, draft_pause_cd - delta)
-				reactor_pause_cd = maxf(0.0, reactor_pause_cd - delta)
+				upgrade_flash_t = maxf(0.0, upgrade_flash_t - delta)
 				reactor_spawn_cd = maxf(0.0, reactor_spawn_cd - delta)
 				update_player(delta)
 				rebuild_enemy_grid() # fresh grid for weapons (was last frame's)
@@ -2956,65 +2965,13 @@ func _process(delta: float) -> void:
 				update_supply_ship(delta)
 				if state == "playing":
 					update_spawning(delta)
-					# Fusion Reactors (Christopher, Dec 24: 1-2 more, earlier —
-					# 6/run. Dec 26, 2026 later: 8/run — ascension sims showed
-					# reactor availability gating Ascensions (a focused pair
-					# hit LV3/LV3 with no reactor left to present), so a 5th
-					# barge (31%) and a 3rd mini squadron (67%) joined.
-					# Gates are FRACTIONS of the run —
-					# barges 13/25/31/49/73%, mini squadrons 37/61/67% of boss time
-					# OR the same fraction of the kill goal, whichever first.
-					# The old absolute kill gates (330/430/500) all tripped
-					# inside the final minute once the build snowballed, so
-					# three reactor sources spawned ~15s apart at the end.
-					# Fraction gates scale with the longer zones and keep the
-					# last source at 73%, leaving a reactor-free runway
-					# before the boss.)
-					var bt = zone_boss_time()
-					var kg = float(zone_goal())
-					if reactor_spawn_cd <= 0.0 and not carrier_done[0] and (run_time >= bt * 0.13 or kills >= int(kg * 0.13)):
-						carrier_done[0] = true
-						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(55.0)
-					if reactor_spawn_cd <= 0.0 and not carrier_done[1] and (run_time >= bt * 0.25 or kills >= int(kg * 0.25)):
-						carrier_done[1] = true
-						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(75.0)
-					if reactor_spawn_cd <= 0.0 and not carrier_done[4] and (run_time >= bt * 0.31 or kills >= int(kg * 0.31)):
-						carrier_done[4] = true
-						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(90.0)
-					if reactor_spawn_cd <= 0.0 and not carrier_done[2] and (run_time >= bt * 0.49 or kills >= int(kg * 0.49)):
-						carrier_done[2] = true
-						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(105.0)
-					if reactor_spawn_cd <= 0.0 and not carrier_done[3] and (run_time >= bt * 0.73 or kills >= int(kg * 0.73)):
-						carrier_done[3] = true
-						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(140.0)
-					# REACTOR RUSH: two extra barges interleaved (19% / 55%)
-					if reactor_spawn_cd <= 0.0 and contract_active and contract_id == "reactor_rush" and not rush_done[0] and (run_time >= bt * 0.19 or kills >= int(kg * 0.19)):
-						rush_done[0] = true
-						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(65.0)
-					if reactor_spawn_cd <= 0.0 and contract_active and contract_id == "reactor_rush" and not rush_done[1] and (run_time >= bt * 0.55 or kills >= int(kg * 0.55)):
-						rush_done[1] = true
-						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_reactor_carrier(125.0)
-					if reactor_spawn_cd <= 0.0 and not mini_done[0] and (run_time >= bt * 0.37 or kills >= int(kg * 0.37)):
-						mini_done[0] = true
-						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_miniboss_squadron()
-					if reactor_spawn_cd <= 0.0 and not mini_done[1] and (run_time >= bt * 0.61 or kills >= int(kg * 0.61)):
-						mini_done[1] = true
-						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_miniboss_squadron()
-					if reactor_spawn_cd <= 0.0 and not mini_done[2] and (run_time >= bt * 0.67 or kills >= int(kg * 0.67)):
-						mini_done[2] = true
-						reactor_spawn_cd = REACTOR_SPAWN_GAP
-						spawn_miniboss_squadron()
+					# Reactor EVENTS (Dec 26, 2026 redesign): scheduled
+					# fractions trip into reactor_events_owed; the event
+					# itself spawns only when no other fusion opportunity
+					# exists (one-at-a-time rule, reactor_busy()).
+					update_reactor_events()
 					if run_time >= zone_boss_time():
-						pending_boss = true # queued behind any pending offers
+						pending_boss = true # spawns at frame end, after any instant presentation
 				else:
 					update_boss(delta)
 			"warning":
@@ -3025,7 +2982,7 @@ func _process(delta: float) -> void:
 				if warning_t <= 0.0:
 					state = "boss"
 	if not paused:
-		present_pending_offers() # frame end: queued drafts/reactors/boss, one at a time
+		present_pending() # frame end: instant presentations (upgrade choices / held core / boss)
 	# engine trail ribbon points
 	if state in ["playing", "boss", "warning"] and not paused:
 		var back = player.pos - Vector2.from_angle(player.angle) * 26.0
@@ -6933,18 +6890,16 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 	warning_dur = 6.4 if def_id == "boulder_king" else 6.0
 	warning_t = warning_dur
 	state = "warning"
-	# Dec 25, 2026 (Christopher): no reactor barges after the boss
-	# spawns — surviving carriers/minis warp out.
-	# Dec 26, 2026 fix: queued reactor offers and un-collected cores
-	# are NO LONGER cleared here. Clearing them silently destroyed
-	# reactors picked up in the boss runway (Christopher: "some
-	# reactors when picked up don't do anything"). Queued reactors
-	# now behave like queued drafts: they can never pause the fight
-	# (present_pending_offers refuses in boss state) and auto-convert
-	# to Power Shards when the boss dies. Field cores keep homing in
-	# and queue the same way.
+	# Dec 25, 2026 (Christopher): no reactor carriers after the boss
+	# spawns — a surviving event carrier and its escort guard warp out
+	# (the event simply ends, unresolved; no new event can spawn during
+	# the fight anyway).
+	# Un-collected cores are NOT cleared here (Dec 26, 2026 fix, kept
+	# through the event redesign): clearing them silently destroyed
+	# reactors. A core collected during the fight opens its fusion
+	# menu on the spot, like anywhere else.
 	for e in enemies:
-		if e.get("reactor", false) or e.get("mini", false):
+		if e.get("reactor", false) or e.get("mini", false) or e.get("event_escort", false):
 			burst(e.pos, Color(0.55, 0.85, 1.0), 18, 300.0)
 			e["dead"] = true
 	enemies = enemies.filter(func(e): return not e.get("dead", false))
@@ -8482,12 +8437,11 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 			e["dead"] = true
 		enemies.clear()
 		enemy_grid.clear()
-		var held_offers = pending_draft + pending_reactors
-		if held_offers > 0:
-			run_auto_salvage += held_offers * AUTO_SALVAGE_AMOUNT
-			add_floater(player.pos + Vector2(0, -52),
-				"+◆%d QUEUED OFFERS" % (held_offers * AUTO_SALVAGE_AMOUNT), GOLD, 16, 1.6)
-		pending_draft = 0; pending_reactors = 0; pending_boss = false
+		pending_boss = false
+		# Upgrade choices earned during the fight are NOT converted to
+		# shards (Dec 26, 2026 redesign): they are the one allowed
+		# hold-over and present over the win summary at frame end via
+		# present_pending(), before the summary is interacted with.
 		fragments_recovered[zone_fragment_id()] = true # fragment recovered (unlocks next zone)
 		state = "win"
 		summary_sel = 0 if selected_stage == 0 else 1 # CONTINUE preselected; REPLAY after Zone 2
@@ -9354,16 +9308,11 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 					damage_enemy(other, ddmg * 0.6, true, true, deton_depth + 1, Vector2.INF, void_delete)
 					arc_n += 1
 	if state in ["playing", "warning"]:
-		kills += 1
-		while kills >= next_upgrade_at:
-			draft_prev_at = next_upgrade_at
-			drafts_earned += 1
-			next_upgrade_at += mini(DRAFT_INTERVAL_MAX,
-				DRAFT_INTERVAL_BASE + drafts_earned * DRAFT_INTERVAL_GROWTH)
-			pending_draft += 1 # presented at frame end, never mid-frame
-			offer_grace_t = OFFER_GRACE # earn instant only; the queue itself protects nothing
+		kills += 1 # kills alone advance NOTHING (Dec 26, 2026): upgrade
+		# progress comes from collecting the shard pickups kills drop —
+		# see add_upgrade_progress() in update_pickups.
 		if state == "playing" and kills >= zone_goal():
-			pending_boss = true # after any queued draft/reactor
+			pending_boss = true # spawns at frame end, after any instant presentation
 
 func overheal_cap() -> float:
 	if upgrades.get("carriongod", 0) > 0:
@@ -9553,10 +9502,27 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 		if snd_booms_big.size() > 0:
 			play_sfx(snd_booms_big[0], -3.0, 0.9)
 		rumble(0.9, 1.0, 0.6)
-		pending_draft = 0; pending_reactors = 0; pending_boss = false
+		pending_choices = 0; held_core = false; pending_boss = false
 		state = "dead"
 		summary_sel = 0
 		save_best()
+
+
+func add_upgrade_progress(n: int) -> void:
+	# Collected shard pickups fill the upgrade progress (Dec 26, 2026,
+	# Ball x Pit model on the ONE existing drop). Crossing the cost
+	# earns a choice that presents at frame end — immediately, no
+	# queue. During the boss fight the choice holds and presents on
+	# boss death (the only hold-over). Overflow carries over.
+	upgrade_progress += n
+	while upgrade_progress >= upgrade_cost:
+		upgrade_progress -= upgrade_cost
+		upgrades_earned += 1
+		pending_choices += 1
+		upgrade_cost = mini(UPGRADE_COST_MAX,
+			UPGRADE_COST_BASE + upgrades_earned * UPGRADE_COST_GROWTH)
+		offer_grace_t = OFFER_GRACE # earn instant only; a pending choice itself protects nothing
+		upgrade_flash_t = 0.9
 
 
 func update_pickups(delta: float) -> void:
@@ -9601,23 +9567,17 @@ func update_pickups(delta: float) -> void:
 				spawn_crystal_shards(p.pos, 2, 130.0)
 			rings.append({"pos": player.pos, "r": 8.0, "grow": 240.0, "life": 0.24, "max": 0.24, "color": GREEN if repair_amt > 0.0 else (PURPLE if p.reactor else GOLD)})
 			if p.reactor:
-				pending_reactors += 1 # presented at frame end / after current pick
-				offer_grace_t = OFFER_GRACE # earn instant only; the queue itself protects nothing
-				# Never silent (Dec 26, 2026): if the offer cannot open
-				# this frame — pause gap, boss runway, or mid-boss —
-				# say so right at the pickup, or the core reads as a dud.
-				if state == "boss" or boss_runway():
-					add_floater(player.pos + Vector2(0, -52), "REACTOR QUEUED — CONVERTS AT BOSS KILL", PURPLE, 15, 1.6)
-				elif reactor_pause_cd > 0.0:
-					add_floater(player.pos + Vector2(0, -52), "REACTOR QUEUED", PURPLE, 15, 1.2)
+				collect_reactor_core() # fusion menu opens on the spot (or converts with a floater) — never queued, never silent
 			else:
 				shards += 1
+				add_upgrade_progress(1) # collecting shards drives upgrade progress (banking unchanged)
 				var coll_lvl2 = effective_level("magnet")
 				if coll_lvl2 > 0:
 					player.collector_count = int(player.get("collector_count", 0)) + 1
 					var every = [6, 4, 3, 2][clampi(coll_lvl2, 1, 4) - 1]
 					if int(player.collector_count) % every == 0:
 						shards += 1 # Salvage Collector bonus shard
+						add_upgrade_progress(1)
 						if randf() < 0.35:
 							add_floater(player.pos + Vector2(0, -42), "COLLECTOR +1◆", GOLD, 14, 0.8)
 		elif p.reactor and d > magnet_r:
@@ -9659,8 +9619,10 @@ func supply_heal_frac() -> float:
 func update_supply_ship(delta: float) -> void:
 	if supply_ship.is_empty():
 		# Spawn rolls happen only in open zone play: never during the
-		# boss fight, the warning, or the pre-boss runway.
-		if state == "playing" and supply_count < SUPPLY_MAX_PER_ZONE and not boss_runway():
+		# boss fight or the warning, and not once the boss is queued or
+		# imminent (the old boss-runway window).
+		if state == "playing" and supply_count < SUPPLY_MAX_PER_ZONE \
+				and not pending_boss and run_time < zone_boss_time() - 45.0:
 			supply_timer -= delta
 			if supply_timer <= 0.0:
 				supply_timer = SUPPLY_ROLL_INTERVAL
@@ -9826,66 +9788,122 @@ func owned_count(cat: String) -> int:
 	return n
 
 
-func spawn_reactor_carrier(hp: float) -> void:
-	# Prize ship (Christopher, Dec 24): a gold reactor BARGE on a slow
-	# heavy route across the arena — glowing core, containment rings,
-	# warning stripes, escort drones. It never chases; hunt it down.
+func build_reactor_fracs() -> Array:
+	# This run's reactor event schedule: REACTOR_EVENT_FRACS, with the
+	# Reactor Rush contract's two extra events interleaved (0.24 / 0.62).
+	var fr: Array = REACTOR_EVENT_FRACS.duplicate()
+	if contract_active and contract_id == "reactor_rush":
+		fr.append(0.24)
+		fr.append(0.62)
+		fr.sort()
+	return fr
+
+
+func reactor_busy() -> bool:
+	# ONE fusion opportunity at a time (Christopher, Dec 26, 2026:
+	# "we do not need two at a time"): an active event carrier, an
+	# un-collected core on the field, a core whose menu is about to
+	# open, or an open fusion menu blocks the next event.
+	if held_core:
+		return true
+	if state == "upgrade" and reactor_mode:
+		return true
+	for e in enemies:
+		if e.get("reactor_event", false) and not e.get("dead", false):
+			return true
+	for pk in pickups:
+		if pk.get("reactor", false):
+			return true
+	return false
+
+
+func update_reactor_events() -> void:
+	# Scheduled fractions trip into reactor_events_owed (boss time OR
+	# kill goal fraction, whichever first — the gates scale with zone
+	# length like the old sources did). An owed event spawns only when
+	# the field is clear of other fusion opportunities and the boss is
+	# not imminent; otherwise it waits — held, never stacked, never
+	# skipped. Runs only in "playing" state, so events never spawn
+	# during the boss fight.
+	if reactor_fracs.is_empty():
+		reactor_fracs = build_reactor_fracs()
+	var bt = zone_boss_time()
+	var kg = float(zone_goal())
+	while next_reactor_event < reactor_fracs.size():
+		var f = float(reactor_fracs[next_reactor_event])
+		if run_time >= bt * f or kills >= int(kg * f):
+			next_reactor_event += 1
+			reactor_events_owed += 1
+		else:
+			break
+	if reactor_events_owed > 0 and reactor_spawn_cd <= 0.0 \
+			and not pending_boss and not reactor_busy():
+		reactor_events_owed -= 1
+		reactor_spawn_cd = REACTOR_SPAWN_GAP
+		spawn_reactor_event(reactor_events_fired)
+		reactor_events_fired += 1
+
+
+func spawn_reactor_event(idx: int) -> void:
+	# Reactor EVENT (Dec 26, 2026, Christopher: boss-style event, fuse
+	# on the spot — Ball x Pit's elite fusion drop, framed as a fight):
+	# a HEAVY reactor carrier on a slow route across the arena, guarded
+	# by an escort wave of zone-roster ships. Tougher than the old
+	# barges and it never chases; hunt it down, kill it, and its core
+	# drops — pickup opens the fusion menu immediately.
 	# Zone 1 = asteroid hauler, Zone 2 = derelict tug-barge (drawn).
+	var hp = (70.0 + 15.0 * float(idx)) * (1.25 if selected_stage == 1 else 1.0)
 	var side = 1.0 if randf() < 0.5 else -1.0
 	var at = Vector2(player.pos.x + side * 380.0, player.pos.y - 460.0)
 	at.x = clampf(at.x, 130.0, 830.0)
 	at.y = clampf(at.y, 80.0, WORLD_H - 80.0)
 	var c = spawn_enemy("carrier", at)
-	c.r = 30.0
+	c.r = 32.0
 	c.hp = hp
 	c.max_hp = hp
-	c.speed = 34.0
-	c.score = 900
+	c.speed = 30.0
+	c.score = 1200
 	c.color = Color(1.0, 0.82, 0.4)
 	c.reactor = true
+	c["reactor_event"] = true
 	c["mini"] = true
 	c["phase"] = 1
 	c["route"] = Vector2(WORLD_CX - side * randf_range(120.0, 300.0),
 		clampf(player.pos.y + randf_range(180.0, 520.0), 120.0, WORLD_H - 120.0))
 	var route_pos: Vector2 = c["route"]
 	c["face"] = (route_pos - at).angle()
-	# (repair_drop assignment removed Dec 26, 2026: no level repair pickups)
-	c["shield_hp"] = roundf(hp * 0.16) # bubble overshield: blocks hull until broken
+	c["shield_hp"] = roundf(hp * 0.20) # bubble overshield: blocks hull until broken
 	c["shield_max"] = c["shield_hp"]
-	# Escort drones flank the barge (zone roster, no elites)
-	for k in 2:
-		var esc = spawn_enemy("scrap" if selected_stage == 1 else "dart",
-			at + Vector2(side * (64.0 + 26.0 * float(k)), -30.0 + 60.0 * float(k)))
+	# Escort guard: a real wave, not two drones — zone roster with
+	# shooters mixed in (weaver Z1 / sniper + welder Z2).
+	var escort_types = ["sniper", "boarder", "welder", "scrap"] if selected_stage == 1 \
+		else ["weaver", "dart", "weaver", "drifter"]
+	for k in escort_types.size():
+		var esc = spawn_enemy(escort_types[k],
+			at + Vector2(side * (70.0 + 34.0 * float(k % 2)), -64.0 + 62.0 * float(k)))
 		esc.entered = false
-	# No spawn banner (Dec 25, 2026) — edge marker/floater only.
-	add_floater(at + Vector2(0, -70), "◆ FUSION REACTOR", GOLD, 17, 1.6)
-	# No spawn audio alert (Dec 25, 2026) — banner/floater/marker only.
+		esc["event_escort"] = true
+	# No spawn banner (Dec 25, 2026: banners are big-boss only) — an
+	# in-world floater at the carrier + the edge marker announce it.
+	add_floater(at + Vector2(0, -70), "REACTOR CARRIER INBOUND", Color(0.85, 0.7, 1.0), 17, 1.8)
+	# No spawn audio alert (Dec 25, 2026) — floater/marker only.
 	rumble(0.3, 0.5, 0.25)
 
 
-func spawn_miniboss_squadron() -> void:
-	for k in 2:
-		var at = Vector2(player.pos.x + (260.0 if k == 0 else -260.0), player.pos.y + (-430.0 if k == 0 else 430.0))
-		at.x = clampf(at.x, 120.0, 840.0)
-		at.y = clampf(at.y, 60.0, WORLD_H - 60.0)
-		var mb = spawn_enemy("carrier" if k == 0 else ("magnet" if selected_stage == 1 else "bulwark"), at)
-		mb.r = 30.0
-		mb.hp = 175.0 if selected_stage == 1 else 140.0 # Zone 2 step-up (Dec 26, 2026): fleet minibosses are tougher
-		mb.max_hp = mb.hp
-		mb.speed = 26.0
-		mb["mini"] = true
-		mb["phase"] = 1
-		mb["face"] = (player.pos - at).angle()
-		mb.score = 1000
-		mb.color = Color(1.0, 0.82, 0.4)
-		mb.reactor = k == 0 # barge carries the Reactor; mini escorts it
-		if k == 0:
-			mb["route"] = Vector2(WORLD_CX + (300.0 if at.x < WORLD_CX else -300.0),
-				clampf(player.pos.y + 420.0, 120.0, WORLD_H - 120.0))
-			mb.speed = 32.0
-		mb["shield_hp"] = 25.0 if selected_stage == 1 else 20.0
-		mb["shield_max"] = mb["shield_hp"]
-	# No spawn banner (Dec 25, 2026) — edge marker only.
+func collect_reactor_core() -> void:
+	# The core IS the fusion opportunity (Dec 26, 2026): the fusion
+	# menu opens on the spot. No queue, no conversion of a held core,
+	# nothing for a boss spawn to delete. If no fusion / ascension /
+	# overclock choice exists, the core converts to Power Shards with
+	# a clear floater (the existing fallback) — never a silent dud.
+	offer_grace_t = OFFER_GRACE # earn instant only
+	if state == "upgrade":
+		held_core = true # a presentation is open this instant; the menu follows on resume
+		return
+	if not reactor_has_meaningful_choices():
+		auto_convert_salvage("NO FUSION READY")
+		return
+	offer_upgrades(true)
 	# No spawn audio alert (Dec 25, 2026) — banner/marker only.
 	rumble(0.35, 0.55, 0.3)
 
@@ -10336,61 +10354,55 @@ func banish_selected() -> void:
 		resume_after_pick()
 
 
-func boss_runway() -> bool:
-	# True in the final stretch before the boss (last BOSS_RUNWAY
-	# seconds of zone time, once the boss is queued, or within
-	# RUNWAY_KILL_MARGIN kills of the kill goal).
-	# No offer pauses present during the runway; see BOSS_RUNWAY.
-	return pending_boss or run_time >= zone_boss_time() - BOSS_RUNWAY \
-		or kills >= zone_goal() - RUNWAY_KILL_MARGIN
-
-
-func present_pending_offers() -> bool:
-	# One queued offer at a time, at frame end or right after a pick.
-	# Reactors first (deliberate pickup), then drafts, then the boss.
-	# Maxed offers auto-convert to salvage without pausing, so keep
-	# draining the queue until a real choice (or the boss) presents.
-	if state not in ["playing", "boss"]:
-		return false
+func present_pending() -> bool:
+	# Immediate-presentation model (Dec 26, 2026 redesign): there is
+	# no offer queue anymore. Upgrade choices earned from shard
+	# collections present at frame end — the moment they are earned —
+	# one presentation at a time; a held reactor core's menu follows
+	# first (deliberate pickup); the boss spawns once nothing is
+	# presenting. Maxed/empty offers auto-convert to salvage without
+	# pausing, so drain those instantly. The ONLY hold-over: choices
+	# earned during the boss fight wait for the boss to die, then
+	# present over the win summary.
+	if state == "upgrade":
+		return false # a presentation is already open; resume_after_pick re-enters here
 	if state == "boss":
-		return false # Dec 25, 2026: no draft/reactor pauses mid-boss;
-		# queued offers convert to salvage when the boss dies
-	var guard = 0
-	while guard < 32:
-		guard += 1
-		if boss_runway():
-			# Runway: hold ALL queued offers — they convert to Power
-			# Shards when the boss dies. The boss is never delayed by
-			# a queue, and the queue never dumps to "clear the way".
-			# (Before this, pending_boss BYPASSED both pause gaps, so
-			# every queued draft/reactor presented back-to-back at
-			# ~0s spacing in the final seconds before the boss.)
-			if pending_boss and state == "playing":
-				pending_boss = false
-				spawn_boss(zone_boss_id())
-				return true
-			return false
-		if pending_reactors > 0 and reactor_pause_cd <= 0.0:
-			pending_reactors -= 1
-			if offer_upgrades(true):
-				reactor_pause_cd = REACTOR_PAUSE_GAP
-				draft_pause_cd = maxf(draft_pause_cd, DRAFT_PAUSE_GAP)
-				return true
-			continue # auto-converted: next queued offer, no pause
-		# Reactor held by its gap: fall through so drafts/boss still flow.
-		if pending_draft > 0:
-			if draft_pause_cd > 0.0:
-				return false # queued: let the game breathe between pauses
-			pending_draft -= 1
-			if offer_upgrades(false):
-				draft_pause_cd = DRAFT_PAUSE_GAP
-				reactor_pause_cd = maxf(reactor_pause_cd, DRAFT_PAUSE_GAP)
-				return true
-			continue
+		return false # choices hold until the boss dies (boss-death path -> win branch below)
+	if state in ["playing", "warning"]:
+		var guard = 0
+		while guard < 32:
+			guard += 1
+			if held_core:
+				held_core = false
+				if not reactor_has_meaningful_choices():
+					auto_convert_salvage("NO FUSION READY")
+					continue
+				if offer_upgrades(true):
+					return true
+				continue
+			if pending_choices > 0:
+				pending_choices -= 1
+				if offer_upgrades(false):
+					return true
+				continue # auto-converted: next one, no pause
+			break
 		if pending_boss and state == "playing":
 			pending_boss = false
 			spawn_boss(zone_boss_id())
 			return true
+		return false
+	if state == "win":
+		# Boss-fight hold-overs present over the summary, one at a
+		# time; resume_after_pick re-enters until they drain.
+		var guard2 = 0
+		while pending_choices > 0 and guard2 < 32:
+			guard2 += 1
+			pending_choices -= 1
+			force_offer_win = true
+			var presented = offer_upgrades(false)
+			force_offer_win = false
+			if presented:
+				return true
 		return false
 	return false
 
@@ -10398,20 +10410,23 @@ func present_pending_offers() -> bool:
 func resume_after_pick() -> void:
 	dash_prev = true # pick key (A/Space) held != dash on resume
 	state = pre_upgrade_state
-	present_pending_offers() # next queued draft/reactor/boss, if any
+	present_pending() # next instant presentation (held core / next choice / boss), if any
 
 
 func offer_upgrades(from_reactor: bool) -> bool:
-	# Returns true when a pausing offer was presented (or queued),
+	# Returns true when a pausing offer was presented,
 	# false when it auto-converted to salvage with no pause.
-	if state in ["dead", "win"]:
+	if state == "dead":
 		return true
+	if state == "win" and not force_offer_win:
+		return true # over the summary, ONLY boss-fight hold-overs present
 	if state == "upgrade":
-		# Never overwrite a live offer: queue behind it instead.
+		# Never overwrite a live presentation: hold behind it instead
+		# (instant — resume_after_pick presents it the moment it closes).
 		if from_reactor:
-			pending_reactors += 1
+			held_core = true
 		else:
-			pending_draft += 1
+			pending_choices += 1
 		return true
 	if from_reactor and not reactor_has_meaningful_choices():
 		auto_convert_salvage("NO FUSION READY")
@@ -10420,7 +10435,7 @@ func offer_upgrades(from_reactor: bool) -> bool:
 		auto_convert_salvage()
 		return false
 	reactor_mode = from_reactor
-	if state in ["playing", "boss"]:
+	if state in ["playing", "boss", "warning", "win"]:
 		pre_upgrade_state = state
 	ebullets.clear()
 	if from_reactor:
@@ -18931,19 +18946,18 @@ func draw_hud() -> void:
 		text_hm("%s  %d / %d" % [str(STAGES[selected_stage].name), kills, zone_goal()], Vector2(W / 2 - 190, 50), 14, Color(0.87, 0.96, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
 		var remain = maxi(0, int(zone_boss_time() - run_time))
 		text("%s by %d:%02d" % [str(STAGES[selected_stage].boss), remain / 60, remain % 60], Vector2(W / 2 - 190, 68), 13, Color(0.8, 0.8, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
-		# Next-draft progress: threshold widens every draft taken.
-		var dspan = maxi(1, next_upgrade_at - draft_prev_at)
-		var dprog = clampf(float(kills - draft_prev_at) / float(dspan), 0.0, 1.0)
-		draw_rect(Rect2(W / 2 - 110, 76, 220, 5), Color(1, 1, 1, 0.14))
-		draw_rect(Rect2(W / 2 - 110, 76, 220.0 * dprog, 5), GOLD)
-		text("NEXT POWERUP %d/%d" % [mini(kills - draft_prev_at, dspan), dspan],
-			Vector2(W / 2 - 190, 94), 11, Color(GOLD, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
-		if pending_draft > 0:
-			text("POWERUP QUEUED x%d" % pending_draft, Vector2(W / 2 - 190, 110), 11,
-				Color(0.55, 0.98, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
-		if pending_reactors > 0:
-			text("REACTOR QUEUED x%d" % pending_reactors, Vector2(W / 2 - 190, 110 if pending_draft <= 0 else 126), 11,
-				Color(0.85, 0.7, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
+		# Upgrade progress (Dec 26, 2026): collected shards fill the
+		# bar; when it fills, the upgrade choice presents immediately.
+		# Shardline segmented bar; it flashes gold the moment a choice
+		# triggers. No queue readouts — there is no queue.
+		var uprog = clampf(float(upgrade_progress) / float(maxi(1, upgrade_cost)), 0.0, 1.0)
+		var ucol = GOLD if upgrade_flash_t > 0.0 else Color(0.55, 0.98, 0.88)
+		draw_shard_bar(Rect2(W / 2 - 110, 76, 220, 6), uprog,
+			Color(0.55, 0.98, 0.88), ucol, 16, Color(1, 1, 1, 0.10))
+		if upgrade_flash_t > 0.0:
+			draw_rect(Rect2(W / 2 - 112, 74, 224, 10), Color(GOLD, 0.35 * clampf(upgrade_flash_t / 0.9, 0.0, 1.0)), false, 1.5)
+		text("NEXT UPGRADE ◆ %d/%d" % [upgrade_progress, upgrade_cost],
+			Vector2(W / 2 - 190, 96), 11, Color(GOLD, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 380.0)
 	if state == "boss" and not boss.is_empty():
 		var bw = 560.0
 		var bx = W / 2 - bw / 2

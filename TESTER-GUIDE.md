@@ -1,0 +1,106 @@
+# Starfall Corridor — Tester Guide
+
+Welcome, and thank you for testing. There are two ways to play. **Route 1 is the easy one** — most testers should use it.
+
+---
+
+## Route 1 — Just play (no installs)
+
+You get a single file: `Starfall.Corridor.exe`. That's the whole game.
+
+1. Download the `.exe` from the link you were sent.
+2. Put it somewhere easy to find, like your Desktop.
+3. Double-click it. The game opens.
+   - Windows may pop up a blue box saying "Windows protected your PC." That's normal for a small indie game. Click **More info**, then **Run anyway**.
+4. Press **G** in game for fullscreen.
+5. Play.
+
+**Checkpoint:** you should see a short story intro, then the title screen. If you see those, you're in.
+
+No Godot, no setup, nothing to install. When a new version comes out, you just download the new `.exe` and replace the old one.
+
+---
+
+## Route 2 — Run it in Godot (optional)
+
+Use this only if you want the project itself — for example, to look at how something works or report a bug with exact steps. It takes about 10 minutes the first time.
+
+1. **Install Godot 4.3** (the game is built on this version — other versions may misbehave).
+   - Go to https://godotengine.org/download and download **Godot Engine 4.3** for Windows (the standard version, not .NET).
+   - It's a single `.exe` in a zip. Unzip it anywhere and double-click to run — Godot doesn't need a traditional install.
+2. **Get the game project.**
+   - Go to https://github.com/cnoteninja/starfall-corridor-godot
+   - Click the green **Code** button → **Download ZIP**.
+   - Unzip it somewhere you'll remember, like `Documents\StarfallCorridor`.
+3. **Open the project.**
+   - In Godot, click **Import**, browse to the unzipped folder, and select the `project.godot` file inside it.
+   - Click **Import & Edit**. The project opens in the editor.
+   - **First open only:** wait about a minute while Godot imports the art and sound. If anything looks missing the first time, close and reopen the project once.
+4. **Play.**
+   - Press **F5** (or the ▶ play button, top right). The game starts.
+   - Press **G** in game for fullscreen.
+5. **Stop** with **F8**, or just close the game window.
+
+**Checkpoint:** F5 → story intro → title screen. You're running the game.
+
+**Getting updates on Route 2:** download the ZIP again and replace the folder, then reopen. (If you know Git, cloning the repo and pulling is faster.)
+
+---
+
+## Controls
+
+| Action | Keyboard / Mouse | Controller |
+|---|---|---|
+| Move | **W A S D** or arrow keys | Left stick |
+| Aim | Mouse | Right stick |
+| Fire | Hold **left mouse button** | Right trigger |
+| Autofire on/off | **F** | Y |
+| Dash | **Shift** or **Space** | A / triggers |
+| Special (3 per run) | **Q** or **right mouse button** | Shoulder buttons |
+| Pause | **Esc** | Start |
+| Fullscreen | **G** | — |
+| Music on/off | **M** | — |
+| Sound effects on/off | **V** | — |
+
+In menus: mouse, arrow keys + **Enter**, or the controller all work.
+
+## How the game works (30 seconds)
+
+- You fly a mercenary ship through zones, collecting **Power Shards** from kills.
+- Collecting shards fills your upgrade bar — when it fills, you pick **1 of 3 upgrades**, right there in the fight.
+- Shards also bank permanently between runs and are spent in the **Shardworks** (from the title screen) on lasting upgrades.
+- Sometimes a big **reactor carrier** ship arrives with an escort. Kill it, grab the core it drops, and you can **fuse** two maxed-out powers into one stronger power.
+- Each zone ends with a **boss**. Beat it to move on.
+- A white **supply ship** with red crosses sometimes passes through — fly close with a damaged hull and it repairs you. It doesn't stop, so don't wait.
+
+## What to test
+
+Everything — but these help most:
+
+- **Difficulty.** Too easy? Too hard? Which zone, and what killed you (or couldn't touch you)?
+- **Anything that looks wrong.** Flat shapes, missing art, text cut off, things that look cheaper than the rest. Screenshots are gold.
+- **Boss fights.** Could you camp in one spot? An attack you couldn't read or dodge?
+- **Sound.** Anything silent that should make noise, or any annoying beep/buzz.
+- **Performance.** Stutter or slowdown — note what was on screen when it happened.
+
+## How to report back
+
+For each thing you find, four lines is plenty:
+
+1. **What happened** — one sentence.
+2. **Where** — which zone / boss / menu screen.
+3. **How often** — once, or every time.
+4. **Screenshot or video** if you can (Win+Shift+S for a screenshot).
+
+"This is broken" is fine. "Zone 2 boss, the lightning wolf's jump attack hit me when I was clearly out of the way, happened twice, screenshot attached" is *great*.
+
+Send feedback to whoever sent you the build.
+
+## Troubleshooting
+
+- **Blue "Windows protected your PC" box** → More info → Run anyway. (Route 1.)
+- **Game opens tiny / huge** → press **G** for fullscreen, or check Options on the title screen.
+- **No sound** → check the Options screen first, and that **M** / **V** weren't pressed by accident.
+- **Godot says the project is for a different version** → you need Godot **4.3** specifically. (Route 2.)
+- **Godot project opens but art is missing** → close and reopen the project once so the import finishes. (Route 2.)
+- **Controller not responding** → click the game window once so it has focus, then move a stick.
