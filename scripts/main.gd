@@ -15586,11 +15586,11 @@ func draw_ships() -> void:
 
 
 func draw_hero_procedural(pos: Vector2, angle: float, tint: Color, scale_f: float = 0.8) -> void:
-	# white twin-boom ship, red tips, "07" — HTML geometry via hp_* transform
+	# white twin-boom ship, orange tips, bridge-bar nose — HTML geometry via hp_* transform
 	var s = scale_f
 	var white_top = tinted(Color.WHITE, tint)
 	var white_bot = tinted(Color(0.43, 0.47, 0.56), tint)
-	var red = tinted(HULL_RED, tint)
+	var accent = tinted(Color(1.0, 0.62, 0.25), tint)  # Planetfall orange (was HULL_RED)
 	var ink = tinted(INK_HERO, tint)
 	var panel_col = Color(0.09, 0.12, 0.19, 0.5 * tint.a)
 	# exhaust plumes behind booms, random flicker
@@ -15605,7 +15605,7 @@ func draw_hero_procedural(pos: Vector2, angle: float, tint: Color, scale_f: floa
 		hp_grad([Vector2(-24, side * 17), Vector2(-34, side * 26), Vector2(-27, side * 26.6), Vector2(-17, side * 18)],
 			pos, angle, s, s, white_top, white_bot, -26.6, 26.6, 1.8, ink)
 		hp_poly([Vector2(-30, side * 23), Vector2(-34, side * 26), Vector2(-27, side * 26.6), Vector2(-25, side * 23.4)],
-			pos, angle, s, s, red, 1.4, ink)
+			pos, angle, s, s, accent, 1.4, ink)
 	# twin booms
 	for side in [-1.0, 1.0]:
 		var by = side * 13.0
@@ -15614,7 +15614,7 @@ func draw_hero_procedural(pos: Vector2, angle: float, tint: Color, scale_f: floa
 			Vector2(30, by + side * 4.2), Vector2(44, by + side * 1.5)]
 		hp_grad(boom, pos, angle, s, s, white_top, white_bot, by - 7.0, by + 7.0, 1.9, ink)
 		hp_poly([Vector2(44, by - side * 1.5), Vector2(35, by - side * 3.9), Vector2(35, by + side * 3.7), Vector2(44, by + side * 1.5)],
-			pos, angle, s, s, red, 1.6, ink)
+			pos, angle, s, s, accent, 1.6, ink)
 		hp_rect(36.5, by - side * 3.4 if side > 0 else by - 3.0, 2.0, 6.4, pos, angle, s, s, Color(1, 1, 1, 0.75 * tint.a), 0.0)
 		hp_line(Vector2(34, by), Vector2(-24, by), pos, angle, s, s, tinted(Color(0.08, 0.09, 0.14), tint), 2.0)
 		for px in [18.0, -2.0, -22.0]:
@@ -15631,6 +15631,12 @@ func draw_hero_procedural(pos: Vector2, angle: float, tint: Color, scale_f: floa
 		hp_rect(-33, by - 4.4, 7, 8.8, pos, angle, s, s, tinted(Color(0.22, 0.25, 0.35), tint), 1.6, ink)
 		hp_ellipse(Vector2(-33, by), 2.2, 3.6, 0.0, pos, angle, s, s, tinted(Color(0.05, 0.06, 0.1), tint), 1.2, ink)
 		hp_ellipse(Vector2(-33.6, by), 1.2, 2.2, 0.0, pos, angle, s, s, Color(0.55, 0.78, 1.0, 0.9 * tint.a), 0.0)
+	# bridge bar joining the boom tips (H-frame nose) + orange end caps
+	hp_grad([Vector2(47.5, -16), Vector2(47.5, 16), Vector2(40, 16), Vector2(40, -16)],
+		pos, angle, s, s, white_top, white_bot, -16.0, 16.0, 1.9, ink)
+	for side in [-1.0, 1.0]:
+		hp_poly([Vector2(47.5, side * 16), Vector2(47.5, side * 10), Vector2(40, side * 10), Vector2(40, side * 16)],
+			pos, angle, s, s, accent, 1.4, ink)
 	# center fuselage + dorsal hump
 	hp_grad([Vector2(30, 0), Vector2(16, -6.4), Vector2(-2, -8.6), Vector2(-20, -7), Vector2(-28, -3.4),
 		Vector2(-28, 3.4), Vector2(-20, 7), Vector2(-2, 8.6), Vector2(16, 6.4)],
@@ -15646,20 +15652,20 @@ func draw_hero_procedural(pos: Vector2, angle: float, tint: Color, scale_f: floa
 		pos, angle, s, s, tinted(Color(0.62, 0.85, 1.0), tint), tinted(Color(0.02, 0.04, 0.09), tint), -4.0, 4.0, 1.7, ink)
 	hp_line(Vector2(22, -1.6), Vector2(13, -2.4), pos, angle, s, s, Color(0.9, 0.97, 1.0, 0.9 * tint.a), 1.6)
 	hp_line(Vector2(15, -3.6), Vector2(15, 3.6), pos, angle, s, s, Color(ink, 0.8 * tint.a), 1.2)
-	# nose probe + red dot
+	# nose probe + accent dot
 	hp_line(Vector2(30, 0), Vector2(40, 0), pos, angle, s, s, tinted(Color(0.22, 0.25, 0.35), tint), 1.8)
-	draw_circle(hp_pt(Vector2(40, 0), pos, angle, s, s), 1.5 * s + 0.6, red)
-	# red side flashes + rescue stripes
+	draw_circle(hp_pt(Vector2(40, 0), pos, angle, s, s), 1.5 * s + 0.6, accent)
+	# accent side flashes + rescue stripes
 	for side in [-1.0, 1.0]:
 		hp_poly([Vector2(-4, side * 8.4), Vector2(6, side * 7.6), Vector2(2, side * 4.8), Vector2(-8, side * 5.6)],
-			pos, angle, s, s, red, 1.4, ink)
-		hp_rect(-24, side * 5.2 - 0.8, 6, 1.6, pos, angle, s, s, Color(red, 0.9 * tint.a), 0.0)
-	# "07" both sides, rotated with ship
+			pos, angle, s, s, accent, 1.4, ink)
+		hp_rect(-24, side * 5.2 - 0.8, 6, 1.6, pos, angle, s, s, Color(accent, 0.9 * tint.a), 0.0)
+	# small dark "ER-01" hull stencil both sides, rotated with ship
 	for side in [-1.0, 1.0]:
 		var tp = hp_pt(Vector2(-13, side * 6.4), pos, angle, s, s)
 		draw_set_transform(tp + shake_offset - cam, angle + PI / 2, Vector2.ONE)
-		var fsize = maxi(7, int(8.0 * s))
-		draw_string(font, Vector2(-9, fsize * 0.36), "07", HORIZONTAL_ALIGNMENT_CENTER, 18.0, fsize, Color(0.08, 0.09, 0.14, tint.a))
+		var fsize = maxi(6, int(6.0 * s))
+		draw_string(font, Vector2(-15, fsize * 0.36), "ER-01", HORIZONTAL_ALIGNMENT_CENTER, 30.0, fsize, Color(0.08, 0.09, 0.14, tint.a))
 	draw_set_transform(wbase(), 0.0, wzoomv())
 	# nav lights alternating 420ms with dim states, at fin tips
 	var phase = int(time * 1000.0 / 420.0) % 2

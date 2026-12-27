@@ -68,8 +68,8 @@ limited, and the dark sky is forever unless a new sun is made.**
 
 ## The player
 
-You are an independent shard-runner flying the white twin-boom gunship marked
-**07**. You began the game under contract to Vespera, but you are not a
+You are an independent shard-runner flying the white twin-boom gunship
+**Ember Runner**. You began the game under contract to Vespera, but you are not a
 soldier and your loyalty is not assumed. You are very good at entering places
 where fleets cannot go, killing whatever claimed the fragment, and leaving
 with the burning heart of a dead star in your cargo hold.
@@ -79,7 +79,8 @@ you like hired help and start treating you like the person who may decide
 which world gets a future.
 
 The player's name, face, and personal history remain intentionally open.
-**Rename candidate:** callsign “Seven” / “07.”
+The player has no numeric callsign; in text they are addressed by the
+ship's name — the *Ember Runner*.
 
 ## Factions
 
@@ -318,7 +319,7 @@ idea of how a shard-runner should survive the corridor:
 
 | Ship | Faction tie | Identity |
 |---|---|---|
-| **07 Standard** | Vespera / Planetfall Command | Balanced home-planet gunship. |
+| **Ember Runner** | Vespera / Planetfall Command | Balanced home-planet gunship. |
 | **Lancer** | Iron Concord | Fast crit interceptor; fragile. |
 | **Bastion** | Dawnbound Covenant | Slow armored shrine-ship with Aegis and thorns. |
 | **Wraith** | Wakeborn Fleet | Cloak-dash ark runner; backstab crits. |
