@@ -18130,25 +18130,37 @@ func draw_ebullet(b: Dictionary) -> void:
 			draw_junk_chunk(b.pos, float(b.r), "plate", time * 2.6)
 		return
 	if b.get("charged", false):
-		# Raiju-9's charged arc orb (Overcharge / Storm Barrage /
+		# Tempest Fang's charged arc orb (Overcharge / Storm Barrage /
 		# Keelstar fans): a painted sphere of contained lightning —
-		# white-hot core, arcs crawling the surface, spiky corona —
-		# with a motion streak and rim crackles. (Replaced Dec 26,
-		# 2026: two crossed spinning boss_lightning sprites read as a
-		# weird blue paper-plane/sparkle shard in play — Christopher's
-		# screenshot. The round orb reads as a menacing electric
-		# projectile from every angle; rotation is a slow churn, not
+		# white-hot core, arcs crawling under the surface, dark indigo
+		# rim — with a painted afterimage trail and rim crackles.
+		# (Replaced Dec 26, 2026: two crossed spinning boss_lightning
+		# sprites read as a weird blue paper-plane/sparkle shard in
+		# play — Christopher's screenshot. Redone again Dec 26, 2026:
+		# the first orb art was a spiky clip-art electric ball and its
+		# two flat draw_line "motion streaks" rendered as cheap gray
+		# rectangular tabs on top of every orb — Christopher's
+		# screenshot image-8bf71f57. New painted orb + fading sprite
+		# afterimages instead of line streaks; no flat core circles,
+		# the art carries its own core. Rotation is a slow churn, not
 		# a spin. Charged must read electric blue-white.)
 		var cpulse = 1.0 + sin(time * 22.0 + b.pos.x) * 0.10
 		var cvel: Vector2 = b.get("vel", Vector2.ZERO)
 		var cdir = cvel.normalized() if cvel.length_squared() > 1.0 else Vector2.RIGHT
-		draw_line(b.pos - cdir * float(b.r) * 5.2, b.pos - cdir * float(b.r) * 1.2,
-			Color(0.45, 0.7, 1.0, 0.28), float(b.r) * 1.1, true)
-		draw_line(b.pos - cdir * float(b.r) * 3.4, b.pos - cdir * float(b.r) * 1.0,
-			Color(0.8, 0.92, 1.0, 0.4), float(b.r) * 0.55, true)
+		var churn = time * 1.4 + b.pos.x * 0.01
+		var osize = float(b.r) * 5.8 * cpulse
+		# Painted afterimage trail: shrinking, fading copies of the
+		# orb itself strung along the velocity vector.
+		var ghosts = 3 if quality < 2 else 1
+		for gi in range(ghosts, 0, -1):
+			var gpos = b.pos - cdir * float(b.r) * 2.3 * float(gi)
+			var gsize = osize * (1.0 - 0.17 * float(gi))
+			var galpha = 0.30 - 0.08 * float(gi - 1)
+			draw_sprite("boss_arc_orb", gpos, churn - 0.35 * float(gi),
+				gsize, Color(0.72, 0.84, 1.1, galpha), shake_offset - cam)
 		glow_disc(self, b.pos, float(b.r) * 3.1, Color(0.45, 0.7, 1.0), 0.55)
-		if draw_sprite("boss_arc_orb", b.pos, time * 1.4 + b.pos.x * 0.01,
-				float(b.r) * 5.8 * cpulse, Color(1.08, 1.08, 1.12), shake_offset - cam):
+		if draw_sprite("boss_arc_orb", b.pos, churn,
+				osize, Color(1.08, 1.08, 1.12), shake_offset - cam):
 			# rim crackles: 3 short arcs jittering off the corona,
 			# deterministic per time slice (no per-frame randf noise)
 			if quality < 2:
@@ -18158,8 +18170,6 @@ func draw_ebullet(b: Dictionary) -> void:
 					var k1 = b.pos + Vector2.from_angle(ka + 0.4) * float(b.r) * (3.1 + 0.4 * sin(time * 47.0 + float(k) + b.pos.y * 0.3))
 					var km = (k0 + k1) * 0.5 + Vector2.from_angle(ka + PI / 2.0) * sin(time * 53.0 + float(k * 3)) * 3.5
 					draw_polyline(PackedVector2Array([k0, km, k1]), Color(0.75, 0.92, 1.0, 0.8), 1.6, true)
-			draw_circle(b.pos, float(b.r) * 0.3, Color(0.9, 0.97, 1.0, 0.85))
-			draw_circle(b.pos, float(b.r) * 0.16, Color.WHITE)
 			return
 		draw_circle(b.pos, float(b.r), Color(0.6, 0.82, 1.0))
 		draw_circle(b.pos, float(b.r) * 0.34, Color.WHITE)
