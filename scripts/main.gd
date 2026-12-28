@@ -178,6 +178,10 @@ const EVOLUTIONS := [
 	["staticbrood2", "Brood Lightning", "chain", "saw", "Saw blades throw chain lightning to nearby ships as they orbit.", "WEAPON"],
 	["corrosionbarrage", "Corrosion Barrage", "acidbomb", "flak", "Acid bombs burst into wider clouds; flak bomblets rain into the melt and splash acid everywhere.", "WEAPON"],
 	["meltingbrood", "Melting Brood", "acidbomb", "hullborer", "Drone bugs chew melted hulls much harder and acid clouds hatch fresh bugs on ships inside.", "WEAPON"],
+	["hollowhive", "Hollow Hive", "soulsteal", "hullborer", "Soul Steal + Hullborer Hive EVOLVE: the bugs stop chewing armor and drink the light out of a ship until it is hollow, then carry the light — and the dimming — to the next hull.", "WEAPON"],
+	["suneater", "Sun Eater", "soulsteal", "blackhole", "Soul Steal + Black Hole EVOLVE: ships held in the crush core are drained of light as they are ground down; the hollow collapse early, and their light escapes the hole — to you.", "WEAPON"],
+	["lightsiphon", "Light Siphon", "soulsteal", "ion", "Soul Steal + Ion Cannon EVOLVE: the beam pours a ship's light out of it. Held contact dims a ship hollow; a hollow ship under the beam keeps paying its light out — burn it down, or hold and drink.", "WEAPON"],
+	["coldlight", "Cold Light", "soulsteal", "subzero", "Soul Steal + Sub-Zero EVOLVE: ice shards steal light as they chill. A ship frozen while hollow is brittle — shatter it and all its light comes out at once.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
 	["glasscannon", "Glass Cannon", "reactor", "crit", "Reactor Core + Crit Core EVOLVE: huge damage and crit, and periodic fans of forced-crit glass shards. Hull capped low. Kill first or die.", "PASSIVE"],
 	["harvestfield", "Harvest Field", "magnet", "scavenger", "Huge collector field. Its pulse restores hull, repair cells restore 50% more, overheal becomes a shield, and kills feed the Tribute faster.", "PASSIVE"],
@@ -313,6 +317,10 @@ const ASC_PLAIN_DESC := {
 	"abszero": "Sub-Zero + Tesla + Chain Lightning: max ice shards, max electric bubble, chain arcs, and frost novas that freeze nearby ships in place.",
 	"corrosionbarrage": "Acid Bomb + Flak Cannon: wider acid clouds, and flak bomblets splash acid into the melt.",
 	"meltingbrood": "Acid Bomb + Hullborer Hive: bugs chew melted hulls harder, acid clouds hatch bugs on ships inside.",
+	"hollowhive": "Soul Steal + Hullborer Hive: bugs drain light instead of chewing — hosts dim to hollow under the swarm, hollow deaths release the latched bugs as wisps, and surviving bugs carry the dimming to their next host.",
+	"suneater": "Soul Steal + Black Hole: ships held in the crush core are drained while they are crushed; hollow ships collapse early and their wisps escape the hole to you. Nothing extra against a lone boss — this form eats fleets.",
+	"lightsiphon": "Soul Steal + Ion Cannon: the beam itself drains — held contact dims a ship hollow in about 1.5s, and a hollow ship under the beam sheds wisps steadily but takes reduced beam damage. Greed vs. speed, your call.",
+	"coldlight": "Soul Steal + Sub-Zero: shards steal and dim as they chill; a ship frozen while hollow turns brittle, and a brittle shatter pays its full 3-wisp value at once with stack-scaled damage.",
 	"meltdown": "Acid Bomb + Flak + Singularity Mines: mines pull ships into huge acid clouds under bomblet rain.",
 	"frozensing": "Black Hole + Sub-Zero: gravity pulls ships into the crush core and chills them; a frozen singularity pulses ahead of you.",
 	"staticbrood2": "Chain Lightning + Plasma Saw: orbiting saw blades arc lightning to nearby ships.",
@@ -877,6 +885,7 @@ func _setup_graphics() -> void:
 			"icon_ion", "icon_railgun", "icon_seeker", "icon_tesla", "icon_chain",
 			"icon_flak", "icon_saw", "icon_singmines", "icon_hullborer",
 			"icon_blackhole", "icon_subzero", "icon_acidbomb", "icon_soulsteal", "icon_rapid", "icon_split",
+			"icon_hollowhive", "icon_suneater", "icon_lightsiphon", "icon_coldlight",
 			"icon_afterburner", "icon_drone", "icon_reactor", "icon_crit",
 			"icon_scavenger", "icon_detonator", "icon_magnet", "icon_dash",
 			"icon_giantslayer",
@@ -4273,6 +4282,25 @@ func update_fusions(delta: float) -> void:
 					fusion_pulse(id, 190.0, 1.8, Color(0.78, 0.57, 1.0), 0.5, 0.0, 0.35, 0.0, ahead - perp)
 			"cryostorm":
 				if fusion_ready(id, 2.2, delta): fusion_pulse(id, 260.0, 1.8, Color(0.68, 0.97, 1.0), 0.4)
+			"hollowhive":
+				if fusion_ready(id, 2.2, delta):
+					fusion_mark(id); spawn_hull_bugs(2, true) # the brood pulses: fresh drain-bugs ride out
+			"suneater":
+				if fusion_ready(id, 2.6, delta): fusion_pulse(id, 200.0, 1.6, Color(0.78, 0.57, 1.0), 0.0, 0.0, 0.25) # a hunger pulse drags the pack together for the real hole
+			"lightsiphon":
+				if fusion_ready(id, 2.0, delta):
+					fusion_mark(id)
+					for fe in fusion_targets(3): # siphon flare: the beam's echo touches the nearest ships and dims them
+						add_arc(player.pos, fe.pos, Color(0.85, 0.93, 1.0), 4.5)
+						burst(fe.pos, Color(0.85, 0.93, 1.0), 8, 220.0)
+						damage_enemy(fe, player.damage * 1.6, true, true, 0, player.pos)
+						soul_apply_stack(fe)
+			"coldlight":
+				if fusion_ready(id, 2.2, delta):
+					fusion_pulse(id, 240.0, 1.6, Color(0.68, 0.97, 1.0), 0.4)
+					for fe in enemies_near(player.pos, 284.0):
+						if not fe.get("dead", false) and fe.get("entered", true) and fe.pos.distance_to(player.pos) < 240.0 + fe.r:
+							apply_cryo_enemy(fe, 1)
 			"frozensing":
 				if fusion_ready(id, 2.6, delta):
 					var c = player.pos + Vector2.from_angle(player.angle) * 320.0
@@ -4441,6 +4469,10 @@ func remove_ascension(id: String) -> void:
 		"judgementstorm": player.chain = maxi(0, player.chain - 2); player.crit = maxf(0.0, player.crit - 0.05); player.damage /= 1.1
 		"lanceofdawn": player.damage /= 1.25; player.ion = mini(player.ion, 3); player.railgun = mini(player.railgun, 3)
 		"twinsing", "cryostorm", "frozensing", "staticbrood2", "blastwave", "corrosionbarrage", "meltingbrood": player.damage /= 1.12; player.acid_bonus = maxi(0, int(player.get("acid_bonus", 0)) - 1)
+		"hollowhive": player.damage /= 1.1
+		"suneater": player.damage /= 1.12
+		"lightsiphon": player.damage /= 1.15; player.ion = mini(player.ion, 3)
+		"coldlight": player.damage /= 1.12
 		"glasscannon":
 			player.damage /= 1.6; player.crit = maxf(0.0, player.crit - 0.2)
 			player.crit_mult = maxf(3.0, player.crit_mult - 1.5); player.fire_rate /= 1.15
@@ -4765,6 +4797,7 @@ func update_weapons(delta: float) -> void:
 			var rate_mult = minf(2.0, sqrt(maxf(1.0, player.fire_rate / 8.0)))
 			var tick_dmg = player.damage * float(player.get("ship_cannon_mult", 1.0)) * (0.55 + player.ion * 0.45) * frac * rate_mult
 			var ion_hits: Array = []
+			var ion_hit_es: Array = []
 			for bi in n_beams:
 				var dir = Vector2.from_angle(player.angle + ion_beam_spread(bi, n_beams))
 				for e in enemies.duplicate(): # 10Hz tick, snapshot vs kill-erase
@@ -4776,14 +4809,52 @@ func update_weapons(delta: float) -> void:
 						if randf() < 0.22:
 							impact_detail(e.pos, dir, Color(0.68, 0.97, 1.0), 0.6)
 						ion_hits.append(e.pos)
+						ion_hit_es.append(e)
 						var crit_roll = randf() < float(player.crit)
-						damage_enemy(e, tick_dmg * (float(player.crit_mult) if crit_roll else 1.0), false, true)
+						var edmg = tick_dmg * (float(player.crit_mult) if crit_roll else 1.0)
+						if upgrades.get("lightsiphon", 0) > 0 and bool(e.get("hollow", false)):
+							edmg *= 0.6 # LIGHT SIPHON: a hollow ship under drain takes reduced beam damage — the light is already leaving; there is less ship to burn
+						damage_enemy(e, edmg, false, true)
+						if upgrades.get("lightsiphon", 0) > 0:
+							siphon_contact(e, 0.1)
 				if not boss.is_empty():
 					var rel2: Vector2 = boss.pos - player.pos
 					var along2 = rel2.dot(dir)
 					if along2 > 0.0 and along2 < 760.0 and absf(rel2.cross(dir)) < width + boss.r:
 						var bcrit = randf() < float(player.crit)
 						damage_boss(tick_dmg * (float(player.crit_mult) if bcrit else 1.0), player.pos, true, bcrit, float(player.crit_mult) if bcrit else 1.0, Vector2.INF, dir)
+						if upgrades.get("lightsiphon", 0) > 0:
+							# LIGHT SIPHON vs boss: drain rolls capped
+							# at 1 per 0.25s of held beam contact,
+							# halved chance, paid from the shared pool.
+							if time - float(boss.get("siphon_last", -9.0)) > 0.3:
+								boss["siphon_roll_t"] = 0.0 # beam let go: contact resets
+							boss["siphon_last"] = time
+							boss["siphon_roll_t"] = float(boss.get("siphon_roll_t", 0.0)) + 0.1
+							while float(boss["siphon_roll_t"]) >= 0.25:
+								boss["siphon_roll_t"] = float(boss["siphon_roll_t"]) - 0.25
+								var spb2 = soul_params()
+								soul_boss_steal(float(spb2.chance) * 0.5, int(spb2.heal))
+			if upgrades.get("lightsiphon", 0) >= 3:
+				# FORKED SIPHON (tier III): the beam splits to the
+				# dimmest ship outside its line, at half drain rate.
+				var fork = null
+				var fork_stacks = -1
+				var fork_d = 560.0
+				for e in enemies:
+					if e in ion_hit_es or e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+						continue
+					var fd: float = e.pos.distance_to(player.pos)
+					if fd > 560.0:
+						continue
+					var fst = int(e.get("soul_stacks", 0))
+					if fst > fork_stacks or (fst == fork_stacks and fd < fork_d):
+						fork = e
+						fork_stacks = fst
+						fork_d = fd
+				if fork != null:
+					add_arc(player.pos + Vector2.from_angle(player.angle) * 24.0, fork.pos, Color(0.85, 0.93, 1.0), 2.5)
+					siphon_contact(fork, 0.05)
 			if (player.ion >= 4 or player.get("tempest", 0) > 0) and ion_hits.size() > 0:
 				# LV4 / Tempest Beam: beam arcs jump from a struck rogue to a nearby one
 				var arc_from: Vector2 = ion_hits[0]
@@ -5093,10 +5164,11 @@ func explode_mine(m: Dictionary, mp: Dictionary) -> void:
 func subzero_params() -> Dictionary:
 	var lvl = clampi(effective_level("subzero"), 1, 4)
 	var storm = upgrades.get("cryostorm", 0) > 0
+	var cold = upgrades.get("coldlight", 0) # Cold Light II: +2 shards, longer freezes
 	return {"lvl": lvl, "interval": [1.65, 1.45, 1.25, 0.95][lvl - 1] * (0.85 if storm else 1.0),
-		"shards": [2, 3, 4, 6][lvl - 1] + (2 if storm else 0),
+		"shards": [2, 3, 4, 6][lvl - 1] + (2 if storm else 0) + (2 if cold >= 2 else 0),
 		"dmg_mult": [1.5, 1.8, 2.2, 3.1][lvl - 1],
-		"freeze": [1.4, 1.8, 2.2, 2.8][lvl - 1] + (0.4 if storm else 0.0), "boss_freeze": [0.35, 0.45, 0.55, 0.75][lvl - 1],
+		"freeze": [1.4, 1.8, 2.2, 2.8][lvl - 1] + (0.4 if storm else 0.0) + (0.3 if cold >= 2 else 0.0), "boss_freeze": [0.35, 0.45, 0.55, 0.75][lvl - 1],
 		"weaken": [0.12, 0.16, 0.20, 0.28][lvl - 1] + (0.06 if storm else 0.0),
 		"weaken_dur": [3.5, 4.0, 4.5, 5.5][lvl - 1],
 		"chill_dur": [3.4, 3.8, 4.2, 5.0][lvl - 1]}
@@ -5149,6 +5221,29 @@ func cryo_shatter_enemy(e: Dictionary, killed: bool = false, silent: bool = fals
 	var storm = upgrades.get("cryostorm", 0) > 0
 	if silent: # Void Needle deletion: keep the bonus, skip shatter FX/AoE
 		return player.damage * (1.4 + 0.35 * float(cp.lvl)) * (1.35 if storm else 1.0)
+	var brittle_bonus = 0.0
+	var cold = upgrades.get("coldlight", 0)
+	if cold > 0 and bool(e.get("hollow", false)) and float(e.get("frozen_t", 0.0)) > 0.0 \
+			and not bool(e.get("light_paid", false)):
+		# COLD LIGHT — BRITTLE: frozen while hollow. The shatter pays
+		# the ship's full light at once — the same 3 wisps its hollow
+		# death would pay (no new light is created; it arrives early
+		# and together, and kill_enemy's light_paid guard stops the
+		# death paying it twice) — and hits harder per stack carried.
+		e["light_paid"] = true
+		for wi in 3:
+			spawn_wisp(e.pos + Vector2(randf_range(-12.0, 12.0), randf_range(-12.0, 12.0)), 1)
+		brittle_bonus = player.damage * 0.5 * float(int(e.get("soul_stacks", 0)))
+		add_floater(e.pos + Vector2(0, -e.r - 34.0), "BRITTLE!", Color(0.85, 0.98, 1.0), 16, 1.0)
+		if cold >= 3:
+			# Tier III: the brittle shatter throws a frost nova —
+			# nearby ships are chilled AND knocked one stack dimmer.
+			for other in enemies_near(e.pos, 238.0).duplicate():
+				if other == e or other.get("dead", false) or not other.get("entered", true):
+					continue
+				if other.pos.distance_to(e.pos) < 150.0 + other.r:
+					apply_cryo_enemy(other, 1)
+					soul_apply_stack(other)
 	var radius = 118.0 if storm else 82.0
 	burst(e.pos, Color(0.85, 0.98, 1.0), 26, 360.0)
 	spawn_debris(e.pos, Color(0.68, 0.97, 1.0), 12, 320.0)
@@ -5167,7 +5262,7 @@ func cryo_shatter_enemy(e: Dictionary, killed: bool = false, silent: bool = fals
 		if other.pos.distance_to(e.pos) < radius + other.r:
 			apply_cryo_enemy(other, 2 if storm else 1)
 			damage_enemy(other, player.damage * (1.5 if storm else 1.1) * (1.35 if killed else 1.0), true, false, 1, e.pos)
-	return player.damage * (1.4 + 0.35 * float(cp.lvl)) * (1.35 if storm else 1.0)
+	return player.damage * (1.4 + 0.35 * float(cp.lvl)) * (1.35 if storm else 1.0) + brittle_bonus
 
 
 func apply_cryo_boss(hit_pos: Vector2) -> void:
@@ -5455,20 +5550,67 @@ func update_wisps(delta: float) -> void:
 		wisps[wi] = w
 
 
-func soul_on_hit(e: Dictionary, forced: bool = false) -> bool:
+func soul_apply_stack(e: Dictionary) -> void:
+	# One dimming stack (no wisp — callers that pay light call
+	# soul_proc or spawn_wisp themselves). 3 stacks = HOLLOW.
+	if e.get("dead", false):
+		return
+	e["soul_stacks"] = mini(3, int(e.get("soul_stacks", 0)) + 1)
+	if int(e["soul_stacks"]) >= 3 and not bool(e.get("hollow", false)):
+		e["hollow"] = true
+		add_floater(e.pos + Vector2(0, -e.r - 20.0), "HOLLOW", Color(0.85, 0.93, 1.0), 15, 1.2)
+		burst(e.pos, Color(0.85, 0.93, 1.0), 10, 170.0)
+		# HOLLOW HIVE III: a ship that goes hollow under a full swarm
+		# is stripped bare on the spot — it dies now and pays its
+		# hollow burst through the normal death path.
+		if upgrades.get("hollowhive", 0) >= 3 and not bool(e.get("hive_stripped", false)) \
+				and bugs_on_enemy(e) >= 4:
+			e["hive_stripped"] = true
+			damage_enemy(e, 999999.0, false)
+
+
+func soul_proc(e: Dictionary) -> void:
+	# A successful steal: a wisp of the rogue's light flies home, and
+	# the rogue dims one step.
+	var sp = soul_params()
+	spawn_wisp(e.pos, int(sp.heal))
+	soul_apply_stack(e)
+
+
+func soul_on_hit(e: Dictionary, forced: bool = false, chance_mult: float = 1.0) -> bool:
 	# One steal roll for a Soul Steal hit on a rogue. On a steal the
 	# rogue DIMS one step; 3 steals = HOLLOW (bosses never hollow —
 	# they are not routed through here).
 	var sp = soul_params()
-	if not forced and randf() >= float(sp.chance):
+	if not forced and randf() >= float(sp.chance) * chance_mult:
 		return false
-	spawn_wisp(e.pos, int(sp.heal))
-	if not e.get("dead", false):
-		e["soul_stacks"] = mini(3, int(e.get("soul_stacks", 0)) + 1)
-		if int(e["soul_stacks"]) >= 3 and not bool(e.get("hollow", false)):
-			e["hollow"] = true
-			add_floater(e.pos + Vector2(0, -e.r - 20.0), "HOLLOW", Color(0.85, 0.93, 1.0), 15, 1.2)
-			burst(e.pos, Color(0.85, 0.93, 1.0), 10, 170.0)
+	soul_proc(e)
+	return true
+
+
+const SOUL_BOSS_POOL_RATE := 0.40 # hull/s refill: under the ~0.43 reference so a saturated fight still averages at the ceiling
+const SOUL_BOSS_POOL_CAP := 2.0 # hull of burst credit the pool can hold — exactly one wisp: a bigger bank would let short fights average over the ceiling
+
+
+func soul_boss_steal(chance: float, heal_amt: int) -> bool:
+	# THE SHARED BOSS POOL (Dec 27, 2026, Light Siphon governor spec):
+	# every soul-proc source against the boss — bolts, hive bugs, the
+	# siphon beam, cold shards — rolls its own (halved) chance, but
+	# the hull pays out of ONE rate-limited pool refilling at
+	# SOUL_BOSS_POOL_RATE. Combined boss sustain from soul procs can
+	# never run past ~0.43 hull/s, no matter how many sources feed it.
+	if boss.is_empty() or randf() >= chance:
+		return false
+	var now = time
+	var last = float(player.get("soul_pool_t", now))
+	var pool = minf(SOUL_BOSS_POOL_CAP,
+		float(player.get("soul_pool", SOUL_BOSS_POOL_CAP)) + (now - last) * SOUL_BOSS_POOL_RATE)
+	player["soul_pool_t"] = now
+	if pool < float(heal_amt):
+		player["soul_pool"] = pool
+		return false
+	player["soul_pool"] = pool - float(heal_amt)
+	spawn_wisp(boss.pos + Vector2(randf_range(-40.0, 40.0), randf_range(-30.0, 30.0)), heal_amt)
 	return true
 
 
@@ -5478,9 +5620,10 @@ func soul_on_boss_hit() -> void:
 	# is HALVED (Job E tune): a boss soaks every bolt, so at full wave
 	# values a lone boss would feed ~0.86 hull/s — a fountain, not the
 	# specced trickle. Halved: ~0.43 hull/s at LV3, Ball x Pit band.
+	# The payout also draws on the shared boss pool (soul_boss_steal),
+	# so Ascended soul sources can never stack past the ceiling.
 	var sp = soul_params()
-	if randf() < float(sp.chance) * 0.5:
-		spawn_wisp(boss.pos + Vector2(randf_range(-40.0, 40.0), randf_range(-30.0, 30.0)), int(sp.heal))
+	soul_boss_steal(float(sp.chance) * 0.5, int(sp.heal))
 
 
 func draw_soul_dim(e: Dictionary) -> void:
@@ -5504,6 +5647,36 @@ func draw_soul_dim(e: Dictionary) -> void:
 		draw_circle(e.pos, enemy_visual_radius(e) * 0.9, Color(0.02, 0.02, 0.05, a * 0.85))
 	if bool(e.get("hollow", false)):
 		draw_arc(e.pos, e.r + 8.0, 0, TAU, 28, Color(0.85, 0.93, 1.0, 0.4), 1.6, true)
+
+
+func siphon_contact(e: Dictionary, dt: float) -> void:
+	# LIGHT SIPHON drain (A4): held beam contact accrues toward
+	# dimming stacks — tier I ~1.5s of contact to HOLLOW, tier II
+	# ~1.1s, and already-dimmed ships drain 25% faster (the beam
+	# wants to finish them). A HOLLOW ship under the beam sheds
+	# wisps on the governed tick: max 1 steal roll per 0.25s per
+	# target — the per-target cap is the whole governor.
+	var tier = upgrades.get("lightsiphon", 0)
+	if tier <= 0 or e.get("dead", false):
+		return
+	e["siphon_beamed"] = true
+	if bool(e.get("hollow", false)):
+		if float(e.get("siphon_cd", 0.0)) <= 0.0:
+			e["siphon_cd"] = 0.25
+			var sp = soul_params()
+			if randf() < float(sp.chance):
+				spawn_wisp(e.pos, int(sp.heal))
+		return
+	var drain_time = 1.1 if tier >= 2 else 1.5
+	var rate = dt / drain_time
+	if int(e.get("soul_stacks", 0)) > 0:
+		rate *= 1.25
+	e["siphon_t"] = float(e.get("siphon_t", 0.0)) + rate
+	while float(e["siphon_t"]) >= 1.0 / 3.0:
+		e["siphon_t"] = float(e["siphon_t"]) - 1.0 / 3.0
+		soul_apply_stack(e)
+		if bool(e.get("hollow", false)) or e.get("dead", false):
+			break
 
 
 func update_subzero(delta: float) -> void:
@@ -5567,8 +5740,9 @@ func update_subzero(delta: float) -> void:
 func blackhole_params() -> Dictionary:
 	var lvl = clampi(effective_level("blackhole"), 1, 4)
 	var twin = upgrades.get("twinsing", 0) > 0
+	var eater = upgrades.get("suneater", 0) # Sun Eater II: wider pull, hotter crush
 	return {"lvl": lvl, "interval": [7.0, 6.0, 5.0, 4.0][lvl - 1] * (0.75 if twin else 1.0),
-		"pull_r": [170.0, 200.0, 235.0, 285.0][lvl - 1] + (60.0 if twin else 0.0),
+		"pull_r": [170.0, 200.0, 235.0, 285.0][lvl - 1] + (60.0 if twin else 0.0) + (45.0 if eater >= 2 else (25.0 if eater >= 1 else 0.0)),
 		"pull_speed": [260.0, 320.0, 390.0, 500.0][lvl - 1] * (1.25 if twin else 1.0),
 		"core_r": [18.0, 21.0, 25.0, 30.0][lvl - 1],
 		"travel_t": 1.05,
@@ -5576,7 +5750,7 @@ func blackhole_params() -> Dictionary:
 		"crush_r": [52.0, 60.0, 70.0, 84.0][lvl - 1] + (14.0 if twin else 0.0),
 		"crush_base": [2.2, 3.0, 4.0, 5.6][lvl - 1],
 		"crush_ramp": [1.6, 2.1, 2.7, 3.6][lvl - 1],
-		"crush_cap": [9.0, 12.0, 16.0, 22.0][lvl - 1] * (1.25 if twin else 1.0),
+		"crush_cap": [9.0, 12.0, 16.0, 22.0][lvl - 1] * (1.25 if twin else 1.0) * (1.35 if eater >= 2 else (1.15 if eater >= 1 else 1.0)),
 		"collapse_mult": [7.0, 10.0, 14.0, 20.0][lvl - 1] * (1.3 if twin else 1.0),
 		"boss_dps": [2.6, 3.4, 4.4, 6.0][lvl - 1],
 		"boss_burst": [10.0, 13.0, 18.0, 25.0][lvl - 1]}
@@ -5676,7 +5850,10 @@ func update_black_holes(delta: float) -> void:
 				e["crush_hid"] = int(h.hid)
 				e["crush_t"] = 0.0
 				e["crush_tick"] = 0.0
-			e["crush_t"] = float(e.get("crush_t", 0.0)) + delta
+			# SUN EATER II: a HOLLOW ship in the core collapses at half
+			# the normal time-to-crush — its crush clock runs double.
+			var crush_dt = delta * (2.0 if (upgrades.get("suneater", 0) >= 2 and bool(e.get("hollow", false))) else 1.0)
+			e["crush_t"] = float(e.get("crush_t", 0.0)) + crush_dt
 			e["crush_tick"] = float(e.get("crush_tick", 0.0)) - delta
 			if float(e["crush_tick"]) <= 0.0:
 				e["crush_tick"] = 0.25
@@ -5687,6 +5864,15 @@ func update_black_holes(delta: float) -> void:
 				if randf() < 0.5:
 					burst(e.pos, Color(0.78, 0.57, 1.0), 2, 170.0) # crush sparks
 				damage_enemy(e, dps * 0.25, true, false, 0, h.pos)
+				if upgrades.get("suneater", 0) > 0 and not e.get("dead", false) \
+						and float(e.get("se_steal_cd", 0.0)) <= 0.0:
+					# SUN EATER: the core DRAINS what it holds — steal
+					# ticks under a per-enemy 0.5s cooldown (guardrail:
+					# a 20-ship pack must not become 20 slot machines).
+					e["se_steal_cd"] = 0.5
+					if randf() < 0.30:
+						soul_proc(e)
+						burst(e.pos, Color(0.85, 0.93, 1.0), 3, 140.0) # light leaking out of the crush
 		# --- Boss: never pulled, but a boss inside the pull radius is
 		# ground down on 0.25s ticks (tick=true resistance + per-hit
 		# cap inside damage_boss keep it useful, not a melter).
@@ -5798,7 +5984,7 @@ func hullborer_params() -> Dictionary:
 	var lvl = clampi(effective_level("hullborer"), 1, 4)
 	var escort = upgrades.get("skyfallswarm", 0) > 0
 	return {"lvl": lvl, "interval": [2.6, 2.3, 2.0, 1.6][lvl - 1],
-		"count": [2, 3, 4, 6][lvl - 1] + (2 if escort else 0),
+		"count": [2, 3, 4, 6][lvl - 1] + (2 if escort else 0) + (2 if upgrades.get("hollowhive", 0) >= 2 else 0), # Hollow Hive II: +2 bugs per volley
 		"dps_mult": [0.55, 0.70, 0.85, 1.20][lvl - 1],
 		"latch": [4.0, 4.5, 5.0, 6.0][lvl - 1],
 		"stack": [4, 5, 6, 8][lvl - 1],
@@ -5837,6 +6023,8 @@ func pick_bug_enemy(from_pos: Vector2, max_range: float):
 		var score = d
 		if bugs_on_enemy(e) == 0:
 			score -= 150.0 # spread the infestation first
+		if upgrades.get("hollowhive", 0) >= 3:
+			score -= float(int(e.get("soul_stacks", 0))) * 420.0 # Hollow Hive III: the brood remembers — it paths to the dimmest hull
 		if judge and (e.get("elite", false) or e.get("mini", false) or e.get("reactor", false)):
 			score -= 520.0 # Static Brood hunts the big hulls
 		elif e.get("elite", false) or e.get("mini", false):
@@ -5891,7 +6079,8 @@ func spawn_hull_bugs(n: int, barrage: bool = false) -> void:
 			"state": "fly", "target": target, "boss": to_boss, "part_id": part_id,
 			"latch_t": float(bp.latch), "life": float(bp.latch) + 3.5, "tick_t": randf_range(0.05, 0.25),
 			"angle": randf() * TAU, "crawl": randf_range(-0.55, 0.55), "seed": randf() * TAU,
-			"freeze": upgrades.get("abszero", 0) > 0, "judge": upgrades.get("judgementstorm", 0) > 0})
+			"freeze": upgrades.get("abszero", 0) > 0, "judge": upgrades.get("judgementstorm", 0) > 0,
+			"hive": upgrades.get("hollowhive", 0) > 0, "carry_stacks": 0})
 		made += 1
 	if made > 0:
 		burst(player.pos + Vector2.from_angle(player.angle) * 28.0, Color(0.55, 1.0, 0.45), 6 + made * 2, 190.0)
@@ -5913,9 +6102,25 @@ func bug_host_pos(b: Dictionary) -> Vector2:
 	return e.pos if e != null else b.pos
 
 
-func release_bugs_from(e: Dictionary) -> void:
+func release_bugs_from(e: Dictionary, void_delete: bool = false) -> void:
 	# Host died: bugs survive, spread to a nearby hull. LV3+ may split.
 	var bp = hullborer_params()
+	var hive = upgrades.get("hollowhive", 0)
+	if hive > 0 and not void_delete:
+		# HOLLOW HIVE: bugs leaving a HOLLOW host carry its light home
+		# (tier II+: up to 3 latched bugs become wisps instead of
+		# spreading); bugs leaving any host carry 1 dimming stack to
+		# their next hull.
+		var converted = 0
+		for b in hull_bugs.duplicate():
+			if b.get("target", null) != e or not bool(b.get("hive", false)):
+				continue
+			if bool(e.get("hollow", false)) and hive >= 2 and converted < 3:
+				spawn_wisp(b.pos, 1)
+				hull_bugs.erase(b)
+				converted += 1
+			else:
+				b["carry_stacks"] = 1
 	var splits: Array = []
 	for b in hull_bugs:
 		if b.get("target", null) != e:
@@ -5984,6 +6189,14 @@ func update_hull_bugs(delta: float) -> void:
 			if to_dest.length() < host_r + 8.0:
 				b.state = "latch"
 				b.angle = (b.pos - dest).angle()
+				if bool(b.get("hive", false)) and int(b.get("carry_stacks", 0)) > 0 \
+						and not bool(b.get("boss", false)) and b.get("target", null) != null:
+					# Hollow Hive: a bug that outlived its host carries
+					# the dimming with it — the new host starts dimmed.
+					var carry = int(b.carry_stacks)
+					b.carry_stacks = 0
+					for ci in carry:
+						soul_apply_stack(b.target)
 				burst(b.pos, Color(1.0, 0.82, 0.4), 4, 180.0)
 				if player.hullborer_sfx_t <= 0.0:
 					player.hullborer_sfx_t = 0.3
@@ -6002,9 +6215,11 @@ func update_hull_bugs(delta: float) -> void:
 		b.pos = center + Vector2.from_angle(float(b.angle)) * (rr + wob)
 		b.tick_t = float(b.tick_t) - delta
 		if float(b.tick_t) <= 0.0:
-			b.tick_t = 0.25
+			# Hollow Hive II chews faster (0.19s ticks vs 0.25s).
+			var tick_iv = 0.19 if (bool(b.get("hive", false)) and upgrades.get("hollowhive", 0) >= 2) else 0.25
+			b.tick_t = tick_iv
 			var dps = player.damage * float(bp.dps_mult) * float(player.get("ship_hullborer_mult", 1.0)) * (1.0 + 0.5 * float(player.get("pyre_heat", 0.0)))
-			var amt = dps * 0.25
+			var amt = dps * tick_iv
 			if randf() < 0.55:
 				burst(b.pos, Color(1.0, 0.82, 0.4), 2, 170.0) # chew sparks
 			if player.hullborer_sfx_t <= 0.0 and randf() < 0.4:
@@ -6016,6 +6231,11 @@ func update_hull_bugs(delta: float) -> void:
 				# tick=true: boss tick resistance applies; part/weak
 				# resolution happens inside damage_boss via hit_pos.
 				damage_boss(amt / 0.55, b.pos, true, false, 1.0, center)
+				if bool(b.get("hive", false)):
+					# Hollow Hive on the boss: bugs drink at the halved
+					# boss chance, paid from the shared soul pool.
+					var spb = soul_params()
+					soul_boss_steal(float(spb.chance) * 0.5, int(spb.heal))
 			elif b.get("target", null) != null:
 				var e = b.target
 				if bool(b.get("judge", false)) and (e.get("elite", false) or e.get("mini", false) or e.get("reactor", false)):
@@ -6024,6 +6244,15 @@ func update_hull_bugs(delta: float) -> void:
 					e["tesla_slow_t"] = 0.7
 					e["tesla_slow_factor"] = 0.45
 				damage_enemy(e, amt, true, false, 0, b.pos) # overshield chewed first
+				if bool(b.get("hive", false)) and not e.get("dead", false) \
+						and float(e.get("hive_steal_cd", 0.0)) <= 0.0:
+					# Hollow Hive: the swarm DRAINS instead of just
+					# chewing — but a host can only be drained once per
+					# 0.4s no matter how many bugs ride it (guardrail:
+					# the swarm's value is stacks, not hull spam).
+					e["hive_steal_cd"] = 0.4
+					if randf() < 0.25:
+						soul_proc(e)
 		if float(b.latch_t) <= 0.0:
 			burst(b.pos, Color(0.55, 1.0, 0.45), 4, 150.0)
 			hull_bugs.remove_at(i)
@@ -6431,6 +6660,27 @@ func zone_ramp(t: float, difficulty := ZONE_DIFFICULTY) -> Dictionary:
 	ramp.cap = int(ramp.cap) + int(roundf(14.0 * late))
 	ramp.surge_size = int(ramp.surge_size) + int(roundf(4.0 * late))
 	ramp.interval = float(ramp.interval) * (1.0 - 0.12 * late)
+	# Arrival front-load (Dec 27, 2026, Christopher: "more mobs coming
+	# in, in bigger groups, right away" — Zones 2 and 3): the shared
+	# trickle opening above (batch 1 per 0.84s, no packs before 60s)
+	# left both later zones feeling empty for the first minute — a
+	# strong player could clear the field faster than it refilled
+	# (sim: 6-17 alive through the first minute). For the first ~90s
+	# these zones now open with GROUP arrivals: batches of ~5 on a
+	# tighter clock, packs from ~12s in, blending out by 90s into the
+	# zone's own curve. Peak cap, elite timing and HP/speed scales are
+	# untouched — density comes from group size and refill speed, not
+	# a higher ceiling. Zone 1 keeps the classic trickle.
+	var arr := 0.0
+	if selected_stage == 1 or selected_stage == 2:
+		arr = 1.0 - smoothstep(50.0, 90.0, t)
+		if arr > 0.0:
+			ramp.batch = maxi(int(ramp.batch), int(roundf(lerpf(1.0, 5.0, arr))))
+			ramp.interval = float(ramp.interval) * lerpf(1.0, 0.45, arr)
+			ramp.pack_size = maxi(int(ramp.pack_size), int(roundf(lerpf(3.0, 6.0, arr))))
+			if t >= 12.0:
+				ramp.pack_chance = maxf(float(ramp.pack_chance), lerpf(0.0, 0.30, arr))
+	ramp.arr = arr
 	if contract_active:
 		match contract_id:
 			"double_elites":
@@ -6448,6 +6698,30 @@ func zone_ramp(t: float, difficulty := ZONE_DIFFICULTY) -> Dictionary:
 			"max_magnet":
 				ramp.hp_scale = float(ramp.hp_scale) * 1.15
 	return ramp
+
+
+func arrival_batch_type(t: float) -> String:
+	# Kindred-type draw for arrival batches (Zones 2/3 front-load):
+	# workhorse type dominates, second type supports, third joins
+	# only once the zone's weight table introduces it (t >= 20s).
+	var roll = randf() * 100.0
+	if selected_stage == 2:
+		if t < 20.0:
+			return "mistwraith" if roll < 70.0 else "skimmer"
+		if roll < 55.0:
+			return "mistwraith"
+		if roll < 80.0:
+			return "skimmer"
+		return "drowner"
+	if selected_stage == 1:
+		if t < 20.0:
+			return "scrap" if roll < 70.0 else "boarder"
+		if roll < 55.0:
+			return "scrap"
+		if roll < 80.0:
+			return "boarder"
+		return "welder"
+	return ""
 
 
 func update_spawning(delta: float) -> void:
@@ -6471,10 +6745,17 @@ func update_spawning(delta: float) -> void:
 					break
 				spawn_enemy(ptype, anchor + Vector2(randf_range(-70, 70), randf_range(-70, 70)))
 		else:
+			# Arrival batches (Zones 2/3, first ~90s): a batch often
+			# arrives as ONE kindred type — a pack with a shape, not a
+			# random handful. Types limited to what the zone's own
+			# weight table has introduced by time t.
+			var batch_type := ""
+			if float(ramp.get("arr", 0.0)) > 0.0 and randf() < 0.65:
+				batch_type = arrival_batch_type(t)
 			for k in ramp.batch:
 				if enemies.size() >= ramp.cap:
 					break
-				spawn_enemy()
+				spawn_enemy(batch_type)
 	# Surge: ring closing in every ~26s, first at ~1:35 (after mini-boss 1)
 	surge_timer -= delta
 	if surge_timer <= 0.0 and ramp.surge_ok:
@@ -7157,6 +7438,18 @@ func update_enemies(delta: float) -> void:
 			for timer_key in ["fire", "fire_t", "charge_t", "beam_t", "aim_t", "drop_t", "pulse_t", "radial_t", "song_t", "erupt_t", "dive_t", "lunge_t", "zap_t", "bite_t"]:
 				if e.has(timer_key):
 					e[timer_key] = float(e[timer_key]) + delta * 0.25
+		# Soul Ascension governors tick down here (Dec 27, 2026):
+		# hive per-host steal cooldown, Sun Eater per-enemy drain
+		# cooldown, Light Siphon per-target roll cap + contact decay.
+		if float(e.get("hive_steal_cd", 0.0)) > 0.0:
+			e["hive_steal_cd"] = maxf(0.0, float(e["hive_steal_cd"]) - delta)
+		if float(e.get("se_steal_cd", 0.0)) > 0.0:
+			e["se_steal_cd"] = maxf(0.0, float(e["se_steal_cd"]) - delta)
+		if float(e.get("siphon_cd", 0.0)) > 0.0:
+			e["siphon_cd"] = maxf(0.0, float(e["siphon_cd"]) - delta)
+		if float(e.get("siphon_t", 0.0)) > 0.0 and not bool(e.get("siphon_beamed", false)):
+			e["siphon_t"] = maxf(0.0, float(e["siphon_t"]) - delta * 0.5) # beam contact fades when the beam lets go
+		e["siphon_beamed"] = false
 		var burn_t = float(e.get("saw_burn_t", 0.0))
 		if burn_t > 0.0 and not e.get("dead", false):
 			e["saw_burn_t"] = maxf(0.0, burn_t - delta)
@@ -10598,6 +10891,10 @@ func update_bullets(delta: float) -> void:
 					apply_lancer_slow_enemy(e)
 				if b.get("cryo", false):
 					apply_cryo_enemy(e, 1)
+					if upgrades.get("coldlight", 0) > 0:
+						# COLD LIGHT: shards steal and dim as they
+						# chill; tier II rolls harder on chilled hulls.
+						soul_on_hit(e, false, 1.5 if (upgrades.get("coldlight", 0) >= 2 and (int(e.get("cryo_stacks", 0)) > 0 or float(e.get("cryo_t", 0.0)) > 0.0 or float(e.get("frozen_t", 0.0)) > 0.0)) else 1.0)
 				if b.get("soul", false):
 					soul_on_hit(e)
 				if b.get("light", false):
@@ -10680,6 +10977,11 @@ func update_bullets(delta: float) -> void:
 					apply_lancer_slow_boss()
 				if b.get("cryo", false):
 					apply_cryo_boss(b.pos)
+					if upgrades.get("coldlight", 0) > 0:
+						# COLD LIGHT vs boss: shards roll at the halved
+						# boss rate, paid from the shared soul pool.
+						var spc = soul_params()
+						soul_boss_steal(float(spc.chance) * 0.5, int(spc.heal))
 				if b.get("soul", false):
 					soul_on_boss_hit()
 				if b.get("burn", false):
@@ -11084,11 +11386,23 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 		e["cryo_shattering"] = true
 		e["frozen_t"] = 0.0
 		cryo_shatter_enemy(e, true) # frozen kill shatters into neighbours
-	release_bugs_from(e) # hullborer bugs spread off the dying hull
-	if bool(e.get("hollow", false)) and not void_delete:
+	release_bugs_from(e, void_delete) # hullborer bugs spread off the dying hull
+	if bool(e.get("hollow", false)) and not void_delete and not bool(e.get("light_paid", false)):
 		# HOLLOW death: the last of its stolen light bursts out as wisps.
+		# (Cold Light's brittle shatter may have already paid this light
+		# out early — light_paid ships give nothing twice.)
 		for wi in 3:
 			spawn_wisp(e.pos + Vector2(randf_range(-14.0, 14.0), randf_range(-14.0, 14.0)), 1)
+	if upgrades.get("suneater", 0) >= 3 and bool(e.get("hollow", false)) and not void_delete \
+			and int(e.get("crush_hid", -1)) >= 0:
+		# SUN EATER III: a hollow collapse inside the core knocks one
+		# stack loose onto every other ship held in the same core —
+		# one collapse starts the next.
+		for other in enemies.duplicate():
+			if other != e and not other.get("dead", false) \
+					and int(other.get("crush_hid", -1)) == int(e["crush_hid"]) \
+					and float(other.get("crush_t", 0.0)) > 0.0:
+				soul_apply_stack(other)
 	e["dead"] = true
 	enemies.erase(e)
 	run_kills += 1
@@ -12873,6 +13187,10 @@ func apply_upgrade(id: String) -> void:
 		"lanceofdawn": player.ion = 4; player.railgun = 4; player.crit_mult = maxf(player.crit_mult, 5.0); player.damage *= 1.25
 		"twinsing": player.damage *= 1.12; player.blackhole_timer = minf(player.blackhole_timer, 0.6) # faster/wider/+1 delete via blackhole_params(); mines via mine_params()
 		"cryostorm": player.damage *= 1.12; player.subzero_timer = minf(player.subzero_timer, 0.35) # +2 shards/frost nova via subzero_params()/shatter
+		"hollowhive": player.damage *= 1.1 # drain bugs via hull_bugs "hive" flag; +2 bugs/tier scaling via hullborer_params()
+		"suneater": player.damage *= 1.12; player.blackhole_timer = minf(player.blackhole_timer, 0.6) # drain/collapse via update_black_holes; pull/crush scale via blackhole_params()
+		"lightsiphon": player.ion = 4; player.damage *= 1.15 # beam at LV4 profile; drain via siphon_contact() in the ion tick
+		"coldlight": player.damage *= 1.12; player.subzero_timer = minf(player.subzero_timer, 0.35) # steal shards via bullet hooks; brittle via cryo_shatter_enemy()
 		# --- Accessory Ascensions (accessory+accessory)
 		"glasscannon":
 			player.damage *= 1.6; player.crit += 0.2; player.crit_mult += 1.5; player.fire_rate *= 1.15

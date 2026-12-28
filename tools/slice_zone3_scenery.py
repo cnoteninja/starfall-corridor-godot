@@ -17,7 +17,7 @@ SRC = os.path.join(PROJ, "assets_src")
 OUT = os.path.join(PROJ, "assets")
 
 SHEET = "media-generation-create-a-clean-2-column-by-2-r-0-0704560a-00d8-4cf2-965d-4545b4a7f71b.webp"
-MATTE = "media-generation-painted-sci-fi-video-game-back-0-7b2559b5-7944-413c-9200-6b2c04eb6cc9.webp"
+MATTE = "media-generation-a-painted-deep-space-nebula-ba-0-e89bbdd0-0175-4b59-993a-fc33ce195f4c.webp"  # Dec 27 pure-nebula redo per Christopher: gas, dust lanes, stars ONLY — no horizon/terrain/wrecks (landscape versions rejected twice); brightness-normalized to the verified ~82 mean, source webp overwritten with the normalized pixels so a re-slice reproduces this matte
 GRID_NAMES = ["z3prop_spire", "z3prop_coral", "z3prop_hulk", "z3prop_rock"]
 MAX_H = {"z3prop_spire": 560, "z3prop_coral": 420, "z3prop_hulk": 480, "z3prop_rock": 420}
 
