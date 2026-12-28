@@ -146,7 +146,7 @@ const UPGRADES := [
 	{"id": "rapid", "cat": "PASSIVE", "name": "Kill Circuit", "desc": "Kills feed the circuit: every kill stacks a fire-rate surge (pips over your ship), and the surge decays if you stop killing. The ceiling is the stack cap, not your ship — feed it or lose it. Elites feed +2, mini-bosses +4."},
 	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan."},
 	{"id": "afterburner", "cat": "PASSIVE", "name": "Afterburner", "desc": "Dash is faster and goes farther per level. Dashing leaves a trail of solar fire that burns enemies who fly through it. (Dash recharge belongs to Dash Capacitor.)"},
-	{"id": "drone", "cat": "PASSIVE", "name": "Orbit Drone", "desc": "A drone orbits your ship and auto-fires at the nearest enemy."},
+	{"id": "drone", "cat": "PASSIVE", "name": "Orbit Drone", "desc": "A drone orbits your ship and fires a weaker copy of YOUR ship's main cannon at the nearest enemy — same pattern, half damage. Each level adds a drone."},
 	{"id": "ricochet_acc", "cat": "PASSIVE", "name": "Ricochet", "desc": "Your main-gun shots BOUNCE: a hit chains to the nearest enemy in range at reduced damage. Higher levels bounce more times, carry more damage per hop, and reach further. Main cannons only — slotted weapons don't bounce."},
 	{"id": "crit", "cat": "PASSIVE", "name": "Deadeye", "desc": "+10% crit chance and +0.7x crit damage. Gold starbursts."},
 	{"id": "onslaught", "cat": "PASSIVE", "name": "Onslaught", "desc": "Kills feed the onslaught: the more you kill, the harder your MAIN GUNS hit — up to +5% cannon damage at LV1, +10% LV2, +15% LV3, +20% overclocked. The bonus never decays: what you build, you keep for the run. Elites feed +2, mini-bosses +4."},
@@ -674,9 +674,9 @@ var trickle_age = 0.0 # seconds the current gate fight has run (trickle decays a
 var run_new_charting = false # this run's win charted a new zone for the flown ship
 # --- Phase 2 corridor (Dec 28, 2026): carrier defense, obstacles, gates ---
 const CARRIER_LINE_Y := WORLD_H - 40.0 # carrier line at the near (bottom) edge: y=1960
-const CARRIER_SHIELD_MAX := 300.0 # Dec 28, 2026 (Christopher): the overshield is STRONG — 75 trash / 42 standard / 21 heavy impacts to drop; only the mini-boss maul (12/s, ~25s sustained) genuinely eats it
+const CARRIER_SHIELD_MAX := 900.0 # Dec 28, 2026 (Christopher): "200 percent stronger" than the 300 original = TRIPLE — 225 trash / 128 standard / 64 heavy impacts to drop; the mini-boss maul (12/s) needs ~75s sustained to eat it
 const CARRIER_HULL_MAX := 100.0
-const GATE_RESTORE_FRAC := 0.30 # gate clear restores 30% of max carrier shield
+const GATE_RESTORE := 90.0 # gate clear restores a FLAT +90 carrier shield — held at the old 30%-of-300 value when the max tripled (Dec 28, 2026)
 const GATE_MAUL_DPS := 12.0 # mini-boss mauling the carrier line, dmg/s
 const CORRIDOR_ALIVE_CAP := 38 # Act III floor (26) + surge headroom; readability cap
 const OBSTACLE_MAX := 6
@@ -4324,11 +4324,10 @@ func fusion_drone_volley(id: String, arc_mode: bool) -> void:
 			add_arc(dp, target.pos, Color(0.85, 0.72, 1.0), 4.0)
 			damage_enemy(target, player.damage * 1.5, true, true, 0, dp)
 		else:
-			for off in [-0.16, 0.0, 0.16]:
-				var a: float = (target.pos - dp).angle() + off
-				bullets.append({"pos": dp, "vel": Vector2.from_angle(a) * 700.0, "r": 3.8,
-					"dmg": player.damage * 0.9, "pierce": 0, "ricochet": player.ricochet,
-					"life": 1.1, "hit": []})
+			# Fusion-delivered drone fire follows the same rule as the
+			# Orbit Drone itself (Dec 28, 2026): the ship's own main
+			# cannon in miniature — see drone_volley().
+			drone_volley(dp, (target.pos - dp).angle())
 
 
 func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
@@ -5302,7 +5301,7 @@ func update_weapons(delta: float) -> void:
 	if player.drones > 0:
 		player.drone_timer -= delta
 		if player.drone_timer <= 0.0:
-			player.drone_timer = 0.35 if upgrades.get("swarmsovereign", 0) > 0 else 0.55
+			player.drone_timer = 0.28 if upgrades.get("swarmsovereign", 0) > 0 else DRONE_VOLLEY_INTERVAL
 			var drone_claimed: Array = [] # spread drones across targets
 			for i in player.drones:
 				var dp = drone_pos(i)
@@ -5319,15 +5318,9 @@ func update_weapons(delta: float) -> void:
 					var a: float = (target.pos - dp).angle()
 					beams.append({"from": dp, "to": dp + Vector2.from_angle(a) * 78.0, "life": 0.14, "max": 0.14, "color": Color(0.3, 0.85, 1.0)})
 					# Dec 25: no drone muzzle-flash disc (read as stray blue dot following drone)
-					bullets.append({
-						"pos": dp, "vel": Vector2.from_angle(a) * 680.0, "r": 4.8 if oc("drone") else 3.5,
-						"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0) * float(player.get("ship_drone_mult", 1.0)), "pierce": 0, "ricochet": 0, "burn": upgrades.get("swarmsovereign", 0) > 0, "life": 1.2, "hit": [],
-					})
-					if player.drone_split > 0:
-						bullets.append({
-							"pos": dp, "vel": Vector2.from_angle(a + 0.16) * 680.0, "r": 4.8 if oc("drone") else 3.5,
-							"dmg": player.damage * (0.95 if oc("drone") else 0.8) * (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0) * float(player.get("ship_drone_mult", 1.0)), "pierce": 0, "ricochet": 0, "burn": upgrades.get("swarmsovereign", 0) > 0, "life": 1.2, "hit": [],
-						})
+					# Dec 28, 2026: the drone fires the ship's own main
+					# cannon in miniature — see drone_volley().
+					drone_volley(dp, a)
 
 # ---------------------------------------------------------------- new roster weapons (Dec 23, 2026)
 # Flak Cannon / Plasma Saw / Singularity Mines / Hullborer Hive +
@@ -6930,6 +6923,58 @@ func drone_pos(i: int) -> Vector2:
 	return player.pos + Vector2.from_angle(a) * 44.0
 
 
+const DRONE_CANNON_FRAC := 0.5 # drone volley damage vs the ship's own cannon (first pass, Dec 28, 2026)
+const DRONE_VOLLEY_INTERVAL := 0.4 # seconds between drone volleys (0.28 under SWARM SOVEREIGN)
+
+func drone_volley(dp: Vector2, angle: float) -> void:
+	# Orbit Drone (Dec 28, 2026, Christopher: "It should be shooting
+	# whatever that ship's main cannon is in a weaker version"): the
+	# drone fires the SHIP'S OWN main-cannon pattern — same pellets
+	# (ship_gun_pellets), same projectile bodies and on-hit effects
+	# (missiles splash, void needles delete, prism pulses tower, pyre
+	# rounds burn) — at DRONE_CANNON_FRAC of the cannon's damage and a
+	# slightly smaller body, so the pattern stays recognizable as a
+	# junior copy. It is NOT the main gun: no Onslaught multiplier, no
+	# Ricochet bounce, no Split Shot multiplication, no backstab/slug.
+	var gun = str(player.get("ship_id", "standard07"))
+	var swarm_burn = upgrades.get("swarmsovereign", 0) > 0 # SWARM SOVEREIGN: drone shots burn (kept from the old generic bolts)
+	var mult = DRONE_CANNON_FRAC * float(player.get("ship_cannon_mult", 1.0)) \
+		* float(player.get("ship_drone_mult", 1.0)) \
+		* (1.4 if upgrades.get("swarmsovereign", 0) > 0 else 1.0) \
+		* (1.2 if oc("drone") else 1.0)
+	var volleys: Array = [angle]
+	if player.drone_split > 0:
+		volleys.append(angle + 0.16) # Carrier Wing split shots: a second copy of the pattern
+	for a in volleys:
+		if gun == "standard07":
+			# Ember Runner: centered bolt, no gun sprite (same as the ship).
+			bullets.append({
+				"pos": dp + Vector2.from_angle(a) * 18.0,
+				"vel": Vector2.from_angle(a) * 720.0,
+				"r": player.bullet_r * 0.85, "dmg": player.damage * mult, "pierce": player.pierce,
+				"ricochet": 0, "life": 1.4, "hit": [], "drone": true,
+				"burn": swarm_burn, "burn_mult": 1.0, "burn_time": 1.6,
+			})
+		else:
+			var pyre_hot = gun == "pyre" and bool(player.get("pyre_overheated", false))
+			var pellets = ship_gun_pellets(gun, 0)
+			var perp = Vector2.from_angle(a).orthogonal()
+			for pel in pellets:
+				var pa = a + float(pel.get("spread", 0.0))
+				if gun == "scavenger_ship":
+					pa += randf_range(-0.03, 0.03) # ballistic spread
+				var launch_fwd = 2.0 if gun == "carrier" else 18.0 # missiles drop from the wings
+				bullets.append({
+					"pos": dp + Vector2.from_angle(a) * launch_fwd + perp * float(pel.get("off", 0.0)),
+					"vel": Vector2.from_angle(pa) * float(pel.get("speed", 720.0)),
+					"r": player.bullet_r * float(pel.get("r_mult", 1.0)) * 0.85 * (1.25 if pyre_hot else 1.0),
+					"dmg": player.damage * mult * float(pel.get("dmg", 1.0)) * ((1.0 / 0.95) if pyre_hot else 1.0),
+					"pierce": 0 if gun == "carrier" else player.pierce + int(pel.get("pierce", 0)),
+					"ricochet": 0, "life": 1.7 if gun == "carrier" else float(pel.get("life", 1.4)), "hit": [], "drone": true,
+					"gun": gun, "missile": gun == "carrier", "accel": 1100.0 if gun == "carrier" else 0.0, "max_speed": 800.0 if gun == "carrier" else 0.0, "splash_r": 52.0 if gun == "carrier" else 0.0, "splash_frac": 0.30 if gun == "carrier" else 0.0, "lancer_slow": gun == "lancer", "void_delete": gun == "wraith", "prism": gun == "glasswing", "burn": gun == "pyre" or swarm_burn, "burn_mult": (0.85 if pyre_hot else (1.0 if swarm_burn else 0.1)), "burn_time": (2.2 if pyre_hot else (1.6 if swarm_burn else 1.2)), "overheated": pyre_hot, "light": gun == "bastion",
+				})
+
+
 func nearest_enemy(from: Vector2, exclude: Array = []):
 	var best = null
 	var bd = 1e9
@@ -6945,11 +6990,22 @@ func nearest_enemy(from: Vector2, exclude: Array = []):
 
 # ---------------------------------------------------------------- enemies
 func spawn_point() -> Vector2:
-	# Just off-screen around the camera view, clamped inside the corridor.
+	# Corridor (Dec 28, 2026, Christopher: "Enemies coming in from the
+	# sides still. Let's stop that and keep them coming in from the
+	# front"): EVERY corridor arrival enters from the open far end —
+	# just off the top of the view, clamped inside the corridor walls.
+	# The old edge roll sent ~43% of corridor spawns to the "behind"
+	# edge, where the y-clamp then materialized them mid-screen beside
+	# the player — the side pop-ins he saw. That band is gone.
+	if corridor_mode():
+		var cpos = Vector2(cam.x + randf() * W, cam.y - 46.0)
+		var chalf = corridor_half(cpos.y) - 30.0
+		cpos.x = clampf(cpos.x, WORLD_CX - chalf, WORLD_CX + chalf)
+		cpos.y = clampf(cpos.y, 30.0, WORLD_H - 30.0)
+		return cpos
+	# Legacy arena zones (2-3, not yet corridor-converted): ring entry.
 	var edge = randf()
 	var pos = Vector2.ZERO
-	if corridor_mode():
-		edge = randf_range(0.0, 0.66) # corridor: ahead + rails only, never behind
 	if edge < 0.38: # ahead (top of view)
 		pos = Vector2(cam.x + randf() * W, cam.y - 46.0)
 	elif edge < 0.72: # behind (bottom of view)
@@ -6961,10 +7017,6 @@ func spawn_point() -> Vector2:
 	var half = corridor_half(pos.y) - 30.0
 	pos.x = clampf(pos.x, WORLD_CX - half, WORLD_CX + half)
 	pos.y = clampf(pos.y, 30.0, WORLD_H - 30.0)
-	if corridor_mode() and not player.is_empty():
-		# One-way corridor: arrivals come from ahead / the flanks above —
-		# never from below the player (PURSUIT is removed).
-		pos.y = minf(pos.y, maxf(30.0, player.pos.y - 30.0))
 	return pos
 
 
@@ -13042,8 +13094,8 @@ func on_gate_cleared(e: Dictionary) -> void:
 	gate_active = false
 	gate_enemy = {}
 	gate_intro_t = 0.0
-	# Gate clear restores 30% of max carrier shield (hull never repairs).
-	carrier_shield = minf(CARRIER_SHIELD_MAX, carrier_shield + CARRIER_SHIELD_MAX * GATE_RESTORE_FRAC)
+	# Gate clear restores a flat +90 carrier shield (hull never repairs).
+	carrier_shield = minf(CARRIER_SHIELD_MAX, carrier_shield + GATE_RESTORE)
 	gate_idx += 1
 	floor_hold = false
 	var bucket: Dictionary = e.get("bucket_ref", {})
@@ -13719,12 +13771,12 @@ func draft_pool() -> Array:
 		var alvl: int = upgrades.get(ae.id, 0)
 		if alvl < asc_max_level(ae.id) and not banished.has("asc:" + ae.id):
 			pool.append({"id": "asc:" + ae.id, "cat": ae.cat, "name": ae.name,
-				"desc": asc_plain_desc(ae.id) + " Next tier: " + asc_next_gain(ae.id, alvl) + "."})
+				"desc": "ASCENDED — evolved from " + entry_parents_line("asc:" + ae.id) + ". " + asc_plain_desc(ae.id) + " Next tier: " + asc_next_gain(ae.id, alvl) + "."})
 	for i in fusions.size():
 		var f: Dictionary = fusions[i]
 		if int(f.level) < HYBRID_MAX_LEVEL and not banished.has(hybrid_key(f)):
 			pool.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
-				"desc": "SUPERWEAPON LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + " / " + str(HYBRID_MAX_LEVEL) + ": both LV3 abilities full — no power lost when fused — + surge tier (damage, fire rate, crit, nova)."})
+				"desc": "FUSED — made from " + entry_parents_line("fused:" + str(i)) + ". SUPERWEAPON LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + " / " + str(HYBRID_MAX_LEVEL) + ": both LV3 abilities full — no power lost when fused — + surge tier (damage, fire rate, crit, nova)."})
 	return pool
 
 
@@ -14007,7 +14059,10 @@ func choose_upgrade(i: int) -> void:
 	overclock_step = 0
 	overclock_target = ""
 	list_mode = ""
-	resume_after_pick()
+	if u.cat == "SURGE" and not last_surge_results.is_empty():
+		xform_begin(surge_xform_spec()) # Forge Press reveal plays, THEN the run resumes
+	else:
+		resume_after_pick()
 
 
 func overclock_back() -> void:
@@ -14108,20 +14163,27 @@ func apply_ascension(id: String) -> bool:
 	return true
 
 
-# --- Reactor transformation ceremony (Dec 28, 2026, Christopher, from
-# his Ball x Pit video: "a screen animation that shows the powers
-# combining and becoming the new thing we created"). Plays AFTER the
-# commit lands — payoff, not a gate. FUSE: both icons spiral into a
-# shard-light vortex, collide, burst, reveal. ASCEND: same grammar,
-# components in, evolved form revealed, bigger. OVERCLOCK: the
-# sacrifice's icon spirals INTO the target, which returns a tier hotter.
-# Input after 0.5s skips to the reveal; input at the reveal (or the
-# timer) ends it. Painted icons + glow/particles only.
+# --- Reactor transformation ceremony — THE FORGE PRESS (Dec 28, 2026,
+# Christopher: the Ball x Pit spiral/vortex merge was "stolen" — "we
+# need our own thing for that"). The carrier's forge press does the
+# work: both items slide into the press on the Shardworks deck, the
+# press SLAMS down, light pours from the seams, and it lifts to reveal
+# the result on its card. FUSE: two items pressed into one hybrid.
+# ASCEND (EVOLVE): same press, heavier slam, second strike, longer
+# beat. OVERCLOCK: the sacrifice is pressed INTO the target. SURGE:
+# every power the dice touched is pressed once per level gained, its
+# level stamping up per slam, ending on a plain summary panel. Plays
+# AFTER the commit lands — payoff, not a gate. Input after 0.5s skips
+# to the reveal/summary; input there (or the timer) ends it.
+# Timing lives in the spec: load_t (slide-in), reveal_t, dur, heavy.
 const XFORM_DUR := 2.6
-const XFORM_MERGE := 1.15
 const XFORM_REVEAL := 1.35
+const PRESS_LOAD := 0.8 # seconds: items slide into the press
+const PRESS_SLAM := 0.12 # seconds: the head falls
 var xform: Dictionary = {}
 var xform_t = 0.0
+var xform_fx_stage := -1 # slam-sound stage tracker (reset in xform_begin)
+var last_surge_results: Array = [] # [{icon, name, old, new}] from the latest SURGE (fission) — feeds the Forge Press reveal
 # Carrier launch (Dec 28, 2026, Christopher: "Player launches from
 # here — the Carrier"): fresh runs start on the carrier deck and rise
 # through the shield line into the corridor, ~1s, no control until clear.
@@ -14151,9 +14213,69 @@ func entry_icon_id(entry_id: String) -> String:
 	return entry_id
 
 
+func entry_parents(entry_id: String) -> Array:
+	# Parent power NAMES for a fused/ascended entry ([] for plain
+	# powers): cards and ceremonies name what a hybrid is made from
+	# (Christopher, Dec 28, 2026 — fused/ascended clarity).
+	if entry_id.begins_with("fused:"):
+		var fi = int(entry_id.trim_prefix("fused:"))
+		if fi >= 0 and fi < fusions.size():
+			var names: Array = []
+			for cid in fusions[fi].get("comps", []):
+				names.append(power_name(str(cid)))
+			return names
+		return []
+	if entry_id.begins_with("asc:"):
+		var names2: Array = []
+		for cid in ascension_components(entry_id.trim_prefix("asc:")):
+			names2.append(power_name(str(cid)))
+		return names2
+	return []
+
+
+func entry_state_label(entry_id: String) -> String:
+	if entry_id.begins_with("fused:"):
+		return "FUSED"
+	if entry_id.begins_with("asc:"):
+		return "ASCENDED"
+	return ""
+
+
+func entry_parents_line(entry_id: String) -> String:
+	var p = entry_parents(entry_id)
+	if p.is_empty():
+		return ""
+	return " + ".join(PackedStringArray(p))
+
+
+func surge_xform_spec() -> Dictionary:
+	# Forge Press sequence for a SURGE commit: one press per affected
+	# power (each gains exactly one level under current SURGE rules —
+	# one press per level gained), then the summary panel.
+	var presses: Array = []
+	for r in last_surge_results:
+		presses.append({"icon": str(r.get("icon", "")), "name": str(r.get("name", "")),
+			"old": int(r.get("old", 0)), "new": int(r.get("new", 0))})
+	var cyc := 0.62
+	var reveal_t = 0.25 + cyc * float(presses.size())
+	return {"kind": "surge", "presses": presses, "cycle": cyc,
+		"reveal_t": reveal_t, "dur": reveal_t + 1.5, "accent": PURPLE,
+		"in_icons": [], "center_icon": "", "result_icons": [],
+		"result_name": "SURGE", "result_sub": "", "result_line": ""}
+
+
 func xform_begin(spec: Dictionary) -> void:
 	xform = spec
 	xform_t = 0.0
+	xform_fx_stage = -1
+
+
+func xform_reveal_t() -> float:
+	return float(xform.get("reveal_t", XFORM_REVEAL))
+
+
+func xform_dur() -> float:
+	return float(xform.get("dur", XFORM_DUR))
 
 
 func xform_input() -> void:
@@ -14161,15 +14283,16 @@ func xform_input() -> void:
 		return
 	if xform_t < 0.5:
 		return # minimum watch before the skip arms
-	if xform_t < XFORM_REVEAL:
-		xform_t = XFORM_REVEAL # skip TO the reveal, never past it
-	elif xform_t > XFORM_REVEAL + 0.35:
+	if xform_t < xform_reveal_t():
+		xform_t = xform_reveal_t() # skip TO the reveal, never past it
+	elif xform_t > xform_reveal_t() + 0.35:
 		xform_finish()
 
 
 func xform_finish() -> void:
 	xform = {}
 	xform_t = 0.0
+	xform_fx_stage = -1
 	resume_after_pick()
 
 
@@ -14177,48 +14300,126 @@ func xform_update(delta: float) -> void:
 	if not xform_active():
 		return
 	xform_t += delta
-	if xform_t >= XFORM_DUR:
+	# Slam sounds land on the press beats (update-side, not draw-side).
+	var stage = -1
+	if str(xform.get("kind", "")) == "surge":
+		var cyc = float(xform.get("cycle", 0.62))
+		stage = int((xform_t - 0.52) / cyc) if xform_t >= 0.52 and xform_t < xform_reveal_t() else -1 # 0.52 = pre-roll + slide-in + fall: the slam lands mid-cycle
+	else:
+		var load_t = float(xform.get("load_t", PRESS_LOAD))
+		if xform_t >= load_t and xform_t < xform_reveal_t():
+			stage = 0
+		if bool(xform.get("heavy", false)) and xform_t >= load_t + 0.38 and xform_t < xform_reveal_t():
+			stage = 1
+	if stage > xform_fx_stage:
+		xform_fx_stage = stage
+		if stage >= 0:
+			play_sfx(snd_ceremony_oc, -7.0, 0.7) # press slam: low metal thud
+			shake = maxf(shake, (9.0 if bool(xform.get("heavy", false)) else 6.0) if shake_on else 0.0)
+	if xform_t >= xform_dur():
 		xform_finish()
 
 
+func draw_forge_press(c: Vector2, head_top: float, seam: float, accent: Color, heavy: bool) -> void:
+	# The carrier's forge press, drawn around center c: two steel
+	# columns, a bed the work rests on, and the head block whose bottom
+	# edge sits at head_top. `seam` (0..1) is the light pouring from the
+	# seams in the instant after a slam.
+	var bed_y = c.y + 86.0
+	var half_w = 218.0 if heavy else 196.0
+	var steel = Color(0.13, 0.16, 0.24, 0.98)
+	var steel_hi = Color(0.3, 0.36, 0.5, 0.98)
+	# bed
+	draw_rect(Rect2(c.x - half_w - 18.0, bed_y, (half_w + 18.0) * 2.0, 16.0), steel)
+	draw_rect(Rect2(c.x - half_w - 18.0, bed_y, (half_w + 18.0) * 2.0, 3.0), steel_hi)
+	# columns
+	for sx in [-1.0, 1.0]:
+		var col_r = Rect2(c.x + sx * half_w - 16.0, head_top - 46.0, 16.0, bed_y - head_top + 46.0)
+		draw_rect(col_r, steel)
+		draw_rect(Rect2(col_r.position, Vector2(3.0, col_r.size.y)), steel_hi)
+	# head block (bottom edge at head_top + 44)
+	var head_h = 44.0 if heavy else 38.0
+	var head_r = Rect2(c.x - half_w - 10.0, head_top, (half_w + 10.0) * 2.0, head_h)
+	draw_rect(head_r, steel)
+	draw_rect(Rect2(head_r.position, Vector2(head_r.size.x, 4.0)), steel_hi)
+	draw_rect(Rect2(head_r.position + Vector2(0, head_h - 4.0), Vector2(head_r.size.x, 4.0)), Color(accent, 0.85))
+	# hazard ticks on the head face
+	for hx in range(-4, 5):
+		var tx = c.x + float(hx) * 42.0
+		draw_line(Vector2(tx - 8.0, head_top + head_h - 12.0), Vector2(tx + 8.0, head_top + 10.0), Color(0.85, 0.65, 0.2, 0.5), 3.0, true)
+	if seam > 0.01:
+		# light pours from the seams: the crush line on the bed, the
+		# column joints, and a hot glow at the work point
+		var sc = Color(1.0, 0.93, 0.78, seam)
+		draw_rect(Rect2(c.x - half_w - 18.0, bed_y - 2.0, (half_w + 18.0) * 2.0, 3.0), sc)
+		for sx2 in [-1.0, 1.0]:
+			var jx = c.x + sx2 * half_w - 16.0
+			draw_rect(Rect2(jx, head_top + head_h, 16.0, bed_y - head_top - head_h), Color(accent, seam * 0.55))
+		glow_disc(self, Vector2(c.x, bed_y - 8.0), 120.0, Color(1.0, 0.9, 0.66), 0.5 * seam)
+		glow_disc(self, Vector2(c.x, bed_y - 8.0), 60.0, accent, 0.6 * seam)
+
+
 func draw_xform() -> void:
+	if str(xform.get("kind", "")) == "surge":
+		draw_surge_press()
+		return
 	draw_menu_backdrop(0.74)
 	var c = Vector2(W / 2, H / 2 - 24.0)
 	var accent: Color = xform.get("accent", GOLD)
-	var in_icons: Array = xform.get("in_icons", [])
+	var heavy = bool(xform.get("heavy", false))
+	var load_t = float(xform.get("load_t", PRESS_LOAD))
+	var reveal_t = xform_reveal_t()
+	# Work items: the inputs, plus the overclock target in the middle.
+	var items: Array = []
+	for ic in xform.get("in_icons", []):
+		items.append(str(ic))
 	var center_icon = str(xform.get("center_icon", ""))
-	if xform_t < XFORM_MERGE:
-		var f = clampf(xform_t / XFORM_MERGE, 0.0, 1.0)
+	if center_icon != "":
+		items.append(center_icon)
+	var bed_y = c.y + 86.0
+	var item_y = bed_y - 30.0
+	var head_rest = c.y - 168.0
+	var head_press = item_y - 6.0 - (44.0 if heavy else 38.0) # head bottom lands ON the work
+	var head_top = head_rest
+	var seam = 0.0
+	if xform_t < load_t:
+		# LOAD: items slide in from the screen edges; head eases down.
+		var f = clampf(xform_t / load_t, 0.0, 1.0)
 		var ease = f * f * (3.0 - 2.0 * f)
-		for ii in in_icons.size():
-			var base_a = TAU * float(ii) / float(maxi(1, in_icons.size())) + 0.7
-			for k in 6: # shard-light trail along the spiral path
-				var tt = clampf(f - float(k) * 0.06, 0.0, 1.0)
-				var te = tt * tt * (3.0 - 2.0 * tt)
-				var tp = c + Vector2.from_angle(base_a + tt * 5.4) * lerpf(165.0, 6.0, te)
-				glow_disc(self, tp, 15.0 - float(k) * 1.8, accent, 0.30 * (1.0 - float(k) / 7.0) * (0.4 + 0.6 * f))
-			var ip = c + Vector2.from_angle(base_a + f * 5.4) * lerpf(165.0, 6.0, ease)
-			glow_disc(self, ip, 30.0, accent, 0.55)
-			draw_upgrade_icon(str(in_icons[ii]), ip, 0.62)
-		if center_icon != "":
-			glow_disc(self, c, 34.0 + 5.0 * sin(xform_t * 9.0), accent, 0.5)
-			draw_upgrade_icon(center_icon, c, 0.66)
-		text("THE SACRIFICE BURNS INTO IT" if str(xform.get("kind", "")) == "overclock" else "THE POWERS COMBINE",
+		head_top = lerpf(head_rest, head_rest + 30.0, ease)
+		for ii in items.size():
+			var slot_x = c.x + (float(ii) - float(maxi(1, items.size()) - 1) / 2.0) * 92.0
+			var from_x = c.x + (float(ii) - float(maxi(1, items.size()) - 1) / 2.0) * 92.0 + (520.0 if ii % 2 == 0 else -520.0) * (1.0 - ease)
+			glow_disc(self, Vector2(from_x, item_y), 30.0, accent, 0.4)
+			draw_upgrade_icon(items[ii], Vector2(from_x, item_y), 0.62)
+		text(str(xform.get("press_line", "THE FORGE PRESS")) if xform.get("press_line", "") != "" else ("THE SACRIFICE IS PRESSED INTO IT" if str(xform.get("kind", "")) == "overclock" else "THE FORGE PRESS"),
 			Vector2(0, H - 118), 15, Color(0.8, 0.88, 1.0))
-	elif xform_t < XFORM_REVEAL:
-		var bf = (xform_t - XFORM_MERGE) / (XFORM_REVEAL - XFORM_MERGE)
-		glow_disc(self, c, 110.0 * (1.0 - bf) + 20.0, Color.WHITE, 0.85 * (1.0 - bf))
-		glow_disc(self, c, 64.0, accent, 0.5 * (1.0 - bf))
-		draw_arc(c, 12.0 + bf * 200.0, 0, TAU, 48, Color(accent, 0.7 * (1.0 - bf)), 3.0, true)
-		draw_arc(c, 8.0 + bf * 140.0, 0, TAU, 40, Color(1, 1, 1, 0.6 * (1.0 - bf)), 2.0, true)
+	elif xform_t < reveal_t:
+		# SLAM: the head falls fast, light pours, then it begins to lift.
+		# Heavy (Ascend) strikes twice.
+		var slam2_t = load_t + 0.38
+		if heavy and xform_t >= slam2_t:
+			var f2 = clampf((xform_t - slam2_t) / PRESS_SLAM, 0.0, 1.0)
+			head_top = lerpf(head_rest + 44.0, head_press, f2 * f2)
+			seam = clampf(1.0 - (xform_t - slam2_t - PRESS_SLAM) / 0.3, 0.0, 1.0) if xform_t > slam2_t + PRESS_SLAM else 0.0
+			if xform_t <= slam2_t + PRESS_SLAM:
+				seam = f2
+		else:
+			var fs = clampf((xform_t - load_t) / PRESS_SLAM, 0.0, 1.0)
+			head_top = lerpf(head_rest + 30.0, head_press, fs * fs)
+			seam = clampf(1.0 - (xform_t - load_t - PRESS_SLAM) / 0.34, 0.0, 1.0) if xform_t > load_t + PRESS_SLAM else fs
+			if heavy and xform_t > load_t + PRESS_SLAM + 0.1:
+				head_top = lerpf(head_press, head_rest + 44.0, clampf((xform_t - load_t - PRESS_SLAM - 0.1) / 0.16, 0.0, 1.0)) # lift between strikes
+		for ii in items.size():
+			var slot_x = c.x + (float(ii) - float(maxi(1, items.size()) - 1) / 2.0) * 92.0
+			draw_upgrade_icon(items[ii], Vector2(slot_x, item_y), 0.62)
 	else:
-		var rf = clampf((xform_t - XFORM_REVEAL) / 0.28, 0.0, 1.0)
-		var rscale = 0.82 + 0.18 * rf
-		for ri in 8: # rotating shard-light rays behind the reveal card
-			var ra = xform_t * 0.7 + TAU * float(ri) / 8.0
-			draw_line(c + Vector2.from_angle(ra) * 112.0, c + Vector2.from_angle(ra) * 172.0,
-				Color(accent, 0.30 * rf), 3.0, true)
-		glow_disc(self, c, 124.0, accent, 0.30 * rf)
+		# REVEAL: head rises clear; the result card sits in the press.
+		var rf = clampf((xform_t - reveal_t) / 0.28, 0.0, 1.0)
+		head_top = lerpf(head_press, head_rest - 6.0, rf * (2.0 - rf))
+		seam = 0.25 * (1.0 - rf)
+		var rscale = 0.9 + 0.1 * rf
+		glow_disc(self, c, 124.0, accent, 0.28 * rf)
 		draw_card_frame(Rect2(c - Vector2(190, 88) * rscale, Vector2(380, 176) * rscale), true, accent,
 			Color(0.03, 0.05, 0.12, 0.96))
 		var result_icons: Array = xform.get("result_icons", [])
@@ -14228,6 +14429,75 @@ func draw_xform() -> void:
 		text(str(xform.get("result_name", "")).to_upper(), Vector2(0, c.y + 32), 21, Color.WHITE)
 		text(str(xform.get("result_sub", "")), Vector2(0, c.y + 58), 14, accent)
 		text(str(xform.get("result_line", "")), Vector2(0, c.y + 80), 12, Color(0.75, 0.85, 0.97))
+	draw_forge_press(c, head_top, seam, accent, heavy)
+
+
+func draw_surge_press() -> void:
+	# SURGE ceremony (Dec 28, 2026, Christopher): full random, Ball x
+	# Pit rules — but the reveal is OURS. Each power the dice touched
+	# is fed into the Forge Press once per level gained; its level
+	# stamps up on the slam. Ends on a plain summary panel.
+	draw_menu_backdrop(0.74)
+	var c = Vector2(W / 2, H / 2 - 24.0)
+	var accent: Color = xform.get("accent", PURPLE)
+	var presses: Array = xform.get("presses", [])
+	var cyc = float(xform.get("cycle", 0.62))
+	var reveal_t = xform_reveal_t()
+	var bed_y = c.y + 86.0
+	var item_y = bed_y - 30.0
+	var head_rest = c.y - 168.0
+	var head_press = item_y - 44.0 # head bottom lands ON the work (38px head)
+	text("SURGE — THE FORGE ANSWERS", Vector2(0, 92), 17, accent, HORIZONTAL_ALIGNMENT_CENTER, W)
+	if xform_t < reveal_t:
+		var idx = clampi(int((xform_t - 0.25) / cyc), 0, maxi(0, presses.size() - 1))
+		var lt = xform_t - 0.25 - float(idx) * cyc # time inside this press cycle
+		var head_top = head_rest
+		var seam = 0.0
+		if not presses.is_empty():
+			var pr: Dictionary = presses[idx]
+			if lt < 0.0:
+				# pre-roll: press idles over an empty bed
+				draw_forge_press(c, head_rest, 0.0, accent, false)
+				return
+			elif lt < 0.2:
+				var ef = lt / 0.2
+				var ee = ef * ef * (3.0 - 2.0 * ef)
+				var from_x = c.x + (440.0 if idx % 2 == 0 else -440.0) * (1.0 - ee)
+				head_top = lerpf(head_rest, head_rest + 24.0, ee)
+				glow_disc(self, Vector2(from_x, item_y), 30.0, accent, 0.4)
+				draw_upgrade_icon(str(pr.get("icon", "")), Vector2(from_x, item_y), 0.66)
+			elif lt < 0.34:
+				var fs2 = clampf((lt - 0.2) / 0.14, 0.0, 1.0)
+				head_top = lerpf(head_rest + 24.0, head_press, fs2 * fs2)
+				seam = fs2
+				draw_upgrade_icon(str(pr.get("icon", "")), Vector2(c.x, item_y), 0.66)
+			else:
+				head_top = lerpf(head_press, head_rest + 10.0, clampf((lt - 0.34) / 0.28, 0.0, 1.0))
+				seam = clampf(1.0 - (lt - 0.34) / 0.3, 0.0, 1.0)
+				draw_upgrade_icon(str(pr.get("icon", "")), Vector2(c.x, item_y), 0.66)
+				# the level STAMPS up beside the work
+				var pop = 1.0 + 0.5 * clampf(1.0 - (lt - 0.34) / 0.18, 0.0, 1.0)
+				text(str(pr.get("name", "")).to_upper(), Vector2(0, item_y - 64), 15, Color.WHITE)
+				text("LV %d → LV %d" % [int(pr.get("old", 0)), int(pr.get("new", 0))],
+					Vector2(0, item_y + 66), int(19.0 * pop), GOLD)
+			# finished presses line up small along the bed front
+			for done_i in idx:
+				var dpr: Dictionary = presses[done_i]
+				var dx = c.x + (float(done_i) - float(maxi(1, idx) - 1) / 2.0) * 54.0
+				draw_upgrade_icon(str(dpr.get("icon", "")), Vector2(dx, bed_y + 34.0), 0.4)
+				text("LV %d" % int(dpr.get("new", 0)), Vector2(dx - 27, bed_y + 62), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 54.0)
+		draw_forge_press(c, head_top, seam, accent, false)
+	else:
+		# SUMMARY: every affected power, old level -> new level, plain.
+		draw_forge_press(c, head_rest - 6.0, 0.0, accent, false)
+		var panel = Rect2(c.x - 250.0, c.y - 108.0, 500.0, 66.0 + float(presses.size()) * 27.0)
+		draw_card_frame(panel, true, accent, Color(0.03, 0.05, 0.12, 0.97))
+		text("SURGE — WHAT THE FORGE DID", panel.position + Vector2(0, 34), 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x)
+		var ly = panel.position.y + 66.0
+		for pr2 in presses:
+			text(str(pr2.get("name", "")).to_upper(), panel.position + Vector2(36, ly), 14, Color(0.85, 0.92, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 330.0)
+			text("LV %d → LV %d" % [int(pr2.get("old", 0)), int(pr2.get("new", 0))], panel.position + Vector2(panel.size.x - 136, ly), 14, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 100.0)
+			ly += 27.0
 
 
 func finish_reactor_pick(banner: String, accent: Color, ceremony = null, big: bool = false, xform_spec: Dictionary = {}) -> void:
@@ -14273,13 +14543,16 @@ func choose_overclock_option(i: int) -> void:
 		else:
 			rumble(0.5, 0.85, 0.45)
 		var asc_icons: Array = []
+		var asc_names: Array = []
 		for acid in ascension_components(u.id):
 			asc_icons.append(str(acid))
+			asc_names.append(power_name(str(acid)))
 		finish_reactor_pick(("TRIPLE ASCENSION: " if triple else "ASCENSION: ") + u.name.replace("★★★ ", "").to_upper(),
 			GOLD, snd_ceremony_asc, triple,
-			{"kind": "ascend", "in_icons": asc_icons, "center_icon": "", "result_icons": [u.id],
+			{"kind": "ascend", "heavy": true, "load_t": 0.9, "reveal_t": 1.55, "dur": 3.1,
+			"in_icons": asc_icons, "center_icon": "", "result_icons": [u.id],
 			"result_name": u.name.replace("★★★ ", ""), "result_sub": asc_tier_label(u.id, 1),
-			"result_line": "BEYOND BASE LV3 — COMPONENTS CONSUMED", "accent": GOLD})
+			"result_line": "EVOLVED FROM " + " + ".join(PackedStringArray(asc_names)) + " — COMPONENTS CONSUMED", "accent": GOLD})
 		return
 	if overclock_step == 1:
 		overclock_target = u.id
@@ -14311,7 +14584,7 @@ func choose_overclock_option(i: int) -> void:
 		finish_reactor_pick("FUSION: " + hybrid_name.to_upper(), PURPLE, snd_ceremony_fuse, false,
 			{"kind": "fuse", "in_icons": [first_icon, second_icon], "center_icon": "", "result_icons": res_icons,
 			"result_name": hybrid_name, "result_sub": "SUPERWEAPON LV" + str(int(new_hybrid.level)),
-			"result_line": "BOTH POWERS AT FULL STRENGTH — ONE SLOT", "accent": PURPLE})
+			"result_line": "FUSED FROM " + power_name(first_id) + " + " + power_name(second_id) + " — BOTH AT FULL STRENGTH, ONE SLOT", "accent": PURPLE})
 		return
 	# Overclock: sacrifice first (removes all levels, frees slot), then
 	# one tier beyond cap — plain LV3->LV4, Ascended III->IV, superweapon
@@ -14355,11 +14628,12 @@ func choose_overclock_option(i: int) -> void:
 	rumble(0.6, 0.95, 0.55)
 	add_floater(player.pos + Vector2(0, -44), sacrifice_name + " sacrificed", Color(1.0, 0.6, 0.5), 16, 1.4)
 	play_sfx(snd_nova, -3.0, 0.8)
+	var oc_parents = entry_parents_line(first_id)
 	finish_reactor_pick("OVERCLOCK: " + target_name.to_upper() + (" " + asc_tier_label(first_id.trim_prefix("asc:"), int(upgrades.get(first_id.trim_prefix("asc:"), 1))) if first_id.begins_with("asc:") else " LV4"), ORANGE, snd_ceremony_oc, false,
 		{"kind": "overclock", "in_icons": [oc_sac_icon], "center_icon": oc_target_icon, "result_icons": [oc_target_icon],
 		"result_name": target_name,
 		"result_sub": (asc_tier_label(first_id.trim_prefix("asc:"), int(upgrades.get(first_id.trim_prefix("asc:"), 1))) if first_id.begins_with("asc:") else "LV4"),
-		"result_line": "ONE TIER BEYOND THE CAP — UNSTABLE", "accent": ORANGE})
+		"result_line": ("MADE FROM " + oc_parents + " — " if oc_parents != "" else "") + "ONE TIER BEYOND THE CAP — UNSTABLE", "accent": ORANGE})
 
 
 func enforce_hull_cap() -> void:
@@ -14596,7 +14870,15 @@ func apply_upgrade(id: String) -> void:
 			pool.shuffle()
 			var want = randi_range(3, 5) if has_contract("reactor_tuner") else randi_range(1, 5) # Reactor Tuner: better SURGE
 			var n = 0
+			last_surge_results = [] # the Forge Press reveal reads exactly what the dice did (Dec 28, 2026)
 			for pid in pool.slice(0, want):
+				var old_lvl = 0
+				if pid.begins_with("asc:"):
+					old_lvl = int(upgrades.get(pid.trim_prefix("asc:"), 0))
+				elif pid.begins_with("fused:"):
+					old_lvl = int(fusions[int(pid.trim_prefix("fused:"))].level)
+				else:
+					old_lvl = int(upgrades.get(pid, 0))
 				if pid.begins_with("asc:"):
 					var said2 = pid.trim_prefix("asc:")
 					upgrades[said2] = mini(asc_max_level(said2), int(upgrades.get(said2, 0)) + 1)
@@ -14608,6 +14890,8 @@ func apply_upgrade(id: String) -> void:
 				else:
 					apply_upgrade(pid)
 					upgrades[pid] = upgrades.get(pid, 0) + 1
+				last_surge_results.append({"icon": entry_icon_id(pid), "name": power_name(pid),
+					"old": old_lvl, "new": old_lvl + 1})
 				n += 1
 			if n > 0:
 				add_floater(player.pos + Vector2(0, -44), "SURGE x" + str(n), Color(0.78, 0.57, 1.0), 18, 1.4)
@@ -24613,19 +24897,31 @@ func draw_upgrade() -> void:
 		# rarity banner strip
 		ink_poly(self, shard_pts(Rect2(r.position + Vector2(8, 8), Vector2(r.size.x - 16, 22)), 6.0),
 			Color(cat_color, 0.2 if hover else 0.13), 1.2, Color(cat_color, 0.75))
-		text(str(rar[0]) + "  ·  " + ("ACCESSORY" if u.cat == "PASSIVE" else u.cat),
+		# Banner: rarity + category — or the equipment STATE for
+		# fused/ascended gear (Christopher, Dec 28, 2026: state must be
+		# plain on the card face).
+		var cat_word = "ACCESSORY" if u.cat == "PASSIVE" else u.cat
+		if u.id.begins_with("fused:"):
+			cat_word = "FUSED"
+		elif u.id.begins_with("asc:"):
+			cat_word = "ASCENDED"
+		text(str(rar[0]) + "  ·  " + cat_word,
 			r.position + Vector2(0, 24), 12, cat_color, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		# Level line: CURRENT level big and gold, with the target level
+		# this pick grants (Christopher, Dec 28, 2026: "you should see
+		# CLEARLY what power level a weapon or accessory is").
 		if u.id.begins_with("asc:"):
 			var aid4 = u.id.trim_prefix("asc:")
 			text(asc_tier_label(aid4, lvl) + " → " + ROMAN[clampi(lvl, 0, ROMAN.size() - 1)] + " / " + ROMAN[asc_max_level(aid4) - 1],
-				r.position + Vector2(0, 42), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 50), lvl, asc_max_level(aid4), GOLD)
+				r.position + Vector2(0, 44), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 54), lvl, asc_max_level(aid4), GOLD)
 		elif lvl > 0 and u.cat in ["WEAPON", "PASSIVE", "FUSION"]:
 			var tot = (HYBRID_OVERCLOCK_LEVEL if lvl >= HYBRID_OVERCLOCK_LEVEL else HYBRID_MAX_LEVEL) if u.cat == "FUSION" else 3
-			text("LV %d / %d" % [lvl, tot], r.position + Vector2(0, 42), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 50), lvl, tot, cat_color)
+			text("LV %d → LV %d" % [lvl, mini(lvl + 1, tot)], r.position + Vector2(0, 44), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 54), lvl, tot, cat_color)
 		elif lvl <= 0 and u.cat in ["WEAPON", "PASSIVE"]:
-			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 46), 0, 3, cat_color)
+			text("NEW — LV1 ON PICK", r.position + Vector2(0, 44), 14, cat_color, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 54), 0, 3, cat_color)
 		# icon medallion: glow ring, rotating dashed arc, reticle when selected
 		var med = r.position + Vector2(r.size.x / 2, 88)
 		glow_disc(self, med, 48.0, cat_color, 0.5 if hover else 0.3)
@@ -24816,9 +25112,9 @@ func draw_overclock_list() -> void:
 			pip_total = HYBRID_OVERCLOCK_LEVEL if pip_lvl >= HYBRID_OVERCLOCK_LEVEL else HYBRID_MAX_LEVEL
 			if list_mode == "overclock" and overclock_step == 1:
 				pip_total = HYBRID_OVERCLOCK_LEVEL
-				tier_label = "SUPERWEAPON LV3 / 3 → LV4"
+				tier_label = "FUSED · SUPERWEAPON LV3 / 3 → LV4"
 			else:
-				tier_label = "SUPERWEAPON LV%d / %d — both LV3 abilities" % [pip_lvl, pip_total]
+				tier_label = "FUSED · SUPERWEAPON LV%d / %d — both LV3 abilities" % [pip_lvl, pip_total]
 		else:
 			pip_lvl = 3
 			pip_total = 4 if list_mode == "overclock" and overclock_step == 1 else 3
@@ -24835,7 +25131,10 @@ func draw_overclock_list() -> void:
 		var detail: String = str(u.get("desc", ""))
 		var gain = ""
 		if list_mode.begins_with("ascend"):
-			detail = asc_plain_desc(u.id) + (" Consumes all 3, one slot." if is_triple_ascension(u.id) else " Consumes both, one slot.")
+			var evo_names: Array = []
+			for ecid in ascension_components(u.id):
+				evo_names.append(power_name(str(ecid)))
+			detail = "Evolves from " + " + ".join(PackedStringArray(evo_names)) + ". " + asc_plain_desc(u.id) + (" Consumes all 3, one slot." if is_triple_ascension(u.id) else " Consumes both, one slot.")
 			gain = "▲ CONSUMES 3 · RUN-DEFINING" if is_triple_ascension(u.id) else "▲ CONSUMES PAIR · ONE SLOT"
 		elif list_mode == "fuse" and overclock_step == 1:
 			gain = "▲ PICK FIRST · THEN PARTNER"
@@ -24848,6 +25147,11 @@ func draw_overclock_list() -> void:
 		else:
 			detail = str(OVERCLOCK_DESC.get(u.id, detail))
 			gain = "▲ +1 TIER · SACRIFICE NEXT"
+		# Fused/ascended entries name their parents on the card
+		# (Christopher, Dec 28, 2026 — fused/ascended clarity).
+		var parents_line2 = entry_parents_line(u.id)
+		if parents_line2 != "" and not list_mode.begins_with("ascend"):
+			detail = entry_state_label(u.id) + " — made from " + parents_line2 + ". " + detail
 		draw_wrapped_text_fit(detail, r.position + Vector2(14, 126 if compact else 164),
 			11 if compact else 12, Color(0.8, 0.94, 1.0), r.size.x - 28, true, 8, 9,
 			56.0 if compact else 86.0)
@@ -24934,10 +25238,10 @@ func draw_loadout() -> void:
 	var owned_asc: Array = []
 	for ev in EVOLUTIONS:
 		if upgrades.get(ev[0], 0) > 0:
-			owned_asc.append("★ " + ev[1])
+			owned_asc.append("★ " + ev[1] + " (from " + power_name(str(ev[2])) + " + " + power_name(str(ev[3])) + ")")
 	for tr in TRIPLE_ASCENSIONS:
 		if upgrades.get(tr[0], 0) > 0:
-			owned_asc.append("★★★ " + tr[1])
+			owned_asc.append("★★★ " + tr[1] + " (from " + power_name(str(tr[2])) + " + " + power_name(str(tr[3])) + " + " + power_name(str(tr[4])) + ")")
 	var ready: Array = []
 	for tr in available_triples():
 		ready.append("★★★ " + tr.name.replace("TRIPLE: ", ""))
@@ -24998,12 +25302,19 @@ func draw_slots(cat: String, y: float) -> void:
 				var pip_color = GOLD if o.has("asc") else (ORANGE if p >= 3 else (PURPLE if o.hybrid else (GOLD if lvl >= 3 else cat_color)))
 				draw_circle(pc, 4.0, pip_color if p < lvl else Color(1, 1, 1, 0.18))
 				outline_pts(self, ellipse_pts(pc, 4.0, 4.0, 0, 14), Color(INK, 0.6), 1.0)
+			# Level/state tag for EVERY entry (Christopher, Dec 28,
+			# 2026: levels must be plain in the build display too —
+			# pips alone were not clear enough).
 			if o.has("asc"):
 				text(asc_tier_label(str(o.asc), lvl), Vector2(tx + 8 + pip_total * 13 + 4, y + 33), 9, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 90.0)
+			elif o.hybrid:
+				text("FUSED · LV%d" % lvl, Vector2(tx + 8 + pip_total * 13 + 4, y + 33), 9, PURPLE, HORIZONTAL_ALIGNMENT_LEFT, 90.0)
 			elif lvl >= 4:
-				text("LV4", Vector2(x + 180, y + 33), 10, ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
-			elif lvl >= 3 and not o.hybrid:
-				text("MAX", Vector2(x + 180, y + 33), 10, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 40.0)
+				text("LV4", Vector2(tx + 8 + pip_total * 13 + 4, y + 33), 9, ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 60.0)
+			elif lvl >= 3:
+				text("LV3 · MAX", Vector2(tx + 8 + pip_total * 13 + 4, y + 33), 9, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 70.0)
+			else:
+				text("LV%d" % lvl, Vector2(tx + 8 + pip_total * 13 + 4, y + 33), 9, cat_color, HORIZONTAL_ALIGNMENT_LEFT, 50.0)
 		else:
 			ink_poly(self, rounded_pts(rect, 9.0), Color(1, 1, 1, 0.02), 1.4, Color(1, 1, 1, 0.16))
 			text("— EMPTY SLOT —", Vector2(x, y + 24), 11, Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER, slot_w - 10.0)

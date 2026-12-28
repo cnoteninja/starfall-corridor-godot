@@ -718,3 +718,59 @@ accessory). Ascensions 24 → **28** (16 weapon + 12 accessory).
   beamscythe_beam (plasma beam texture), proj_pellet (molten
   slug) — generated this pass, alpha-processed, wired into the
   sprite loader. No flat stand-ins.
+
+---
+
+## Addendum — Playtest Notebook Fix Pass (Dec 28, 2026, evening)
+
+Christopher's live playtest notebook, all items approved and shipped:
+
+- **Carrier shield 300 → 900** ("200 percent stronger" = triple).
+  Gate-clear restore held at a **flat +90** (was 30% of max = 90 at
+  the old max; it does NOT scale to 270).
+- **Orbit Drone re-ruled**: the drone no longer fires a generic bolt.
+  It fires the flown ship's OWN main-cannon pattern (same
+  `ship_gun_pellets`, same projectile bodies/effects — carrier
+  missiles splash, wraith needles delete, prism pulses tower, pyre
+  rounds burn) at **0.5× damage** (`DRONE_CANNON_FRAC`), 0.85× body
+  size, volley every 0.4s (0.28s under SWARM SOVEREIGN). Not the main
+  gun: no Onslaught multiplier, no Ricochet bounce, no Split Shot
+  multiplication. Carrier Wing's split shots fire a second copy of
+  the pattern; SWARM SOVEREIGN keeps its ×1.4 and burning shots.
+  Fusion-delivered drone volleys (`fusion_drone_volley`, non-arc
+  mode) follow the same rule. Drone-pair descs re-checked — Drone
+  Circuit / Reaper Wing / Detonator Wing / Carrier Wing / Tractor
+  Wing / SWARM SOVEREIGN all key off drone KILLS or drone count,
+  which the new pattern preserves; no pair text needed changes. The
+  base Orbit Drone card now states the rule plainly.
+- **THE FORGE PRESS replaces the swirl ceremony** (Christopher: the
+  Ball x Pit spiral merge was "stolen — we need our own thing").
+  FUSE: both items slide into the carrier forge press, slam, seam
+  light, lift, reveal card. EVOLVE: same press, heavier (double
+  strike, longer beat). OVERCLOCK: the sacrifice is pressed INTO the
+  target. SURGE: mechanics unchanged (full random, BxP rules), but
+  the reveal is a press sequence — each affected power pressed once
+  per level gained, its level stamping up per slam — ending on a
+  summary panel (name, old → new level, plain text).
+- **Card clarity**: every power card shows its CURRENT level big
+  (with the target level the pick grants, e.g. LV2 → LV3; NEW —
+  LV1 ON PICK for fresh powers). Fused/ascended cards state FUSED /
+  ASCENDED on the banner and NAME their parents (draft-card descs,
+  reactor list details, ceremony result lines, loadout footer). The
+  build display (loadout slots) tags every entry LV n / FUSED · LV n
+  / ASCENDED tier.
+- **Front-only arrivals (corridor)**: `spawn_point()` in corridor
+  mode now ALWAYS enters from the open far end. The old edge roll's
+  "behind" band (43%) was being y-clamped into mid-screen pop-ins
+  beside the player — the side entries Christopher saw. Audit of all
+  entry points: director batches/packs/floor refill/trickle (via
+  spawn_point) ✓ front; spawn surges (corridor branch) ✓ front;
+  obstacles ✓ ahead (480–680px); gate mini-bosses ✓ ahead (430px);
+  boss ✓ ahead (430px); reactor barge ✓ ahead (460px, lateral
+  offset inside the field); corridor props ✓ ahead. In-field
+  deployments are not arrivals and are unchanged: minelayer/
+  tidecaller mines, Surveyor stakes, Siren-spawned mistwraiths, boss
+  adds shed around the boss, rodwrecks. Legacy arena zones 2–3 keep
+  their ring entry until their corridor conversion.
+- Totals unchanged: 26 powers / 40 fusion pairs / 28 evolutions /
+  11 triples.
