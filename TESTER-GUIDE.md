@@ -73,7 +73,7 @@ In menus: mouse, arrow keys + **Enter**, or the controller all work.
 - **NEW — CHARTED:** the first time a ship clears a zone, it has **CHARTED** that zone. Zone 2 opens when **2 different ships** have charted Zone 1.
 - **NEW — ship levels:** every ship levels up permanently from its kills (up to level 15), gaining small stat boosts. Levels are shown on the ship select screen.
 - **Heads up:** this build resets all progression once — everyone starts over. Your settings are kept.
-- Sometimes a big **reactor carrier** ship arrives with an escort. Kill it, grab the core it drops, and you can **fuse** two maxed-out powers into one stronger power.
+- Sometimes a big **reactor carrier** ship arrives with an escort. Kill it, grab the core it drops, and you can **fuse** two maxed-out powers into one stronger power — but only pairs whose mechanics actually fit together. If a combination makes no sense, the Reactor won't offer it.
 - Each zone ends with a **boss**. Beat it to move on.
 - Killed enemies sometimes drop a **green repair cell** — fly over it with a damaged hull to restore hull. It waits on the field for a while, and it isn't used up if your hull is already full.
 

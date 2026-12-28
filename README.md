@@ -42,8 +42,8 @@ procedural synthesis remains as fallback if a file is missing.
   sprite sheets sliced + chroma-keyed; procedural `_draw` art remains as
   fallback if an asset is missing. First editor open imports them; the
   embedded-PCK export includes them (~3.4 MB).
-- **Pooled 2D point lights** (28 max, no shadows): engine, Tesla bubble, ion
-  beam, muzzle/explosion flashes, reactor pickups, boss core, warning pulse,
+- **Pooled 2D point lights** (28 max, no shadows): engine, Tesla bubble,
+  muzzle/explosion flashes, reactor pickups, boss core, warning pulse,
   overclock flicker. CanvasModulate darkens ambient slightly so lights pop.
 - **Hex shield shader** (`assets/shield.gdshader`) for Tesla Shield bubble
   and shield-charge hex; HDR hit-flash tints; death-ghost dissolve sprites.
@@ -88,20 +88,24 @@ procedural synthesis remains as fallback if a file is missing.
   Mini-bosses/carriers get the light version: frontal armor, per-hit
   cap, phase 2 at 50% (faster + radial bursts).
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
-  3 accessory slots**. Roster (Dec 23, 2026 rework): **13 weapons** (Ion
-  Cannon, **Nova Blaster**, Seeker Missiles, Tesla
+  3 accessory slots**. Roster (Dec 23, 2026 rework; Dec 28, 2026: Ion
+  Cannon and Soul Steal Rounds removed): **11 weapons** (**Nova Blaster**,
+  Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
-  Hullborer Hive, Sub-Zero, Black Hole, Acid Bomb, Soul Steal Rounds**) + **12 accessories** (Overclocked Cannons, Split Shot,
+  Hullborer Hive, Sub-Zero, Black Hole, Acid Bomb**) + **12 accessories** (Kill Circuit, Split Shot,
   Afterburner, Orbit Drone, Reactor Core, Crit Core,
   **Tribute Core, Detonator Rounds, Salvage Collector, Dash Capacitor,
   Repulser Shield, Giantslayer Core**).
+  **Kill Circuit** (Dec 28, 2026, replaces Overclocked Cannons in the same
+  slot): kills grant a stacking fire-rate surge that decays over time —
+  the buff must be fed by killing, and its ceiling is a stack cap.
   Dec 27, 2026 accessory rework (Christopher): Reactor Core is **the
   Vent** now — firing stores heat, a full store vents as a damage pulse
-  (Overclocked Cannons alone owns damage/fire-rate stats); Afterburner
+  (Kill Circuit alone owns the fire-rate-surge slot); Afterburner
   owns dash speed/distance + the solar fire trail only, Dash Capacitor
   alone owns dash recharge + dash-through damage; Scavenger Core became
   **Tribute Core** (kills charge an extra special use — no kill healing;
-  heal cells + Soul Steal own sustain); new 12th accessory
+  heal cells own sustain); new 12th accessory
   **Giantslayer Core** (+damage vs elites/minibosses/bosses only).
   Crit Core covers crit chance + crit damage. Dec 24, 2026 (Christopher):
   Armor Plating / Aegis Shield / Spite Armor removed; Salvage Collector
@@ -116,27 +120,28 @@ procedural synthesis remains as fallback if a file is missing.
   when hurt) at **~0:40, ~1:10, ~2:20 and ~3:30**, escorted-barge
   mini-boss squadrons at **~1:45 and ~2:55** (kill-count fallbacks),
   6 per run. REACTOR RUSH adds two more early (~0:58, ~2:42). Reactor menu (triples first):
-  **★★★ Triple Ascend** (5 weapon forms: ZEUS PROTOCOL Ion+Chain+Tesla,
-  SOLAR ECLIPSE Nova Blaster+Seekers+Flak, EVENT HORIZON
-  Ion+Nova Blaster+Tesla, HULLBREAKER PROTOCOL Ion+Flak+Hullborer, ABSOLUTE
-  ZERO Tesla+Chain+Hullborer; **5 accessory forms**: GLASS STAR
-  Reactor+Crit+Rapid, SLIPSTREAM SOVEREIGN Dash+Collector+Rapid, CARRION GOD
+  **★★★ Triple Ascend** (weapon forms include
+  SOLAR ECLIPSE Nova Blaster+Seekers+Flak, ABSOLUTE
+  ZERO Tesla+Chain+Hullborer; **accessory forms**: GLASS STAR
+  Reactor+Crit+Kill Circuit, SLIPSTREAM SOVEREIGN Dash+Collector+Kill Circuit, CARRION GOD
   Scavenger+Detonator+Collector, SWARM SOVEREIGN Drone+Split+Afterburner,
-  BLOOD ENGINE Scavenger+Rapid+Detonator — consumes all 3),
-  **Weapon Ascend** (11 weapon+weapon pairs: Tempest Beam, Storm Field,
+  BLOOD ENGINE Scavenger+Kill Circuit+Detonator — consumes all 3),
+  **Weapon Ascend** (weapon+weapon pairs:
   Homing Sun, Cluster Sun, Skyfall Swarm, Razor Storm, Judgement Storm,
-  Minefield Barrage, Grinder Field, Lance of Dawn),
+  Minefield Barrage, Grinder Field),
   **Accessory Ascend** (12 accessory+accessory pairs: Glass Cannon,
-  Harvest Field, Solar Fan, Carrier Wing, Overdrive, Slipstream, Hive
+  Harvest Field, Solar Fan, Carrier Wing, Heat Slug, Slipstream, Hive
   Carrier, Afterburn Storm, Cluster Rounds, Phase Assassin, Tractor Wing,
   Shockwave Protocol) — **separate tracks, never cross-mixed** (Christopher, Dec 23,
   2026; cross recipes like Godslug/Tempest Engine removed, code parked).
   Ascending **consumes both components**, slots freed, evolved form keeps
   merged effects + bonus; consumed powers can't re-draft.
-  **Fuse** any two LV3 powers into a hybrid with both effects (restarts
-  LV1, frees a slot, chain-fusable; hybrids cannot
-  Ascend/Overclock/be sacrificed — Fuse stays cross-category, it's fusion
-  not Ascension), **Overclock** one LV3 to LV4 by sacrificing another
+  **Fuse** two LV3 powers whose mechanics actually fit together into a
+  hybrid with both effects (restarts LV1, frees a slot, chain-fusable;
+  hybrids cannot Ascend/Overclock/be sacrificed). Fusion is an authored
+  table, not any-pair: only combinations with a real synergy exist —
+  weapons with weapons, accessories with accessories (Dec 28, 2026,
+  Christopher: "Fusions need to make sense"), **Overclock** one LV3 to LV4 by sacrificing another
   LV3, or **Surge** (randomly level 1-5 powers).
   Ascend/Fuse/Overclock lists have a **BACK** button (ESC / pad B /
   right-click) returning to the Reactor menu without consuming it.
@@ -156,14 +161,14 @@ procedural synthesis remains as fallback if a file is missing.
   20-node unlock screen from the title (U / pad X): starting weapon/accessory
   choices, +reroll/banish, slot protocols (4+2 / 2+4), cosmetic trails.
   Variety/agency only, no stat grind.
-- Weapons include the constant thick **Ion Cannon** beam, the charged
+- Weapons include the charged
   piercing **Nova Blaster** orb, purple **Chain Lightning**, the
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —
-  13 weapons, 12 accessories, 30 ascensions (16 weapon + 14 accessory,
-  separate tracks), 15 triples (9 weapon + 6 accessory). Overdrive
-  (rapid+reactor): heat, every 10th volley an overcharged slug, release
+  11 weapons, 12 accessories, 23 ascensions (9 weapon + 14 accessory,
+  separate tracks), 12 triples (6 weapon + 6 accessory). Heat Slug
+  (Kill Circuit+Reactor Core): heat, every 10th volley an overcharged slug, release
   to vent a shockwave. Salvage Collector widens the pickup field, pays bonus
   shards, and strengthens repair pickups; Dash Capacitor is the
   dash-recharge piece (and damages ships dashed through); Tribute Core
@@ -214,5 +219,4 @@ Sub-Zero (Dec 24, 2026): periodic ice shards chill/weaken ships; 3 stacks freeze
 
 Black Hole — CRUSH CORE (redesigned Dec 26, 2026; originally Dec 24 gravity-delete): gravity round every 7/6/5/4s in aim direction flies out, anchors, and pulls enemy ships in (never the player). Ships held at the core are crushed — damage ramps the longer they're trapped (2.2/3.0/4.0/5.6× base DPS, capping at 9/12/16/22×) — and on expiry the singularity collapses, bursting 7/10/14/20× damage at the center (35% at the rim) across its pull radius. Bosses are never pulled but take crush ticks (2.6/3.4/4.4/6.0×/s) and the collapse burst (10/13/18/25×) when caught in the radius. Ascends with Singularity Mines into Twin Singularities; with Sub-Zero into Frozen Singularity (crush also chills).
 
-Soul Steal Rounds (Dec 27, 2026, Christopher: 13th weapon): pale soul-light bolts hunt the nearest rogue; every hit can steal life force (Ball x Pit Vampire values: LV1 4.5%/+1 hull, LV2 6%/+1, LV3 6%/+2, Overclock IV 8%/+2) — a wisp of stolen light flies home and restores hull on arrival, capped at max. Steals DIM the victim; 3 steals leave it HOLLOW (moves 25% slower, weapons cycle slower) and a Hollow death bursts into 3 healing wisps. Bosses can be stolen from at half proc chance but never hollow. No authored Ascensions yet (Christopher's call later); generic Fusion works, its trait fires bonus soul bolts.
 Acid Bomb (Dec 25, 2026, Christopher: 12th weapon): lobbed corrosive bombs burst into a lingering acidic aerosol cloud; ships inside melt over time and armor softens (+8% damage taken per melt stack, cap 5; boss +6%). LV3 lobs 2 bombs, Overclock IV 3 huge ones. Ascends with Flak (Corrosion Barrage) and Hullborer (Melting Brood); Triple MELTDOWN PROTOCOL with Flak + Singularity Mines.

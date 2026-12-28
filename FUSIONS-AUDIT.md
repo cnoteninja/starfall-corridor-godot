@@ -582,3 +582,24 @@ SOVEREIGN (Drone+Split+Afterburner). Generic fusion trait lays solar
 fire + recharges dash; Rapid/Split partner volleys ignite on hit.
 Painted icon assets/icon_afterburner.png. Bullet 'ricochet' field is now
 inert (always 0; parked bounce code unreachable).
+
+## Removal resolution (Dec 28, 2026 — Christopher)
+
+The audit tables and Dec 25–26 resolutions above are the pre-removal
+record at their commits; the following supersedes them as current state:
+
+- **Ion Cannon removed entirely.** Its pair Ascensions **Tempest Beam**,
+  **Storm Field** and **Lance of Dawn**, and its Triple Ascensions
+  **ZEUS PROTOCOL**, **EVENT HORIZON** and **HULLBREAKER PROTOCOL**,
+  are removed with it.
+- **Soul Steal Rounds removed entirely**, including its Hollowing effect
+  and its four Ascensions: **Hollow Hive**, **Sun Eater**, **Cold Light**
+  and **Light Siphon**.
+- **Overclocked Cannons replaced by Kill Circuit** in the same accessory
+  slot: kills grant a stacking fire-rate surge that decays over time —
+  the buff must be fed by killing, and its ceiling is a stack cap (no
+  longer a flat +55% fire rate). Its Ascension pairings carry over with
+  Kill Circuit as the component: **Heat Slug**, **Slipstream**,
+  **Afterburn Storm**, **GLASS STAR**, **SLIPSTREAM SOVEREIGN** and
+  **BLOOD ENGINE** all remain.
+- Roster is now **11 weapons / 12 accessories**.

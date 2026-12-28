@@ -284,7 +284,7 @@ Say it straight: **a player who only ever flies one ship can never open Zone 3.*
 
 ### 5.5 First-clear rewards beyond kindling
 
-Ball x Pit also pays a new ball + passives on a level's first clear. Starfall's draft pool is already complete (13 weapons / 12 accessories, all live from Zone 1), so gating pool content behind zones would *remove* things current players have. **Proposal: defer pool additions.** Ship now: a **one-time mission bonus** on each ship's first clear of a zone (suggested 150◆ — meaningful early, trivial late, and it directly funds the next ship purchase, §5.4). Per-zone draft-pool additions can be designed later as *new* content (a zone-flavored weapon per zone) without taking anything away. Marked as Decision 9.
+Ball x Pit also pays a new ball + passives on a level's first clear. Starfall's draft pool is already complete (11 weapons / 12 accessories, all live from Zone 1), so gating pool content behind zones would *remove* things current players have. **Proposal: defer pool additions.** Ship now: a **one-time mission bonus** on each ship's first clear of a zone (suggested 150◆ — meaningful early, trivial late, and it directly funds the next ship purchase, §5.4). Per-zone draft-pool additions can be designed later as *new* content (a zone-flavored weapon per zone) without taking anything away. Marked as Decision 9.
 
 ---
 
