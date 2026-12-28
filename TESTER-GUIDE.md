@@ -68,7 +68,11 @@ In menus: mouse, arrow keys + **Enter**, or the controller all work.
 
 - You fly a mercenary ship through zones, collecting **Power Shards** from kills.
 - Collecting shards fills your upgrade bar — when it fills, you pick **1 of 3 upgrades**, right there in the fight.
-- Shards also bank permanently between runs and are spent in the **Shardworks** (from the title screen) on lasting upgrades.
+- Shards you bank are spent in the **Shardworks** (from the title screen) on lasting upgrades. **Banked shards are never lost — but a run only banks what it earns if you CLEAR the zone.** If your ship dies, that run pays nothing: no shards, no bonuses. The one exception: your ship still keeps the **XP** it earned (1 kill = 1 XP), win or lose.
+- **NEW — Zone 1 is a corridor run now:** a 12-minute road to the boss, shown on the journey bar at the top of the screen. Twice on the road the corridor **seals** and a gate mini-boss blocks you — the **Gravehauler** at 4 minutes, **The Surveyor** at 8. Kill it to move on. Two harder speed settings (Turbo 9:00, Light Speed 7:00) run the same road faster and pay more.
+- **NEW — CHARTED:** the first time a ship clears a zone, it has **CHARTED** that zone. Zone 2 opens when **2 different ships** have charted Zone 1.
+- **NEW — ship levels:** every ship levels up permanently from its kills (up to level 15), gaining small stat boosts. Levels are shown on the ship select screen.
+- **Heads up:** this build resets all progression once — everyone starts over. Your settings are kept.
 - Sometimes a big **reactor carrier** ship arrives with an escort. Kill it, grab the core it drops, and you can **fuse** two maxed-out powers into one stronger power.
 - Each zone ends with a **boss**. Beat it to move on.
 - Killed enemies sometimes drop a **green repair cell** — fly over it with a damaged hull to restore hull. It waits on the field for a while, and it isn't used up if your hull is already full.

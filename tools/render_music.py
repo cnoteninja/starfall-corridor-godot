@@ -529,6 +529,17 @@ def build_variants(S):
         ("pads", 1.2, True), ("brass", 1.05, True), ("boss", 1.0, False),
         ("timpani", 0.65, False), ("arp", 0.8, True), ("fx", 1.0, False), ("counter", 0.7, True),
     ], pump_depth=0.44, kicks=2, verb_g=1.1, target_rms=0.19)
+    # FINALE (corridor pilot, Dec 28, 2026): the final-30-seconds
+    # approach swell — the motif mix at full stretch plus doubled
+    # timpani/brass/fx weight, so the road into the boss audibly
+    # leans forward. Same stems, same loop grid: the switch lands on
+    # the shared bar boundary like every other variant change.
+    variants["finale"] = mix([
+        ("drums_groove", 1.0, False), ("drums_full", 1.0, False), ("bass16", 1.05, True),
+        ("strings", 1.1, True), ("pads", 1.1, True), ("brass", 1.15, True),
+        ("timpani", 0.85, False), ("arp", 0.95, True), ("fx", 1.25, False),
+        ("motif", 1.0, False), ("counter", 1.05, True),
+    ], pump_depth=0.42, delay_g=1.2, verb_g=1.1, target_rms=0.185)
     return variants
 
 
@@ -560,6 +571,10 @@ def stats(name, data):
 
 
 def main():
+    import sys
+    only = None
+    if "--only" in sys.argv:
+        only = sys.argv[sys.argv.index("--only") + 1]
     here = os.path.dirname(os.path.abspath(__file__))
     assets = os.path.join(os.path.dirname(here), "assets")
     os.makedirs(assets, exist_ok=True)
@@ -570,6 +585,8 @@ def main():
         print(f"  stem {name:14s} rms={r:.4f} peak={np.max(np.abs(stem)):.3f}")
     variants = build_variants(S)
     for name, data in variants.items():
+        if only is not None and name != only:
+            continue # stem humanization is unseeded per-call: never re-render shipped loops
         path = os.path.join(assets, f"music_{name}.wav")
         write_wav(path, data)
         stats(name, data)
