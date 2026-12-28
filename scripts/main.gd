@@ -7657,9 +7657,9 @@ func boss_make_parts(def_id: String) -> Array:
 			# parts too — the drowned ships inside her. They are only
 			# hittable while SURFACED (see boss_part_pos / damage
 			# gates); breaking one kills its attack for the fight.
-			{"id": "wreck_bell", "name": "THE BELL-WRECK", "short": "WRECK", "off": Vector2(0, 30), "r": 46.0, "hp": 70.0, "max_hp": 70.0, "broken": false, "flash": 0.0, "wreck": true},
-			{"id": "wreck_chapel", "name": "THE MAST-CHAPEL", "short": "WRECK", "off": Vector2(-70, -60), "r": 46.0, "hp": 70.0, "max_hp": 70.0, "broken": false, "flash": 0.0, "wreck": true},
-			{"id": "wreck_hulls", "name": "THE DROWNED HULLS", "short": "WRECK", "off": Vector2(75, 60), "r": 46.0, "hp": 70.0, "max_hp": 70.0, "broken": false, "flash": 0.0, "wreck": true},
+			{"id": "wreck_bell", "name": "THE BELL-WRECK", "short": "WRECK", "off": Vector2(0, 30), "r": 46.0, "hp": 55.0, "max_hp": 55.0, "broken": false, "flash": 0.0, "wreck": true},
+			{"id": "wreck_chapel", "name": "THE MAST-CHAPEL", "short": "WRECK", "off": Vector2(-70, -60), "r": 46.0, "hp": 55.0, "max_hp": 55.0, "broken": false, "flash": 0.0, "wreck": true},
+			{"id": "wreck_hulls", "name": "THE DROWNED HULLS", "short": "WRECK", "off": Vector2(75, 60), "r": 46.0, "hp": 55.0, "max_hp": 55.0, "broken": false, "flash": 0.0, "wreck": true},
 		]
 	if def_id == "salvage_baron":
 		return [
@@ -8765,18 +8765,18 @@ func keelstar_place(target: Vector2) -> Dictionary:
 	# strike tries the target, then a ring of offsets around it, and
 	# takes the first point that clears every spent mark (else the
 	# clearest point available). A WILD strike — discipline slipping
-	# as his horns break (50% per lost horn) — scatters anywhere near
+	# as his horns break (22% per lost horn) — scatters anywhere near
 	# the target, obeys nothing, and leaves no mark.
 	boss["m_place"] = int(boss.get("m_place", 0)) + 1 # retrofit metrics (Dec 27, 2026): placement instrumentation, read by trailer/boss_metrics_check
 	var horns_down = 0
 	if boss.get("def_id", "") == "salvage_baron":
 		horns_down = (1 if boss_part_broken("crane") else 0) + (1 if boss_part_broken("antenna") else 0)
-	if horns_down > 0 and randf() < 0.5 * float(horns_down):
+	if horns_down > 0 and randf() < 0.22 * float(horns_down): # strengthened Dec 28, 2026: was 0.5/horn — Phase 1 measured 70-100% wild in real fights (horns break in the first ~25s), so the rule was OFF for most of every fight. 22%/horn: discipline bends, it does not evaporate
 		var w = target + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 260.0)
 		w.x = clampf(w.x, 70.0, W - 70.0)
 		w.y = clampf(w.y, 70.0, WORLD_H - 70.0)
 		boss["m_wild"] = int(boss.get("m_wild", 0)) + 1
-		return {"pos": w, "wild": true}
+		return {"pos": w, "wild": true, "from": target, "shifted": false}
 	var cands: Array = [target]
 	for k in 8:
 		cands.append(target + Vector2.from_angle(TAU * float(k) / 8.0 + randf_range(-0.2, 0.2)) * randf_range(90.0, 170.0))
@@ -8792,7 +8792,7 @@ func keelstar_place(target: Vector2) -> Dictionary:
 		if clear >= 24.0:
 			if cc.distance_to(target) > 0.5:
 				boss["m_reloc"] = int(boss.get("m_reloc", 0)) + 1 # the rule MOVED this strike off its target
-			return {"pos": cc, "wild": false}
+			return {"pos": cc, "wild": false, "from": target, "shifted": cc.distance_to(target) > 0.5}
 		if clear > best_clear:
 			best_clear = clear
 			best = cc
@@ -8800,7 +8800,7 @@ func keelstar_place(target: Vector2) -> Dictionary:
 		boss["m_reloc"] = int(boss.get("m_reloc", 0)) + 1
 	if best_clear < 24.0:
 		boss["m_forced"] = int(boss.get("m_forced", 0)) + 1 # NO clean ground existed: clearest-point fallback
-	return {"pos": best, "wild": false}
+	return {"pos": best, "wild": false, "from": target, "shifted": best.distance_to(target) > 0.5}
 
 
 func update_shard_infusion(delta: float, phase: int) -> void:
@@ -8862,7 +8862,7 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 				# memory untouched.
 				if not bool(hz.get("wild", false)) and not bool(hz.get("nomark", false)):
 					var sp: Array = boss.get("spent", [])
-					sp.append({"pos": hz.pos, "r": 58.0, "rot": randf() * TAU})
+					sp.append({"pos": hz.pos, "r": 78.0, "rot": randf() * TAU}) # strengthened Dec 28: was 58 — matches the painted decal (~150px wide) and gives the rule a field it can actually govern
 					while sp.size() > 48:
 						sp.remove_at(0)
 					boss["spent"] = sp
@@ -8891,7 +8891,7 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 	if not is_baron and int(boss.get("volley_left", 0)) > 0:
 		boss.volley_t = float(boss.get("volley_t", 0.0)) - delta
 		if float(boss.volley_t) <= 0.0:
-			boss.volley_t = 0.48 # tempo pass Dec 27 (was 0.55)
+			boss.volley_t = randf_range(0.34, 0.72) if bool(boss.get("doc_crown", false)) else 0.48 # crown down: the metronome itself stumbles (strengthened Dec 28)
 			fire_barrage_pulse(phase)
 		return
 	boss.infuse_t = float(boss.get("infuse_t", 4.5)) - delta
@@ -8910,11 +8910,11 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 		# T4 NEVER TWICE (Dec 27, 2026): every placement obeys the
 		# rule via keelstar_place — disciplined strikes relocate off
 		# spent ground; broken horns make strikes go wild instead.
-		# THE ONE LIE: from phase 3, once per phase, one strike breaks
+		# THE ONE LIE: from phase 2, once per phase, one strike breaks
 		# the rule and falls on spent ground near the player — with a
 		# longer gather (1.35s) so the lie is always fair.
 		var placed = 0
-		if phase >= 3 and not boss.get("spent", []).is_empty():
+		if phase >= 2 and not boss.get("spent", []).is_empty(): # strengthened Dec 28: was phase 3 — Phase 1 measured the Lie firing ~once per fight, in the last seconds
 			var lu: Dictionary = boss.get("lie_used", {})
 			if not lu.has(phase):
 				var best_m = null
@@ -8934,7 +8934,8 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 			var at = lead + Vector2.from_angle(a) * (0.0 if placed == 0 else randf_range(120.0, 165.0))
 			var pl = keelstar_place(at)
 			shard_strikes.append({"pos": pl["pos"], "r": 58.0, "life": 0.85,
-				"max": 0.85, "kind": "lightning", "wild": bool(pl["wild"])})
+				"max": 0.85, "kind": "lightning", "wild": bool(pl["wild"]),
+				"from": pl.get("from", at), "shifted": bool(pl.get("shifted", false))})
 			placed += 1
 		add_floater(boss.pos + Vector2(0, -132), "LIGHTNING STRIKE!",
 			Color(0.65, 0.8, 1.0), 19, 1.0)
@@ -8948,7 +8949,7 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 			return
 		boss["volley_lanes"] = phase + 2 # 3 / 4 / 5 / 6 boulders total
 		boss["volley_left"] = int(ceil(float(phase + 2) / 2.0))
-		boss["volley_t"] = 0.48 # tempo pass Dec 27 (was 0.55)
+		boss["volley_t"] = randf_range(0.34, 0.72) if bool(boss.get("doc_crown", false)) else 0.48 # crown down: the metronome itself stumbles (strengthened Dec 28)
 		fire_barrage_pulse(phase, true)
 
 
@@ -9048,6 +9049,20 @@ func draw_keelstar_telegraph(hz: Dictionary, frac: float) -> void:
 		col = Color(0.95, 0.99, 1.0)
 	# 1) rising charge glow at the strike point
 	glow_disc(self, c, lerpf(r * 0.45, r * 1.12, frac), col, 0.14 + 0.40 * frac)
+	# T4 strengthening (Dec 28, 2026): a RELOCATED strike shows the
+	# rule working — charge visibly jumps ship from the refused
+	# (spent) ground to the clean ground it chose, feeder-style.
+	if bool(hz.get("shifted", false)):
+		var fp0: Vector2 = hz.get("from", c)
+		var jpts = PackedVector2Array()
+		for s in 6:
+			var tt = float(s) / 5.0
+			var pp = fp0.lerp(c, tt)
+			if s > 0 and s < 5:
+				pp += Vector2(randf_range(-8, 8), randf_range(-8, 8)) * (1.0 - tt)
+			jpts.append(pp)
+		draw_polyline(jpts, Color(col, 0.25 + 0.45 * frac), 2.4, true)
+		glow_disc(self, fp0, lerpf(30.0, 8.0, frac), col, 0.25 * (1.0 - frac))
 	# 2) crawling ground arcs: seeded directions, jagged hair-lines
 	#    that creep outward and brighten as charge builds
 	var crawlers = 3 + int(frac * 4.0)
@@ -9136,7 +9151,7 @@ func habit_tick(delta: float) -> void:
 	var ends = h["dash_ends"]
 	for i in range(ends.size() - 1, -1, -1):
 		ends[i]["age"] = float(ends[i].get("age", 0.0)) + delta
-		if float(ends[i]["age"]) > 4.5:
+		if float(ends[i]["age"]) > 7.0: # strengthened Dec 28, 2026: was 4.5 — a 4.5s window starved the dash-cluster read (real dash cadence is ~4.5s, so a creature of habit never held 3 live ends)
 			ends.remove_at(i)
 	var rel = player.pos - boss.pos
 	if rel.length() > 40.0:
@@ -9148,7 +9163,7 @@ func habit_tick(delta: float) -> void:
 			var d = wrapf(a - float(h["orbit_prev_a"]), -PI, PI)
 			h["orbit_acc"] = clampf(float(h["orbit_acc"]) + d, -TAU * 1.5, TAU * 1.5)
 			h["orbit_prev_a"] = a
-	h["orbit_acc"] = move_toward(float(h["orbit_acc"]), 0.0, delta * 0.55)
+	h["orbit_acc"] = move_toward(float(h["orbit_acc"]), 0.0, delta * 0.75) # strengthened Dec 28: was 0.55 — varied play (6s one-way stretches) saturated the orbit read as much as true one-note orbiting
 	var dist = rel.length()
 	var band = 0 if dist < 260.0 else (1 if dist < 460.0 else 2)
 	if band == int(h["band"]):
@@ -9175,7 +9190,7 @@ func habit_strength() -> float:
 		for e in ends:
 			spread += c.distance_to(e["pos"])
 		spread /= float(ends.size())
-		s = maxf(s, clampf(1.0 - spread / 190.0, 0.0, 1.0))
+		s = maxf(s, clampf(1.0 - spread / 230.0, 0.0, 1.0)) # strengthened Dec 28: was 190 — pairs with the 7s dash-end window
 	s = maxf(s, clampf(absf(float(h["orbit_acc"])) / TAU, 0.0, 1.0))
 	if float(h["band_t"]) > 5.0:
 		s = maxf(s, clampf((float(h["band_t"]) - 5.0) / 6.0, 0.0, 1.0))
@@ -9260,9 +9275,13 @@ func update_boss(delta: float) -> void:
 		hover_gap = -215.0
 	elif bool(boss.get("doc_plates", false)):
 		hover_gap = -235.0
+	elif bool(boss.get("doc_spires", false)):
+		hover_gap = -318.0 # S3 strengthening (Dec 28): blinded, the mountain SAGS — the doctrine reads in his posture, not in text
 	var hover = player.pos + Vector2(sin(boss.t * 0.55) * 195.0, hover_gap + sin(boss.t * 1.05) * 24.0)
 	hover.x = clampf(hover.x, WORLD_CX - 285.0, WORLD_CX + 285.0)
 	hover.y = clampf(hover.y, 165.0, WORLD_H - 165.0)
+	if bool(boss.get("doc_crown", false)) and not bool(boss.get("awakened", false)):
+		hover.x += sin(boss.t * 7.3) * 14.0 # S3 strengthening: crown gone, a tremor runs through him — his hover itself lost its rhythm
 	var track = [0.95, 1.05, 1.18, 1.38][phase - 1] # tempo pass Dec 27 (+~31%): the mountain CLOSES, it does not drift
 	if bool(boss.get("awakened", false)):
 		track *= 1.35
@@ -9339,14 +9358,22 @@ func update_boss(delta: float) -> void:
 	if float(boss.get("awake_t", 0.0)) > 0.0:
 		boss["awake_t"] = float(boss.awake_t) - delta
 		return
-	# Crown down (S3 doctrine): every cadence runs 18% slower — the
+	# Crown down (S3 doctrine): every cadence runs 24% slower — the
 	# trade for patterns that lost their fairness rhythm.
-	var rate_mult = (0.8 if boss.enraged else 1.0) * (1.0 - 0.06 * float(boss.get("shed", 0))) * (1.18 if bool(boss.get("doc_crown", false)) else 1.0)
+	var rate_mult = (0.8 if boss.enraged else 1.0) * (1.0 - 0.06 * float(boss.get("shed", 0))) * (1.24 if bool(boss.get("doc_crown", false)) else 1.0) # strengthened Dec 28: was 1.18
 	# METEOR FAN: aimed fan of painted space rocks at the player.
 	boss.fire -= delta
 	if boss.fire <= 0.0:
 		boss.fire = [0.88, 0.78, 0.7, 0.58][phase - 1] * rate_mult # tempo pass Dec 27 (was 1.15/1.0/0.9/0.75)
 		var base: float = (player.pos - boss.pos).angle()
+		if bool(boss.get("doc_spires", false)):
+			# S3 strengthening (Dec 28, 2026): blind spires blind the
+			# FAN too, not just the barrage — the whole fan swings off
+			# the player's line by up to +-0.55 rad. Measured Phase 1:
+			# the barrage alone fired too rarely for the doctrine to
+			# be felt; the fan is his steadiest voice.
+			base += randf_range(-0.55, 0.55)
+			boss["m_fan_blind"] = int(boss.get("m_fan_blind", 0)) + 1
 		var spread = [[-0.35, -0.17, 0.0, 0.17, 0.35],
 			[-0.42, -0.28, -0.14, 0.0, 0.14, 0.28, 0.42],
 			[-0.42, -0.28, -0.14, 0.0, 0.14, 0.28, 0.42],
@@ -9355,7 +9382,7 @@ func update_boss(delta: float) -> void:
 			spread.pop_front()
 		if boss_part_broken("turret_r") and spread.size() > 3:
 			spread.pop_back()
-		var fan_jitter = 0.09 if bool(boss.get("doc_crown", false)) else 0.0
+		var fan_jitter = 0.16 if bool(boss.get("doc_crown", false)) else 0.0 # strengthened Dec 28: was 0.09 — the sloppiness should be unmissable
 		var fi = 0
 		for a in spread:
 			ebullets.append({"pos": boss.pos + Vector2.from_angle(float(boss.face)) * 66.0,
@@ -9511,16 +9538,17 @@ func update_veilmother(delta: float) -> void:
 	var tax = 1.35 if boss_adds_alive() > 0 else 1.0
 	# V1 THE INVERSION: past the deep threshold she turns inside
 	# out — and every wreck the player destroyed brings the turning
-	# EARLIER (+7% of her hull per wreck). Taking her weapons off
+	# EARLIER (+10% of her hull per wreck). Taking her weapons off
 	# her brings the vortex closer; that is the trade.
 	if bool(boss.get("inverted", false)):
 		boss["vortex_rot"] = float(boss.get("vortex_rot", 0.0)) + delta * (1.25 + 0.2 * float(veil_wrecks_gone())) # tempo pass Dec 27 (was 0.9 + 0.16/wreck: the vortex SPINS)
-	elif boss.hp <= boss.max_hp * (0.5 + 0.07 * float(veil_wrecks_gone())):
+	elif boss.hp <= boss.max_hp * (0.5 + 0.10 * float(veil_wrecks_gone())): # strengthened Dec 28: was +7%/wreck — Phase 1's best wreck run stopped ~80 hull short of EVER inverting
 		veil_invert()
 	if float(boss.get("invert_t", 0.0)) > 0.0:
 		boss["invert_t"] = float(boss.invert_t) - delta
 		return # the turning takes her whole attention for a breath
 	# --- VEIL SWEEPS (all phases) ---
+	boss["cross_t"] = maxf(0.0, float(boss.get("cross_t", 0.0)) - delta)
 	boss["sweep_t"] = float(boss.get("sweep_t", 4.2)) - delta
 	if float(boss.get("sweep_t", 0.0)) <= 0.0:
 		boss["sweep_t"] = [4.0, 3.6, 3.1, 2.7][phase - 1] * rate # tempo pass Dec 27 (was 5.2/4.6/4.0/3.5)
@@ -9536,7 +9564,13 @@ func update_veilmother(delta: float) -> void:
 		# V1 CROSSING SWEEPS (habit-punisher, fairness governor):
 		# camp the mid band and a second fan crosses from her flank,
 		# so the safe water you were standing in stops being safe.
-		if phase >= 2 and int(boss["habit"].get("band", 1)) == 1 and float(boss["habit"].get("band_t", 0.0)) > 5.0:
+		if phase >= 2 and int(boss["habit"].get("band", 1)) == 1 and float(boss["habit"].get("band_t", 0.0)) > 2.0 and float(boss.get("cross_t", 0.0)) <= 0.0:
+			# strengthened Dec 28: band_t gate 5.0 -> 2.0 + a 9s
+			# cooldown — Phase 1 measured ONE fire in ~40s of maximal
+			# camping (movement churn kept resetting the 5s band hold;
+			# at 3.0 she still only crossed twice a phase — she MOVES,
+			# so the player's band hold breaks through no fault of theirs)
+			boss["cross_t"] = 9.0
 			boss["m_cross"] = int(boss.get("m_cross", 0)) + 1 # the mid-band camping punisher fired
 			var side = 1.0 if player.pos.x < boss.pos.x else -1.0
 			var origin = boss.pos + Vector2(side * 170.0, 30.0)
@@ -9639,10 +9673,10 @@ func update_veilmother(delta: float) -> void:
 				add_floater(boss.pos + Vector2(0, -170), "SHE SINGS…", Color(0.5, 0.95, 0.9), 16, 1.0)
 				if snd_boss_roar != null:
 					play_sfx_at(snd_boss_roar, -6.0, 0.5, boss.pos)
-	# --- TIDAL SERMON (P3+): three rings, random gap ---
+	# --- TIDAL SERMON (P2+): three rings, random gap ---
 	# V1: the sermon lives in the MAST-CHAPEL — break it and she
 	# never preaches again.
-	if phase >= 3 and not boss_part_broken("wreck_chapel"):
+	if phase >= 2 and not boss_part_broken("wreck_chapel"): # strengthened Dec 28, 2026: was P3+ — Phase 1 measured the sermon NEVER firing in real fights (phase 3 arrived ~never), so the chapel never surfaced and could never be broken
 		if str(boss.get("sermon_state", "")) == "tell":
 			boss["sermon_t2"] = float(boss.get("sermon_t2", 0.0)) - delta
 			if randf() < 0.8:
@@ -9678,7 +9712,7 @@ func update_veilmother(delta: float) -> void:
 					play_sfx_at(snd_z2["hull_groan"], -6.0, 0.6, boss.pos)
 			if int(boss.get("sermon_rings", 0)) <= 0 and float(boss.get("sermon_step", 0.0)) <= 0.0:
 				boss["sermon_state"] = ""
-				boss["sermon_t"] = [0.0, 0.0, 8.2, 7.0][phase - 1] * rate # tempo pass Dec 27 (was 10.5/9.0)
+				boss["sermon_t"] = [0.0, 9.5, 8.2, 7.0][phase - 1] * rate # strengthened Dec 28: phase 2 preaches at 9.5 (was phase-2-disabled)
 		else:
 			boss["sermon_t"] = float(boss.get("sermon_t", 9.0)) - delta * tax
 			if float(boss.get("sermon_t", 0.0)) <= 0.0:
@@ -9730,7 +9764,7 @@ func update_veilmother(delta: float) -> void:
 	if not boss_part_broken("wreck_chapel"):
 		if str(boss.get("sermon_state", "")) != "":
 			chapel_want = 1.0
-		elif phase >= 3 and float(boss.get("sermon_t", 9.0)) < 1.6 and not boss_part_broken("light_l"):
+		elif phase >= 2 and float(boss.get("sermon_t", 9.0)) < 1.6 and not boss_part_broken("light_l"):
 			chapel_want = 1.0
 	var hulls_want = 0.0
 	if not boss_part_broken("wreck_hulls"):
@@ -9744,6 +9778,16 @@ func update_veilmother(delta: float) -> void:
 		var want = bell_want if wid == "wreck_bell" else (chapel_want if wid == "wreck_chapel" else hulls_want)
 		if boss_part_broken(wid):
 			want = 0.0
+		# V1 strengthening (Dec 28, 2026): a surfaced wreck HOLDS for
+		# 1.2s after its attack ends — she keeps it up a beat too
+		# long, and that beat is the player's breaking window. At
+		# 55 HP a focused player can now take a wreck in ~2 windows.
+		var hold_k = "wreck_hold_" + wid
+		if want >= 1.0:
+			boss[hold_k] = 1.2
+		elif float(boss.get(hold_k, 0.0)) > 0.0:
+			boss[hold_k] = float(boss[hold_k]) - delta
+			want = 1.0
 		var w = ws[wid]
 		var cur = float(w.get("rise", 0.0))
 		w["rise"] = move_toward(cur, want, delta * (1.8 if want > cur else 0.9)) # tempo pass Dec 27 (was 1.4/0.8: wrecks surface faster — reads still gated by the pend timers)
@@ -9817,12 +9861,12 @@ func update_baron(delta: float) -> void:
 				boss["core_ring_a"] = float(boss.get("core_ring_a", 0.0)) + 0.85
 				var rp = Vector2(boss.get("core_home", boss.pos)) + Vector2.from_angle(float(boss.core_ring_a)) * randf_range(190.0, 280.0)
 				var pl = keelstar_place(rp)
-				shard_strikes.append({"pos": pl["pos"], "r": 58.0, "life": 0.85, "max": 0.85, "kind": "lightning", "wild": bool(pl["wild"])})
+				shard_strikes.append({"pos": pl["pos"], "r": 58.0, "life": 0.85, "max": 0.85, "kind": "lightning", "wild": bool(pl["wild"]), "from": pl.get("from", rp), "shifted": bool(pl.get("shifted", false))})
 			boss["core_arrive_t"] = float(boss.get("core_arrive_t", 3.6)) - delta
 			if float(boss.core_arrive_t) <= 0.0:
 				boss["core_arrive_t"] = 3.6 # tempo pass Dec 27 (was 4.5)
 				var pl2 = keelstar_place(player.pos + player.vel * 0.45)
-				shard_strikes.append({"pos": pl2["pos"], "r": 58.0, "life": 1.1, "max": 1.1, "kind": "lightning", "arrival": true, "wild": bool(pl2["wild"]), "nomark": true})
+				shard_strikes.append({"pos": pl2["pos"], "r": 58.0, "life": 1.1, "max": 1.1, "kind": "lightning", "arrival": true, "wild": bool(pl2["wild"]), "nomark": true, "from": pl2.get("from", player.pos), "shifted": bool(pl2.get("shifted", false))})
 	elif str(boss.get("pounce_state", "")) == "" and str(boss.get("lash_state", "")) == "":
 		var anchor = Vector2(WORLD_CX + sin(boss.t * 0.65) * 265.0,
 			clampf(player.pos.y - 335.0 + sin(boss.t * 1.05) * 34.0, 175.0, WORLD_H - 165.0))
@@ -10004,6 +10048,15 @@ func update_baron(delta: float) -> void:
 				else:
 					burst(m["pos"], Color(0.65, 0.8, 1.0), 4, 200.0)
 			boss["spent"] = kept
+			# T4 strengthening (Dec 28, 2026): the landing itself
+			# SPENDS the ground he stands on — his pounces seed the
+			# scorch field, so the rule has marks to work with even
+			# before the first volley cycles.
+			var sp2: Array = boss.get("spent", [])
+			sp2.append({"pos": Vector2(boss.pos), "r": 78.0, "rot": randf() * TAU})
+			while sp2.size() > 48:
+				sp2.remove_at(0)
+			boss["spent"] = sp2
 			# landing strike: a real lightning strike where he arrives
 			# (he IS the bolt — it spends no ground, hence "nomark")
 			shard_strikes.append({"pos": boss.pos + pd * 90.0, "r": 58.0, "life": 0.5, "max": 0.5, "kind": "lightning", "nomark": true})
