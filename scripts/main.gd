@@ -71,8 +71,9 @@ const BOSS_TIME := 400.0 # boss guaranteed by 6:40 (Dec 26, 2026: zones
 # only change is collections now visibly drive upgrade progress
 # instead of invisible kill thresholds. NO queue, NO pause gaps, NO
 # boss runway, NO shard-conversion of held offers (all of that was
-# the old system and is gone). The ONLY hold-over: a choice earned
-# during the boss fight presents right after the boss dies. Cost
+# the old system and is gone). NO hold-over past a boss kill either
+# (Dec 27, 2026): a choice earned during the boss fight is discarded
+# when the boss dies — nothing presents over the win summary. Cost
 # escalates Ball x Pit style, in shard amounts: first choice at
 # FIRST_UPGRADE_COST collected shards, each next costs
 # UPGRADE_COST_BASE + earned * UPGRADE_COST_GROWTH, capped — the old
@@ -391,13 +392,12 @@ var music_on = true
 var sfx_on = true
 var reticle_on = true # ship aiming reticle (Options, saved, default on)
 var reactor_mode = false
-var pending_choices = 0 # upgrade choices earned, not yet presented: normally zero between frames (presentation is immediate); only accrues during the boss fight, then presents on boss death
+var pending_choices = 0 # upgrade choices earned, not yet presented: normally zero between frames (presentation is immediate); accrues during the boss fight, then is DISCARDED at the win (Dec 27, 2026: no post-boss offers)
 var upgrades_earned = 0 # upgrade choices earned this zone (drives the escalating shard cost)
 var upgrade_progress = 0 # collected shards banked toward the next upgrade choice
 var upgrade_cost = FIRST_UPGRADE_COST # collected shards the next upgrade choice costs
 var upgrade_flash_t = 0.0 # HUD progress-bar flash timer when a choice triggers
 var held_core = false # a reactor core collected while a presentation was open: its fusion menu follows on resume (the only reactor hold, and it is instant)
-var force_offer_win = false # one-frame flag: present a boss-fight-held upgrade choice over the win summary
 var offer_grace_t = 0.0 # remaining earn-instant grace (see OFFER_GRACE); ticked in playing/boss
 var reactor_spawn_cd = 0.0 # play-seconds before the next reactor EVENT may spawn
 var next_reactor_event = 0 # index into reactor_fracs: next scheduled event to trip
@@ -10631,10 +10631,13 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		enemies.clear()
 		enemy_grid.clear()
 		pending_boss = false
-		# Upgrade choices earned during the fight are NOT converted to
-		# shards (Dec 26, 2026 redesign): they are the one allowed
-		# hold-over and present over the win summary at frame end via
-		# present_pending(), before the summary is interacted with.
+		# Upgrade choices earned during the fight are DISCARDED here
+		# (Dec 27, 2026, Christopher's playtest verdict: "Upgrade screen
+		# is coming up after boss fight"). The run is won — no draft,
+		# ascend, or reactor offer presents over the win summary.
+		# Banked shards and partial bar progress stay banked; the
+		# un-presented choice simply doesn't happen.
+		pending_choices = 0; held_core = false
 		fragments_recovered[zone_fragment_id()] = true # fragment recovered (unlocks next zone)
 		state = "win"
 		summary_sel = 0 if can_continue() else 1 # CONTINUE preselected when a next zone is open
@@ -11787,8 +11790,10 @@ func add_upgrade_progress(n: int) -> void:
 	# Collected shard pickups fill the upgrade progress (Dec 26, 2026,
 	# Ball x Pit model on the ONE existing drop). Crossing the cost
 	# earns a choice that presents at frame end — immediately, no
-	# queue. During the boss fight the choice holds and presents on
-	# boss death (the only hold-over). Overflow carries over.
+	# queue. During the boss fight the choice holds while the boss
+	# lives, then is discarded at the win (Dec 27, 2026: no post-boss
+	# offers — nothing presents over the win summary). Overflow
+	# carries over.
 	upgrade_progress += n
 	while upgrade_progress >= upgrade_cost:
 		upgrade_progress -= upgrade_cost
@@ -12571,13 +12576,14 @@ func present_pending() -> bool:
 	# one presentation at a time; a held reactor core's menu follows
 	# first (deliberate pickup); the boss spawns once nothing is
 	# presenting. Maxed/empty offers auto-convert to salvage without
-	# pausing, so drain those instantly. The ONLY hold-over: choices
-	# earned during the boss fight wait for the boss to die, then
-	# present over the win summary.
+	# pausing, so drain those instantly. There is NO hold-over past a
+	# boss kill (Dec 27, 2026, Christopher's playtest verdict): choices
+	# earned during the boss fight are discarded at the win — nothing
+	# presents over the win summary, ever.
 	if state == "upgrade":
 		return false # a presentation is already open; resume_after_pick re-enters here
 	if state == "boss":
-		return false # choices hold until the boss dies (boss-death path -> win branch below)
+		return false # choices hold while the boss lives; the boss-death path discards them
 	if state in ["playing", "warning"]:
 		var guard = 0
 		while guard < 32:
@@ -12601,19 +12607,8 @@ func present_pending() -> bool:
 			spawn_boss(zone_boss_id())
 			return true
 		return false
-	if state == "win":
-		# Boss-fight hold-overs present over the summary, one at a
-		# time; resume_after_pick re-enters until they drain.
-		var guard2 = 0
-		while pending_choices > 0 and guard2 < 32:
-			guard2 += 1
-			pending_choices -= 1
-			force_offer_win = true
-			var presented = offer_upgrades(false)
-			force_offer_win = false
-			if presented:
-				return true
-		return false
+	# state "win" (and "dead" / "title"): nothing presents. The win
+	# summary owns the screen until CONTINUE / replay resets the run.
 	return false
 
 
@@ -12628,8 +12623,8 @@ func offer_upgrades(from_reactor: bool) -> bool:
 	# false when it auto-converted to salvage with no pause.
 	if state == "dead":
 		return true
-	if state == "win" and not force_offer_win:
-		return true # over the summary, ONLY boss-fight hold-overs present
+	if state == "win":
+		return true # the win summary is final: NO offer presents over it (Dec 27, 2026)
 	if state == "upgrade":
 		# Never overwrite a live presentation: hold behind it instead
 		# (instant — resume_after_pick presents it the moment it closes).
