@@ -22265,9 +22265,314 @@ func draw_fx_layer(ci) -> void:
 				fpos + Vector2.from_angle(fa5 + PI) * 16.0,
 				fpos + Vector2.from_angle(fa5 - 0.5) * 12.0]), Color(0.62, 0.93, 1.0, 0.5))
 	# Dec 25: drone glow/trail dots removed (stray blue dot); painted drone only
-	# Soul Steal proc flashes (Dec 27, 2026 visual pass): expanding
-	# soul-light glow + four-point flare + fading ring where a steal
-	# happened — the steal is an event, not a rumor.
+	# RESTORED Dec 28, 2026: this whole FX block (player-bullet comets,
+	# enemy-bullet halos, chain/tesla arcs, rings, flashes, drone beams,
+	# starbursts, Wingmate strafes) was deleted by the 553044a Ion/Soul
+	# removal as collateral — only the soul_pops loop and the Ion lance
+	# branches were meant to go. That deletion is why no ship weapons
+	# were visible in the 95c9b9a playtest. Restored from c320f8f.
+	# player bullets: long additive comets, heavy-gold variant
+	var oc_bullets = oc("rapid") or oc("split") or oc("afterburner") or oc("damage") or oc("explosive") or oc("pierce") or oc("torpedo") or oc("reactor")
+	for b in bullets:
+		var dir = b.vel.normalized()
+		if b.get("rail", false):
+			# charged plasma orb with spiral energy-wisp trail (not a tracer)
+			var b_level = int(b.get("rail_level", 1))
+			var b_unstable = b.get("unstable", false)
+			var b_god = b.get("god", false)
+			var b_sun = int(b.get("sun", 0))
+			var scol = rail_shell_color(b_unstable, b_god or b_sun > 0)
+			var spos: Vector2 = b.pos
+			var perp = Vector2(-dir.y, dir.x)
+			# trailing wisps: sine-spiral ribbons unwinding behind the orb
+			var trail_wisps = [5, 4, 3][quality] if b_level >= 3 else [4, 3, 2][quality]
+			if b_unstable:
+				trail_wisps += 1
+			if b_sun > 0:
+				# sun trail: wide fire ribbons behind the star, not wisps
+				for layer in 3:
+					var tw2 = b.r * [1.15, 0.8, 0.48][layer]
+					var tlen3 = b.r * [6.5, 5.2, 3.8][layer] * (1.25 if b_sun >= 2 else 1.0)
+					ci.draw_colored_polygon(PackedVector2Array([
+						spos + perp * tw2, spos - dir * tlen3, spos - perp * tw2]),
+						Color(2.0, 0.85, 0.22, [0.14, 0.22, 0.34][layer]))
+				trail_wisps += 2
+			for w in trail_wisps:
+				var wpts = PackedVector2Array()
+				var phase = TAU * float(w) / float(trail_wisps)
+				for i in 10:
+					var t = float(i) / 9.0
+					var lat = sin(phase + t * 7.0 - time * 16.0) * b.r * (0.75 - t * 0.45)
+					if b_unstable:
+						lat += randf_range(-4.0, 4.0) * t
+					wpts.append(spos - dir * (b.r * 0.5 + t * b.r * 5.2) + perp * lat)
+				var wcol = Color(1.0, 0.6, 0.16) if b_sun > 0 and w % 2 == 0 else scol
+				glow_polyline(ci, wpts, wcol,
+					lerpf(4.2, 1.6, float(w) / float(maxi(1, trail_wisps))) * (1.0 + float(b_sun) * 0.4), 0.75)
+			draw_plasma_orb(ci, spos, b.r, dir.angle(), b_level, b_unstable, b_god, b_sun)
+			continue
+		if b.get("flak", false):
+			# Space flak (Dec 25): armored proximity airburst shell, sensor
+			# ring pinging faster as the fuse runs down, plasma core glow.
+			var fpos: Vector2 = b.pos
+			var fuse_frac = clampf(float(b.get("fuse", 0.0)) / maxf(float(b.get("fuse_max", 1.0)), 0.01), 0.0, 1.0)
+			glow_disc(ci, fpos, 30.0, ORANGE, 0.7)
+			ci.draw_line(fpos - dir * 52.0, fpos - dir * 10.0, Color(1.0, 0.62, 0.25, 0.30), 6.0, true)
+			ci.draw_line(fpos - dir * 40.0, fpos - dir * 8.0, Color(0.35, 0.95, 0.9, 0.35), 2.4, true)
+			# proximity sensor ring: teal pings expanding off the shell
+			var ping = fmod(time * (1.6 + (1.0 - fuse_frac) * 3.2) + fpos.x * 0.01, 1.0)
+			ci.draw_arc(fpos, 16.0 + ping * 30.0, 0.0, TAU, 40, Color(0.35, 0.95, 0.9, (1.0 - ping) * 0.55), 2.0, true)
+			# painted shell body is solid-layer (draw_weapon_bodies):
+			# additive washed the dark armored shell invisible.
+			# fuse arc + sensor-node blink, accelerating to airburst
+			ci.draw_arc(fpos, 21.0, -PI / 2, -PI / 2 + TAU * fuse_frac, 28, Color(1.0, 0.82, 0.4, 0.9), 2.4, true)
+			if int(time * (10.0 + (1.0 - fuse_frac) * 26.0)) % 2 == 0:
+				ci.draw_circle(fpos + dir * 14.0, 3.6, Color.WHITE)
+				ci.draw_circle(fpos - dir * 2.0, 2.8, Color(1.0, 0.82, 0.4))
+			continue
+		if b.get("cryo", false):
+			var cpos: Vector2 = b.pos
+			var cperp = dir.orthogonal()
+			glow_disc(ci, cpos, 24.0, Color(0.68, 0.97, 1.0), 0.65)
+			ci.draw_line(cpos - dir * 42.0, cpos, Color(0.68, 0.97, 1.0, 0.35), 5.0, true)
+			if not weapon_sprite(ci, "weapon_subzero", cpos, dir.angle() + PI / 2.0, 72.0):
+				ci.draw_circle(cpos, 7.0, Color(0.78, 0.98, 1.0))
+			continue
+		if b.get("shrapnel", false):
+			var spos3: Vector2 = b.pos
+			ci.draw_line(spos3 - dir * 30.0, spos3, Color(1.0, 0.62, 0.25, 0.3), 4.2, true)
+			ci.draw_line(spos3 - dir * 22.0, spos3, Color(1.0, 0.82, 0.4, 0.8), 2.6, true)
+			var shard_perp = dir.orthogonal()
+			ci.draw_colored_polygon(PackedVector2Array([spos3 + dir * 9.0, spos3 + shard_perp * 3.2 - dir * 3.0, spos3 - dir * 7.0, spos3 - shard_perp * 3.2 - dir * 3.0]), Color(0.85, 0.92, 0.95))
+			ci.draw_line(spos3 + dir * 7.0, spos3 - dir * 5.0, Color(1.0, 0.82, 0.4, 0.95), 2.0, true)
+			ci.draw_circle(spos3, 2.2, Color.WHITE)
+			continue
+		if b.get("slug", false):
+			var spos2: Vector2 = b.pos
+			ci.draw_line(spos2 - dir * 130.0, spos2, Color(1.0, 0.62, 0.25, 0.18), b.r * 2.2, true)
+			ci.draw_line(spos2 - dir * 95.0, spos2, Color(1.0, 0.72, 0.3, 0.42), b.r * 1.3, true)
+			ci.draw_line(spos2 - dir * 64.0, spos2, Color(1, 1, 1, 0.8), b.r * 0.55, true)
+			glow_disc(ci, spos2, b.r * 3.4, ORANGE, 0.8)
+			ci.draw_arc(spos2 + dir * b.r * 1.2, b.r * 1.5, dir.angle() - 1.05, dir.angle() + 1.05, 20, Color(1.0, 0.82, 0.45, 0.85), 3.0, true)
+			ci.draw_colored_polygon(ellipse_pts(spos2 + dir * b.r * 0.6, b.r * 2.1, b.r * 0.72, dir.angle(), 24), Color.WHITE)
+			ci.draw_colored_polygon(ellipse_pts(spos2 - dir * b.r * 0.4, b.r * 1.4, b.r * 0.5, dir.angle(), 20), Color(1.0, 0.62, 0.25, 0.95))
+			continue
+		if str(b.get("gun", "")) != "":
+			# Painted ship-gun projectile + faction-color trail
+			var gpos: Vector2 = b.pos
+			var gcol = {"standard07": Color(1.0, 0.62, 0.25), "lancer": Color(0.45, 0.8, 1.0),
+				"bastion": Color(1.0, 0.82, 0.4), "wraith": Color(0.72, 0.45, 1.0),
+				"carrier": Color(0.3, 0.95, 0.85), "pyre": Color(1.0, 0.5, 0.16),
+				"scavenger_ship": Color(1.0, 0.62, 0.25), "glasswing": Color.WHITE}.get(str(b.gun), Color.WHITE)
+			if str(b.gun) == "glasswing":
+				# Prism Repeater pulse: one short straight white beam
+				# segment per shot, clear gap before the next pulse —
+				# a repeater like the normal weapons, never a solid beam
+				# (Christopher Dec 26, 2026). Same beam that shoots off
+				# the struck ship, just in discrete pulses.
+				var seg_tail = gpos - dir * 64.0
+				var seg_head = gpos + dir * 6.0
+				ci.draw_line(seg_tail, seg_head, Color(1, 1, 1, 0.16), 11.0, true)
+				ci.draw_line(seg_tail, seg_head, Color(1, 1, 1, 0.55), 5.0, true)
+				ci.draw_line(seg_tail, seg_head, Color(1, 1, 1, 1.0), 2.4, true)
+				glow_disc(ci, seg_head, 13.0, Color.WHITE, 0.55)
+				continue
+			if str(b.gun) == "carrier":
+				# Unguided missile: exhaust flame glow at the tail only;
+				# the smoke trail is particles, no energy comet.
+				glow_disc(ci, gpos - dir * 16.0, 10.0, Color(1.0, 0.62, 0.25), 0.75)
+				ci.draw_circle(gpos - dir * 17.0, 2.4, Color(1.0, 0.88, 0.55))
+				continue
+			# Lancer bolts stay discrete; Jackal .45 rounds get only a
+			# short, subtle amber tracer behind the physical bullet.
+			var jackal_round = str(b.gun) == "scavenger_ship"
+			var trail_len = 24.0 if str(b.gun) == "lancer" else (22.0 if jackal_round else 44.0)
+			ci.draw_line(gpos - dir * trail_len, gpos - dir * 10.0, Color(gcol, 0.20 if jackal_round else 0.32), b.r * (0.75 if jackal_round else 1.1), true)
+			glow_disc(ci, gpos, b.r * (2.2 if str(b.gun) == "lancer" else (1.45 if jackal_round else 3.0)), gcol, 0.32 if jackal_round else 0.55)
+			# painted body drawn solid in draw_weapon_bodies
+			if not jackal_round:
+				ci.draw_circle(gpos + dir * b.r, 2.2, Color.WHITE)
+			continue
+		if b.get("seeker", false):
+			var mpos: Vector2 = b.pos
+			var mperp = dir.orthogonal()
+			var mlen = 30.0 if oc("seeker") else 23.0
+			var mwid = b.r * 0.95
+			# exhaust flame (layered) + glow
+			var flame_boost = 2.2 if b.get("flyoff", false) else 1.0
+			ci.draw_colored_polygon(PackedVector2Array([mpos - dir * mlen * 0.4 + mperp * mwid * 0.7,
+				mpos - dir * (mlen + randf_range(12.0, 26.0) * flame_boost), mpos - dir * mlen * 0.4 - mperp * mwid * 0.7]),
+				Color(1.0, 0.5, 0.14, 0.75))
+			ci.draw_colored_polygon(PackedVector2Array([mpos - dir * mlen * 0.4 + mperp * mwid * 0.4,
+				mpos - dir * (mlen + randf_range(4.0, 12.0)), mpos - dir * mlen * 0.4 - mperp * mwid * 0.4]),
+				Color(1.0, 0.88, 0.55, 0.95))
+			glow_disc(ci, mpos, b.r * 2.7, Color(1.0, 0.59, 0.27), 0.6)
+			if not weapon_sprite(ci, "weapon_seeker", mpos, dir.angle() + PI / 2.0, 64.0):
+				ci.draw_circle(mpos, 8.0, Color(0.96, 0.9, 0.82))
+			# lock glint: blinking seeker eye + faint lock line to target
+			if int(time * 9.0 + mpos.x * 0.05) % 2 == 0:
+				ci.draw_circle(mpos + dir * mlen * 0.55, 2.6, Color.WHITE)
+			var mtgt = b.get("target", null)
+			if mtgt == null and not b.get("flyoff", false):
+				# searching: rotating amber arc, no lock line
+				ci.draw_arc(mpos, 17.0, time * 5.0, time * 5.0 + PI * 0.9, 16, Color(1.0, 0.7, 0.28, 0.55), 2.0, true)
+			if quality == 0 and mtgt != null and not mtgt.get("dead", false):
+				ci.draw_line(mpos + dir * mlen * 0.62, mtgt.pos, Color(1.0, 0.59, 0.27, 0.10), 1.6, true)
+				ci.draw_arc(mtgt.pos, 14.0, time * 4.0, time * 4.0 + PI * 1.3, 20, Color(1.0, 0.59, 0.27, 0.5), 2.0, true)
+			continue
+		var r: float = b.r * (1.3 if oc_bullets and not b.get("seeker", false) else 1.0)
+		var bpos: Vector2 = b.pos
+		if oc_bullets or (b.get("seeker", false) and oc("seeker")):
+			bpos += Vector2(randf_range(-2.6, 2.6), randf_range(-2.6, 2.6))
+		var tempest_b = b.get("cannon", false) and player.get("tempest", 0) > 0
+		var col = Color(1.0, 0.59, 0.27) if b.get("seeker", false) else (Color(0.82, 0.68, 1.0) if tempest_b else (Color(1.0, 0.75, 0.31) if r > 5.0 else Color(0.24, 0.88, 1.0)))
+		if tempest_b:
+			var perp2 = dir.orthogonal()
+			for k in 2:
+				var a0 = bpos - dir * randf_range(4.0, 20.0)
+				var mid2 = a0 + perp2 * randf_range(-13.0, 13.0) - dir * 9.0
+				var a1 = a0 - dir * randf_range(14.0, 30.0) + perp2 * randf_range(-8.0, 8.0)
+				ci.draw_polyline(PackedVector2Array([a0, mid2, a1]), Color(0.88, 0.78, 1.0, 0.9), 1.8, true)
+		if oc_bullets and not b.get("seeker", false):
+			glow_disc(ci, bpos, r * randf_range(3.2, 4.6), ORANGE, 0.5)
+		if b.get("seeker", false) and oc("seeker"):
+			var flame_len = randf_range(34.0, 58.0)
+			ci.draw_colored_polygon(ellipse_pts(bpos - dir * flame_len * 0.5, flame_len * 0.55, r * 0.85, dir.angle(), 18), Color(1.0, 0.45, 0.14, 0.75))
+			glow_disc(ci, bpos, r * 3.4, ORANGE, 0.7)
+		for k in 4:
+			var f = float(k) / 3.0
+			var c = bpos - dir * r * (6.0 - f * 4.5)
+			ci.draw_colored_polygon(ellipse_pts(c, r * (5.0 - f * 2.6), r * 0.8, dir.angle(), 20),
+				Color(col, 0.10 + f * 0.30))
+		glow_disc(ci, bpos, r * 2.6, col, 0.55)
+		ci.draw_colored_polygon(ellipse_pts(bpos + dir * r * 0.6, r * 1.9, r * 0.5, dir.angle(), 20), Color.WHITE)
+		ci.draw_line(bpos - dir * r * 7.5, bpos + dir * r * 2.6, Color(1, 1, 1, 0.75), 1.6, true)
+		if int(b.get("ricochet", 0)) > 0 and quality < 2:
+			for hk in 4:
+				var ht = float(hk) / 3.0
+				var hp2 = bpos - dir * r * (1.0 + ht * 5.0) + dir.orthogonal() * sin(time * 26.0 + ht * 9.0) * r * 0.9
+				ci.draw_circle(hp2, 1.9, Color(1.0, 0.82, 0.4, 0.9))
+		if upgrades.get("glasscannon", 0) > 0 or upgrades.get("glassstar", 0) > 0:
+			ci.draw_colored_polygon(star_pts(bpos, r * 2.3, r * 0.8, 4, time * 9.0), Color(1.0, 0.95, 0.8, 0.55))
+	# enemy bullet halos
+	for b in ebullets:
+		glow_disc(ci, b.pos, b.r * (1.5 if b.get("boulder", false) else 2.4),
+			Color(0.4, 0.9, 0.9) if b.get("wave_orb", false) else (Color(0.45, 0.7, 1.0) if b.get("charged", false) else (Color(1.0, 0.55, 0.25) if b.get("junk", false) or b.get("boulder", false) or b.get("rock", false) else PINK)),
+			0.22 if b.get("boulder", false) else 0.4)
+		if not b.get("wreck", false) and not b.get("junk", false) and not b.get("junk_shard", false) and not b.get("boulder", false) and not b.get("charged", false) and not b.get("rock", false) and not b.get("wave_orb", false):
+			var edir = b.vel.normalized()
+			ci.draw_line(b.pos - edir * b.r * 3.2, b.pos, Color(1.0, 0.3, 0.55, 0.35), b.r * 0.9, true)
+			ci.draw_arc(b.pos, b.r * 1.45, time * 7.0 + b.pos.x * 0.02, time * 7.0 + b.pos.x * 0.02 + PI * 1.2, 18, Color(1.0, 0.55, 0.75, 0.55), 1.8, true)
+	# chain/tesla arcs: re-jittered live, branches, impact glow
+	for a in arcs:
+		var alpha = clampf(a.life / a.max, 0.0, 1.0)
+		var pts = PackedVector2Array()
+		var perp = (a.to - a.from).normalized().orthogonal()
+		for i in 12:
+			var t = float(i) / 11.0
+			var p = a.from.lerp(a.to, t)
+			if i > 0 and i < 11:
+				p += perp * randf_range(-13.0, 13.0) * (a.width / 3.5) + Vector2(randf_range(-5, 5), randf_range(-5, 5))
+			pts.append(p)
+		glow_polyline(ci, pts, a.color, a.width, alpha)
+		ci.draw_polyline(pts, Color(1, 1, 1, 0.85 * alpha), maxf(1.2, a.width * 0.34), true)
+		glow_disc(ci, a.from, 30.0 if a.width > 4.5 else 20.0, a.color, 0.5 * alpha)
+		for bt in ([0.18, 0.34, 0.5, 0.66, 0.82] if a.width > 4.5 else [0.3, 0.5, 0.7]):
+			var base = a.from.lerp(a.to, bt)
+			var endp = base + Vector2(randf_range(-55, 55), randf_range(-55, 55))
+			var midp = base.lerp(endp, 0.5) + Vector2(randf_range(-10, 10), randf_range(-10, 10))
+			ci.draw_polyline(PackedVector2Array([base, midp, endp]), Color(1.0, 0.85, 0.3, 0.8 * alpha) if a.color.b > 0.9 and a.color.r < 0.5 else Color(a.color, 0.8 * alpha), 2.0, true)
+			if quality == 0:
+				var sub_end = midp + Vector2(randf_range(-34, 34), randf_range(-34, 34))
+				ci.draw_polyline(PackedVector2Array([midp, midp.lerp(sub_end, 0.5) + Vector2(randf_range(-7, 7), randf_range(-7, 7)), sub_end]), Color(a.color, 0.55 * alpha), 1.4, true)
+		glow_disc(ci, a.to, 52.0 if a.width > 4.5 else 34.0, a.color, 0.6 * alpha)
+	# rings: shockwaves with irregular leading edge, dust segments, ticks
+	for r in rings:
+		var alpha = clampf(r.life / r.max, 0.0, 1.0)
+		ci.draw_arc(r.pos, r.r, 0, TAU, 56, Color(r.color, alpha * 0.3), 9.0, true)
+		ci.draw_arc(r.pos, r.r, 0, TAU, 56, Color(r.color, alpha), 3.6, true)
+		ci.draw_arc(r.pos, maxf(1.0, r.r - 4.5), 0, TAU, 56, Color(1, 1, 1, alpha * 0.9), 1.5, true)
+		if quality < 2:
+			for seg in 10:
+				var sa = TAU * float(seg) / 10.0 + r.pos.x * 0.01
+				var sr = r.r * (0.9 + 0.16 * sin(sa * 3.0 + r.pos.y * 0.02))
+				ci.draw_arc(r.pos, sr, sa, sa + 0.34, 10, Color(r.color, alpha * 0.55), 5.5, true)
+		if r.r > 90.0 and quality < 2:
+			for tk in 12:
+				var ta3 = TAU * float(tk) / 12.0 + time * 0.7
+				ci.draw_line(r.pos + Vector2.from_angle(ta3) * (r.r - 9.0), r.pos + Vector2.from_angle(ta3) * (r.r + 5.0), Color(r.color, alpha * 0.8), 2.2, true)
+	# flashes: layered irregular fireballs — outer flame tongues, shaded
+	# blob body, white-hot core (explosions are finished art, not discs)
+	for f in flashes:
+		var alpha = clampf(f.life / f.max, 0.0, 1.0)
+		var grow = 1.0 + (1.0 - alpha) * 0.55
+		var fr = f.r * grow
+		var seed_a = f.pos.x * 0.013 + f.pos.y * 0.017
+		glow_disc(ci, f.pos, fr * 1.5, f.color, 0.5 * alpha)
+		var btex = fx_tex.get("blast", null)
+		if btex != null:
+			# baked fireball texture, slowly rotating, tinted per explosion
+			ci.draw_set_transform(f.pos, seed_a + time * 1.4, Vector2.ONE)
+			ci.draw_texture_rect(btex, Rect2(Vector2(-fr, -fr), Vector2(fr * 2.0, fr * 2.0)),
+				false, Color(f.color.r, f.color.g, f.color.b, alpha * 0.95))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			ci.draw_circle(f.pos, fr * 0.7, Color(f.color, alpha * 0.9))
+		ci.draw_circle(f.pos, fr * 0.24, Color(1, 1, 1, alpha))
+	# drone beams: layered core, crackle segments, endpoint starbursts
+	for bm in beams:
+		var alpha = clampf(bm.life / bm.max, 0.0, 1.0)
+		if bm.get("prism", false):
+			# Glasswing Prism: perfectly straight white beam segment,
+			# no crackle, no jitter, no lightning branches
+			# (Christopher Dec 26, 2026).
+			var pw = 0.55 if int(bm.get("prism_tier", 1)) >= 2 else 1.0
+			ci.draw_line(bm.from, bm.to, Color(1, 1, 1, alpha * 0.16), 11.0 * pw, true)
+			ci.draw_line(bm.from, bm.to, Color(1, 1, 1, alpha * 0.55), 5.0 * pw, true)
+			ci.draw_line(bm.from, bm.to, Color(1, 1, 1, alpha), 2.4 * pw, true)
+			glow_disc(ci, bm.from, 16.0 * pw, Color.WHITE, 0.55 * alpha)
+			glow_disc(ci, bm.to, 16.0 * pw, Color.WHITE, 0.55 * alpha)
+			continue
+		var bcol = ORANGE if oc("drone") else bm.color
+		ci.draw_line(bm.from, bm.to, Color(bcol, alpha * 0.28), 18.0 if oc("drone") else 12.0, true)
+		ci.draw_line(bm.from, bm.to, Color(bcol, alpha * 0.85), 8.0 if oc("drone") else 5.5, true)
+		ci.draw_line(bm.from, bm.to, Color(1, 1, 1, alpha), 2.6, true)
+		if quality < 2:
+			var bperp = (bm.to - bm.from).normalized().orthogonal()
+			var bpts = PackedVector2Array()
+			for bi in 7:
+				var bt = float(bi) / 6.0
+				bpts.append(bm.from.lerp(bm.to, bt) + bperp * sin(bt * 12.0 + time * 30.0) * 4.5 * sin(bt * PI))
+			ci.draw_polyline(bpts, Color(bcol.lightened(0.5), alpha * 0.8), 1.8, true)
+		glow_disc(ci, bm.to, 20.0, bcol, 0.75 * alpha)
+		for sk in 4:
+			var sa = time * 5.0 + TAU * float(sk) / 4.0
+			ci.draw_line(bm.to, bm.to + Vector2.from_angle(sa) * 13.0, Color(1, 1, 1, alpha * 0.8), 1.8, true)
+	# crit starbursts
+	for sb in starbursts:
+		var alpha = clampf(sb.life / sb.max, 0.0, 1.0)
+		for i in 8:
+			var a = time * 4.0 + TAU * float(i) / 8.0
+			ci.draw_line(sb.pos + Vector2.from_angle(a) * sb.r * 0.35,
+				sb.pos + Vector2.from_angle(a) * sb.r, Color(sb.color, alpha), 2.6, true)
+		glow_disc(ci, sb.pos, sb.r * (1.25 if oc("crit") or oc("targeting") else 0.7), sb.color, 0.5 * alpha)
+	# Wingmate Strike strafing passes (spectacle pass, Dec 27, 2026):
+	# the wingmate itself, raking the field — drone sprite + hot glow.
+	for s in strafes:
+		var shp = Vector2(s.from).lerp(Vector2(s.to), clampf(float(s.t) / float(s.max), 0.0, 1.0))
+		var sdir2 = (Vector2(s.to) - Vector2(s.from)).normalized()
+		glow_disc(ci, shp, 46.0, Color(0.45, 1.0, 0.78), 0.45)
+		if sprites.has("drone"):
+			var dtex = sprites["drone"]
+			ci.draw_set_transform(shp, sdir2.angle(), Vector2.ONE)
+			ci.draw_texture_rect(dtex, Rect2(Vector2(-30, -30), Vector2(60, 60)), false, Color(1, 1, 1, 0.95))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			var spp = sdir2.orthogonal()
+			ci.draw_colored_polygon(PackedVector2Array([
+				shp + sdir2 * 20.0, shp + spp * 11.0 - sdir2 * 12.0,
+				shp - sdir2 * 6.0, shp - spp * 11.0 - sdir2 * 12.0]),
+				Color(0.45, 1.0, 0.78, 0.9))
 	for p in particles:
 		var pkind = p.get("kind", "spark") # Dec 26 optimization: one get per particle (was 2)
 		if pkind == "smoke":
