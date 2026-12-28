@@ -951,6 +951,35 @@ func _ready() -> void:
 	apply_quality() # saved manual quality tier, if any
 	call_deferred("_build_prop_textures")
 
+func store_sprite(key: String, path: String) -> void:
+	# Crash fix (Dec 28, 2026): load() can return null even when
+	# ResourceLoader.exists() is true — a broken import chain (the .import
+	# points at a .ctex that is missing or stale) makes load() fail while
+	# the path "exists". Storing that null poisons every sprites.has()
+	# check downstream (the key exists, the texture does not) and the
+	# first tex.get_size() crashes the game — exactly what happened with
+	# icon_onslaught on Christopher's PC. Store ONLY real textures; if
+	# the import chain fails, decode the image file directly so the art
+	# still loads in editor/dev runs (exported builds ship the .ctex and
+	# take the normal path).
+	var t = load(path)
+	if t == null:
+		var img = Image.new()
+		if img.load(path) == OK:
+			t = ImageTexture.create_from_image(img)
+	if t != null:
+		sprites[key] = t
+
+
+func spr(nm: String) -> Texture2D:
+	# Null-safe sprite fetch for direct draw sites (Dec 28, 2026 crash
+	# fix): returns the texture, or null when the key is missing OR the
+	# stored value is somehow not a texture, so callers fall through to
+	# procedural rendering instead of crashing on a null dereference.
+	var t = sprites.get(nm, null)
+	return t if t is Texture2D else null
+
+
 func _setup_graphics() -> void:
 	# Painted sprites; missing asset -> procedural fallback draws instead.
 	for n in ["hero", "drifter", "dart", "weaver", "bulwark", "mine", "drone",
@@ -1008,17 +1037,23 @@ func _setup_graphics() -> void:
 			"boss_dockmaster", "boss_reaper", "boss_listener"]:
 		var path = "res://assets/" + n + ".png"
 		if ResourceLoader.exists(path):
-			sprites[n] = load(path)
+			store_sprite(n, path)
 	if ResourceLoader.exists("res://assets/nebula.jpg"):
-		sprites["nebula"] = load("res://assets/nebula.jpg")
+		store_sprite("nebula", "res://assets/nebula.jpg")
 	if ResourceLoader.exists("res://assets/nebula_shallows.jpg"):
-		sprites["nebula_shallows"] = load("res://assets/nebula_shallows.jpg")
+		store_sprite("nebula_shallows", "res://assets/nebula_shallows.jpg")
 	if ResourceLoader.exists("res://assets/menu_keyart.jpg"):
-		sprites["menu_keyart"] = load("res://assets/menu_keyart.jpg")
+		store_sprite("menu_keyart", "res://assets/menu_keyart.jpg")
 	if ResourceLoader.exists("res://assets/intro_reactor_ring.jpg"):
-		sprites["intro_reactor_ring"] = load("res://assets/intro_reactor_ring.jpg")
+		store_sprite("intro_reactor_ring", "res://assets/intro_reactor_ring.jpg")
 	if ResourceLoader.exists("res://assets/intro_sun_shatter.jpg"):
-		sprites["intro_sun_shatter"] = load("res://assets/intro_sun_shatter.jpg")
+		store_sprite("intro_sun_shatter", "res://assets/intro_sun_shatter.jpg")
+	# Defense in depth (Dec 28, 2026 crash fix): the sprites dict must
+	# never hold a null value — sprites.has() is used as "texture ready"
+	# all over the draw code.
+	for k in sprites.keys():
+		if sprites[k] == null:
+			sprites.erase(k)
 	# Slight ambient darkening so pooled point lights pop (HUD included, mild).
 	var cm = CanvasModulate.new()
 	cm.color = Color(0.9, 0.91, 0.99)
@@ -17708,11 +17743,11 @@ func draw_background() -> void:
 	# OWN painted matte (violet/magenta nebula water, teal pools, golden
 	# light, drowned spires) -- not the shared nebula.jpg the Belt/Fleet
 	# tint-shift. Other zones keep the shared matte.
-	var use_shallows = selected_stage == 2 and sprites.has("nebula_shallows")
-	if sprites.has("nebula") or use_shallows:
+	var use_shallows = selected_stage == 2 and spr("nebula_shallows") != null
+	if spr("nebula") != null or use_shallows:
 		# Painted nebula matte, slow parallax against camera (two depths:
 		# far layer barely moves, wisps/stars below move faster).
-		var tex = sprites["nebula_shallows"] if use_shallows else sprites["nebula"]
+		var tex = spr("nebula_shallows") if use_shallows else spr("nebula")
 		var ts = tex.get_size()
 		var cover = maxf((W + 160.0) / ts.x, (H + 160.0) / ts.y)
 		var dw = ts.x * cover
@@ -17871,8 +17906,8 @@ func draw_corridor() -> void:
 	draw_polygon(wall_r, cols_r)
 	# end caps: corridor terminates in gate structures
 	for cap_y in [0.0, WORLD_H]:
-		if cap_y > y0 - 220.0 and cap_y < y1 + 220.0 and sprites.has("gate"):
-			var gtex = sprites["gate"]
+		if cap_y > y0 - 220.0 and cap_y < y1 + 220.0 and spr("gate") != null:
+			var gtex = spr("gate")
 			var gw = 760.0
 			var gh = gw * gtex.get_size().y / gtex.get_size().x
 			var gy = cap_y - gh * 0.5
@@ -18817,8 +18852,8 @@ func draw_rail_detail(y0: float, y1: float) -> void:
 		if sy > -80.0 and sy < WORLD_H + 80.0:
 			var side3 = 1.0 if sec % 2 == 0 else -1.0
 			var sx = WORLD_CX + side3 * (corridor_half(sy) + 40.0)
-			if sprites.has("prop_sign"):
-				draw_texture_rect(sprites["prop_sign"], Rect2(sx - 42, sy - 21, 84, 42), false, Color(0.75, 0.82, 0.95))
+			if spr("prop_sign") != null:
+				draw_texture_rect(spr("prop_sign"), Rect2(sx - 42, sy - 21, 84, 42), false, Color(0.75, 0.82, 0.95))
 			else:
 				solid_poly(sc_rect(Vector2(sx, sy), Vector2(38, 20), 0.0),
 					Color(0.16, 0.26, 0.28) if selected_stage == 1 else Color(0.2, 0.24, 0.32),
@@ -19097,8 +19132,8 @@ func detail_derelict(c: Vector2, sc: float, flip: float, alpha: float) -> void:
 func detail_seal(c: Vector2, r: float) -> void:
 	# Painted Planetfall contract seal (Dec 24 art SOP).
 	glow_disc(self, c, r * 1.5, GOLD, 0.4)
-	if sprites.has("seal_planetfall"):
-		var tex = sprites["seal_planetfall"]
+	if spr("seal_planetfall") != null:
+		var tex = spr("seal_planetfall")
 		var ts = tex.get_size()
 		var k = r * 2.3 / maxf(ts.x, ts.y)
 		draw_texture_rect(tex, Rect2(c - ts * k * 0.5, ts * k), false)
@@ -19136,8 +19171,8 @@ func detail_faction_emblem(c: Vector2, id: String, col: Color, sc: float) -> voi
 		"wraith": "emblem_listener", "carrier": "emblem_wakeborn",
 		"pyre": "emblem_helion", "scavenger_ship": "emblem_cartel",
 		"glasswing": "emblem_machine"}.get(id, "emblem_planetfall")
-	if sprites.has(painted):
-		var tex = sprites[painted]
+	if spr(painted) != null:
+		var tex = spr(painted)
 		var ts = tex.get_size()
 		var k = 52.0 * sc / maxf(ts.x, ts.y)
 		draw_texture_rect(tex, Rect2(c - ts * k * 0.5, ts * k), false,
@@ -19260,8 +19295,8 @@ func detail_zone_vignette(i: int, c: Vector2, unlocked: bool) -> void:
 func detail_vespera(c: Vector2) -> void:
 	# Painted frozen home planet (Dec 24 art SOP); procedural fallback.
 	glow_disc(self, c, 34.0, Color(0.45, 0.75, 1.0), 0.6)
-	if sprites.has("vespera"):
-		var tex = sprites["vespera"]
+	if spr("vespera") != null:
+		var tex = spr("vespera")
 		var ts = tex.get_size()
 		var k = 42.0 / maxf(ts.x, ts.y)
 		draw_texture_rect(tex, Rect2(c - ts * k * 0.5, ts * k), false)
@@ -19360,8 +19395,8 @@ func detail_grain() -> void:
 
 func draw_menu_backdrop(veil: float = 0.62) -> void:
 	# Painted key art (Dec 24 art SOP) under the veil on every menu screen.
-	if sprites.has("menu_keyart"):
-		var ka = sprites["menu_keyart"]
+	if spr("menu_keyart") != null:
+		var ka = spr("menu_keyart")
 		var ks = maxf(W / ka.get_size().x, H / ka.get_size().y) * 1.04
 		var kpos = Vector2(W, H) * 0.5 + Vector2(sin(time * 0.05) * 8.0, cos(time * 0.04) * 6.0)
 		draw_texture_rect(ka, Rect2(kpos - ka.get_size() * ks * 0.5, ka.get_size() * ks), false,
@@ -22846,8 +22881,8 @@ func draw_fx_layer(ci) -> void:
 		var shp = Vector2(s.from).lerp(Vector2(s.to), clampf(float(s.t) / float(s.max), 0.0, 1.0))
 		var sdir2 = (Vector2(s.to) - Vector2(s.from)).normalized()
 		glow_disc(ci, shp, 46.0, Color(0.45, 1.0, 0.78), 0.45)
-		if sprites.has("drone"):
-			var dtex = sprites["drone"]
+		if spr("drone") != null:
+			var dtex = spr("drone")
 			ci.draw_set_transform(shp, sdir2.angle(), Vector2.ONE)
 			ci.draw_texture_rect(dtex, Rect2(Vector2(-30, -30), Vector2(60, 60)), false, Color(1, 1, 1, 0.95))
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -22869,8 +22904,8 @@ func draw_fx_layer(ci) -> void:
 				glow_disc(ci, p.pos - cdir * float(ti + 1) * p.r * 0.9,
 					p.r * (1.2 - float(ti) * 0.35), GOLD, alpha * (0.22 - float(ti) * 0.07))
 			glow_disc(ci, p.pos, p.r * 1.4, GOLD, alpha * 0.45)
-			if sprites.has("pickup_shard"):
-				var tex = sprites["pickup_shard"]
+			if spr("pickup_shard") != null:
+				var tex = spr("pickup_shard")
 				var ts = tex.get_size()
 				var k = p.r * 2.0 / ts.y
 				ci.draw_set_transform(p.pos, float(p.get("rot", 0.0)), Vector2(k, k))
@@ -23787,9 +23822,9 @@ func fragment_magic(idx: int) -> Dictionary:
 
 func intro_painted(name: String, c: Vector2, size: float, tint: Color = Color.WHITE) -> void:
 	# Painted sprite centered at c, longest side = size, aspect kept.
-	if not sprites.has(name):
+	var tex = spr(name)
+	if tex == null:
 		return
-	var tex = sprites[name]
 	var ts = tex.get_size()
 	var k = size / maxf(ts.x, ts.y)
 	draw_texture_rect(tex, Rect2(c - ts * k * 0.5, ts * k), false, tint)
@@ -23803,12 +23838,12 @@ func draw_intro_visual() -> void:
 			# reactors encircle the star like a dystopian industrial
 			# ring, plasma streams draining into fusion plants,
 			# transport ships hauling energy away. Painted backdrop.
-			if sprites.has("intro_reactor_ring"):
+			if spr("intro_reactor_ring") != null:
 				var drift = sin(time * 0.22) * 6.0
 				var zoom = 1.0 + clampf(bt / 6.0, 0.0, 1.0) * 0.045
 				var bw = W * zoom
 				var bh = 384.0 * zoom
-				draw_texture_rect(sprites["intro_reactor_ring"],
+				draw_texture_rect(spr("intro_reactor_ring"),
 					Rect2((W - bw) * 0.5 + drift, 46.0 - (bh - 384.0) * 0.5,
 						bw, bh), false)
 				# Living pulse over the sun's core in the painting.
@@ -23838,14 +23873,14 @@ func draw_intro_visual() -> void:
 			# outward down the corridor with trails, spreading to
 			# their zones. Painted backdrop + animated shard icons.
 			var sun = Vector2(596, 222)
-			if sprites.has("intro_sun_shatter"):
+			if spr("intro_sun_shatter") != null:
 				var shake = clampf(1.0 - bt / 1.6, 0.0, 1.0)
 				var jx = sin(time * 47.0) * 3.0 * shake
 				var jy = cos(time * 39.0) * 2.4 * shake
 				var zoom2 = 1.06 - clampf(bt / 4.4, 0.0, 1.0) * 0.06
 				var bw2 = W * zoom2
 				var bh2 = 384.0 * zoom2
-				draw_texture_rect(sprites["intro_sun_shatter"],
+				draw_texture_rect(spr("intro_sun_shatter"),
 					Rect2((W - bw2) * 0.5 + jx, 46.0 - (bh2 - 384.0) * 0.5 + jy,
 						bw2, bh2), false)
 				# Flash + shockwave ring tearing outward early on.
@@ -24308,9 +24343,9 @@ func weapon_sprite(ci, name: String, pos: Vector2, rot: float, size: float,
 		tint: Color = Color.WHITE) -> bool:
 	# Painted weapon sprite centered at pos; head/nose points up in the
 	# art, so callers pass heading + PI / 2. Returns false if missing.
-	if not sprites.has(name):
+	var tex = spr(name)
+	if tex == null:
 		return false
-	var tex = sprites[name]
 	var ts = tex.get_size()
 	var k = size / maxf(ts.x, ts.y)
 	# Additive child carries shake-cam in its node position; the main
@@ -24477,11 +24512,11 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 		"blastwave": "icon_repulser", "frozenhorizon": "icon_subzero", "corrosionbarrage": "icon_acidbomb", "meltingbrood": "icon_acidbomb", "meltdown": "icon_acidbomb",
 		"grindercat": "icon_saw", "staticswarm": "icon_chain", "thornsov": "icon_repulser"
 		}.get(id, "icon_" + id)
-	if sprites.has(alias):
-		var tex = sprites[alias]
-		var ts = tex.get_size()
+	var icon_tex = spr(alias)
+	if icon_tex != null:
+		var ts = icon_tex.get_size()
 		var k = 74.0 * sc / maxf(ts.x, ts.y)
-		draw_texture_rect(tex, Rect2(center - ts * k * 0.5, ts * k), false)
+		draw_texture_rect(icon_tex, Rect2(center - ts * k * 0.5, ts * k), false)
 		return
 	match id:
 		"rapid":
