@@ -12302,7 +12302,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 		if upgrades.get("clusterrounds", 0) > 0 or upgrades.get("clusterharvest", 0) > 0 or upgrades.get("bloodengine", 0) > 0:
 			dr *= 1.35; ddmg *= 1.5
 		if upgrades.get("slaughter", 0) > 0:
-			dr *= 1.3; ddmg *= 1.0 + onslaught_bonus() # Slaughter Engine: explosions inherit the Onslaught bonus
+			dr *= 1.3; ddmg *= onslaught_mult() # Slaughter Engine: explosions inherit the Onslaught bonus
 		if void_delete:
 			void_delete_fx(e.pos, dr, true, false)
 		else:
