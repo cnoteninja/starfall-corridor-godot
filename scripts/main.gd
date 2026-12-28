@@ -856,6 +856,7 @@ func _setup_graphics() -> void:
 			"reactor_barge", "reactor_barge_z2",
 			"prop_rig", "prop_buoy", "prop_crystal", "prop_deck",
 			"prop_containers", "prop_shuttle", "prop_derelict", "prop_sign",
+			"z3prop_spire", "z3prop_coral", "z3prop_hulk", "z3prop_rock",
 			"supply_ship",
 			"ship_standard07", "ship_lancer", "ship_bastion", "ship_wraith",
 			"ship_carrier", "ship_pyre", "ship_scavenger_ship", "ship_glasswing",
@@ -895,6 +896,8 @@ func _setup_graphics() -> void:
 			sprites[n] = load(path)
 	if ResourceLoader.exists("res://assets/nebula.jpg"):
 		sprites["nebula"] = load("res://assets/nebula.jpg")
+	if ResourceLoader.exists("res://assets/nebula_shallows.jpg"):
+		sprites["nebula_shallows"] = load("res://assets/nebula_shallows.jpg")
 	if ResourceLoader.exists("res://assets/menu_keyart.jpg"):
 		sprites["menu_keyart"] = load("res://assets/menu_keyart.jpg")
 	if ResourceLoader.exists("res://assets/intro_reactor_ring.jpg"):
@@ -7051,6 +7054,19 @@ func update_enemies(delta: float) -> void:
 # telegraphs are fair, phase transitions clear bullets. Daidara's
 # attack set is the concept-doc set + Faultline (Dec 26, 2026) — see
 # update_boss; the Boulder King charge/fan/plasma set is retired.
+# Epic boss introductions (Dec 27, 2026, Christopher): when a boss
+# enters, its entrance DESTROYS every trash mob left on the field (no
+# drops, no score, no kill credit -- the boss killed them, not the
+# player), and the boss gets a title moment in the letterbox after
+# the WARNING banner. One reusable table + one shared clear hook;
+# the epic-retrofit pass builds on this. The Veilmother has no
+# STORY.md epithet (the sailors' "witch" was never hers) -- name alone.
+const BOSS_INTROS := {
+	"boulder_king": {"title": "STONEHEART TITAN", "epithet": "the Mountain That Stood Up", "clear": "crush", "accent": Color(1.0, 0.8, 0.45)},
+	"salvage_baron": {"title": "TEMPEST FANG", "epithet": "the Storm That Learned Hunger", "clear": "blast", "accent": Color(0.55, 0.85, 1.0)},
+	"veilmother": {"title": "THE VEILMOTHER", "epithet": "", "clear": "drown", "accent": Color(0.45, 0.95, 0.9)},
+}
+
 const BOSS_DEFS := {
 	"boulder_king": {"name": "STONEHEART TITAN", "hp": 2100.0, "r": 80.0, # scaled up Dec 24: parts easier to notice/hit; HP +50% Dec 26
 		"contact": 10.0, "charge_contact": 14.0, "bullet_dmg": 7.0,
@@ -7277,10 +7293,43 @@ func make_arena_rubble() -> void:
 		for i in 8:
 			var y = cy + randf_range(-520.0, 520.0)
 			var x = WORLD_CX + side * (548.0 + randf_range(-14.0, 30.0))
+			# Rubble matches the zone: Belt rock for Stoneheart, Fleet
+			# debris in Zone 2, violet shallows stone in Zone 3 (Dec 27
+			# visual pass -- no Belt asteroids in the Shallows arena).
+			var rubble_pool = ["z3prop_rock"] if selected_stage == 2 else ["asteroid1", "asteroid2", "asteroid3", "boss_debris"]
 			arena_rubble.append({"pos": Vector2(x, y),
-				"spr": ["asteroid1", "asteroid2", "asteroid3", "boss_debris"][randi() % 4],
+				"spr": rubble_pool[randi() % rubble_pool.size()],
 				"len": randf_range(70.0, 170.0), "rot": randf() * TAU,
 				"tint": randf_range(0.75, 1.05)})
+
+
+func boss_clear_field(style: String) -> void:
+	# Epic intro (Dec 27, 2026): the boss's entrance destroys every
+	# trash mob still on the field. They die by the boss's hand, so
+	# NO shard/heal drops, NO score, NO kill credit -- they are marked
+	# dead directly, never routed through the kill path. Reactor
+	# carriers/escorts/minis already warped out at spawn_boss, and
+	# boss adds do not exist yet. Presentation matches each boss's
+	# corridor destruction: crushed / blasted / drowned.
+	var cleared = 0
+	for e in enemies:
+		if e.get("dead", false) or e.get("boss_add", false):
+			continue
+		e["dead"] = true
+		cleared += 1
+		match style:
+			"crush":
+				burst(e.pos, Color(0.85, 0.62, 0.4), 10, 320.0)
+				spawn_debris(e.pos, Color(0.55, 0.46, 0.38), 3, 300.0)
+			"blast":
+				burst(e.pos, Color(0.65, 0.8, 1.0), 12, 380.0)
+				bolt_fx.append({"pos": e.pos, "life": 0.22})
+			_: # drown
+				burst(e.pos, Color(0.45, 0.9, 0.88), 10, 300.0)
+				rings.append({"pos": e.pos, "r": 12.0, "grow": 420.0, "life": 0.45, "max": 0.45, "color": Color(0.5, 0.95, 0.9)})
+	if cleared > 0:
+		enemies = enemies.filter(func(e): return not e.get("dead", false))
+		add_shake(6.0 if style == "crush" else 4.0)
 
 
 func update_boss_entrance(delta: float) -> void:
@@ -7291,6 +7340,14 @@ func update_boss_entrance(delta: float) -> void:
 		return
 	var e = warning_dur - warning_t
 	var stage = int(boss.get("enter_stage", 0))
+	# Epic intro (Dec 27, 2026): at the destruction beat (e ~2.6s,
+	# exactly when each boss starts tearing the corridor open) the
+	# entrance itself clears the field -- one shared hook here, the
+	# per-boss presentation lives in boss_clear_field/BOSS_INTROS.
+	if e >= 2.6 and not bool(boss.get("field_cleared", false)):
+		boss["field_cleared"] = true
+		var intro = BOSS_INTROS.get(str(boss.get("def_id", "")), {})
+		boss_clear_field(str(intro.get("clear", "crush")))
 	if boss.get("def_id", "") == "salvage_baron":
 		# TEMPEST FANG: storm gathers inside the wreck wall, lightning
 		# tears it open, and the wolf pounces through the breach.
@@ -7461,6 +7518,7 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		"parts": boss_make_parts(def_id), "weak_t": 0.0, "weak_cd": 6.0,
 		"weak_id": "", "weak_pool": 0.0, "weak_idx": 0, "seep_boost": 0.0,
 		"enter_stage": 0, "enter_sink": 0.0, "enter_hide": false,
+		"field_cleared": false, # epic intro: entrance clears trash once
 		"enter_scale": 1.0, "enter_t": 0.0, "arm_raise": 0.0,
 		"arm_l": 1.95, "arm_r": 1.19, "plate_t": 8.0, "plate_state": "",
 		"plate_t2": 0.0, "plate_a": 0.0, "pounce_t": 5.0,
@@ -14396,10 +14454,15 @@ func draw_ship_reticle() -> void:
 
 
 func draw_background() -> void:
-	if sprites.has("nebula"):
+	# Zone 3 visual identity (Dec 27, 2026): the Shallows fly over their
+	# OWN painted matte (violet/magenta nebula water, teal pools, golden
+	# light, drowned spires) -- not the shared nebula.jpg the Belt/Fleet
+	# tint-shift. Other zones keep the shared matte.
+	var use_shallows = selected_stage == 2 and sprites.has("nebula_shallows")
+	if sprites.has("nebula") or use_shallows:
 		# Painted nebula matte, slow parallax against camera (two depths:
 		# far layer barely moves, wisps/stars below move faster).
-		var tex = sprites["nebula"]
+		var tex = sprites["nebula_shallows"] if use_shallows else sprites["nebula"]
 		var ts = tex.get_size()
 		var cover = maxf((W + 160.0) / ts.x, (H + 160.0) / ts.y)
 		var dw = ts.x * cover
@@ -14408,7 +14471,7 @@ func draw_background() -> void:
 			-fmod(cam.y * 0.045 + 400.0, 80.0) - 40.0)
 		# No sun in this system: Zone 1 base is cold starlight; warm light
 		# only comes from fixtures, the Stoneheart fragment, Vespera canopy.
-		var neb_tint = Color(0.3, 0.62, 0.72) if selected_stage == 2 else (Color(0.45, 0.8, 0.78) if selected_stage == 1 else Color(0.55, 0.72, 0.98)) # Zone 3: deeper, darker water
+		var neb_tint = Color(0.96, 0.92, 1.08) if use_shallows else (Color(0.3, 0.62, 0.72) if selected_stage == 2 else (Color(0.45, 0.8, 0.78) if selected_stage == 1 else Color(0.55, 0.72, 0.98))) # Shallows matte is already violet: near-neutral tint keeps its colors true
 		draw_texture_rect(tex, Rect2(off + shake_offset, Vector2(dw, dh)), false, neb_tint)
 		if quality < 2:
 			# second, nearer nebula layer (GPU quad) for background depth
@@ -14417,7 +14480,7 @@ func draw_background() -> void:
 			var tint2 = Color(neb_tint.r, neb_tint.g, neb_tint.b, 0.32)
 			draw_texture_rect(tex, Rect2(off2 + shake_offset, Vector2(dw * 1.35, dh * 1.35)), false, tint2)
 		draw_rect(Rect2(-24, -24, W + 48, H + 48),
-			Color(0.0, 0.07, 0.1, 0.5) if selected_stage == 2 else (Color(0.0, 0.09, 0.1, 0.44) if selected_stage == 1 else Color(0.01, 0.03, 0.09, 0.46)))
+			Color(0.05, 0.0, 0.1, 0.34) if use_shallows else (Color(0.0, 0.07, 0.1, 0.5) if selected_stage == 2 else (Color(0.0, 0.09, 0.1, 0.44) if selected_stage == 1 else Color(0.01, 0.03, 0.09, 0.46))))
 	else:
 		draw_sky_procedural()
 	draw_far_scenery()
@@ -14456,11 +14519,14 @@ func draw_background_fx() -> void:
 	# soft haze patches (Dec 24: full-width bands read as teal lines)
 	for i in 6:
 		var hp = Vector2(scatter01(i, 389) * W, scatter01(i, 397) * H)
-		glow_disc(self, hp, 120.0 + scatter01(i, 401) * 150.0,
-			Color(0.1, 0.38, 0.45) if selected_stage == 2 else (Color(0.2, 0.5, 0.48) if selected_stage == 1 else Color(0.24, 0.16, 0.46)), 0.1)
+		# Shallows: violet fog banks alternating with pools of golden
+		# light (the zone picture's palette), never the Belt's teal murk.
+		var haze_col = (Color(0.45, 0.22, 0.6) if i % 2 == 0 else Color(0.9, 0.66, 0.28)) if selected_stage == 2 else (Color(0.2, 0.5, 0.48) if selected_stage == 1 else Color(0.24, 0.16, 0.46))
+		var haze_a = (0.085 if i % 2 == 0 else 0.06) if selected_stage == 2 else 0.1
+		glow_disc(self, hp, 120.0 + scatter01(i, 401) * 150.0, haze_col, haze_a)
 	# zone tint: cold dark belt (artificial pools) vs teal/rust graveyard
 	draw_rect(Rect2(0, 0, W, H),
-		Color(0.02, 0.22, 0.3, 0.24) if selected_stage == 2 else (Color(0.04, 0.34, 0.32, 0.21) if selected_stage == 1 else Color(0.04, 0.1, 0.26, 0.2)))
+		Color(0.15, 0.03, 0.26, 0.2) if selected_stage == 2 else (Color(0.04, 0.34, 0.32, 0.21) if selected_stage == 1 else Color(0.04, 0.1, 0.26, 0.2)))
 	# far parallax star layer (hash scatter, slow; clustered density)
 	for i in [90, 40, 18][quality]:
 		var fx = fmod(scatter01(i, 11) * W + time * (5.0 + scatter01(i, 13) * 8.0), W)
@@ -14534,8 +14600,8 @@ func draw_corridor() -> void:
 		pts_l.append(Vector2(WORLD_CX - corridor_half(y), y))
 		pts_r.append(Vector2(WORLD_CX + corridor_half(y), y))
 	# gradient trench walls (dark outward, translucent at rail)
-	var wall_dark = Color(0.02, 0.08, 0.11) if selected_stage == 2 else (Color(0.05, 0.11, 0.12) if selected_stage == 1 else Color(0.035, 0.05, 0.09))
-	var wall_edge = Color(0.08, 0.2, 0.24) if selected_stage == 2 else (Color(0.1, 0.22, 0.23) if selected_stage == 1 else Color(0.09, 0.13, 0.2))
+	var wall_dark = Color(0.05, 0.02, 0.1) if selected_stage == 2 else (Color(0.05, 0.11, 0.12) if selected_stage == 1 else Color(0.035, 0.05, 0.09))
+	var wall_edge = Color(0.15, 0.1, 0.26) if selected_stage == 2 else (Color(0.1, 0.22, 0.23) if selected_stage == 1 else Color(0.09, 0.13, 0.2))
 	var wall_l = PackedVector2Array([Vector2(WORLD_CX - 580.0, y0)]) # outer beyond max half (520): no bowtie/triangulation error
 	wall_l.append_array(pts_l)
 	wall_l.append(Vector2(WORLD_CX - 580.0, y1))
@@ -14579,7 +14645,7 @@ func draw_corridor() -> void:
 			var whalf = corridor_half(rib + 54.0)
 			var wx0 = WORLD_CX + wside * (whalf + 26.0)
 			var wx1 = WORLD_CX + wside * (whalf + 240.0)
-			var wcol = Color(0.09, 0.18, 0.19) if selected_stage == 1 else Color(0.12, 0.15, 0.21)
+			var wcol = Color(0.09, 0.18, 0.19) if selected_stage == 1 else (Color(0.14, 0.1, 0.21) if selected_stage == 2 else Color(0.12, 0.15, 0.21))
 			if int(rib / 108.0) % 2 == 0:
 				wcol = wcol.lightened(0.16)
 			draw_rect(Rect2(minf(wx0, wx1), rib + 3.0, absf(wx1 - wx0), 102.0), wcol)
@@ -14636,15 +14702,22 @@ func draw_corridor() -> void:
 							Vector2(x, y) + Vector2.from_angle(sweep_a + 0.16) * 330.0])
 						draw_colored_polygon(cone, Color(0.75, 0.95, 0.9, 0.05))
 						draw_line(Vector2(x, y), Vector2(x, y) + Vector2.from_angle(sweep_a) * 330.0, Color(0.75, 0.95, 0.9, 0.13), 2.0, true)
+			elif selected_stage == 2 and sprites.has("z3prop_rock"):
+				# Shallows rocks: dark violet stone, teal veins, mist at
+				# the base, tumbling slow -- NOT Belt asteroids.
+				var ar2 = 17.0 + float(hsh % 20)
+				draw_sprite("z3prop_rock", Vector2(x, y), float(hsh) * 1.7 + time * 0.05 - PI / 2.0, ar2 * 2.7, Color(0.66, 0.58, 0.9), shake_offset - cam)
 			else:
 				var ar = 17.0 + float(hsh % 20)
 				draw_asteroid(Vector2(x, y), ar, hsh % 14)
-		if row % 6 == 3 and sprites.has("wreck"):
+		# Zone 3 rows get the drowned hulk, not the Fleet's wreck sprite.
+		var wreck_spr = "z3prop_hulk" if selected_stage == 2 and sprites.has("z3prop_hulk") else "wreck"
+		if row % 6 == 3 and sprites.has(wreck_spr):
 			var wside = 1.0 if (row / 6) % 2 == 0 else -1.0
 			var wy = float(row) * 150.0 + 60.0
 			var wx = WORLD_CX + wside * (corridor_half(wy) + 190.0)
-			draw_sprite("wreck", Vector2(wx, wy), wside * 0.35 - PI / 2.0, 210.0,
-				Color(0.62, 0.66, 0.8, 0.9), shake_offset - cam)
+			draw_sprite(wreck_spr, Vector2(wx, wy), wside * 0.35 - PI / 2.0, 210.0,
+				Color(0.62, 0.66, 0.8, 0.9) if wreck_spr == "wreck" else Color(0.6, 0.56, 0.78, 0.9), shake_offset - cam)
 		row += 1
 
 
@@ -15048,12 +15121,16 @@ func draw_far_scenery() -> void:
 				fmod(scatter01(fi, 419) * (H + 200.0) + time * 12.0, H + 200.0) - 100.0)
 			glow_disc(self, fp2, 130.0 + scatter01(fi, 421) * 130.0, Color(0.35, 0.65, 0.62), 0.09)
 	elif selected_stage == 2:
-		# The Shallows: drowned hull silhouettes in the fog, and the
-		# Veilfire seeping teal through the murk — brighter as the
-		# boss nears (fragment glow rule), never sunlight.
-		if sprites.has("prop_derelict"):
-			draw_sprite("prop_derelict", Vector2(150.0 + px, 120.0), -PI / 2.0 + 0.5, 300.0, Color(0.3, 0.42, 0.5, 0.85), Vector2.ZERO)
-			draw_sprite("prop_derelict", Vector2(880.0 + px, 560.0), -PI / 2.0 - 0.9, 380.0, Color(0.24, 0.36, 0.44, 0.8), Vector2.ZERO)
+		# The Shallows: the drowned cathedral spires of the zone picture
+		# on the horizon (Zone 3's own painted props — the Derelict
+		# Fleet's rusty hulls stay in Zone 2), a violet shallows rock
+		# adrift, and the Veilfire seeping teal through the murk —
+		# brighter as the boss nears (fragment glow rule), never sunlight.
+		if sprites.has("z3prop_spire"):
+			draw_sprite("z3prop_spire", Vector2(150.0 + px, 120.0), -PI / 2.0 + 0.5, 300.0, Color(0.52, 0.46, 0.68, 0.88), Vector2.ZERO)
+			draw_sprite("z3prop_spire", Vector2(880.0 + px, 560.0), -PI / 2.0 - 0.9, 380.0, Color(0.44, 0.38, 0.6, 0.82), Vector2.ZERO)
+		if sprites.has("z3prop_rock"):
+			draw_sprite("z3prop_rock", Vector2(760.0 + px, 92.0), -PI / 2.0 + 0.4 + sin(time * 0.11) * 0.05, 120.0, Color(0.5, 0.44, 0.66, 0.75), Vector2.ZERO)
 		var frag_f3 = clampf(run_time / maxf(1.0, zone_boss_time()), 0.0, 1.0)
 		if state == "boss":
 			frag_f3 = 1.0
@@ -15103,6 +15180,11 @@ func draw_ambient_motes() -> void:
 		if selected_stage == 1:
 			my = fmod(h2 * H + time * (16.0 + h1 * 22.0), H)
 			col = Color(0.72, 0.95, 0.94, 0.4)
+		elif selected_stage == 2:
+			# Shallows plankton: golden sparks and violet motes
+			# drifting up through the water-light.
+			my = fmod(h2 * H - time * (8.0 + h1 * 12.0) + H * 4.0, H)
+			col = Color(1.0, 0.8, 0.45, 0.38) if i % 3 == 0 else Color(0.78, 0.62, 1.0, 0.3)
 		else:
 			my = fmod(h2 * H - time * (10.0 + h1 * 16.0) + H * 4.0, H)
 		draw_circle(Vector2(mx, my), 0.9 + h2 * 1.6, col)
@@ -15125,11 +15207,11 @@ func draw_mid_scenery(y0: float, y1: float) -> void:
 			var x = WORLD_CX + side * (corridor_half(y) + 44.0 + scatter01(row * 2 + (1 if side > 0.0 else 0), 97) * 72.0)
 			var kind = (hsh + sector) % 3
 			var pc = Vector2(x, y)
-			var prop_name = ["prop_derelict", "prop_buoy", "prop_containers"][kind] if selected_stage == 2 else (["prop_deck", "prop_containers", "prop_shuttle"][kind] if selected_stage == 1 else ["prop_rig", "prop_buoy", "prop_crystal"][kind]) # Zone 3: drowned wrecks
+			var prop_name = ["z3prop_spire", "z3prop_coral", "z3prop_hulk"][kind] if selected_stage == 2 else (["prop_deck", "prop_containers", "prop_shuttle"][kind] if selected_stage == 1 else ["prop_rig", "prop_buoy", "prop_crystal"][kind]) # Zone 3: its own drowned spires, shard-coral and hulks (Dec 27 visual pass)
 			if sprites.has(prop_name):
 				# Painted prop sprite (Dec 24 flat-scenery fix); hash varies
 				# rotation/tint, beacon overlay stays dynamic below.
-				var plen = [205.0, 185.0, 185.0][kind] if selected_stage == 1 else [200.0, 155.0, 180.0][kind]
+				var plen = [205.0, 185.0, 185.0][kind] if selected_stage == 1 else ([235.0, 165.0, 205.0][kind] if selected_stage == 2 else [200.0, 155.0, 180.0][kind])
 				var ptint = [Color(0.92, 0.96, 1.05), Color(1.05, 0.95, 0.88), Color(0.88, 1.0, 0.96)][hsh % 3]
 				draw_sprite(prop_name, pc, -PI / 2.0 + side * 0.06 + float(hsh % 5 - 2) * 0.035, plen, ptint, shake_offset - cam)
 				if selected_stage == 0 and kind == 1:
@@ -15419,9 +15501,9 @@ func draw_near_debris(y0: float, y1: float) -> void:
 				var x = WORLD_CX + side * (corridor_half(y) + 16.0 + scatter01(seed_i, 107) * 64.0)
 				var r = 4.0 + pow(scatter01(seed_i, 109), 1.6) * 15.0
 				var rot = scatter01(seed_i, 113) * TAU + time * (0.1 + scatter01(seed_i, 127) * 0.35) * (1.0 if scatter01(seed_i, 131) > 0.5 else -1.0)
-				var rock = "asteroid" + str(1 + int(scatter01(seed_i, 137) * 2.99))
+				var rock = "z3prop_rock" if selected_stage == 2 else "asteroid" + str(1 + int(scatter01(seed_i, 137) * 2.99))
 				if sprites.has(rock):
-					var tint = Color(0.55, 0.66, 0.72) if selected_stage == 1 else Color(0.58, 0.64, 0.82)
+					var tint = Color(0.55, 0.66, 0.72) if selected_stage == 1 else (Color(0.62, 0.55, 0.88) if selected_stage == 2 else Color(0.58, 0.64, 0.82))
 					tint = tint.lerp(Color.WHITE, scatter01(seed_i, 139) * 0.25)
 					draw_sprite(rock, Vector2(x, y), rot - PI / 2.0, r * 2.9, tint, shake_offset - cam)
 				else:
@@ -15451,8 +15533,8 @@ func draw_near_debris(y0: float, y1: float) -> void:
 
 func draw_rail_detail(y0: float, y1: float) -> void:
 	# Solid pylon plates, hazard tabs, edge lights, sector signage.
-	var accent = Color(0.25, 0.95, 0.84) if selected_stage == 1 else Color(1.0, 0.62, 0.28)
-	var plate_col = Color(0.22, 0.34, 0.36) if selected_stage == 1 else Color(0.28, 0.32, 0.4)
+	var accent = Color(0.25, 0.95, 0.84) if selected_stage == 1 else (Color(0.72, 0.5, 1.0) if selected_stage == 2 else Color(1.0, 0.62, 0.28))
+	var plate_col = Color(0.22, 0.34, 0.36) if selected_stage == 1 else (Color(0.25, 0.19, 0.36) if selected_stage == 2 else Color(0.28, 0.32, 0.4))
 	var post = floorf(y0 / 108.0) * 108.0
 	while post < y1:
 		for side in [-1.0, 1.0]:
@@ -20509,6 +20591,19 @@ func draw_warning() -> void:
 	draw_rect(Rect2(0, 0, W, lb), Color.BLACK)
 	draw_rect(Rect2(0, H - lb, W, lb), Color.BLACK)
 	if elapsed > 2.7:
+		# Boss title moment (Dec 27, 2026): name + epithet, big, held
+		# in the letterbox while the destruction plays out and the
+		# camera pulls back to the arena. Intro only -- phase changes
+		# stay unannounced, and the player keeps flying throughout.
+		if not boss.is_empty():
+			var intro = BOSS_INTROS.get(str(boss.get("def_id", "")), {})
+			if not intro.is_empty():
+				var tt = clampf((elapsed - 2.9) / 0.7, 0.0, 1.0) * clampf((5.7 - elapsed) / 0.6, 0.0, 1.0)
+				if tt > 0.0:
+					var accent: Color = intro.get("accent", Color.WHITE)
+					text_h_ink(str(intro.get("title", "")), Vector2(0, H / 2 - 4), 44, Color(accent, tt), 8)
+					if str(intro.get("epithet", "")) != "":
+						text(str(intro.get("epithet", "")), Vector2(0, H / 2 + 34), 19, Color(1.0, 0.9, 0.75, tt * 0.9))
 		return # destruction + pull-back play in letterbox, banner gone
 	var flash_on = int(time * 1000.0 / 220.0) % 2 == 0
 	var band = Color(0.47, 0.0, 0.08, 0.72) if flash_on else Color(0.16, 0.0, 0.04, 0.72)
