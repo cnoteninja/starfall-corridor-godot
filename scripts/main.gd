@@ -354,6 +354,7 @@ var enemies: Array = []
 var particles: Array = []
 var pickups: Array = []
 var wisps: Array = [] # Soul Steal: stolen soul-light in flight home
+var soul_pops: Array = [] # Soul Steal proc FX: {pos, t, max, sc} soul-light flashes (visual only, capped)
 var floaters: Array = []
 var rings: Array = []
 var arcs: Array = [] # lightning polylines {pts, life, color, width}
@@ -3116,6 +3117,7 @@ func _process(delta: float) -> void:
 				update_bullets(delta)
 				update_pickups(delta)
 				update_wisps(delta)
+				update_soul_pops(delta)
 				if state == "playing":
 					update_spawning(delta)
 					# Reactor EVENTS (Dec 26, 2026 redesign): scheduled
@@ -5231,8 +5233,9 @@ func cryo_shatter_enemy(e: Dictionary, killed: bool = false, silent: bool = fals
 		# and together, and kill_enemy's light_paid guard stops the
 		# death paying it twice) — and hits harder per stack carried.
 		e["light_paid"] = true
+		soul_pop(e.pos, 1.6)
 		for wi in 3:
-			spawn_wisp(e.pos + Vector2(randf_range(-12.0, 12.0), randf_range(-12.0, 12.0)), 1)
+			spawn_wisp(e.pos + Vector2(randf_range(-12.0, 12.0), randf_range(-12.0, 12.0)), 1, true)
 		brittle_bonus = player.damage * 0.5 * float(int(e.get("soul_stacks", 0)))
 		add_floater(e.pos + Vector2(0, -e.r - 34.0), "BRITTLE!", Color(0.85, 0.98, 1.0), 16, 1.0)
 		if cold >= 3:
@@ -5507,6 +5510,7 @@ func fire_soul_bolts(n: int, target) -> void:
 			"dmg": player.damage * float(sp.dmg_mult), "pierce": 0, "ricochet": 0,
 			"life": 1.35, "hit": [], "soul": true, "target": target if (target != null and typeof(target) == TYPE_DICTIONARY) else null})
 	burst(player.pos + Vector2.from_angle(player.angle) * 26.0, Color(0.85, 0.93, 1.0), 4, 130.0)
+	soul_pop(player.pos + Vector2.from_angle(player.angle) * 26.0, 0.5)
 
 
 func update_soulsteal(delta: float) -> void:
@@ -5523,10 +5527,38 @@ func update_soulsteal(delta: float) -> void:
 	fire_soul_bolts(int(sp.bolts), target)
 
 
-func spawn_wisp(from_pos: Vector2, heal_amt: int) -> void:
+func soul_pop(pos: Vector2, sc: float = 1.0) -> void:
+	# A steal made visible (Dec 27, 2026 visual pass): a brief
+	# soul-light flash where light left a hull — proc, dimming step,
+	# wisp birth, wisp arrival. Visual only; capped so proc storms
+	# in dense fights stay cheap.
+	if soul_pops.size() >= 48:
+		soul_pops.pop_front()
+	soul_pops.append({"pos": pos, "t": 0.0, "max": 0.26, "sc": sc})
+
+
+func update_soul_pops(delta: float) -> void:
+	for i in range(soul_pops.size() - 1, -1, -1):
+		var p: Dictionary = soul_pops[i]
+		p["t"] = float(p.t) + delta
+		if float(p.t) >= float(p.max):
+			soul_pops.remove_at(i)
+		else:
+			soul_pops[i] = p
+	if float(player.get("soul_glow_t", 0.0)) > 0.0:
+		player["soul_glow_t"] = maxf(0.0, float(player["soul_glow_t"]) - delta)
+
+
+func spawn_wisp(from_pos: Vector2, heal_amt: int, burst_out: bool = false) -> void:
 	if wisps.size() < 80:
-		wisps.append({"pos": from_pos, "vel": Vector2(randf_range(-50.0, 50.0), randf_range(-90.0, -30.0)),
-			"heal": heal_amt, "t": 0.0})
+		var wvel = Vector2(randf_range(-50.0, 50.0), randf_range(-90.0, -30.0))
+		if burst_out:
+			# Hollow-death / brittle payout wisps start with a
+			# celebration fan-out, then curve home like the rest.
+			wvel = Vector2.from_angle(randf() * TAU) * randf_range(130.0, 250.0)
+		wisps.append({"pos": from_pos, "vel": wvel,
+			"heal": heal_amt, "t": 0.0, "burst": burst_out, "ph": randf() * TAU})
+		soul_pop(from_pos, 0.8)
 
 
 func update_wisps(delta: float) -> void:
@@ -5537,12 +5569,19 @@ func update_wisps(delta: float) -> void:
 		var to_p: Vector2 = player.pos - Vector2(w.pos)
 		var spd = 360.0 + float(w.t) * 700.0
 		w["vel"] = Vector2(w.vel).lerp(to_p.normalized() * spd, minf(1.0, delta * 5.0)) if to_p.length() > 1.0 else w.vel
-		w["pos"] = Vector2(w.pos) + Vector2(w.vel) * delta
+		# Gentle homing sway so the flight home curves like a living
+		# soul, not a tracer round.
+		var sway = Vector2(w.vel).orthogonal().normalized() * sin(float(w.t) * 9.0 + float(w.get("ph", 0.0))) * 46.0 if Vector2(w.vel).length() > 1.0 else Vector2.ZERO
+		w["pos"] = Vector2(w.pos) + (Vector2(w.vel) + sway) * delta
 		if to_p.length() < player.r + 16.0:
 			wisps.remove_at(wi)
 			if player.hp > 0.0:
 				heal_player(float(w.heal), false)
-				burst(player.pos, Color(0.85, 0.93, 1.0), 5, 120.0)
+				burst(player.pos, Color(0.85, 0.93, 1.0), 9, 175.0)
+				# The payoff lands ON the hull: a flash at the ship
+				# and a soul-glow pulse that soaks in and fades.
+				soul_pop(player.pos, 1.15)
+				player["soul_glow_t"] = 0.5
 			continue
 		if float(w.t) > 3.5:
 			wisps.remove_at(wi)
@@ -5555,11 +5594,14 @@ func soul_apply_stack(e: Dictionary) -> void:
 	# soul_proc or spawn_wisp themselves). 3 stacks = HOLLOW.
 	if e.get("dead", false):
 		return
+	# Every dimming step is a small visible sip of light leaving.
+	soul_pop(e.pos, 0.55)
 	e["soul_stacks"] = mini(3, int(e.get("soul_stacks", 0)) + 1)
 	if int(e["soul_stacks"]) >= 3 and not bool(e.get("hollow", false)):
 		e["hollow"] = true
 		add_floater(e.pos + Vector2(0, -e.r - 20.0), "HOLLOW", Color(0.85, 0.93, 1.0), 15, 1.2)
 		burst(e.pos, Color(0.85, 0.93, 1.0), 10, 170.0)
+		soul_pop(e.pos, 1.8)
 		# HOLLOW HIVE III: a ship that goes hollow under a full swarm
 		# is stripped bare on the spot — it dies now and pays its
 		# hollow burst through the normal death path.
@@ -5571,9 +5613,13 @@ func soul_apply_stack(e: Dictionary) -> void:
 
 func soul_proc(e: Dictionary) -> void:
 	# A successful steal: a wisp of the rogue's light flies home, and
-	# the rogue dims one step.
+	# the rogue dims one step. The proc is an EVENT (Dec 27, 2026
+	# visual pass): a soul-light flash + spark burst on the victim,
+	# clearly distinct from a normal hit spark.
 	var sp = soul_params()
 	spawn_wisp(e.pos, int(sp.heal))
+	soul_pop(e.pos, 1.25)
+	burst(e.pos, Color(0.85, 0.93, 1.0), 6, 200.0)
 	soul_apply_stack(e)
 
 
@@ -5627,12 +5673,16 @@ func soul_on_boss_hit() -> void:
 
 
 func draw_soul_dim(e: Dictionary) -> void:
-	# Hollowing visual: each steal lays a dark copy of the painted body
-	# over the rogue — its light visibly leaving, step by step.
+	# Hollowing visual (Dec 27, 2026 visual pass): stolen light leaves
+	# the rogue GHOST-PALE — each stack washes a pale soul-light copy
+	# over the painted body, and motes of its light leak upward and
+	# away. HOLLOW is a drained husk: fully washed, softly haloed,
+	# shedding light under broken rotating arcs. (The old near-black
+	# copy read as mud, not as light leaving.)
 	var stacks = int(e.get("soul_stacks", 0))
 	if stacks <= 0:
 		return
-	var a = 0.17 * float(stacks)
+	var hollow = bool(e.get("hollow", false))
 	var nm = ""
 	if e.type in Z2_TYPES:
 		nm = "z2_" + e.type
@@ -5642,11 +5692,30 @@ func draw_soul_dim(e: Dictionary) -> void:
 		nm = e.type
 	var ang = (player.pos - e.pos).angle()
 	if nm != "" and sprites.has(nm):
-		draw_sprite(nm, e.pos, ang, enemy_sprite_len(e.type, e.r, bool(e.get("reactor", false))), Color(0.02, 0.02, 0.05, a), shake_offset - cam)
+		var elen = enemy_sprite_len(e.type, e.r, bool(e.get("reactor", false)))
+		draw_sprite(nm, e.pos, ang, elen, Color(0.78, 0.88, 1.02, 0.16 * float(stacks)), shake_offset - cam)
+		if hollow:
+			# second, slightly larger wash: the ghost of the ship
+			# sitting proud of the drained body
+			draw_sprite(nm, e.pos, ang, elen * 1.05, Color(0.85, 0.93, 1.0, 0.30), shake_offset - cam)
 	else:
-		draw_circle(e.pos, enemy_visual_radius(e) * 0.9, Color(0.02, 0.02, 0.05, a * 0.85))
-	if bool(e.get("hollow", false)):
-		draw_arc(e.pos, e.r + 8.0, 0, TAU, 28, Color(0.85, 0.93, 1.0, 0.4), 1.6, true)
+		draw_circle(e.pos, enemy_visual_radius(e) * 0.9, Color(0.8, 0.9, 1.0, 0.10 * float(stacks)))
+	if hollow:
+		glow_disc(self, e.pos, e.r + 16.0, Color(0.85, 0.93, 1.0), 0.15 + 0.04 * sin(time * 3.0 + e.pos.x * 0.05))
+	# Leaking light motes: one per stack, rising off the hull and
+	# fading — deterministic per-enemy phase, no per-frame state.
+	var h = fmod(e.pos.x * 0.371 + e.pos.y * 0.733, TAU)
+	for k in stacks:
+		var frac = fmod(time * (0.5 + 0.13 * float(k)) + h + float(k) * 0.39, 1.0)
+		var mpos = e.pos + Vector2(sin(h * 7.0 + float(k) * 2.4 + frac * 2.0) * e.r * 0.45, e.r * 0.35 - frac * e.r * 1.15)
+		var ma = (1.0 - frac) * (0.55 if hollow else 0.38)
+		glow_disc(self, mpos, 6.0, Color(0.85, 0.93, 1.0), ma)
+		draw_circle(mpos, 1.7, Color(0.95, 0.99, 1.0, ma))
+	if hollow:
+		# Broken rotating arcs — a husk mark, turning slowly.
+		var ra = time * 0.9 + h
+		draw_arc(e.pos, e.r + 8.0, ra, ra + TAU * 0.38, 20, Color(0.85, 0.93, 1.0, 0.5), 2.0, true)
+		draw_arc(e.pos, e.r + 8.0, ra + PI, ra + PI + TAU * 0.38, 20, Color(0.85, 0.93, 1.0, 0.5), 2.0, true)
 
 
 func siphon_contact(e: Dictionary, dt: float) -> void:
@@ -8439,6 +8508,7 @@ func update_seismic(delta: float) -> void:
 		# STRINGS — a second fist follows the first, no full reset.
 		if boss.get("def_id", "") == "boulder_king" and (bool(boss.get("doc_plates", false)) or bool(boss.get("awakened", false))) and int(boss.get("slam_string", 0)) < 1 and float(boss.get("slam_windup", 0.0)) <= 0.0:
 			boss["slam_string"] = int(boss.get("slam_string", 0)) + 1
+			boss["m_slam_str"] = int(boss.get("m_slam_str", 0)) + 1
 			boss.slam_windup = 0.5
 		else:
 			boss["slam_string"] = 0
@@ -8569,6 +8639,7 @@ func start_faultline() -> void:
 	# keeps dashing to the same spot teaches the crack to open THERE
 	# instead — the faultline anchors on the dash-end cluster.
 	if int(boss.get("phase", 1)) >= 2 and habit_strength() > 0.45:
+		boss["m_fault_habit"] = int(boss.get("m_fault_habit", 0)) + 1 # the habit-punisher claimed this faultline
 		var ends = boss["habit"]["dash_ends"]
 		if ends.size() >= 3:
 			var c = Vector2.ZERO
@@ -8593,6 +8664,7 @@ func start_faultline() -> void:
 		return
 	faultline = {"a": anchor - d * 950.0, "b": anchor + d * 950.0,
 		"t": 1.05, "fired": false, "spikes": spikes}
+	boss["m_fault"] = int(boss.get("m_fault", 0)) + 1
 	add_floater(boss.pos + Vector2(0, -150), "FAULTLINE!", Color(1.0, 0.72, 0.35), 19, 1.1)
 	play_sfx_at(snd_warn, -6.0, 0.6, boss.pos)
 	if snd_boss_roar != null:
@@ -8666,8 +8738,11 @@ func fire_barrage_pulse(phase: int, first: bool = false) -> void:
 	var lead = player.pos + player.vel * 0.45
 	var blind = bool(boss.get("doc_spires", false))
 	var aim = (lead - boss.pos).angle()
+	boss["m_pulses"] = int(boss.get("m_pulses", 0)) + 1
 	if blind:
-		aim += randf_range(-0.9, 0.9)
+		var blind_off = randf_range(-0.9, 0.9)
+		boss["m_blind_err"] = float(boss.get("m_blind_err", 0.0)) + absf(blind_off)
+		aim += blind_off
 	var spread_step = 0.38 if blind else 0.24
 	for i in n:
 		var off = (float(i) - float(n - 1) * 0.5) * spread_step
@@ -8692,6 +8767,7 @@ func keelstar_place(target: Vector2) -> Dictionary:
 	# clearest point available). A WILD strike — discipline slipping
 	# as his horns break (50% per lost horn) — scatters anywhere near
 	# the target, obeys nothing, and leaves no mark.
+	boss["m_place"] = int(boss.get("m_place", 0)) + 1 # retrofit metrics (Dec 27, 2026): placement instrumentation, read by trailer/boss_metrics_check
 	var horns_down = 0
 	if boss.get("def_id", "") == "salvage_baron":
 		horns_down = (1 if boss_part_broken("crane") else 0) + (1 if boss_part_broken("antenna") else 0)
@@ -8699,6 +8775,7 @@ func keelstar_place(target: Vector2) -> Dictionary:
 		var w = target + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 260.0)
 		w.x = clampf(w.x, 70.0, W - 70.0)
 		w.y = clampf(w.y, 70.0, WORLD_H - 70.0)
+		boss["m_wild"] = int(boss.get("m_wild", 0)) + 1
 		return {"pos": w, "wild": true}
 	var cands: Array = [target]
 	for k in 8:
@@ -8713,10 +8790,16 @@ func keelstar_place(target: Vector2) -> Dictionary:
 		for m in boss.get("spent", []):
 			clear = minf(clear, cc.distance_to(m["pos"]) - float(m.get("r", 58.0)))
 		if clear >= 24.0:
+			if cc.distance_to(target) > 0.5:
+				boss["m_reloc"] = int(boss.get("m_reloc", 0)) + 1 # the rule MOVED this strike off its target
 			return {"pos": cc, "wild": false}
 		if clear > best_clear:
 			best_clear = clear
 			best = cc
+	if best.distance_to(target) > 0.5:
+		boss["m_reloc"] = int(boss.get("m_reloc", 0)) + 1
+	if best_clear < 24.0:
+		boss["m_forced"] = int(boss.get("m_forced", 0)) + 1 # NO clean ground existed: clearest-point fallback
 	return {"pos": best, "wild": false}
 
 
@@ -8808,13 +8891,13 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 	if not is_baron and int(boss.get("volley_left", 0)) > 0:
 		boss.volley_t = float(boss.get("volley_t", 0.0)) - delta
 		if float(boss.volley_t) <= 0.0:
-			boss.volley_t = 0.55
+			boss.volley_t = 0.48 # tempo pass Dec 27 (was 0.55)
 			fire_barrage_pulse(phase)
 		return
 	boss.infuse_t = float(boss.get("infuse_t", 4.5)) - delta
 	if float(boss.infuse_t) > 0.0:
 		return
-	boss.infuse_t = ([7.6, 7.0, 6.4, 5.8] if is_baron else [8.0, 7.4, 6.8, 6.2])[phase - 1]
+	boss.infuse_t = ([5.8, 5.4, 5.0, 4.6] if is_baron else [6.2, 5.8, 5.3, 4.9])[phase - 1] # tempo pass Dec 27 (was 7.6/7.0/6.4/5.8 baron, 8.0/7.4/6.8/6.2 king)
 	var lead = player.pos + player.vel * 0.45
 	if is_baron:
 		# Concept (Dec 26, 2026): breaking Raiju-9's antenna horns
@@ -8865,7 +8948,7 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 			return
 		boss["volley_lanes"] = phase + 2 # 3 / 4 / 5 / 6 boulders total
 		boss["volley_left"] = int(ceil(float(phase + 2) / 2.0))
-		boss["volley_t"] = 0.55
+		boss["volley_t"] = 0.48 # tempo pass Dec 27 (was 0.55)
 		fire_barrage_pulse(phase, true)
 
 
@@ -9164,7 +9247,7 @@ func update_boss(delta: float) -> void:
 			play_sfx(snd_boss_roar, -2.0, 0.75)
 	# facing turns toward the player slowly enough to flank
 	var want_face = (player.pos - boss.pos).angle()
-	var turn = [0.55, 0.62, 0.72, 0.85][phase - 1] * delta
+	var turn = [0.7, 0.78, 0.9, 1.06][phase - 1] * delta # tempo pass Dec 27: he turns to track you, not drift
 	boss.face = float(boss.face) + clampf(angle_difference(float(boss.face), want_face), -turn, turn)
 	# --- movement: the mountain hovers/stalks above the player. The
 	# Boulder King body CHARGE was a legacy carry-over (not in the
@@ -9177,10 +9260,10 @@ func update_boss(delta: float) -> void:
 		hover_gap = -215.0
 	elif bool(boss.get("doc_plates", false)):
 		hover_gap = -235.0
-	var hover = player.pos + Vector2(sin(boss.t * 0.45) * 185.0, hover_gap + sin(boss.t * 0.9) * 24.0)
+	var hover = player.pos + Vector2(sin(boss.t * 0.55) * 195.0, hover_gap + sin(boss.t * 1.05) * 24.0)
 	hover.x = clampf(hover.x, WORLD_CX - 285.0, WORLD_CX + 285.0)
 	hover.y = clampf(hover.y, 165.0, WORLD_H - 165.0)
-	var track = [0.72, 0.8, 0.9, 1.05][phase - 1]
+	var track = [0.95, 1.05, 1.18, 1.38][phase - 1] # tempo pass Dec 27 (+~31%): the mountain CLOSES, it does not drift
 	if bool(boss.get("awakened", false)):
 		track *= 1.35
 	elif bool(boss.get("doc_plates", false)):
@@ -9223,7 +9306,7 @@ func update_boss(delta: float) -> void:
 			boss.plate_t = float(boss.get("plate_t", 8.0)) - delta
 			if float(boss.plate_t) <= 0.0 and (not boss_part_broken("turret_l") or not boss_part_broken("turret_r")):
 				boss.plate_state = "orbit"
-				boss.plate_t2 = 5.0
+				boss.plate_t2 = 4.2 # tempo pass Dec 27 (was 5.0: shorter orbit, sooner hurled)
 				add_floater(boss.pos + Vector2(0, -150), "PLATE SHIFT!", Color(1.0, 0.72, 0.35), 19, 1.1)
 				play_sfx_at(snd_warn, -7.0, 0.6, boss.pos)
 		elif str(boss.get("plate_state", "")) == "orbit":
@@ -9231,7 +9314,7 @@ func update_boss(delta: float) -> void:
 			boss.plate_t2 = float(boss.get("plate_t2", 0.0)) - delta
 			if float(boss.plate_t2) <= 0.0:
 				boss.plate_state = ""
-				boss.plate_t = [0.0, 0.0, 11.0, 9.5, 8.0][phase] * (0.8 if boss.enraged else 1.0)
+				boss.plate_t = [0.0, 0.0, 8.5, 7.5, 6.5][phase] * (0.8 if boss.enraged else 1.0) # tempo pass Dec 27 (was 11/9.5/8)
 				for pid in ["turret_l", "turret_r"]:
 					if boss_part_broken(pid):
 						continue
@@ -9262,7 +9345,7 @@ func update_boss(delta: float) -> void:
 	# METEOR FAN: aimed fan of painted space rocks at the player.
 	boss.fire -= delta
 	if boss.fire <= 0.0:
-		boss.fire = [1.15, 1.0, 0.9, 0.75][phase - 1] * rate_mult
+		boss.fire = [0.88, 0.78, 0.7, 0.58][phase - 1] * rate_mult # tempo pass Dec 27 (was 1.15/1.0/0.9/0.75)
 		var base: float = (player.pos - boss.pos).angle()
 		var spread = [[-0.35, -0.17, 0.0, 0.17, 0.35],
 			[-0.42, -0.28, -0.14, 0.0, 0.14, 0.28, 0.42],
@@ -9276,7 +9359,7 @@ func update_boss(delta: float) -> void:
 		var fi = 0
 		for a in spread:
 			ebullets.append({"pos": boss.pos + Vector2.from_angle(float(boss.face)) * 66.0,
-				"vel": Vector2.from_angle(base + a + randf_range(-fan_jitter, fan_jitter)) * 205.0, "r": 7.5, "life": 5.0,
+				"vel": Vector2.from_angle(base + a + randf_range(-fan_jitter, fan_jitter)) * 222.0, "r": 7.5, "life": 5.0,
 				"dmg": (float(def.bullet_dmg) + (2.0 if boss.enraged else 0.0)) * status_out_mult(boss),
 				"rock": true, "seed": fi, "rot": randf() * TAU, "spin": randf_range(-3.0, 3.0), "trail_t": 0.0})
 			fi += 1
@@ -9285,14 +9368,14 @@ func update_boss(delta: float) -> void:
 	if phase >= 2 and not bool(boss.get("doc_plates", false)) and not bool(boss.get("awakened", false)):
 		boss.radial_t = float(boss.radial_t) - delta
 		if float(boss.radial_t) <= 0.0:
-			boss.radial_t = [0.0, 4.6, 4.0, 3.4][phase - 1] * rate_mult
+			boss.radial_t = [0.0, 3.5, 3.1, 2.7][phase - 1] * rate_mult # tempo pass Dec 27 (was 4.6/4.0/3.4)
 			boss_radial_burst()
 	# SEISMIC SLAM: windup (arms up), fists down, spike rings march.
 	boss.slam_t = float(boss.get("slam_t", 5.0)) - delta
 	var seis: Array = boss.get("seismic", [])
 	if float(boss.slam_t) <= 0.0 and float(boss.get("slam_windup", 0.0)) <= 0.0 and seis.is_empty():
 		boss.slam_windup = 0.55
-		boss.slam_t = ([6.5, 5.8, 5.2, 4.6][phase - 1] + (2.2 if boss_part_broken("crown") else 0.0)) * rate_mult
+		boss.slam_t = ([5.0, 4.5, 4.0, 3.6][phase - 1] + (2.2 if boss_part_broken("crown") else 0.0)) * rate_mult # tempo pass Dec 27 (was 6.5/5.8/5.2/4.6)
 		add_floater(boss.pos + Vector2(0, -132), "SEISMIC SLAM!", Color(1.0, 0.62, 0.3), 19, 1.0)
 		if snd_boss_roar != null:
 			play_sfx_at(snd_boss_roar, -4.5, 0.82, boss.pos)
@@ -9300,13 +9383,13 @@ func update_boss(delta: float) -> void:
 		# METEOR SPIRAL: twin/triple arms of painted rocks.
 		boss.spiral_t = float(boss.spiral_t) - delta
 		if float(boss.spiral_t) <= 0.0:
-			boss.spiral_t = 0.14 * rate_mult
+			boss.spiral_t = 0.12 * rate_mult # tempo pass Dec 27 (was 0.14)
 			boss.spiral_a = float(boss.spiral_a) + 0.42
 			var arms = 3 if phase >= 4 else 2
 			for arm in arms:
 				var a2 = float(boss.spiral_a) + TAU * float(arm) / float(arms)
 				ebullets.append({"pos": boss.pos + Vector2.from_angle(a2) * 74.0,
-					"vel": Vector2.from_angle(a2) * 185.0, "r": 7.0, "life": 5.0,
+					"vel": Vector2.from_angle(a2) * 198.0, "r": 7.0, "life": 5.0,
 					"dmg": float(def.bullet_dmg) * status_out_mult(boss),
 					"rock": true, "seed": arm, "rot": randf() * TAU, "spin": randf_range(-3.0, 3.0), "trail_t": 0.0})
 	# FAULTLINE: the one extra attack (P3+). Once AWAKE it runs at
@@ -9314,13 +9397,13 @@ func update_boss(delta: float) -> void:
 	if phase >= 3 or bool(boss.get("awakened", false)):
 		boss.fault_t = float(boss.get("fault_t", 6.5)) - delta
 		if float(boss.fault_t) <= 0.0 and faultline.is_empty():
-			boss.fault_t = (7.25 if bool(boss.get("awakened", false)) else [0.0, 0.0, 0.0, 12.5, 10.5][phase]) * rate_mult
+			boss.fault_t = (5.8 if bool(boss.get("awakened", false)) else [0.0, 0.0, 0.0, 9.5, 8.0][phase]) * rate_mult # tempo pass Dec 27 (was 7.25 / 12.5 / 10.5)
 			start_faultline()
 	# GRAVE OF SHIPS: drifting asteroid cover on a timer (also
 	# raised at every Strata Shed phase break).
 	boss.grave_t = float(boss.get("grave_t", 5.0)) - delta
 	if float(boss.grave_t) <= 0.0:
-		boss.grave_t = [16.0, 14.0, 12.0, 10.0][phase - 1] * rate_mult
+		boss.grave_t = [13.0, 11.5, 10.0, 8.5][phase - 1] * rate_mult # tempo pass Dec 27 (was 16/14/12/10)
 		spawn_grave_rocks(2)
 	# STRATA STOMP (S3 designed extra, Dec 27, 2026): on the rest
 	# beat, a fist comes down where the player stands — dust gathers
@@ -9329,7 +9412,7 @@ func update_boss(delta: float) -> void:
 	if phase >= 2 and not bool(boss.get("awakened", false)):
 		boss["stomp_t"] = float(boss.get("stomp_t", 6.0)) - delta
 		if float(boss.stomp_t) <= 0.0:
-			boss["stomp_t"] = randf_range(6.5, 8.5) * rate_mult
+			boss["stomp_t"] = randf_range(5.0, 6.8) * rate_mult # tempo pass Dec 27 (was 6.5–8.5)
 			shard_strikes.append({"pos": player.pos, "r": 55.0, "life": 0.65, "max": 0.65, "kind": "stomp"})
 	# (No adds trickle: Grave of Ships replaced the legacy summon
 	# trickle in the Dec 26, 2026 concept-set correction.)
@@ -9411,10 +9494,10 @@ func update_veilmother(delta: float) -> void:
 			bolt_fx.remove_at(bi)
 	# Movement: a slow loom above the player, swaying like something
 	# standing in a current. She never rushes; the water does.
-	var hover = player.pos + Vector2(sin(boss.t * 0.4) * 205.0, -352.0 + sin(boss.t * 0.8) * 26.0)
+	var hover = player.pos + Vector2(sin(boss.t * 0.5) * 205.0, -352.0 + sin(boss.t * 0.95) * 26.0)
 	hover.x = clampf(hover.x, WORLD_CX - 290.0, WORLD_CX + 290.0)
 	hover.y = clampf(hover.y, 170.0, WORLD_H - 170.0)
-	var track = [0.6, 0.68, 0.76, 0.85][phase - 1]
+	var track = [0.78, 0.88, 0.98, 1.1][phase - 1] # tempo pass Dec 27 (was 0.6/0.68/0.76/0.85: the loom presses closer, sooner)
 	boss.pos = boss.pos.lerp(hover, minf(1.0, delta * track))
 	boss.face = PI / 2.0
 	if randf() < 0.5:
@@ -9431,7 +9514,7 @@ func update_veilmother(delta: float) -> void:
 	# EARLIER (+7% of her hull per wreck). Taking her weapons off
 	# her brings the vortex closer; that is the trade.
 	if bool(boss.get("inverted", false)):
-		boss["vortex_rot"] = float(boss.get("vortex_rot", 0.0)) + delta * (0.9 + 0.16 * float(veil_wrecks_gone()))
+		boss["vortex_rot"] = float(boss.get("vortex_rot", 0.0)) + delta * (1.25 + 0.2 * float(veil_wrecks_gone())) # tempo pass Dec 27 (was 0.9 + 0.16/wreck: the vortex SPINS)
 	elif boss.hp <= boss.max_hp * (0.5 + 0.07 * float(veil_wrecks_gone())):
 		veil_invert()
 	if float(boss.get("invert_t", 0.0)) > 0.0:
@@ -9440,12 +9523,12 @@ func update_veilmother(delta: float) -> void:
 	# --- VEIL SWEEPS (all phases) ---
 	boss["sweep_t"] = float(boss.get("sweep_t", 4.2)) - delta
 	if float(boss.get("sweep_t", 0.0)) <= 0.0:
-		boss["sweep_t"] = [5.2, 4.6, 4.0, 3.5][phase - 1] * rate
+		boss["sweep_t"] = [4.0, 3.6, 3.1, 2.7][phase - 1] * rate # tempo pass Dec 27 (was 5.2/4.6/4.0/3.5)
 		var aim = (player.pos + player.vel * lead_f - boss.pos).angle()
 		var fan = 5 + phase # 6 / 7 / 8 / 9 orbs
 		for k in fan:
 			var fa = aim + (float(k) - float(fan - 1) * 0.5) * 0.15
-			ebullets.append({"pos": boss.pos + Vector2.from_angle(fa) * 80.0, "vel": Vector2.from_angle(fa) * 218.0, "r": 5.5, "life": 5.0, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
+			ebullets.append({"pos": boss.pos + Vector2.from_angle(fa) * 80.0, "vel": Vector2.from_angle(fa) * 235.0, "r": 5.5, "life": 5.0, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
 		# The sweep shoves drowned wreckage across the arena with it.
 		for k in 2 + (1 if phase >= 3 else 0):
 			var wa = aim + randf_range(-0.5, 0.5)
@@ -9454,12 +9537,13 @@ func update_veilmother(delta: float) -> void:
 		# camp the mid band and a second fan crosses from her flank,
 		# so the safe water you were standing in stops being safe.
 		if phase >= 2 and int(boss["habit"].get("band", 1)) == 1 and float(boss["habit"].get("band_t", 0.0)) > 5.0:
+			boss["m_cross"] = int(boss.get("m_cross", 0)) + 1 # the mid-band camping punisher fired
 			var side = 1.0 if player.pos.x < boss.pos.x else -1.0
 			var origin = boss.pos + Vector2(side * 170.0, 30.0)
 			var caim = (player.pos + player.vel * lead_f - origin).angle()
 			for k in 5:
 				var fa2 = caim + (float(k) - 2.0) * 0.15
-				ebullets.append({"pos": origin + Vector2.from_angle(fa2) * 60.0, "vel": Vector2.from_angle(fa2) * 218.0, "r": 5.5, "life": 5.0, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
+				ebullets.append({"pos": origin + Vector2.from_angle(fa2) * 60.0, "vel": Vector2.from_angle(fa2) * 235.0, "r": 5.5, "life": 5.0, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
 		burst(boss.pos, Color(0.5, 0.92, 0.9), 14, 300.0)
 		if snd_z2.has("hull_groan"):
 			play_sfx_at(snd_z2["hull_groan"], -8.0, 0.7, boss.pos)
@@ -9475,7 +9559,7 @@ func update_veilmother(delta: float) -> void:
 		else:
 			boss["faces_t"] = float(boss.get("faces_t", 6.0)) - delta
 			if float(boss.get("faces_t", 0.0)) <= 0.0:
-				boss["faces_t"] = [7.5, 6.8, 6.0, 5.4][phase - 1] * rate
+				boss["faces_t"] = [5.8, 5.3, 4.7, 4.2][phase - 1] * rate # tempo pass Dec 27 (was 7.5/6.8/6.0/5.4)
 				boss["faces_pend_t"] = 1.1 # the hulls rise first
 	# --- DROWNING BELLS (tick existing, spawn new P2+) ---
 	var bells: Array = boss.get("bells", [])
@@ -9529,14 +9613,14 @@ func update_veilmother(delta: float) -> void:
 		else:
 			boss["bell_t"] = float(boss.get("bell_t", 8.0)) - delta
 			if float(boss.get("bell_t", 0.0)) <= 0.0:
-				boss["bell_t"] = [0.0, 9.0, 8.0, 7.0][phase - 1] * rate
+				boss["bell_t"] = [0.0, 7.0, 6.3, 5.5][phase - 1] * rate # tempo pass Dec 27 (was 9/8/7)
 				boss["bell_pend_t"] = 1.0 # the wreck rises first
 	# --- DROWNING CHOIR (P2+, the extra attack): rotating spiral ---
 	if phase >= 2:
 		if str(boss.get("choir_state", "")) == "sing":
 			boss["choir_t2"] = float(boss.get("choir_t2", 0.0)) - delta
 			boss["choir_step"] = float(boss.get("choir_step", 0.0)) - delta
-			boss["choir_a"] = float(boss.get("choir_a", 0.0)) + delta * 2.5
+			boss["choir_a"] = float(boss.get("choir_a", 0.0)) + delta * 3.0 # tempo pass Dec 27 (was 2.5)
 			if float(boss.get("choir_step", 0.0)) <= 0.0:
 				# Inverted, the choir is her CORE: denser and longer.
 				boss["choir_step"] = 0.14 * (0.45 if bool(boss.get("inverted", false)) else 1.0)
@@ -9545,12 +9629,12 @@ func update_veilmother(delta: float) -> void:
 					ebullets.append({"pos": boss.pos + Vector2.from_angle(ca) * 78.0, "vel": Vector2.from_angle(ca) * 172.0, "r": 5.5, "life": 5.5, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
 			if float(boss.get("choir_t2", 0.0)) <= 0.0:
 				boss["choir_state"] = ""
-				boss["choir_t"] = [0.0, 11.0, 10.0, 9.0][phase - 1] * rate
+				boss["choir_t"] = [0.0, 8.5, 7.8, 7.0][phase - 1] * rate # tempo pass Dec 27 (was 11/10/9)
 		else:
 			boss["choir_t"] = float(boss.get("choir_t", 10.0)) - delta * tax
 			if float(boss.get("choir_t", 0.0)) <= 0.0:
 				boss["choir_state"] = "sing"
-				boss["choir_t2"] = 3.4 if bool(boss.get("inverted", false)) else 2.6
+				boss["choir_t2"] = 3.8 if bool(boss.get("inverted", false)) else 3.0 # tempo pass Dec 27 (was 3.4/2.6: she sings LONGER)
 				boss["choir_a"] = randf() * TAU
 				add_floater(boss.pos + Vector2(0, -170), "SHE SINGS…", Color(0.5, 0.95, 0.9), 16, 1.0)
 				if snd_boss_roar != null:
@@ -9570,7 +9654,7 @@ func update_veilmother(delta: float) -> void:
 		elif str(boss.get("sermon_state", "")) == "fire":
 			boss["sermon_step"] = float(boss.get("sermon_step", 0.0)) - delta
 			if float(boss.get("sermon_step", 0.0)) <= 0.0 and int(boss.get("sermon_rings", 0)) > 0:
-				boss["sermon_step"] = 0.55
+				boss["sermon_step"] = 0.48 # tempo pass Dec 27 (was 0.55)
 				boss["sermon_rings"] = int(boss.get("sermon_rings", 0)) - 1
 				var gap_a = randf() * TAU # the gap is HERS to choose — never aimed
 				var last_ring = int(boss.get("sermon_rings", 0)) <= 0
@@ -9594,7 +9678,7 @@ func update_veilmother(delta: float) -> void:
 					play_sfx_at(snd_z2["hull_groan"], -6.0, 0.6, boss.pos)
 			if int(boss.get("sermon_rings", 0)) <= 0 and float(boss.get("sermon_step", 0.0)) <= 0.0:
 				boss["sermon_state"] = ""
-				boss["sermon_t"] = [0.0, 0.0, 10.5, 9.0][phase - 1] * rate
+				boss["sermon_t"] = [0.0, 0.0, 8.2, 7.0][phase - 1] * rate # tempo pass Dec 27 (was 10.5/9.0)
 		else:
 			boss["sermon_t"] = float(boss.get("sermon_t", 9.0)) - delta * tax
 			if float(boss.get("sermon_t", 0.0)) <= 0.0:
@@ -9607,7 +9691,7 @@ func update_veilmother(delta: float) -> void:
 			if float(boss.get("still_t2", 0.0)) <= 0.0:
 				boss["still_state"] = ""
 				boss["still_dim"] = false
-				boss["still_t"] = [0.0, 0.0, 15.0, 13.0][phase - 1] * rate
+				boss["still_t"] = [0.0, 0.0, 11.5, 10.0][phase - 1] * rate # tempo pass Dec 27 (was 15/13)
 				# She strikes where the sound stopped: the position
 				# you held when the quiet began, plus one beside it.
 				var held: Vector2 = boss.get("still_pos", player.pos)
@@ -9662,7 +9746,7 @@ func update_veilmother(delta: float) -> void:
 			want = 0.0
 		var w = ws[wid]
 		var cur = float(w.get("rise", 0.0))
-		w["rise"] = move_toward(cur, want, delta * (1.4 if want > cur else 0.8))
+		w["rise"] = move_toward(cur, want, delta * (1.8 if want > cur else 0.9)) # tempo pass Dec 27 (was 1.4/0.8: wrecks surface faster — reads still gated by the pend timers)
 		ws[wid] = w
 	boss["wrecks"] = ws
 
@@ -9726,28 +9810,28 @@ func update_baron(delta: float) -> void:
 				bolt_fx.append({"pos": boss.pos, "life": 0.26})
 				burst(boss.pos, Color(0.65, 0.8, 1.0), 18, 360.0)
 		else:
-			boss.pos = boss.pos.lerp(Vector2(boss.get("core_home", boss.pos)), minf(1.0, delta * 3.5))
+			boss.pos = boss.pos.lerp(Vector2(boss.get("core_home", boss.pos)), minf(1.0, delta * 4.5)) # tempo pass Dec 27 (was 3.5)
 			boss["core_ring_t"] = float(boss.get("core_ring_t", 1.2)) - delta
 			if float(boss.core_ring_t) <= 0.0:
-				boss["core_ring_t"] = 1.1
+				boss["core_ring_t"] = 0.9 # tempo pass Dec 27 (was 1.1)
 				boss["core_ring_a"] = float(boss.get("core_ring_a", 0.0)) + 0.85
 				var rp = Vector2(boss.get("core_home", boss.pos)) + Vector2.from_angle(float(boss.core_ring_a)) * randf_range(190.0, 280.0)
 				var pl = keelstar_place(rp)
 				shard_strikes.append({"pos": pl["pos"], "r": 58.0, "life": 0.85, "max": 0.85, "kind": "lightning", "wild": bool(pl["wild"])})
-			boss["core_arrive_t"] = float(boss.get("core_arrive_t", 4.5)) - delta
+			boss["core_arrive_t"] = float(boss.get("core_arrive_t", 3.6)) - delta
 			if float(boss.core_arrive_t) <= 0.0:
-				boss["core_arrive_t"] = 4.5
+				boss["core_arrive_t"] = 3.6 # tempo pass Dec 27 (was 4.5)
 				var pl2 = keelstar_place(player.pos + player.vel * 0.45)
 				shard_strikes.append({"pos": pl2["pos"], "r": 58.0, "life": 1.1, "max": 1.1, "kind": "lightning", "arrival": true, "wild": bool(pl2["wild"]), "nomark": true})
 	elif str(boss.get("pounce_state", "")) == "" and str(boss.get("lash_state", "")) == "":
-		var anchor = Vector2(WORLD_CX + sin(boss.t * 0.5) * 265.0,
-			clampf(player.pos.y - 335.0 + sin(boss.t * 0.83) * 34.0, 175.0, WORLD_H - 165.0))
-		boss.pos = boss.pos.lerp(anchor, minf(1.0, delta * 1.2))
+		var anchor = Vector2(WORLD_CX + sin(boss.t * 0.65) * 265.0,
+			clampf(player.pos.y - 335.0 + sin(boss.t * 1.05) * 34.0, 175.0, WORLD_H - 165.0))
+		boss.pos = boss.pos.lerp(anchor, minf(1.0, delta * 1.7)) # tempo pass Dec 27: prowl lerp 1.2 -> 1.7 (+42%) — he is lightning, he HUNTS
 	boss.face = (player.pos - boss.pos).angle()
 	# Head tracks the player with weight; legs cycle + raise.
 	var want_head = (player.pos - boss.pos).angle()
-	boss.head_a = float(boss.get("head_a", boss.face)) + clampf(angle_difference(float(boss.get("head_a", boss.face)), want_head), -delta * 2.6, delta * 2.6)
-	boss.leg_ph = float(boss.get("leg_ph", 0.0)) + delta * (7.0 if str(boss.get("pounce_state", "")) == "pounce" else 3.2)
+	boss.head_a = float(boss.get("head_a", boss.face)) + clampf(angle_difference(float(boss.get("head_a", boss.face)), want_head), -delta * 3.4, delta * 3.4) # tempo pass Dec 27 (was 2.6)
+	boss.leg_ph = float(boss.get("leg_ph", 0.0)) + delta * (7.0 if str(boss.get("pounce_state", "")) == "pounce" else 4.4) # tempo pass Dec 27 (was 3.2)
 	var lr_t = 1.0 if str(boss.get("pounce_state", "")) == "tell" else (0.35 if str(boss.get("pounce_state", "")) == "pounce" else 0.0)
 	boss["leg_raise"] = lerpf(float(boss.get("leg_raise", 0.0)), lr_t, minf(1.0, delta * 7.0))
 	# Tail raise for the Tempest Lash tell (lerped — no snapping).
@@ -9765,7 +9849,7 @@ func update_baron(delta: float) -> void:
 			play_sfx_at(snd_z2["magnet"], -5.0, 0.8, boss.pos)
 	elif boss.crane_state == "grab" and float(boss.crane_t) <= 0.0:
 		boss.crane_state = ""
-		boss.crane_t = (11.0 if phase >= 2 else 8.0) * rate # arm gone: slower regrab
+		boss.crane_t = (9.0 if phase >= 2 else 6.5) * rate # arm gone: slower regrab; tempo pass Dec 27 (was 11/8)
 		if float(boss.get("def_cd", 0.0)) <= 0.0 and float(boss.get("rage_t", 0.0)) <= 0.0 and float(boss.get("status_weak_t", 0.0)) <= 0.0:
 			status_start_defensive(boss, true) # plate up: half damage for 10s
 		burst(boss.pos, Color(0.85, 0.6, 0.4), 30, 320.0)
@@ -9795,7 +9879,7 @@ func update_baron(delta: float) -> void:
 			boss.barrage_a = randf() * TAU
 			match int(boss.get("barrage_pattern", 0)):
 				0: boss.barrage_waves = 3 + (1 if phase >= 4 else 0)
-				1: boss.barrage_dur = 2.3
+				1: boss.barrage_dur = 2.8 # tempo pass Dec 27 (was 2.3)
 				2: boss.barrage_waves = 4
 	elif str(boss.get("barrage_state", "")) == "fire":
 		boss.barrage_step_t = float(boss.get("barrage_step_t", 0.0)) - delta
@@ -9811,16 +9895,16 @@ func update_baron(delta: float) -> void:
 					ebullets.append({"pos": boss.pos + Vector2.from_angle(sa) * 66.0, "vel": Vector2.from_angle(sa) * 165.0, "r": 6.0, "life": 5.5, "dmg": float(def.bullet_dmg) * status_out_mult(boss), "charged": true})
 			if float(boss.barrage_dur) <= 0.0:
 				boss.barrage_state = ""
-				boss.barrage_t = 6.5 * rate
+				boss.barrage_t = 5.0 * rate # tempo pass Dec 27 (was 6.5)
 		elif float(boss.barrage_step_t) <= 0.0:
 			if int(boss.get("barrage_waves", 0)) <= 0:
 				boss.barrage_state = ""
-				boss.barrage_t = 6.5 * rate
+				boss.barrage_t = 5.0 * rate # tempo pass Dec 27 (was 6.5)
 			else:
 				boss.barrage_waves = int(boss.barrage_waves) - 1
 				if pat == 0:
 					# FAN WAVE: re-aimed at the player THIS wave
-					boss.barrage_step_t = 0.55
+					boss.barrage_step_t = 0.45 # tempo pass Dec 27 (was 0.55)
 					var aim = (player.pos - boss.pos).angle()
 					for fi in 7:
 						var fa = aim + (float(fi) - 3.0) * 0.12
@@ -9828,7 +9912,7 @@ func update_baron(delta: float) -> void:
 					play_sfx_at(snd_enemy_shot, -7.0, 0.8, boss.pos)
 				else:
 					# GAP WALL: a full-width row drops; the gap moves
-					boss.barrage_step_t = 0.8
+					boss.barrage_step_t = 0.65 # tempo pass Dec 27 (was 0.8)
 					var gap_x = randf_range(180.0, W - 180.0)
 					var wx = 92.0
 					while wx < W - 80.0:
@@ -9862,7 +9946,7 @@ func update_baron(delta: float) -> void:
 		if float(boss.rod_t) <= 0.0 and rods_out < rod_cap \
 				and not (boss_part_broken("crane") and boss_part_broken("antenna")) \
 				and str(boss.get("pounce_state", "")) == "" and str(boss.get("lash_state", "")) == "":
-			boss.rod_t = 13.0 * rate
+			boss.rod_t = 10.5 * rate # tempo pass Dec 27 (was 13.0)
 			var plant = boss.pos + Vector2.from_angle(randf() * TAU) * randf_range(240.0, 380.0)
 			plant.x = clampf(plant.x, 80.0, W - 80.0)
 			plant.y = clampf(plant.y, 80.0, WORLD_H - 80.0)
@@ -9896,7 +9980,7 @@ func update_baron(delta: float) -> void:
 	elif pst == "pounce":
 		boss.pounce_t2 = float(boss.get("pounce_t2", 0.0)) - delta
 		var pd = Vector2.from_angle(float(boss.get("pounce_dir", 0.0)))
-		boss.pos += pd * 1010.0 * delta
+		boss.pos += pd * 1150.0 * delta # tempo pass Dec 27 (was 1010)
 		boss.pos.x = clampf(boss.pos.x, 90.0, W - 90.0)
 		boss.pos.y = clampf(boss.pos.y, 90.0, WORLD_H - 90.0)
 		if randf() < 0.9:
@@ -9906,7 +9990,7 @@ func update_baron(delta: float) -> void:
 			bolt_fx.append({"pos": boss.pos - pd * 50.0, "life": 0.22})
 		if float(boss.pounce_t2) <= 0.0 or boss.pos.distance_to(Vector2(boss.get("pounce_target", boss.pos))) < 46.0:
 			boss.pounce_state = "recover"
-			boss.pounce_t2 = 0.85
+			boss.pounce_t2 = 0.6 # tempo pass Dec 27 (was 0.85: he is back on you sooner)
 			burst(boss.pos, Color(0.65, 0.8, 1.0), 30, 430.0)
 			spawn_debris(boss.pos, Color(0.55, 0.5, 0.45), 8, 320.0)
 			add_shake(9.0)
@@ -9929,7 +10013,7 @@ func update_baron(delta: float) -> void:
 		boss.pounce_t2 = float(boss.get("pounce_t2", 0.0)) - delta
 		if float(boss.pounce_t2) <= 0.0:
 			boss.pounce_state = ""
-			boss.pounce_t = [9.5, 8.5, 7.5, 6.5][phase - 1] * rate
+			boss.pounce_t = [7.0, 6.3, 5.6, 4.9][phase - 1] * rate # tempo pass Dec 27 (was 9.5/8.5/7.5/6.5)
 	else:
 		boss.pounce_t = float(boss.get("pounce_t", 5.0)) - delta
 		if float(boss.pounce_t) <= 0.0 and str(boss.get("lash_state", "")) == "" and not bool(boss.get("storm_core", false)):
@@ -9951,7 +10035,7 @@ func update_baron(delta: float) -> void:
 				burst(boss.pos + Vector2(randf_range(-70, 70), randf_range(-50, 50)), Color(0.65, 0.85, 1.0), 2, 220.0)
 			if float(boss.over_t2) <= 0.0:
 				boss.over_state = ""
-				boss.over_t = 8.5 * rate
+				boss.over_t = 6.8 * rate # tempo pass Dec 27 (was 8.5)
 				var start_a = randf() * TAU
 				var fans = 2 if phase >= 4 else 1
 				for fan in fans:
@@ -9994,13 +10078,13 @@ func update_baron(delta: float) -> void:
 				burst(boss.pos - Vector2.from_angle(boss.face) * 120.0, Color(0.65, 0.85, 1.0), 2, 200.0)
 			if float(boss.lash_t2) <= 0.0:
 				boss.lash_state = "sweep"
-				boss.lash_t2 = 1.5 if int(boss.get("lash_passes", 1)) <= 1 else 1.3
+				boss.lash_t2 = 1.3 if int(boss.get("lash_passes", 1)) <= 1 else 1.15 # tempo pass Dec 27 (was 1.5/1.3)
 				boss.lash_fx_t = 0.0
 				if snd_z2.has("welder"):
 					play_sfx_at(snd_z2["welder"], -4.0, 0.7, boss.pos, 2)
 		elif lst == "sweep":
 			boss.lash_t2 = float(boss.get("lash_t2", 0.0)) - delta
-			var sweep_dur = 1.5 if int(boss.get("lash_passes", 1)) <= 1 else 1.3
+			var sweep_dur = 1.3 if int(boss.get("lash_passes", 1)) <= 1 else 1.15 # tempo pass Dec 27 (was 1.5/1.3)
 			var sfrac = 1.0 - clampf(float(boss.lash_t2) / sweep_dur, 0.0, 1.0)
 			boss.lash_a = lerpf(float(boss.get("lash_from", 0.0)), float(boss.get("lash_to", 0.0)), sfrac)
 			# damage lives in the band the tail is crossing right now
@@ -10021,10 +10105,10 @@ func update_baron(delta: float) -> void:
 					var swap_a = float(boss.lash_from)
 					boss.lash_from = float(boss.lash_to)
 					boss.lash_to = swap_a
-					boss.lash_t2 = 1.3
+					boss.lash_t2 = 1.15 # tempo pass Dec 27 (was 1.3)
 				else:
 					boss.lash_state = ""
-					boss.lash_t = 9.5 * rate
+					boss.lash_t = 7.2 * rate # tempo pass Dec 27 (was 9.5)
 		else:
 			boss.lash_t = float(boss.get("lash_t", 8.0)) - delta
 			if float(boss.lash_t) <= 0.0 and str(boss.get("pounce_state", "")) == "":
@@ -10046,7 +10130,7 @@ func update_baron(delta: float) -> void:
 	# there is no safe corner while they live. Kill them or keep moving.
 	boss.pod_t = float(boss.pod_t) - delta
 	if float(boss.pod_t) <= 0.0:
-		boss.pod_t = (15.0 if boss_part_broken("antenna") else 10.5) * rate
+		boss.pod_t = (12.0 if boss_part_broken("antenna") else 8.5) * rate # tempo pass Dec 27 (was 15/10.5)
 		if boss_adds_alive() < 6:
 			boss_spawn_adds(3 if phase >= 3 else 2, "whelp")
 			add_floater(boss.pos + Vector2(0, -140), "PACK VOLTAGE!", Color(0.65, 0.85, 1.0), 16, 1.0)
@@ -11394,8 +11478,9 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 		# HOLLOW death: the last of its stolen light bursts out as wisps.
 		# (Cold Light's brittle shatter may have already paid this light
 		# out early — light_paid ships give nothing twice.)
+		soul_pop(e.pos, 1.8)
 		for wi in 3:
-			spawn_wisp(e.pos + Vector2(randf_range(-14.0, 14.0), randf_range(-14.0, 14.0)), 1)
+			spawn_wisp(e.pos + Vector2(randf_range(-14.0, 14.0), randf_range(-14.0, 14.0)), 1, true)
 	if upgrades.get("suneater", 0) >= 3 and bool(e.get("hollow", false)) and not void_delete \
 			and int(e.get("crush_hid", -1)) >= 0:
 		# SUN EATER III: a hollow collapse inside the core knocks one
@@ -15604,12 +15689,30 @@ func _draw() -> void:
 		if on_screen(p.pos, 70.0):
 			draw_pickup(p)
 	for w in wisps:
-		# Soul Steal wisps: pale stolen light flying home to the ship.
+		# Soul Steal wisps (Dec 27, 2026 visual pass): a proper glowing
+		# soul flying home — comet trail of fading ghost glows, a
+		# breathing bright core, and hollow-burst wisps carry a
+		# sparkle cross so a 3-wisp payout reads as a celebration.
 		if on_screen(w.pos, 60.0):
 			var wp: Vector2 = w.pos + shake_offset - cam
-			glow_disc(self, wp, 17.0, Color(0.85, 0.93, 1.0), 0.75)
-			draw_circle(wp, 4.2, Color(0.94, 0.98, 1.0))
-			draw_circle(wp, 2.0, Color.WHITE)
+			var wvel: Vector2 = w.vel
+			var wdir = wvel.normalized() if wvel.length() > 1.0 else Vector2.UP
+			var wsc = 1.3 if bool(w.get("burst", false)) else 1.0
+			var wpulse = 1.0 + 0.10 * sin(time * 11.0 + float(w.get("ph", 0.0)))
+			# Trail spacing scales with speed: at homing speed the
+			# ghosts string out into a real comet tail; at spawn
+			# drift they nest into the core glow.
+			var wspacing = clampf(wvel.length() * 0.05, 10.0, 36.0)
+			for g in 3:
+				var gp = wp - wdir * wspacing * (1.0 + 0.8 * float(g)) * wsc
+				glow_disc(self, gp, (26.0 - 5.0 * float(g)) * wsc * wpulse, Color(0.85, 0.93, 1.0), 0.36 - 0.09 * float(g))
+			glow_disc(self, wp, 34.0 * wsc * wpulse, Color(0.85, 0.93, 1.0), 0.85)
+			draw_circle(wp, 6.5 * wsc, Color(0.94, 0.98, 1.0))
+			draw_circle(wp, 3.0 * wsc, Color.WHITE)
+			if bool(w.get("burst", false)):
+				var sl = 8.5 * wsc
+				draw_line(wp - Vector2(sl, 0), wp + Vector2(sl, 0), Color(0.95, 0.99, 1.0, 0.5), 1.6, true)
+				draw_line(wp - Vector2(0, sl), wp + Vector2(0, sl), Color(0.95, 0.99, 1.0, 0.5), 1.6, true)
 	for a in (afterimages if fx_live else []):
 		draw_hero(a.pos, a.angle, Color(1, 1, 1, clampf(a.life * 1.6, 0.0, 0.55)), 0.8)
 	for e in enemies:
@@ -15663,6 +15766,12 @@ func _draw() -> void:
 				var vfrac = clampf(float(player.get("vent_store", 0.0)) / 100.0, 0.0, 1.0)
 				if vfrac > 0.02:
 					glow_disc(self, player.pos, 30.0 + 52.0 * vfrac, Color(1.0, 0.55, 0.2), 0.08 + 0.30 * vfrac)
+			# Soul Steal arrival pulse: stolen light soaking into the
+			# hull, swelling then fading over half a second.
+			var sglow = float(player.get("soul_glow_t", 0.0))
+			if sglow > 0.0:
+				var sgf = clampf(sglow / 0.5, 0.0, 1.0)
+				glow_disc(self, player.pos, 40.0 + 26.0 * sgf, Color(0.85, 0.93, 1.0), 0.38 * sgf)
 			draw_hero(player.pos, player.angle, Color.WHITE, 0.8)
 		for i in player.drones:
 			draw_drone(drone_pos(i))
@@ -20638,6 +20747,20 @@ func draw_fx_layer(ci) -> void:
 				fpos + Vector2.from_angle(fa5 + PI) * 16.0,
 				fpos + Vector2.from_angle(fa5 - 0.5) * 12.0]), Color(0.62, 0.93, 1.0, 0.5))
 	# Dec 25: drone glow/trail dots removed (stray blue dot); painted drone only
+	# Soul Steal proc flashes (Dec 27, 2026 visual pass): expanding
+	# soul-light glow + four-point flare + fading ring where a steal
+	# happened — the steal is an event, not a rumor.
+	for p in soul_pops:
+		if not on_screen(p.pos, 80.0):
+			continue
+		var pf = clampf(float(p.t) / maxf(float(p.max), 0.01), 0.0, 1.0)
+		var psc = float(p.get("sc", 1.0))
+		var pa = (1.0 - pf) * 0.75
+		glow_disc(ci, p.pos, (16.0 + 44.0 * pf) * psc, Color(0.85, 0.93, 1.0), pa)
+		var fl = (10.0 + 16.0 * pf) * psc
+		ci.draw_line(p.pos + Vector2(-fl, 0), p.pos + Vector2(fl, 0), Color(0.95, 0.99, 1.0, pa), 2.0, true)
+		ci.draw_line(p.pos + Vector2(0, -fl), p.pos + Vector2(0, fl), Color(0.95, 0.99, 1.0, pa), 2.0, true)
+		ci.draw_arc(p.pos, (12.0 + 30.0 * pf) * psc, 0, TAU, 24, Color(0.85, 0.93, 1.0, pa * 0.6), 1.6, true)
 	# player bullets: long additive comets, heavy-gold variant
 	var oc_bullets = oc("rapid") or oc("split") or oc("afterburner") or oc("damage") or oc("explosive") or oc("pierce") or oc("torpedo") or oc("reactor")
 	for b in bullets:
@@ -20723,11 +20846,19 @@ func draw_fx_layer(ci) -> void:
 				ci.draw_circle(fpos - dir * 2.0, 2.8, Color(1.0, 0.82, 0.4))
 			continue
 		if b.get("soul", false):
+			# Soul bolt (Dec 27, 2026 visual pass): the painted bolt at
+			# near-double size, a breathing glow halo, two fading ghost
+			# copies streaming behind it, and a layered wake — it must
+			# be trackable muzzle-to-target in a dense field.
 			var spos: Vector2 = b.pos
-			glow_disc(ci, spos, 26.0, Color(0.85, 0.93, 1.0), 0.7)
-			ci.draw_line(spos - dir * 46.0, spos, Color(0.85, 0.93, 1.0, 0.35), 5.0, true)
-			if not weapon_sprite(ci, "soul_bolt", spos, dir.angle(), 64.0):
-				ci.draw_circle(spos, 6.5, Color(0.92, 0.97, 1.0))
+			var pulse = 1.0 + 0.07 * sin(time * 42.0 + spos.x * 0.11 + spos.y * 0.07)
+			glow_disc(ci, spos, 42.0 * pulse, Color(0.85, 0.93, 1.0), 0.85)
+			weapon_sprite(ci, "soul_bolt", spos - dir * 54.0, dir.angle(), 88.0, Color(1, 1, 1, 0.16))
+			weapon_sprite(ci, "soul_bolt", spos - dir * 27.0, dir.angle(), 88.0, Color(1, 1, 1, 0.32))
+			ci.draw_line(spos - dir * 74.0, spos, Color(0.85, 0.93, 1.0, 0.30), 7.0, true)
+			ci.draw_line(spos - dir * 58.0, spos, Color(0.92, 0.97, 1.0, 0.55), 3.0, true)
+			if not weapon_sprite(ci, "soul_bolt", spos, dir.angle(), 88.0):
+				ci.draw_circle(spos, 8.0, Color(0.92, 0.97, 1.0))
 			continue
 		if b.get("cryo", false):
 			var cpos: Vector2 = b.pos
