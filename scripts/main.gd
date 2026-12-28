@@ -13028,7 +13028,7 @@ const FUSION_PAIRS := [
 	["railgun", "chain", "Storm Lance", "Piercing orbs arc lightning to the ships along the line they pierce."],
 	["seeker", "chain", "Arc Swarm", "Missile splash arcs lightning between the ships it catches."],
 	# weapons — gravity groups targets for the partner
-	["railgun", "blackhole", "Singularity Rail", "Wells drag ships into the orb's piercing line."],
+	["railgun", "blackhole", "Singularity Nova", "Wells drag ships into the orb's piercing line."],
 	["seeker", "blackhole", "Gravity Swarm", "Wells bunch ships together so missile splash lands on all of them."],
 	["tesla", "singmines", "Snare Dome", "Mines drag ships into the shock bubble and hold them there."],
 	["tesla", "blackhole", "Storm Well", "Wells drag ships into the shock bubble and hold them there."],

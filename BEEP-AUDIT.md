@@ -175,7 +175,7 @@ Player-initiated, max a few per run.
 `sfx_reactor_pickup.ogg` rising sweep + choir, 1.45 s, −2.5/−4 dB, up to
 ~12/run (6 carriers × drop + pickup). Run-defining event; sound matches.
 
-### 20. Railgun charge ticks — KEEP
+### 20. Nova Blaster charge ticks — KEEP
 `sfx_rail_charge.ogg` rising sweep + accelerating 1568 Hz ticks, −4.5 dB,
 per rail shot. It's a timing telegraph the player aims by — the model for
 the new Black Hole charge indicator. (Hidden reuse: quiet −15 dB riser
