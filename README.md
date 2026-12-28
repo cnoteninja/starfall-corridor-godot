@@ -93,21 +93,22 @@ procedural synthesis remains as fallback if a file is missing.
   Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
   Hullborer Hive, Sub-Zero, Black Hole, Acid Bomb**) + **12 accessories** (Kill Circuit, Split Shot,
-  Afterburner, Orbit Drone, Reactor Core, Crit Core,
-  **Tribute Core, Detonator Rounds, Salvage Collector, Dash Capacitor,
-  Repulser Shield, Giantslayer Core**).
+  Afterburner, Orbit Drone, Ricochet, Deadeye,
+  **Onslaught, Detonator Rounds, Salvage Collector, Dash Capacitor,
+  Repulser Shield, Giantslayer**).
   **Kill Circuit** (Dec 28, 2026, replaces Overclocked Cannons in the same
   slot): kills grant a stacking fire-rate surge that decays over time —
   the buff must be fed by killing, and its ceiling is a stack cap.
-  Dec 27, 2026 accessory rework (Christopher): Reactor Core is **the
-  Vent** now — firing stores heat, a full store vents as a damage pulse
-  (Kill Circuit alone owns the fire-rate-surge slot); Afterburner
+  Dec 28, 2026 accessory changes (Christopher): **Tribute Core removed**
+  — specials are a fixed run resource, nothing mints more; replaced by
+  **Onslaught** (kills build a permanent-for-the-run main-gun damage
+  bonus, +5/10/15/20% by level, no decay). **Reactor Core / the Vent
+  removed**; replaced by **Ricochet** (main-gun hits chain to the
+  nearest enemy at reduced damage; more bounces and carry per level).
+  Crit Core renamed **Deadeye** and Giantslayer Core renamed
+  **Giantslayer** (display names only). Afterburner
   owns dash speed/distance + the solar fire trail only, Dash Capacitor
-  alone owns dash recharge + dash-through damage; Scavenger Core became
-  **Tribute Core** (kills charge an extra special use — no kill healing;
-  heal cells own sustain); new 12th accessory
-  **Giantslayer Core** (+damage vs elites/minibosses/bosses only).
-  Crit Core covers crit chance + crit damage. Dec 24, 2026 (Christopher):
+  alone owns dash recharge + dash-through damage. Dec 24, 2026 (Christopher):
   Armor Plating / Aegis Shield / Spite Armor removed; Salvage Collector
   (pickup field, bonus shards, stronger repairs) and Dash Capacitor (faster
   dash that damages ships you pass through) added instead; Repulser Shield
@@ -166,13 +167,12 @@ procedural synthesis remains as fallback if a file is missing.
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —
-  11 weapons, 12 accessories, 23 ascensions (9 weapon + 14 accessory,
-  separate tracks), 12 triples (6 weapon + 6 accessory). Heat Slug
-  (Kill Circuit+Reactor Core): heat, every 10th volley an overcharged slug, release
-  to vent a shockwave. Salvage Collector widens the pickup field, pays bonus
+  11 weapons, 12 accessories, 24 ascensions (13 weapon + 11 accessory,
+  separate tracks), 11 triples (6 weapon + 5 accessory). Salvage Collector widens the pickup field, pays bonus
   shards, and strengthens repair pickups; Dash Capacitor is the
-  dash-recharge piece (and damages ships dashed through); Tribute Core
-  turns kills into extra special charges; Giantslayer Core adds damage
+  dash-recharge piece (and damages ships dashed through); Onslaught
+  turns kills into a growing main-gun damage bonus that never decays;
+  Ricochet makes main-gun shots bounce enemy to enemy; Giantslayer adds damage
   vs elites, minibosses and bosses only; Repulser Shield pushes ships away
   when your hull takes damage, on a 6/5/4s cooldown by level.
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.

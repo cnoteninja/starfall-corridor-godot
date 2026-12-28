@@ -603,3 +603,68 @@ record at their commits; the following supersedes them as current state:
   **Afterburn Storm**, **GLASS STAR**, **SLIPSTREAM SOVEREIGN** and
   **BLOOD ENGINE** all remain.
 - Roster is now **11 weapons / 12 accessories**.
+
+---
+
+## Addendum — Dec 28, 2026 (Christopher): Onslaught, Deadeye/Giantslayer renames, Ricochet
+
+- **Tribute Core REMOVED entirely** (id `scavenger`). Its mechanic —
+  kills minting extra special uses — is abolished: specials are a
+  fixed run resource, nothing mints more. All 7 Tribute fusion pairs
+  removed (Tribute Circuit/Fan/Wing/Vent/Dash, Chain Tribute,
+  Collector Wing); Ascensions Harvest Field and Thornharvest removed;
+  triple THORN SOVEREIGN removed. The proposed "Tribute-family hybrid
+  renames" (Harvest Circuit etc.) are CANCELLED, never applied.
+- **ONSLAUGHT added** (fresh id `onslaught`, PASSIVE): kills build a
+  permanent-for-the-run main-gun damage bonus — LV1 +5%, LV2 +10%,
+  LV3 +15%, LV4 +20%, NO decay (Kill Circuit keeps the decaying
+  surge). Tuning: charge per kill 1.0 trash / 2.0 elite / 4.0
+  mini-boss / 8.0 boss-part (Kill Circuit weights); kills-to-full
+  60 / 90 / 120 / 160 (elite counts double, so ~30/45/60/80 elite-
+  equivalents). Readout: HUD text "ONSLAUGHT +N%" under the special
+  line (Kill Circuit pips precedent). Death wipes it with the build.
+  Pairs authored (sense gate — axis: main-gun DPS fed by kills):
+  Kill Engine (rapid), Full Broadside (split), Reaper Wing (drone —
+  drone kills already feed it via kill_enemy). Rejected: magnet
+  (no kill/main-gun link), dash/afterburner/repulser/giantslayer/
+  detonator/crit as pairs (no main-gun-specific feed; detonator and
+  crit instead meet Onslaught inside BLOOD ENGINE).
+- **BLOOD ENGINE triple added**: Onslaught + Kill Circuit + Detonator
+  Rounds — the kill-economy triple that replaces THORN SOVEREIGN's
+  slot. THORN SOVEREIGN's old components keep Shockwave Protocol and
+  Blastwave Protocol.
+- **Orphans**: Salvage Collector — Cluster Harvest (with Detonator)
+  authored as its replacement Ascension (collector drags ships into
+  a pack; pack kills explode through the pack; every scrap flies
+  home). Repulser Shield — NO honest replacement: its remaining
+  designed pairs are the Shockwave/Blastwave fusions; reported as
+  an orphan by design, not by oversight.
+- **Renames (display only)**: Crit Core → **Deadeye**, Giantslayer
+  Core → **Giantslayer**. Ids unchanged. Reactor Core was NOT
+  renamed in this pass — see next bullet.
+- **Reactor Core REMOVED entirely** (id `reactor`): THE VENT (heat
+  store, vent pulse, glow, HUD bar) is gone. **RICOCHET added**
+  (fresh id `ricochet_acc`, PASSIVE): main-gun hits chain to the
+  nearest enemy in range at reduced damage — LV1 1 bounce / 60%
+  carry / 300px; LV2 2 / 65% / 320; LV3 3 / 70% / 340; LV4 4 / 80% /
+  380. Gold tracer hop + the painted shot itself carry the read.
+  Carrier-ship missile pellets excluded (they explode instead).
+  Pairs removed: Detonator Vent, Fan Vent. Pairs authored:
+  Crossfire Fan (split), Circuit Bounce (rapid), Killing Angles
+  (onslaught). Rejected: detonator/drone/magnet/dash/afterburner/
+  repulser/giantslayer (no main-gun interaction); crit — it EVOLVES
+  instead (below).
+- **Ascension fallout (Reactor)**: Glass Cannon RE-AUTHORED on
+  Ricochet + Deadeye (stat package + glass-shard fans never touched
+  the Vent; desc rewritten). GLASS STAR triple RE-AUTHORED on
+  Ricochet + Deadeye + Kill Circuit. **Heat Slug CUT** — its
+  identity was heat/vent, Reactor's axis; Kill Circuit keeps
+  Slipstream, Afterburn Storm, GLASS STAR, SLIPSTREAM SOVEREIGN,
+  BLOOD ENGINE. **Hive Carrier CUT** — a drone evolution does not
+  survive a main-gun swap; Orbit Drone keeps Carrier Wing, Tractor
+  Wing, SWARM SOVEREIGN. The overdrive heat/slug plumbing in the
+  firing code is now unreachable and parked in place.
+- Accessory roster stays **12**: crit→Deadeye, rapid, split, drone,
+  magnet, dash, detonator, onslaught, ricochet_acc, afterburner,
+  repulser, giantslayer. Fusion pairs: **34** (21 weapon + 13
+  accessory). Accessory Ascensions: **11**; accessory triples: **5**.
