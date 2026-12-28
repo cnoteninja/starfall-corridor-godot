@@ -8325,6 +8325,7 @@ func boss_enter_phase(new_phase: int) -> void:
 			for k in 5:
 				bolt_fx.append({"pos": boss.pos + Vector2.from_angle(TAU * float(k) / 5.0) * 90.0, "life": 0.3})
 			burst(boss.pos, Color(0.65, 0.85, 1.0), 46, 480.0)
+			flashes.append({"pos": boss.pos, "r": 210.0, "life": 0.22, "max": 0.22, "color": Color(0.65, 0.85, 1.0)}) # visual pass Dec 28: the Eye opens with a flash
 			add_shake(13.0)
 			if snd_boss_roar != null:
 				play_sfx(snd_boss_roar, -2.0, 1.3, 4)
@@ -8852,6 +8853,16 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 			burst(hz.pos, Color(0.65, 0.8, 1.0), 24, 420.0)
 			rings.append({"pos": hz.pos, "r": 14.0, "grow": 600.0,
 				"life": 0.3, "max": 0.3, "color": Color(0.65, 0.8, 1.0)})
+			# Visual pass (Dec 28, 2026): the strike leaves the air
+			# WRONG — slow ozone drifters hang where it fell; THE LIE
+			# lands with a white flash of its own.
+			for di in 5:
+				var da = randf() * TAU
+				add_particle(mk_particle(hz.pos + Vector2.from_angle(da) * randf_range(4.0, 30.0),
+					Vector2.from_angle(da) * randf_range(14.0, 52.0),
+					Color(0.6, 0.82, 1.0, 0.8), randf_range(0.9, 1.5)))
+			if bool(hz.get("lie", false)):
+				flashes.append({"pos": hz.pos, "r": 130.0, "life": 0.2, "max": 0.2, "color": Color(0.95, 0.99, 1.0)})
 			play_sfx_at(snd_warn, -6.0, 1.7, hz.pos)
 			if player.pos.distance_to(hz.pos) < float(hz.r):
 				damage_player(18.0, boss, hz.pos)
@@ -9008,6 +9019,13 @@ func draw_shard_strikes() -> void:
 			if not draw_sprite(aname, gather, time * 2.4 + float(hz.seed),
 					lerpf(36.0, 70.0, frac), Color(1.05, 0.95, 0.85), shake_offset - cam):
 				draw_asteroid(gather, lerpf(18.0, 35.0, frac), int(hz.seed))
+			# Visual pass (Dec 28, 2026): dust streams INTO the
+			# gathering boulder — the lane is being fed, not just
+			# marked (seeded motes, overlay only).
+			for m in 6:
+				var la = float((int(hz.pos.x) + m * 71) % 628) / 100.0 + time * 2.2
+				var lr2 = lerpf(95.0, 18.0, frac)
+				draw_circle(gather + Vector2.from_angle(la) * lr2, 2.3, Color(0.85, 0.66, 0.45, 0.25 + 0.5 * frac))
 			continue
 		if str(hz.kind) == "lightning":
 			# Keelstar telegraph redo (Dec 26, 2026): charge gathers
@@ -9365,6 +9383,7 @@ func update_boss(delta: float) -> void:
 	boss.fire -= delta
 	if boss.fire <= 0.0:
 		boss.fire = [0.88, 0.78, 0.7, 0.58][phase - 1] * rate_mult # tempo pass Dec 27 (was 1.15/1.0/0.9/0.75)
+		burst(boss.pos + Vector2.from_angle(float(boss.face)) * 66.0, Color(0.72, 0.58, 0.4), 7, 150.0) # visual pass Dec 28: the fan leaves his hands in dust
 		var base: float = (player.pos - boss.pos).angle()
 		if bool(boss.get("doc_spires", false)):
 			# S3 strengthening (Dec 28, 2026): blind spires blind the
@@ -9590,6 +9609,7 @@ func update_veilmother(delta: float) -> void:
 			boss["faces_pend_t"] = float(boss.faces_pend_t) - delta
 			if float(boss.faces_pend_t) <= 0.0 and boss_adds_alive() < 6:
 				boss_spawn_adds(2 + (1 if phase >= 3 else 0), "mistwraith")
+				burst(boss_part_pos(boss_part("wreck_hulls")), Color(0.5, 0.93, 0.9), 14, 240.0) # visual pass Dec 28: the faces SURFACE in spray off the hulls
 		else:
 			boss["faces_t"] = float(boss.get("faces_t", 6.0)) - delta
 			if float(boss.get("faces_t", 0.0)) <= 0.0:
@@ -9661,6 +9681,7 @@ func update_veilmother(delta: float) -> void:
 				for arm in 2:
 					var ca = float(boss.get("choir_a", 0.0)) + float(arm) * PI
 					ebullets.append({"pos": boss.pos + Vector2.from_angle(ca) * 78.0, "vel": Vector2.from_angle(ca) * 172.0, "r": 5.5, "life": 5.5, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
+				burst(boss.pos + Vector2.from_angle(float(boss.get("choir_a", 0.0))) * 78.0, Color(0.5, 0.93, 0.9), 2, 110.0) # visual pass Dec 28: each beat of the song spits spray
 			if float(boss.get("choir_t2", 0.0)) <= 0.0:
 				boss["choir_state"] = ""
 				boss["choir_t"] = [0.0, 8.5, 7.8, 7.0][phase - 1] * rate # tempo pass Dec 27 (was 11/10/9)
@@ -9705,9 +9726,11 @@ func update_veilmother(delta: float) -> void:
 						orb["vel"] = Vector2.ZERO
 						orb["held_vel"] = ovel
 						orb["hold_t"] = 0.55
+						orb["hold_max"] = 0.55 # visual pass Dec 28: the held orb's halo builds against this
 					if bool(boss.get("inverted", false)):
 						orb["curve"] = 0.35 # in the vortex, the sermon spirals
 					ebullets.append(orb)
+				burst(boss.pos, Color(0.5, 0.93, 0.9), 10, 260.0) # visual pass Dec 28: every sermon ring leaves her in spray
 				if snd_z2.has("hull_groan"):
 					play_sfx_at(snd_z2["hull_groan"], -6.0, 0.6, boss.pos)
 			if int(boss.get("sermon_rings", 0)) <= 0 and float(boss.get("sermon_step", 0.0)) <= 0.0:
@@ -10086,6 +10109,12 @@ func update_baron(delta: float) -> void:
 			boss.over_t2 = float(boss.get("over_t2", 0.0)) - delta
 			if randf() < 0.8:
 				burst(boss.pos + Vector2(randf_range(-70, 70), randf_range(-50, 50)), Color(0.65, 0.85, 1.0), 2, 220.0)
+			if randf() < 0.6:
+				# Visual pass (Dec 28, 2026): the charge is FED —
+				# motes stream in from the arena into his ribcage.
+				var ca2 = randf() * TAU
+				var cp2 = boss.pos + Vector2.from_angle(ca2) * randf_range(110.0, 150.0)
+				add_particle(mk_particle(cp2, (boss.pos - cp2).normalized() * 300.0, Color(0.65, 0.85, 1.0, 0.85), 0.45))
 			if float(boss.over_t2) <= 0.0:
 				boss.over_state = ""
 				boss.over_t = 6.8 * rate # tempo pass Dec 27 (was 8.5)
@@ -11182,6 +11211,15 @@ func update_bullets(delta: float) -> void:
 		if b.get("charged", false) and randf() < 0.4:
 			# Raiju-9's charged arc bolts shed crackle sparks in flight
 			burst(b.pos, Color(0.6, 0.82, 1.0), 1, 90.0)
+		if b.get("wave_orb", false):
+			# Visual pass (Dec 28, 2026): her orbs fly WET — a spray
+			# of nebula mist shed on a timer (held orbs puff in place:
+			# the gather breathing). Mirrors the rock trail pattern.
+			b["trail_t"] = float(b.get("trail_t", 0.0)) - delta
+			if float(b["trail_t"]) <= 0.0:
+				b["trail_t"] = 0.08
+				burst(b.pos - b.vel.normalized() * 12.0,
+					Color(0.45, 0.9, 0.88), 1, 34.0)
 		if b.get("wreck", false):
 			b["split_t"] = float(b.get("split_t", 1.15)) - delta
 			if float(b["split_t"]) <= 0.0:
@@ -19693,6 +19731,12 @@ func draw_veilmother() -> void:
 			glow_disc(self, bp, lerpf(26.0, 105.0, gf), Color(0.45, 0.92, 0.9), 0.16 + gf * 0.3)
 			draw_circle(bp, lerpf(10.0, 44.0, gf), Color(0.4, 0.85, 0.88, 0.20 + gf * 0.25))
 			draw_circle(bp, lerpf(4.0, 18.0, gf), Color(0.75, 1.0, 0.97, 0.35 + gf * 0.3))
+			# Visual pass (Dec 28, 2026): the gather is visible work —
+			# seeded motes spiral INWARD as the dome swells.
+			for m in 5:
+				var ma2 = float((int(bp.x) + m * 83) % 628) / 100.0 + time * 1.7
+				var mr2 = lerpf(120.0, 24.0, gf) + sin(time * 2.0 + float(m)) * 6.0
+				draw_circle(bp + Vector2.from_angle(ma2) * mr2, 2.2, Color(0.7, 0.98, 0.95, 0.30 + 0.4 * gf))
 			if bool(bell.get("rising", false)):
 				# V1 RISING BELL (inverted): the water swells UPWARD
 				# — motes climb out of the dome instead of pressing in.
@@ -19706,6 +19750,12 @@ func draw_veilmother() -> void:
 			draw_arc(bp, 100.0 * pulse, 0, TAU, 40, Color(0.6, 0.97, 0.94, 0.5), 2.6, true)
 			draw_arc(bp, 78.0 * pulse, 0, TAU, 32, Color(0.6, 0.97, 0.94, 0.22), 1.8, true)
 			glow_disc(self, bp, 60.0, Color(0.45, 0.92, 0.9), 0.18)
+			# Visual pass (Dec 28, 2026): the dome is ALIVE — bubbles
+			# climb inside it (seeded, steady) instead of a flat disc.
+			for m in 6:
+				var bh = fmod(time * 34.0 + float(m) * 53.0 + bp.x * 1.7, 150.0)
+				var bx = sin(float(m) * 2.7 + bp.y) * 62.0
+				draw_circle(bp + Vector2(bx, 70.0 - bh), 2.4, Color(0.75, 1.0, 0.97, 0.4 * (1.0 - bh / 150.0)))
 			if bool(bell.get("rising", false)):
 				# the risen dome vents a bright column upward
 				glow_disc(self, bp + Vector2(0, -70), 44.0, Color(0.45, 0.92, 0.9), 0.20)
@@ -21250,8 +21300,17 @@ func draw_ebullet(b: Dictionary) -> void:
 	if b.get("wave_orb", false):
 		# Veilmother / Shallows water shot: painted orb of living
 		# nebula water (boss-attack flat audit: painted bodies only).
+		# Visual pass (Dec 28, 2026): the orb was the plainest body in
+		# any kit — a 25px dot with no halo. Now it carries a drowned-
+		# light halo, and a HELD sermon orb's halo SWELLS as its hold
+		# runs out (the gather reads before the release).
+		var wglow = 0.30
+		if float(b.get("hold_t", 0.0)) > 0.0:
+			var hfrac = 1.0 - clampf(float(b["hold_t"]) / maxf(0.05, float(b.get("hold_max", 0.55))), 0.0, 1.0)
+			wglow = 0.30 + 0.45 * hfrac
+		glow_disc(self, b.pos, float(b.r) * (3.0 + wglow * 2.2), Color(0.4, 0.9, 0.88), wglow)
 		if not draw_sprite("boss_wave_orb", b.pos, time * 2.2 + b.pos.x * 0.01,
-				float(b.r) * 4.6, Color(1.05, 1.05, 1.1), shake_offset - cam):
+				float(b.r) * 5.4, Color(1.05, 1.05, 1.1), shake_offset - cam):
 			draw_circle(b.pos, float(b.r), Color(0.4, 0.85, 0.9))
 		return
 	if b.get("rock", false):
