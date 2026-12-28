@@ -140,6 +140,9 @@ const UPGRADES := [
 	{"id": "blackhole", "cat": "WEAPON", "name": "Black Hole", "desc": "Every few seconds, fires a gravity round in your aim direction. It flies out, anchors, and pulls nearby enemy ships in — anything held at its core is CRUSHED, taking damage that ramps up the longer it stays trapped. When it expires it COLLAPSES, bursting damage across its whole pull radius. It never pulls you. Bosses are not pulled, but a boss caught in the radius is ground down and takes the collapse too."},
 	{"id": "subzero", "cat": "WEAPON", "name": "Sub-Zero", "desc": "Fires ice shards that freeze enemies in place. Frozen ships cannot move or attack for 1.4s (1.8s LV2, 2.2s LV3) Damage while frozen shatters the ice for bonus AoE shard damage; killing a frozen ship chains the shatter. Elites freeze shorter; bosses resist and only stop briefly."},
 	{"id": "acidbomb", "cat": "WEAPON", "name": "Acid Bomb", "desc": "Lobs corrosive bombs that burst into a lingering acidic aerosol cloud. Ships inside melt over time and their armor softens: melted ships take bonus damage from everything. Higher levels: more bombs, bigger longer clouds."},
+	{"id": "parasite", "cat": "WEAPON", "name": "Parasite", "desc": "Fires an anchor bolt that LATCHES onto an enemy: a visible tether links your ship to the host and drains its life-force (not blood) into your hull while the link holds. Drift beyond tether range and the link snaps. The host dying ends it — no jumping to a new host. Higher levels: faster drain, longer tether; LV4 holds two hosts at once."},
+	{"id": "beamscythe", "cat": "WEAPON", "name": "Beam Scythe", "desc": "Every few seconds, fires a sustained cutting beam in your aim direction for about a second. It pierces everything in the line and you can sweep it as it burns. It NEVER replaces your main guns — the cannons keep firing through the burn. Higher levels: longer burn, wider beam."},
+	{"id": "scattergun", "cat": "WEAPON", "name": "Scattergun", "desc": "Burst-fires a cone of molten pellets. The highest damage in the game at point-blank — and it falls off hard with distance, so get close. Point-blank hits shove standard enemies back. Higher levels: more pellets, tighter cone."},
 	{"id": "rapid", "cat": "PASSIVE", "name": "Kill Circuit", "desc": "Kills feed the circuit: every kill stacks a fire-rate surge (pips over your ship), and the surge decays if you stop killing. The ceiling is the stack cap, not your ship — feed it or lose it. Elites feed +2, mini-bosses +4."},
 	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan."},
 	{"id": "afterburner", "cat": "PASSIVE", "name": "Afterburner", "desc": "Dash is faster and goes farther per level. Dashing leaves a trail of solar fire that burns enemies who fly through it. (Dash recharge belongs to Dash Capacitor.)"},
@@ -178,9 +181,13 @@ const EVOLUTIONS := [
 	["staticbrood2", "Brood Lightning", "chain", "saw", "Saw blades throw chain lightning to nearby ships as they orbit.", "WEAPON"],
 	["corrosionbarrage", "Corrosion Barrage", "acidbomb", "flak", "Acid bombs burst into wider clouds; flak bomblets rain into the melt and splash acid everywhere.", "WEAPON"],
 	["meltingbrood", "Melting Brood", "acidbomb", "hullborer", "Drone bugs chew melted hulls much harder and acid clouds hatch fresh bugs on ships inside.", "WEAPON"],
+	["broodleech", "Brood Leech", "parasite", "hullborer", "Parasite + Hullborer Hive EVOLVE: the tether goes brood — one extra link at every level, and the drain and the heal both run 30% deeper. +10% damage.", "WEAPON"],
+	["tempestscythe", "Tempest Scythe", "beamscythe", "chain", "Beam Scythe + Chain Lightning EVOLVE: the burn lasts 25% longer and chain arcs leap off the beam into nearby ships. +15% damage.", "WEAPON"],
+	["broadside", "Broadside", "scattergun", "flak", "Scattergun + Flak Cannon EVOLVE: one unified close-range broadside — four extra pellets, a tighter cone, and knockback that lands from farther out. +12% damage.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
 	["glasscannon", "Glass Cannon", "ricochet_acc", "crit", "Ricochet + Deadeye EVOLVE: huge damage and crit, main-gun hits shatter into fans of forced-crit glass shards. Hull capped low. Kill first or die.", "PASSIVE"],
 	["clusterharvest", "Cluster Harvest", "magnet", "detonator", "Salvage Collector + Detonator Rounds EVOLVE: the collector field drags ships into a packed cluster, and every kill in the pack explodes through all of them. Every scrap flies home.", "PASSIVE"],
+	["slaughter", "Slaughter Engine", "onslaught", "detonator", "Onslaught + Detonator Rounds EVOLVE: kill explosions inherit your full Onslaught bonus and grow wider, and every kill feeds the Onslaught twice as fast. +15% damage.", "PASSIVE"],
 	["pinball", "Solar Fan", "split", "afterburner", "+1 projectile; your dash solar-fire trail is wider, lasts longer and burns much harder.", "PASSIVE"],
 	["carrier", "Carrier Wing", "split", "drone", "Split Shot + Orbit Drone EVOLVE into a squadron: +2 drones with split shots that periodically converge in one coordinated strike on the toughest ship in range.", "PASSIVE"],
 	["slipstream", "Slipstream", "dash", "rapid", "Dash Capacitor + Kill Circuit EVOLVE: momentum is ammunition — while you dash, your cannons cycle 45% faster. Dash recharges far faster and hits harder. Never stop moving.", "PASSIVE"],
@@ -225,6 +232,9 @@ const OVERCLOCK_DESC := {
 	"blackhole": "LV4: a round every 4s, huge pull and crush radius, crush damage ramps far higher, and the collapse burst hits much harder.",
 	"subzero": "LV4: six ice shards about every second, freezes ships in place for 2.8s, weakened ships take +28% hull damage.",
 	"acidbomb": "LV4: UNSTABLE — three huge bombs, enormous long-lived clouds that melt armor fast.",
+	"parasite": "LV4: two tethers at once, the fastest drain, the longest leash (560).",
+	"beamscythe": "LV4: a 1.5s burn every 2.2s at maximum width — a sweeping wall of plasma.",
+	"scattergun": "LV4: fourteen pellets in a tight cone every 0.8s. Point-blank is a delete key.",
 	"rapid": "LV4: UNSTABLE — the circuit holds 14 stacks at +9% each and forgives a longer pause between kills. A fed circuit is a hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
 	"afterburner": "LV4: UNSTABLE — dash is much faster and farther, and the solar fire trail is huge and burns hard.",
@@ -297,6 +307,10 @@ const ASC_PLAIN_DESC := {
 	"abszero": "Sub-Zero + Tesla + Chain Lightning: max ice shards, max electric bubble, chain arcs, and frost novas that freeze nearby ships in place.",
 	"corrosionbarrage": "Acid Bomb + Flak Cannon: wider acid clouds, and flak bomblets splash acid into the melt.",
 	"meltingbrood": "Acid Bomb + Hullborer Hive: bugs chew melted hulls harder, acid clouds hatch bugs on ships inside.",
+	"broodleech": "Parasite + Hullborer Hive EVOLVE: +1 tether link at every level, drain and heal 30% deeper, +10% damage.",
+	"tempestscythe": "Beam Scythe + Chain Lightning EVOLVE: burns last 25% longer, chain arcs leap off the beam, +15% damage.",
+	"broadside": "Scattergun + Flak Cannon EVOLVE: +4 pellets, a tighter cone, knockback from farther out, +12% damage.",
+	"slaughter": "Onslaught + Detonator Rounds EVOLVE: kill explosions inherit the Onslaught bonus and grow wider; kills feed the Onslaught twice as fast. +15% damage.",
 	"meltdown": "Acid Bomb + Flak + Singularity Mines: mines pull ships into huge acid clouds under bomblet rain.",
 	"frozensing": "Black Hole + Sub-Zero: gravity pulls ships into the crush core and chills them; a frozen singularity pulses ahead of you.",
 	"staticbrood2": "Chain Lightning + Plasma Saw: orbiting saw blades arc lightning to nearby ships.",
@@ -983,6 +997,7 @@ func _setup_graphics() -> void:
 			"weapon_blackhole", "weapon_acidbomb", "acid_cloud", "flame_cloud",
 			"proj_ember", "proj_lance", "proj_light", "proj_void",
 			"proj_wing", "proj_missile", "proj_solar", "proj_ballistic", "proj_prism",
+			"proj_parasite", "beamscythe_beam", "proj_pellet",
 			"boss_junk_plate", "boss_junk_engine", "boss_junk_container",
 			"boss_junk_shard", "boss_plasma", "boss_lightning", "boss_arc_orb",
 			"boss_fuel_pool", "boss_debris", "boss_chevron",
@@ -1466,6 +1481,7 @@ func reset_player() -> void:
 		"flak": 0, "flak_timer": 0.0, "saw": 0, "saw_angle": 0.0, "saw_tick": 0.0, "saw_sfx_t": 0.0,
 		"singmines": 0, "mines_timer": 0.0, "hullborer": 0, "hullborer_timer": 0.0, "hullborer_sfx_t": 0.0,
 		"subzero": 0, "subzero_timer": 0.0, "subzero_sfx_t": 0.0, "blackhole": 0, "blackhole_timer": 0.0, "acidbomb": 0, "acidbomb_timer": 0.0, "acid_bonus": 0,
+		"parasite": 0, "parasite_timer": 0.0, "parasite_links": [], "beamscythe": 0, "beamscythe_timer": 0.0, "beamscythe_burn": 0.0, "beamscythe_arc_t": 0.0, "scattergun": 0, "scatter_timer": 0.0,
 		"kc_stacks": 0, "kc_grace_t": 0.0, "kc_decay_t": 0.0,
 		"onslaught_charge": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
 		"collector": 0, "collector_count": 0, "dashcap": 0, "dash_hits": [], "repulser": 0, "repulser_cd": 0.0, "repulser_flash": 0.0, "repulser_active_t": 0.0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
@@ -4111,6 +4127,7 @@ func trait_word(id: String) -> String:
 		"tesla": "electric bubble shocks", "chain": "lightning arcs", "flak": "bomblet blasts",
 		"saw": "saw cuts", "singmines": "gravity mines", "hullborer": "drone bugs",
 		"blackhole": "gravity crush", "subzero": "freeze in place", "acidbomb": "acid aerosol clouds", "rapid": "surging volleys",
+		"parasite": "life-force sips", "beamscythe": "beam sweeps", "scattergun": "pellet bursts",
 		"split": "split shots", "afterburner": "solar fire trail", "drone": "drone shots",
 		"ricochet_acc": "ricochet chains", "crit": "crit bursts", "onslaught": "onslaught volleys",
 		"giantslayer": "giantslayer lances",
@@ -4132,6 +4149,7 @@ func synergy_desc(comps: Array) -> String:
 		"ricochet_acc": "ricochet chains reach further", "crit": "fusion shots always crit",
 		"giantslayer": "fusion hits lance the toughest target, harder vs the big ones",
 		"onslaught": "fusion hits feed the Onslaught (main-gun damage)", "detonator": "fusion hits explode",
+		"parasite": "fusion sips mend the hull", "beamscythe": "fusion beams burn wider", "scattergun": "fusion cones shove ships",
 		"magnet": "pickups and ships get pulled in", "dash": "dash recharges with a shockwave",
 		"repulser": "a reflect bubble shoves ships back and reflects enemy fire"}
 	var extra: Array = []
@@ -4446,6 +4464,48 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 					"r": player.bullet_r, "dmg": player.damage * 0.85 * (1.45 if "crit" in comps else 1.0),
 					"pierce": 0, "ricochet": 0, "life": 1.2, "hit": [], "cannon": true,
 					"rbounce": int(rp_f.bounces), "rcarry": float(rp_f.carry), "rrange": float(rp_f.range)})
+			if "onslaught" in comps: onslaught_feed(0.6)
+			if "magnet" in comps: fusion_pull_pickups()
+		"parasite":
+			# Parasite identity inside a fusion: the hit SIPHONS —
+			# heavy damage on the target and life-force back to the hull.
+			if target != null:
+				var sip_mult = 1.6 * (1.5 if "acidbomb" in comps and float(target.get("acid_t", 0.0)) > 0.0 else 1.0)
+				damage_enemy(target, player.damage * sip_mult, true, true, 0, player.pos)
+				player.hp = minf(player.max_hp, player.hp + 3.0)
+				burst(target.pos, Color(0.55, 1.0, 0.45), 10, 200.0)
+				beams.append({"from": target.pos, "to": player.pos, "life": 0.12, "max": 0.12, "color": Color(0.55, 1.0, 0.45)})
+			if "chain" in comps:
+				for e in fusion_targets(2):
+					if e != target:
+						add_arc(pos, e.pos, Color(0.55, 1.0, 0.45), 3.5)
+						damage_enemy(e, player.damage * 1.0, true, true, 0, pos)
+			if "onslaught" in comps: onslaught_feed(0.6)
+			if "magnet" in comps: fusion_pull_pickups()
+		"beamscythe":
+			# Beam Scythe identity inside a fusion: a line burn across
+			# everything between the ship and the target's line.
+			var bs_dir = Vector2.from_angle(player.angle)
+			if target != null: bs_dir = (target.pos - player.pos).normalized()
+			var bs_tip = player.pos + bs_dir * 560.0
+			beams.append({"from": player.pos, "to": bs_tip, "life": 0.14, "max": 0.14, "color": Color(1.0, 0.85, 0.5)})
+			fusion_fx(pos, Color(1.0, 0.72, 0.3), 70.0)
+			for e in enemies.duplicate():
+				if not e.get("dead", false) and e.get("entered", true) and _seg_dist(e.pos, player.pos, bs_tip) < 52.0 + e.r * 0.6:
+					damage_enemy(e, player.damage * 1.5, true, true, 0, player.pos)
+			if "onslaught" in comps: onslaught_feed(0.6)
+			if "magnet" in comps: fusion_pull_pickups()
+		"scattergun":
+			# Scattergun identity inside a fusion: a five-pellet burst
+			# in the target's direction, falloff and all.
+			var sg_dir = Vector2.from_angle(player.angle)
+			if target != null: sg_dir = (target.pos - player.pos).normalized()
+			for k in 5:
+				var sg_a = sg_dir.angle() + (float(k) / 4.0 - 0.5) * 0.5
+				var sg_dmg = player.damage * 0.9
+				bullets.append({"pos": player.pos + sg_dir * 20.0, "vel": Vector2.from_angle(sg_a) * 820.0,
+					"r": 5.0, "dmg": sg_dmg, "dmg0": sg_dmg, "pierce": 0, "ricochet": 0,
+					"life": 0.42, "life0": 0.42, "hit": [], "scatter": true})
 			if "onslaught" in comps: onslaught_feed(0.6)
 			if "magnet" in comps: fusion_pull_pickups()
 		"crit":
@@ -4775,6 +4835,10 @@ func remove_ascension(id: String) -> void:
 		"carrier": player.drones = maxi(0, player.drones - 2); player.drone_split = 0
 		"slipstream": player.dash_cd_max /= 0.7; player.fire_rate /= 1.15
 		"bulletstorm": player.fire_rate /= 1.35; player.dash_cd_max /= 0.75; player.afterburner_bonus = maxi(0, int(player.get("afterburner_bonus", 0)) - 1); player.damage /= 1.2
+		"broodleech": player.damage /= 1.1
+		"tempestscythe": player.damage /= 1.15
+		"broadside": player.damage /= 1.12
+		"slaughter": player.damage /= 1.15
 		"clusterrounds": player.projectiles = maxi(1, player.projectiles - 1); player.damage /= 1.15
 		"phaseassassin": player.crit = maxf(0.0, player.crit - 0.15); player.crit_mult = maxf(3.0, player.crit_mult - 1.0)
 		"tractorwing": player.drones = maxi(0, player.drones - 1); player.magnet = maxf(190.0, player.magnet - 260.0); player.damage /= 1.2
@@ -5769,6 +5833,289 @@ func update_subzero(delta: float) -> void:
 			play_sfx_at(snd_subzero, -7.0, randf_range(0.95, 1.12), player.pos)
 
 
+func has_fusion_pair(a: String, b: String) -> bool:
+	# True when an active SUPERWEAPON hybrid carries exactly these two
+	# components (the cryostorm-style params check, for fusions).
+	for f in fusions:
+		var comps = f.get("comps", [])
+		if comps.size() == 2 and ((comps[0] == a and comps[1] == b) or (comps[0] == b and comps[1] == a)):
+			return true
+	return false
+
+
+# --- Parasite (Dec 28, 2026, Christopher: the drain weapon that
+# replaces Soul Steal — and it has to be visibly better). An anchor
+# bolt latches a host; a living tether drains the host's life-force
+# into the player's hull while the link holds. The link BREAKS past
+# tether range or when the host dies — no auto-jump at any level.
+# LV4 holds two hosts; Brood Leech (Ascension) adds a third and
+# deepens the drain. Balance guard: heal 2.5-6 HP/s only while a
+# host lives and stays in range — trash hosts die in seconds, and
+# 6 HP/s cannot out-heal focused heavy/boss fire; it sustains, it
+# does not make you immortal.
+func parasite_params() -> Dictionary:
+	var lvl = clampi(effective_level("parasite"), 1, 4)
+	var evo = upgrades.get("broodleech", 0) > 0
+	return {"lvl": lvl,
+		"cd": [2.4, 2.2, 2.0, 1.7][lvl - 1],
+		"range": [400.0, 450.0, 500.0, 560.0][lvl - 1],
+		"dps_mult": [1.8, 2.4, 3.2, 4.4][lvl - 1] * (1.3 if evo else 1.0),
+		"heal": [2.5, 3.5, 4.5, 6.0][lvl - 1] * (1.3 if evo else 1.0),
+		"links": (2 if lvl >= 4 else 1) + (1 if evo else 0)}
+
+
+func parasite_attach(e: Dictionary) -> void:
+	var pp = parasite_params()
+	var links: Array = player.get("parasite_links", [])
+	if links.size() >= int(pp.links):
+		return
+	for l in links:
+		if not bool(l.get("boss", false)) and l.get("host", null) == e:
+			return # already tethered to this host
+	links.append({"host": e, "boss": false, "arc_t": 0.0, "fx_t": 0.0})
+	player["parasite_links"] = links
+	burst(e.pos, Color(0.55, 1.0, 0.45), 10, 200.0)
+	play_sfx_at(snd_ricochet, -8.0, 0.7, e.pos)
+
+
+func parasite_attach_boss() -> void:
+	var pp = parasite_params()
+	var links: Array = player.get("parasite_links", [])
+	if links.size() >= int(pp.links):
+		return
+	for l in links:
+		if bool(l.get("boss", false)):
+			return
+	links.append({"host": null, "boss": true, "arc_t": 0.0, "fx_t": 0.0})
+	player["parasite_links"] = links
+	burst(boss.pos, Color(0.55, 1.0, 0.45), 12, 220.0)
+
+
+func update_parasite(delta: float) -> void:
+	if effective_level("parasite") <= 0:
+		if not player.get("parasite_links", []).is_empty():
+			player["parasite_links"] = []
+		return
+	var pp = parasite_params()
+	var links: Array = player.get("parasite_links", [])
+	# Work the live links: drain, heal, and the visible flow.
+	for i in range(links.size() - 1, -1, -1):
+		var link = links[i]
+		var hpos = Vector2.ZERO
+		var alive = true
+		if bool(link.get("boss", false)):
+			if boss.is_empty() or state != "boss":
+				alive = false
+			else:
+				hpos = boss.pos
+		else:
+			var host = link.get("host", null)
+			if host == null or host.get("dead", false):
+				alive = false
+			else:
+				hpos = host.pos
+		if alive and player.pos.distance_to(hpos) > float(pp.range):
+			alive = false # drifted too far: the tether snaps
+			burst(hpos, Color(0.55, 1.0, 0.45), 6, 150.0)
+		if not alive:
+			links.remove_at(i)
+			continue
+		var dps = player.damage * float(pp.dps_mult)
+		if not bool(link.get("boss", false)):
+			var host2 = link.get("host", null)
+			# Dissolution Tether (Parasite + Acid Bomb fusion): melted
+			# hulls drain half again as fast.
+			if has_fusion_pair("parasite", "acidbomb") and float(host2.get("acid_t", 0.0)) > 0.0:
+				dps *= 1.5
+			damage_enemy(host2, dps * delta, true, false)
+		else:
+			damage_boss(dps * delta, boss.pos, true)
+		player.hp = minf(player.max_hp, player.hp + float(pp.heal) * delta)
+		# The flow must READ: a living beam plus life-force motes
+		# streaming host -> ship along the tether, every frame.
+		beams.append({"from": hpos, "to": player.pos, "life": 0.07, "max": 0.07, "color": Color(0.55, 1.0, 0.45)})
+		if particles.size() < particle_cap():
+			var mote = mk_particle(hpos, (player.pos - hpos) * 2.6, Color(0.6, 1.0, 0.5), 0.38)
+			mote.r = randf_range(2.0, 3.4)
+			add_particle(mote)
+		# Conductive Tether (Parasite + Chain Lightning fusion): the
+		# link arcs off the host into its neighbours.
+		link["arc_t"] = float(link.get("arc_t", 0.0)) - delta
+		if has_fusion_pair("parasite", "chain") and float(link["arc_t"]) <= 0.0:
+			link["arc_t"] = 0.5
+			var arc_best = null
+			var arc_bd = 240.0
+			for other in enemies_near(hpos, 264.0):
+				if other.get("dead", false) or not other.get("entered", true):
+					continue
+				if not bool(link.get("boss", false)) and other == link.get("host", null):
+					continue
+				var od: float = other.pos.distance_to(hpos)
+				if od < arc_bd:
+					arc_bd = od
+					arc_best = other
+			if arc_best != null:
+				add_arc(hpos, arc_best.pos, Color(0.55, 1.0, 0.45), 3.5)
+				damage_enemy(arc_best, dps * 0.2, true, false)
+		link["fx_t"] = float(link.get("fx_t", 0.0)) - delta
+		if float(link["fx_t"]) <= 0.0:
+			link["fx_t"] = 0.9
+			add_floater(player.pos + Vector2(0, -34), "+" + str(int(roundf(float(pp.heal)))), Color(0.6, 1.0, 0.5), 12, 0.7)
+	player["parasite_links"] = links
+	# Fire the next anchor when a link slot is free.
+	player.parasite_timer -= delta
+	if player.parasite_timer > 0.0 or links.size() >= int(pp.links):
+		return
+	var best = null
+	var bd = 760.0
+	for e in enemies:
+		if e.get("dead", false) or not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
+			continue
+		var already = false
+		for l in links:
+			if not bool(l.get("boss", false)) and l.get("host", null) == e:
+				already = true
+		if already:
+			continue
+		var d: float = e.pos.distance_to(player.pos)
+		if d < bd:
+			bd = d
+			best = e
+	var want_boss = false
+	if best == null and state == "boss" and not boss.is_empty():
+		var has_boss_link = false
+		for l in links:
+			if bool(l.get("boss", false)):
+				has_boss_link = true
+		want_boss = not has_boss_link
+	if best == null and not want_boss:
+		player.parasite_timer = 0.2 # nothing to latch: check again soon
+		return
+	var dest = boss.pos if want_boss else best.pos
+	var a = (dest - player.pos).angle()
+	var from = player.pos + Vector2.from_angle(player.angle) * 24.0
+	bullets.append({"pos": from, "vel": Vector2.from_angle(a) * 780.0,
+		"r": 7.0, "dmg": player.damage * 0.5, "pierce": 0, "ricochet": 0,
+		"life": 1.15, "hit": [], "parasite": true})
+	player.parasite_timer = float(pp.cd)
+	play_sfx_at(snd_ricochet, -9.0, 0.6, player.pos)
+
+
+# --- Beam Scythe (Dec 28, 2026, Christopher — renamed from The
+# Cutter at his pick). A sustained cutting beam on a cycle: it
+# pierces everything in the line, sweeps with the aim, and NEVER
+# touches the cannon cycle — fire_volley and the fire timer are
+# not read or written here (the Ion Cannon check, structural).
+func beamscythe_params() -> Dictionary:
+	var lvl = clampi(effective_level("beamscythe"), 1, 4)
+	var evo = upgrades.get("tempestscythe", 0) > 0
+	return {"lvl": lvl,
+		"cd": [3.6, 3.2, 2.8, 2.2][lvl - 1],
+		"burn": [0.9, 1.05, 1.2, 1.5][lvl - 1] * (1.25 if evo else 1.0),
+		"width": [26.0, 34.0, 44.0, 58.0][lvl - 1],
+		"dps_mult": [6.0, 8.0, 11.0, 15.0][lvl - 1],
+		"len": 920.0}
+
+
+func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab = b - a
+	var t = 0.0
+	if ab.length_squared() > 0.01:
+		t = clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
+func update_beamscythe(delta: float) -> void:
+	if effective_level("beamscythe") <= 0:
+		player.beamscythe_burn = 0.0
+		return
+	var bp = beamscythe_params()
+	if float(player.beamscythe_burn) > 0.0:
+		player.beamscythe_burn = float(player.beamscythe_burn) - delta
+		var dir = Vector2.from_angle(player.angle)
+		var origin = player.pos + dir * 30.0
+		var tip = origin + dir * float(bp.len)
+		var half_w = float(bp.width) * 0.5
+		var dps = player.damage * float(bp.dps_mult)
+		var hit_any = false
+		for e in enemies.duplicate():
+			if e.get("dead", false) or not e.get("entered", true):
+				continue
+			if _seg_dist(e.pos, origin, tip) < half_w + e.r * 0.6:
+				damage_enemy(e, dps * delta, true, false)
+				hit_any = true
+		if state == "boss" and not boss.is_empty():
+			if _seg_dist(boss.pos, origin, tip) < half_w + boss.r:
+				damage_boss(dps * delta, boss.pos, true)
+				hit_any = true
+		if hit_any and particles.size() < particle_cap():
+			var sp = origin + dir * randf_range(120.0, float(bp.len))
+			var spark = mk_particle(sp, Vector2(randf_range(-90, 90), randf_range(-90, 90)), Color(1.0, 0.72, 0.3), 0.25)
+			spark.r = randf_range(1.6, 3.0)
+			add_particle(spark)
+		# Tempest Scythe (Ascension): arcs leap off the beam.
+		if upgrades.get("tempestscythe", 0) > 0:
+			player.beamscythe_arc_t = float(player.get("beamscythe_arc_t", 0.0)) - delta
+			if float(player.beamscythe_arc_t) <= 0.0:
+				player.beamscythe_arc_t = 0.25
+				var mid = origin + dir * float(bp.len) * 0.55
+				var arc_best = null
+				var arc_bd = 280.0
+				for other in enemies_near(mid, 304.0):
+					if other.get("dead", false) or not other.get("entered", true):
+						continue
+					var od: float = other.pos.distance_to(mid)
+					if od < arc_bd:
+						arc_bd = od
+						arc_best = other
+				if arc_best != null:
+					add_arc(mid, arc_best.pos, Color(0.85, 0.72, 1.0), 4.0)
+					damage_enemy(arc_best, player.damage * 1.2, true, false)
+	else:
+		player.beamscythe_timer -= delta
+		if player.beamscythe_timer <= 0.0:
+			player.beamscythe_burn = float(bp.burn)
+			player.beamscythe_timer = float(bp.cd) + float(bp.burn)
+			play_sfx_at(snd_nova, -8.0, 0.55, player.pos)
+
+
+# --- Scattergun (Dec 28, 2026, Christopher). A cone of molten
+# pellets: the game's hardest hit at point-blank, falling off hard
+# with distance (pellet damage decays over its short life in the
+# bullet update). Point-blank pellets shove standard enemies back
+# through the kb channel. Broadside (Ascension) widens the volley.
+func scattergun_params() -> Dictionary:
+	var lvl = clampi(effective_level("scattergun"), 1, 4)
+	var evo = upgrades.get("broadside", 0) > 0
+	return {"lvl": lvl,
+		"cd": [1.15, 1.05, 0.95, 0.8][lvl - 1],
+		"pellets": [7, 9, 11, 14][lvl - 1] + (4 if evo else 0),
+		"spread": [0.62, 0.56, 0.50, 0.44][lvl - 1] * (0.8 if evo else 1.0),
+		"dmg_mult": [0.85, 0.9, 0.95, 1.05][lvl - 1],
+		"kb_range": 260.0 if evo else 190.0}
+
+
+func update_scattergun(delta: float) -> void:
+	if effective_level("scattergun") <= 0:
+		return
+	player.scatter_timer -= delta
+	if player.scatter_timer > 0.0:
+		return
+	var sp = scattergun_params()
+	player.scatter_timer = float(sp.cd)
+	var n = int(sp.pellets)
+	var from = player.pos + Vector2.from_angle(player.angle) * 24.0
+	for i in n:
+		var frac = 0.0 if n == 1 else float(i) / float(n - 1) - 0.5
+		var a = player.angle + float(sp.spread) * frac + randf_range(-0.02, 0.02)
+		var pdmg = player.damage * float(sp.dmg_mult)
+		bullets.append({"pos": from, "vel": Vector2.from_angle(a) * randf_range(780.0, 860.0),
+			"r": 5.0, "dmg": pdmg, "dmg0": pdmg, "pierce": 0, "ricochet": 0,
+			"life": 0.42, "life0": 0.42, "hit": [], "scatter": true})
+	burst(from, Color(1.0, 0.62, 0.25), 8, 220.0)
+	play_sfx_at(snd_shoots[randi() % snd_shoots.size()], -4.0, 0.7, player.pos)
+
+
 # --- Black Hole: CRUSH CORE (Christopher, Dec 26, 2026 redesign —
 # replaces the Dec 24 gravity-delete). The round flies out in the aim
 # direction, ANCHORS, and pulls ENEMIES only (never player movement).
@@ -6411,6 +6758,9 @@ func update_new_weapons(delta: float) -> void:
 	update_solar_trail(delta)
 	update_acid(delta)
 	update_subzero(delta)
+	update_parasite(delta)
+	update_beamscythe(delta)
+	update_scattergun(delta)
 	update_black_holes(delta)
 	update_cryo_bombs(delta) # Lancer cryo bomb shatter beat
 	# --- Hullborer Hive drone bugs
@@ -11050,6 +11400,9 @@ func update_bullets(delta: float) -> void:
 			b.pos = player.pos
 			continue
 		b.life -= delta
+		if b.get("scatter", false):
+			# Scattergun falloff: full bite point-blank, ~22% at max range.
+			b.dmg = float(b.get("dmg0", b.dmg)) * lerpf(1.0, 0.22, clampf(1.0 - b.life / maxf(0.01, float(b.get("life0", 0.42))), 0.0, 1.0))
 		if b.get("seeker", false):
 			var target = b.get("target", null)
 			if b.get("flyoff", false):
@@ -11251,6 +11604,14 @@ func update_bullets(delta: float) -> void:
 					apply_lancer_slow_enemy(e)
 				if b.get("cryo", false):
 					apply_cryo_enemy(e, 1)
+				if b.get("parasite", false):
+					parasite_attach(e)
+				if b.get("scatter", false):
+					# Scattergun point-blank shove: standard enemies only
+					# (elites, mini-bosses and reactor carriers hold).
+					if not e.get("elite", false) and not e.get("mini", false) and not e.get("reactor", false) and e.type != "carrier":
+						if player.pos.distance_to(e.pos) < float(scattergun_params().kb_range):
+							e["kb"] = (e.pos - player.pos).normalized() * 300.0
 				if b.get("light", false):
 					burst(e.pos, Color(1.0, 0.85, 0.45), 8, 240.0) # dawnlight impact
 				if b.get("burn", false):
@@ -11354,6 +11715,8 @@ func update_bullets(delta: float) -> void:
 					apply_lancer_slow_boss()
 				if b.get("cryo", false):
 					apply_cryo_boss(b.pos)
+				if b.get("parasite", false):
+					parasite_attach_boss()
 				if b.get("burn", false):
 					var boss_burn_dps = player.damage * 2.4 * float(b.get("burn_mult", 1.0))
 					if float(boss.get("burn_t", 0.0)) <= 0.0 or boss_burn_dps >= float(boss.get("burn_dps", 0.0)):
@@ -11806,7 +12169,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 	var is_mini: bool = e.get("mini", false) or e.get("reactor", false)
 	var is_elite: bool = e.get("elite", false)
 	kc_feed(4 if is_mini else (2 if is_elite else 1)) # Kill Circuit: mini-bosses feed +4, elites +2
-	onslaught_feed(4.0 if is_mini else (2.0 if is_elite else 1.0)) # Onslaught: same weighting, but the charge never decays
+	onslaught_feed((4.0 if is_mini else (2.0 if is_elite else 1.0)) * (2.0 if upgrades.get("slaughter", 0) > 0 else 1.0)) # Onslaught: same weighting, but the charge never decays; Slaughter Engine doubles the feed
 	# Spectacle pass (Dec 27, 2026): kills inside a special's themed
 	# window die IN that special's effect (ice, void implosion, gold...)
 	# instead of the generic orange explosion. Visuals only.
@@ -11938,6 +12301,8 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 		var ddmg = player.damage * [1.6, 2.4, 3.4, 5.5][clampi(deton_lvl, 1, 4) - 1]
 		if upgrades.get("clusterrounds", 0) > 0 or upgrades.get("clusterharvest", 0) > 0 or upgrades.get("bloodengine", 0) > 0:
 			dr *= 1.35; ddmg *= 1.5
+		if upgrades.get("slaughter", 0) > 0:
+			dr *= 1.3; ddmg *= 1.0 + onslaught_bonus() # Slaughter Engine: explosions inherit the Onslaught bonus
 		if void_delete:
 			void_delete_fx(e.pos, dr, true, false)
 		else:
@@ -13051,6 +13416,13 @@ const FUSION_PAIRS := [
 	# weapons — lightning kinship and the pin
 	["tesla", "chain", "Tempest Dome", "One storm system: the bubble's shocks arc chain lightning between the ships inside it."],
 	["saw", "subzero", "Frost Grinder", "Frozen ships sit pinned in the orbiting blades and shatter there."],
+	# weapons — the Dec 28 trio (Parasite / Beam Scythe / Scattergun)
+	["parasite", "acidbomb", "Dissolution Tether", "Melted hulls drain half again as fast — the tether sips through acid-softened armor."],
+	["parasite", "chain", "Conductive Tether", "The living tether conducts: arcs leap off the host into its neighbours while the drain holds."],
+	["beamscythe", "railgun", "Dawnlance", "One line, two weapons: the piercing orb and the cutting beam share a firing line and hold it together."],
+	["beamscythe", "blackhole", "Crush Line", "The well drags ships into the beam's line and holds them in the burn."],
+	["scattergun", "saw", "Shredder Cone", "Point-blank knockback shoves ships into the saw blades' orbit — the cone feeds the grinder."],
+	["scattergun", "blackhole", "Crush Point", "The well drags ships into point-blank range, exactly where the cone deletes them."],
 	# accessories — kill-economy feeds
 	["rapid", "split", "Fan Circuit", "The wider fan scores more kills; every kill feeds the circuit's surge."],
 	["rapid", "drone", "Drone Circuit", "Drone kills feed the circuit like your own."],
@@ -14036,6 +14408,9 @@ func remove_power(id: String) -> void:
 		"singmines": player.singmines = maxi(0, player.singmines - 3); sing_mines.clear()
 		"hullborer": player.hullborer = maxi(0, player.hullborer - 3); hull_bugs.clear()
 		"subzero": player.subzero = maxi(0, player.subzero - 3); bullets = bullets.filter(func(b): return not b.get("cryo", false))
+		"parasite": player.parasite = 0; player["parasite_links"] = []; bullets = bullets.filter(func(b): return not b.get("parasite", false))
+		"beamscythe": player.beamscythe = 0; player.beamscythe_burn = 0.0
+		"scattergun": player.scattergun = 0; bullets = bullets.filter(func(b): return not b.get("scatter", false))
 		"blackhole": player.blackhole = maxi(0, player.blackhole - 3); black_holes.clear()
 		"acidbomb": player.acidbomb = maxi(0, int(player.get("acidbomb", 0)) - 3); acid_bombs.clear(); acid_clouds.clear()
 		"onslaught": player["onslaught_charge"] = 0.0 # the built bonus goes with the item
@@ -14078,6 +14453,9 @@ func apply_overclock(id: String) -> void:
 		"singmines": player.singmines = 4; player.mines_timer = minf(player.mines_timer, 0.4)
 		"hullborer": player.hullborer = 4; player.hullborer_timer = minf(player.hullborer_timer, 0.4)
 		"subzero": player.subzero = 4; player.subzero_timer = minf(player.subzero_timer, 0.35)
+		"parasite": player.parasite = 4; player.parasite_timer = minf(player.parasite_timer, 0.3)
+		"beamscythe": player.beamscythe = 4; player.beamscythe_timer = minf(player.beamscythe_timer, 0.3)
+		"scattergun": player.scattergun = 4; player.scatter_timer = minf(player.scatter_timer, 0.25)
 		"blackhole": player.blackhole = 4; player.blackhole_timer = minf(player.blackhole_timer, 0.6)
 		"acidbomb": player.acidbomb = 4; player.acidbomb_timer = minf(float(player.get("acidbomb_timer", 0.6)), 0.6)
 		"onslaught": pass # Onslaught IV lives in onslaught_params (cap +20%, faster fill)
@@ -14173,6 +14551,18 @@ func apply_upgrade(id: String) -> void:
 			player.subzero += 1
 			if player.subzero == 1:
 				player.subzero_timer = 0.45
+		"parasite":
+			player.parasite += 1
+			if player.parasite == 1:
+				player.parasite_timer = 0.3
+		"beamscythe":
+			player.beamscythe += 1
+			if player.beamscythe == 1:
+				player.beamscythe_timer = 0.5
+		"scattergun":
+			player.scattergun += 1
+			if player.scattergun == 1:
+				player.scatter_timer = 0.3
 		"blackhole":
 			player.blackhole += 1
 			if player.blackhole == 1:
@@ -14246,6 +14636,10 @@ func apply_upgrade(id: String) -> void:
 		"carrier": player.drones += 2; player.drone_split = 1
 		"slipstream": player.dash_cd_max *= 0.7; player.fire_rate *= 1.15
 		"bulletstorm": player.fire_rate *= 1.35; player.dash_cd_max *= 0.75; player.afterburner_bonus = int(player.get("afterburner_bonus", 0)) + 1; player.damage *= 1.2 # Afterburn Storm
+		"broodleech": player.damage *= 1.1 # Brood Leech: +1 link and deeper drain live in parasite_params()
+		"tempestscythe": player.damage *= 1.15 # Tempest Scythe: longer burns + beam arcs live in beamscythe_params()/update
+		"broadside": player.damage *= 1.12 # Broadside: the bigger cone lives in scattergun_params()
+		"slaughter": player.damage *= 1.15 # Slaughter Engine: explosion inherit + double feed live in kill_enemy
 		"clusterrounds": player.projectiles += 1; player.damage *= 1.15 # bigger kill explosions + shrapnel via kill_enemy
 		"phaseassassin": player.crit += 0.15; player.crit_mult += 1.0 # post-dash crit via update_player
 		"tractorwing": player.drones += 1; player.magnet += 260.0; player.damage *= 1.2
@@ -16755,6 +17149,18 @@ func _draw() -> void:
 		draw_boss_parts()
 		draw_boss_defenses()
 		draw_weak_point()
+	# Beam Scythe burn: the painted beam texture stretched along the
+	# aim line (flat-audit standard — a painted body, not a line).
+	# Drawn under the ship so the muzzle overlaps the beam's root.
+	if state not in ["dead", "title", "options", "intro", "stages", "ships", "meta", "records"]:
+		if float(player.get("beamscythe_burn", 0.0)) > 0.0 and effective_level("beamscythe") > 0:
+			var bp_draw = beamscythe_params()
+			var bdir_draw = Vector2.from_angle(player.angle)
+			var bfrom_draw = player.pos + bdir_draw * 26.0
+			var bmid_draw = bfrom_draw + bdir_draw * (float(bp_draw.len) * 0.5)
+			if not draw_sprite_stretched("beamscythe_beam", bmid_draw, player.angle, float(bp_draw.len), float(bp_draw.width) * 2.6, Color(1, 1, 1, 0.95)):
+				glow_disc(self, bmid_draw, float(bp_draw.width), Color(1.0, 0.62, 0.25), 0.3) # texture-missing safety only
+			glow_disc(self, bfrom_draw, 24.0, Color(1.0, 0.85, 0.5), 0.5)
 	if state not in ["dead", "title", "options", "intro", "stages", "ships", "meta", "records"]:
 		var blink: bool = player.invuln > 0.0 and int(time * 14.0) % 2 == 0
 		if not blink:
@@ -23344,6 +23750,16 @@ func draw_weapon_bodies() -> void:
 		if b.get("flak", false) and float(b.get("delay", 0.0)) <= 0.0:
 			if not weapon_sprite(self, "weapon_flak", b.pos, b.vel.angle() + PI / 2.0, 82.0):
 				draw_circle(b.pos, 7.0, Color(1.0, 0.72, 0.3))
+	# Parasite anchor bolts: painted barbed dart, solid.
+	for b in bullets:
+		if b.get("parasite", false) and float(b.get("delay", 0.0)) <= 0.0:
+			if not weapon_sprite(self, "proj_parasite", b.pos, b.vel.angle() + PI / 2.0, 46.0):
+				draw_circle(b.pos, 6.0, Color(0.55, 1.0, 0.45))
+	# Scattergun pellets: painted molten slugs, solid.
+	for b in bullets:
+		if b.get("scatter", false) and float(b.get("delay", 0.0)) <= 0.0:
+			if not weapon_sprite(self, "proj_pellet", b.pos, b.vel.angle() + PI / 2.0, 27.0):
+				draw_circle(b.pos, 4.0, Color(1.0, 0.62, 0.25))
 	# Plasma Saw blades: steel toothed disc, cyan ring (icon match).
 	if effective_level("saw") > 0:
 		var sp = saw_params()
@@ -23705,6 +24121,24 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			draw_circle(center, 5.0 * sc, Color.WHITE)
 			if id == "chainreaction" or id == "clusterrounds" or id == "bloodengine":
 				icon_poly(center + Vector2(22, -22) * sc, sc * 0.6, [Vector2(6, -20), Vector2(-10, 3), Vector2(-1, 3), Vector2(-7, 22), Vector2(12, -4), Vector2(2, -4)], PURPLE)
+		"parasite":
+			# Parasite glyph: a barbed anchor hook around a green core.
+			draw_arc(center, 24.0 * sc, PI * 0.15, PI * 1.45, 32, Color(0.55, 1.0, 0.45), 3.4 * sc, true)
+			icon_line(center, sc, Vector2.from_angle(PI * 1.45) * 24.0, Vector2.from_angle(PI * 1.45) * 36.0 + Vector2(8, -6), Color(0.55, 1.0, 0.45), 4.0)
+			draw_circle(center, 8.0 * sc, Color(0.55, 1.0, 0.45))
+			draw_circle(center, 3.6 * sc, Color.WHITE)
+		"beamscythe":
+			# Beam Scythe glyph: a horizontal plasma bar, white-hot core.
+			draw_rect(Rect2(center - Vector2(34, 7) * sc, Vector2(68, 14) * sc), Color(1.0, 0.55, 0.2))
+			draw_rect(Rect2(center - Vector2(34, 2.5) * sc, Vector2(68, 5) * sc), Color.WHITE)
+			draw_circle(center + Vector2(-34, 0) * sc, 5.0 * sc, GOLD)
+			draw_circle(center + Vector2(34, 0) * sc, 5.0 * sc, GOLD)
+		"scattergun":
+			# Scattergun glyph: a cone of molten pellets from one point.
+			for k in 5:
+				var pa = -0.55 + 0.275 * float(k)
+				draw_circle(center + Vector2(-24, 0) * sc + Vector2.from_angle(pa) * 34.0 * sc, (4.6 - absf(pa) * 2.4) * sc, Color(1.0, 0.62, 0.25))
+			draw_circle(center + Vector2(-24, 0) * sc, 6.0 * sc, Color.WHITE)
 		"subzero", "cryostorm":
 			if id == "cryostorm":
 				draw_arc(center, 34.0 * sc, 0, TAU, 44, Color(CYAN, 0.8), 3.2 * sc, true)

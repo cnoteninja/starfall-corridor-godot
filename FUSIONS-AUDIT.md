@@ -668,3 +668,53 @@ record at their commits; the following supersedes them as current state:
   magnet, dash, detonator, onslaught, ricochet_acc, afterburner,
   repulser, giantslayer. Fusion pairs: **34** (21 weapon + 13
   accessory). Accessory Ascensions: **11**; accessory triples: **5**.
+
+## Addendum 2 — Dec 28, 2026 (Christopher): three new weapons, all with fusions + ascensions
+
+Weapon roster 11 → **14**. Fusion pairs 34 → **40** (27 weapon + 13
+accessory). Ascensions 24 → **28** (16 weapon + 12 accessory).
+
+- **PARASITE** (drain; the Soul Steal replacement): anchor bolt
+  latches a host, visible green tether drains life-force into the
+  hull. CD 2.4/2.2/2.0/1.7s; tether range 400/450/500/560; drain
+  1.8/2.4/3.2/4.4× player.damage per sec; heal 2.5/3.5/4.5/6.0 HP/s;
+  LV4 = two hosts. Link breaks past range or on host death; no
+  auto-jump. Fusions: **Dissolution Tether** (Acid Bomb — melted
+  hulls drain ×1.5), **Conductive Tether** (Chain Lightning — arcs
+  leap off the host every 0.5s). Ascension: **Brood Leech**
+  (+ Hullborer Hive: +1 link at every level, drain/heal ×1.3,
+  +10% damage). Rejected: Tesla Shield (bubble has no tether
+  interaction), Seeker Missiles (no host relationship).
+- **BEAM SCYTHE** (beam; renamed from The Cutter at Christopher's
+  pick): cycle CD 3.6/3.2/2.8/2.2s, burn 0.9/1.05/1.2/1.5s, width
+  26/34/44/58, DPS 6/8/11/15× player.damage along a 920px line,
+  pierces everything, sweeps with the aim. It never touches the
+  cannon cycle (structural Ion Cannon check). Painted beam texture
+  stretched along the line. Fusions: **Dawnlance** (Nova Blaster —
+  one shared firing line), **Crush Line** (Black Hole — wells hold
+  ships in the burn). Ascension: **Tempest Scythe** (+ Chain
+  Lightning: burns +25% longer, arcs leap off the beam every
+  0.25s, +15% damage). Rejected: Plasma Saw (orbit vs line — no
+  shared axis), Tesla Shield (bubble doesn't extend a line).
+- **SCATTERGUN** (close range): CD 1.15/1.05/0.95/0.8s; pellets
+  7/9/11/14; cone 0.62/0.56/0.50/0.44 rad; pellet damage
+  0.85/0.9/0.95/1.05× player.damage decaying to 22% at max range
+  (0.42s pellet life, ~340px); point-blank (<190px) pellets shove
+  standard enemies (kb 300). Fusions: **Shredder Cone** (Plasma
+  Saw — knockback feeds ships into the blade orbit), **Crush
+  Point** (Black Hole — wells drag ships into point-blank).
+  Ascension: **Broadside** (+ Flak Cannon: +4 pellets, cone ×0.8,
+  knockback reach 260, +12% damage). Rejected: Singularity Mines
+  (static traps don't serve a point-blank gun), Seeker Missiles
+  (homing is the opposite of a cone).
+- **Onslaught** also gained its pair Ascension this pass:
+  **Slaughter Engine** (+ Detonator Rounds: kill explosions
+  inherit the full Onslaught bonus and grow ×1.3 wider; kills feed
+  the Onslaught at double rate; +15% damage). Ricochet's
+  ascensions were already authored (Glass Cannon / GLASS STAR).
+  Every Dec 28 item now has ≥2 authored fusions and ≥1 authored
+  ascension; no fusion pair is also an ascension pair.
+- New painted sprites: proj_parasite (barbed anchor dart),
+  beamscythe_beam (plasma beam texture), proj_pellet (molten
+  slug) — generated this pass, alpha-processed, wired into the
+  sprite loader. No flat stand-ins.

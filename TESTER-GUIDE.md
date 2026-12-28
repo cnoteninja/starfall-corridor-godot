@@ -74,6 +74,11 @@ In menus: mouse, arrow keys + **Enter**, or the controller all work.
 - **NEW — ship levels:** every ship levels up permanently from its kills (up to level 15), gaining small stat boosts. Levels are shown on the ship select screen.
 - **Heads up:** this build resets all progression once — everyone starts over. Your settings are kept.
 - Sometimes a big **reactor carrier** ship arrives with an escort. Kill it, grab the core it drops, and you can **fuse** two maxed-out powers into one stronger power — but only pairs whose mechanics actually fit together. If a combination makes no sense, the Reactor won't offer it.
+- **NEW — three new weapons (14 total now):**
+  - **Parasite** — an anchor bolt latches onto an enemy and a green tether drains its life-force into your hull while the link holds. Drift too far away and the tether snaps; if the host dies, it's over — find a new host. At max level it can hold two hosts at once.
+  - **Beam Scythe** — every few seconds it fires a wide cutting beam in your aim direction for about a second. It cuts through everything in the line, and you can sweep it while it burns. Your normal cannons keep firing the whole time — the beam never replaces them.
+  - **Scattergun** — a cone of molten pellets. Devastating up close, weak at range — get in their faces. Point-blank hits shove smaller enemies backwards.
+- **NEW — two accessories changed:** **Tribute Core is gone** (nothing can give you extra specials anymore — you get 3 per run, that's it) and **Onslaught** replaces it: kills build a damage bonus on your main guns that never fades during the run. **Reactor Core is gone** too, replaced by **Ricochet**: your main-gun shots bounce from enemy to enemy. Also, Crit Core is now called **Deadeye** and Giantslayer Core is now just **Giantslayer**.
 - Each zone ends with a **boss**. Beat it to move on.
 - Killed enemies sometimes drop a **green repair cell** — fly over it with a damaged hull to restore hull. It waits on the field for a while, and it isn't used up if your hull is already full.
 

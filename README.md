@@ -89,10 +89,12 @@ procedural synthesis remains as fallback if a file is missing.
   cap, phase 2 at 50% (faster + radial bursts).
 - **Ball x Pit power rules:** every power caps at **LV3**, **3 weapon slots +
   3 accessory slots**. Roster (Dec 23, 2026 rework; Dec 28, 2026: Ion
-  Cannon and Soul Steal Rounds removed): **11 weapons** (**Nova Blaster**,
+  Cannon and Soul Steal Rounds removed; Parasite, Beam Scythe and
+  Scattergun added later the same day): **14 weapons** (**Nova Blaster**,
   Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
-  Hullborer Hive, Sub-Zero, Black Hole, Acid Bomb**) + **12 accessories** (Kill Circuit, Split Shot,
+  Hullborer Hive, Sub-Zero, Black Hole, Acid Bomb, Parasite, Beam Scythe,
+  Scattergun**) + **12 accessories** (Kill Circuit, Split Shot,
   Afterburner, Orbit Drone, Ricochet, Deadeye,
   **Onslaught, Detonator Rounds, Salvage Collector, Dash Capacitor,
   Repulser Shield, Giantslayer**).
@@ -167,7 +169,7 @@ procedural synthesis remains as fallback if a file is missing.
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —
-  11 weapons, 12 accessories, 24 ascensions (13 weapon + 11 accessory,
+  14 weapons, 12 accessories, 28 ascensions (16 weapon + 12 accessory,
   separate tracks), 11 triples (6 weapon + 5 accessory). Salvage Collector widens the pickup field, pays bonus
   shards, and strengthens repair pickups; Dash Capacitor is the
   dash-recharge piece (and damages ships dashed through); Onslaught
