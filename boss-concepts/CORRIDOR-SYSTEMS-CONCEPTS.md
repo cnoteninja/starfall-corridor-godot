@@ -59,7 +59,7 @@ On run end — **win or lose** — `save_best()` banks:
 
 ```
 banked ◆ = ( run_kills + collected_shards ÷ 2 + (250 if win) ) × ship_salvage_mult
-           + auto-convert ◆ + graze ◆ (+ daily contract bonus on a win)
+           + auto-convert ◆ + graze ◆ (+ daily mission bonus on a win)
 ```
 
 - Every kill also adds directly to the shard counter (1 per kill, 8 per "big" enemy), on top of collected pickups — so the `collected_shards` term in a full clear is at least the kill count.
@@ -68,7 +68,7 @@ banked ◆ = ( run_kills + collected_shards ÷ 2 + (250 if win) ) × ship_salvag
 
 ### 1.2 What one clear actually banks
 
-Derived from the formula above and the structure doc's measured pacing data (Zone 1 today: 920 kills, ~13 choices, ~482 shards of bar progress consumed; corridor Zone 1: ~1,650 kills). Ranges, Ember Runner (mult 1.0), no daily contract:
+Derived from the formula above and the structure doc's measured pacing data (Zone 1 today: 920 kills, ~13 choices, ~482 shards of bar progress consumed; corridor Zone 1: ~1,650 kills). Ranges, Ember Runner (mult 1.0), no daily mission:
 
 | Run | Kills | Banked ◆ (approx.) |
 |---|---|---|
@@ -113,15 +113,15 @@ Keep the system exactly as it is (ships bought with ◆ at ship select) and repr
 - Shardworks spending competes honestly: a player who funds nodes first delays ships by a clear or two. That's a real choice, not a trap — both tracks are visible and both are priced in the same currency.
 - **Cost of this option:** prices are the whole change. No new systems, no new UI. The numbers above assume Ember income; Jackal's 1.35× and the Turbo (×1.25) / Light Speed (×1.5) multipliers only accelerate the ladder.
 
-### 2.3 Option B — Ship Contracts (the Ball x Pit blueprint analog)
+### 2.3 Option B — Ship Missions (the Ball x Pit blueprint analog)
 
 The BxP-faithful route: ships are not primarily bought — they're **dropped**.
 
-- Each zone's **Gate 2 mini-boss drops a named Ship Contract** (fixed order, zone-tied, exactly like blueprints living in specific biomes). Gate 1 of the *next* zone drops the next one, and so on — one contract per zone clear-path, order fixed so the roster opens in campaign order.
-- A contract is signed at the Shardworks (one menu line — this is the town's "build the house" step, compressed into a click) for a **modest signing fee** (~15% of Option A's price), and the ship joins the roster.
-- Ships can still be bought outright at Option A prices without the contract — the contract is the fast lane, cash is the grind lane.
-- **His rule, satisfied literally:** your first Zone 1 clear kills both gates → you walk out holding the Surveyor's dropped contract → one signing fee (~210◆ against a ~3,000◆ bank) → **new ship after one run**, earned by the run, not by saving.
-- **Costs of this option:** a drop table, a contract inventory in the save, Shardworks signing UI, and a decision about what a duplicate contract (re-clearing a zone whose contract you already signed) pays — suggested: it converts to ◆ at the signing fee's value, so repeat clears aren't dead drops. More build than Option A; more *game* than Option A, too — the unlock becomes an event with a name on it, not a shopping trip.
+- Each zone's **Gate 2 mini-boss drops a named Ship Mission** (fixed order, zone-tied, exactly like blueprints living in specific biomes). Gate 1 of the *next* zone drops the next one, and so on — one mission per zone clear-path, order fixed so the roster opens in campaign order.
+- A mission is signed at the Shardworks (one menu line — this is the town's "build the house" step, compressed into a click) for a **modest signing fee** (~15% of Option A's price), and the ship joins the roster.
+- Ships can still be bought outright at Option A prices without the mission — the mission is the fast lane, cash is the grind lane.
+- **His rule, satisfied literally:** your first Zone 1 clear kills both gates → you walk out holding the Surveyor's dropped mission → one signing fee (~210◆ against a ~3,000◆ bank) → **new ship after one run**, earned by the run, not by saving.
+- **Costs of this option:** a drop table, a mission inventory in the save, Shardworks signing UI, and a decision about what a duplicate mission (re-clearing a zone whose mission you already signed) pays — suggested: it converts to ◆ at the signing fee's value, so repeat clears aren't dead drops. More build than Option A; more *game* than Option A, too — the unlock becomes an event with a name on it, not a shopping trip.
 
 ### 2.4 Option C — Keep today's prices
 
@@ -129,7 +129,7 @@ At 600–1,200◆ against ~3,000◆ per clear, the rule is satisfied trivially �
 
 ### 2.5 Recommendation
 
-**Option A.** It satisfies the rule with the least new machinery, keeps one currency and one shop, and re-sizes the ladder to the game Starfall actually is now. Option B is the better *fiction* and the closer BxP imitation — if Christopher wants unlocks to feel like events rather than purchases, B is the pick and A becomes its cash lane. A and B also combine cleanly (B's contracts at A's prices as the buyout), but the doc does not recommend building both lanes on day one: pick the primary, ship it, add the other later if the first feels thin.
+**Option A.** It satisfies the rule with the least new machinery, keeps one currency and one shop, and re-sizes the ladder to the game Starfall actually is now. Option B is the better *fiction* and the closer BxP imitation — if Christopher wants unlocks to feel like events rather than purchases, B is the pick and A becomes its cash lane. A and B also combine cleanly (B's missions at A's prices as the buyout), but the doc does not recommend building both lanes on day one: pick the primary, ship it, add the other later if the first feels thin.
 
 One interaction to state whichever option wins: **the 150◆ first-clear bonus is already counted** in the §2.1 wallet. It is a small part of a ~3,000◆ clear — it matters to a *death-shortened* economy (§4) not at all, and to ship #2's price only at the margins. Its real job stays what the structure doc said: it makes a first clear *feel* paid.
 
@@ -224,7 +224,7 @@ A **run** = one zone attempt, launch to boss kill or death. (In a CONTINUE chain
 | All XP the ship earned that run (§3.6) | Ship levels already banked |
 | The 150◆ first-clear bonus (no clear happened) | Ships already purchased |
 | Attunement / fragment (no clear happened) | Attunements and fragments already earned |
-| Daily contract bonus | Shardworks nodes owned and loadout |
+| Daily mission bonus | Shardworks nodes owned and loadout |
 | The run's records chase (best score/kills stay as they are — records are history, not earnings)* | Endings unlocked, settings |
 
 \* One carve-out recommended: **records** (best score / best kills) are not earnings — they're a log of what happened. Keeping them costs the rule nothing and a death at 1,600 kills still happened. If Christopher wants the rule absolute, records freeze too — it's a one-line difference, noted here rather than decided silently.
@@ -262,7 +262,7 @@ None of these are in the design unless Christopher picks them:
 
 ### 5.1 Audit — the current Shardworks vs. what Ball x Pit's town does
 
-Current Shardworks (code audit): **15 nodes**, three branches (Captain implants / Ship mods / Crew contracts), 240–900◆ each, **8,490◆ total**, buy any in any order, **equip 5** in the loadout. Every node is a permanent stat or utility mod. Nothing unlocks content, nothing generates income, nothing touches another system, and once all 15 are bought the shop is *done* — against ~60,000–70,000◆ of campaign clear income (§1.3), the Shardworks as it stands is a ~3-clear errand in a 22-clear campaign.
+Current Shardworks (code audit): **15 nodes**, three branches (Captain implants / Ship mods / Crew missions), 240–900◆ each, **8,490◆ total**, buy any in any order, **equip 5** in the loadout. Every node is a permanent stat or utility mod. Nothing unlocks content, nothing generates income, nothing touches another system, and once all 15 are bought the shop is *done* — against ~60,000–70,000◆ of campaign clear income (§1.3), the Shardworks as it stands is a ~3-clear errand in a 22-clear campaign.
 
 Ball x Pit's town does six jobs. The Shardworks does one of them:
 
@@ -280,9 +280,9 @@ Ball x Pit's town does six jobs. The Shardworks does one of them:
 Each pack is independently buildable. Costs assume Option A income (§2.2); all are one-time purchases unless stated.
 
 **Pack 1 — STANDING ORDERS (the War Room analog).** *Idle ships earn.*
-- **Standing Orders** (1,200◆): unlock the orders board. Send any ship you're not flying on an auto-contract: it returns after **12 real minutes** with ◆ (base ~350◆, scaled by the ship's level — a level-10 ship earns roughly double a level-1). One ship out at a time.
+- **Standing Orders** (1,200◆): unlock the orders board. Send any ship you're not flying on an auto-mission: it returns after **12 real minutes** with ◆ (base ~350◆, scaled by the ship's level — a level-10 ship earns roughly double a level-1). One ship out at a time.
 - **Second Berth** (2,000◆) / **Third Berth** (3,500◆): two / three ships out at once.
-- Why it earns its place: it gives the *roster* a job between runs (BxP's harvest/War Room insight — idle characters shouldn't be dead weight), it makes ship levels pay outside combat (§3 synergy), and it's the only ◆ source that isn't a run — which matters under §4, where a failed evening otherwise nets zero. It stays a menu: pick ship, pick contract, timer runs, collect on return. No bouncing workers, no buildings.
+- Why it earns its place: it gives the *roster* a job between runs (BxP's harvest/War Room insight — idle characters shouldn't be dead weight), it makes ship levels pay outside combat (§3 synergy), and it's the only ◆ source that isn't a run — which matters under §4, where a failed evening otherwise nets zero. It stays a menu: pick ship, pick mission, timer runs, collect on return. No bouncing workers, no buildings.
 
 **Pack 2 — FLEET HALLS (the stat-building analog).** *Roster-wide ranks, the campaign's long sink.*
 - A fourth branch, **FLEET**, with 4 halls × 3 ranks each. Ranks apply to **every ship, equipped or not** (that's what makes them halls and not nodes): Gunnery Range (+2% damage/rank), Plating Yard (+10 hull/rank), Engine Court (+2% speed/rank), Salvage Exchange (+5% banked ◆/rank).
@@ -293,11 +293,11 @@ Each pack is independently buildable. Costs assume Option A income (§2.2); all 
 - **Mentor Program** (900◆, Crew): ships below the roster's median level gain **+25% XP**. The Veteran's Hut analog — it exists because attunement + leveling both push rotation, and rotation without catch-up means every new zone's first clears are flown by your weakest ships. This node is the grind-softener for the whole roster system.
 - **Wreck Insurance** (1,500◆, Crew): valve **V3** from §4.4 — a failed run pays back **25%** of what it would have banked. Only exists if Christopher wants the death rule to have a purchasable softener; listed here so the decision (D3) and the node stay in one place.
 
-**Pack 4 — CONTRACT DESK (only if §2 Option B wins).** If ships unlock by contract drops, the signing desk lives here: contracts held, signing fees, duplicate conversion. Not a power pack — the town's "housing tab," compressed into the menu that already exists. Skip entirely under Option A.
+**Pack 4 — MISSION DESK (only if §2 Option B wins).** If ships unlock by mission drops, the signing desk lives here: missions held, signing fees, duplicate conversion. Not a power pack — the town's "housing tab," compressed into the menu that already exists. Skip entirely under Option A.
 
 ### 5.3 What is deliberately NOT proposed
 
-- **No attunement for sale.** Not a node, not a contract, not at any price. The structure doc's "Contract Kindling" escape hatch stays dead — Christopher chose the BxP mirror costs with no softening beyond ship affordability, and a purchasable attunement would quietly delete the roster system the whole redesign is built on. (If he ever reopens it, it belongs in a decisions round, not smuggled into a shop pack.)
+- **No attunement for sale.** Not a node, not a mission, not at any price. The structure doc's "Mission Kindling" escape hatch stays dead — Christopher chose the BxP mirror costs with no softening beyond ship affordability, and a purchasable attunement would quietly delete the roster system the whole redesign is built on. (If he ever reopens it, it belongs in a decisions round, not smuggled into a shop pack.)
 - **No node that pays ◆ for ◆** (interest, investment, exchange arbitrage). Standing Orders pays for *time and roster*, which are real costs; a money-printer node is not.
 - **No fifth loadout slot, no equip-rule changes.** The buy-many/equip-5 tension is the current shop's best feature. The packs above mostly live *outside* the loadout (halls and orders are standing effects, not equipped mods) — stated explicitly so the equip-5 cap isn't silently diluted: **Pack 3's two nodes ARE loadout nodes** (they compete for the 5 slots, as crew should); Packs 1 and 2 are infrastructure and never equip.
 
@@ -315,7 +315,7 @@ Build **Pack 1 + Pack 2 + Mentor Program** as the improvement; hold Wreck Insura
 |---|---|---|
 | 1 | **SUNBOUND** | The ship is bound to that shard of the sun. Says the fiction in one word, contains no "shard," and reads clean in every UI line: "SUNBOUND 1/2," "Jackal is Sunbound to Veilfire." |
 | 2 | **PROVEN** | Bluntest option on the list. The ship has proven itself on that zone — no mysticism, pure record. "PROVEN ON ZONE 1: 2 SHIPS." Loses the sun fiction; wins on plainness. |
-| 3 | **OATHED** | Mercs run on contracts; a cleared zone is an oath sworn to that shard's faction war. Contract language fits the game's merc framing better than fire language does. |
+| 3 | **OATHED** | Mercs run on missions; a cleared zone is an oath sworn to that shard's faction war. Mission language fits the game's merc framing better than fire language does. |
 | 4 | **SUNSWORN** | Oathed's sibling with the sun put back in. Slightly more ceremonial; slightly less blunt. |
 | 5 | **BRANDED** | The shard marks what carries it. Hard, short, memorable — but the mark reads as punishment, not achievement; the tone is a half-step darker than the system feels. |
 | 6 | **SHARDBOUND** | The most literal description — included so it can be rejected on the record: it puts "shard" in the word, and every UI line using it sits one glance away from the ◆ currency. Fails the confusion test the others pass. |
@@ -328,7 +328,7 @@ Build **Pack 1 + Pack 2 + Mentor Program** as the improvement; hold Wreck Insura
 
 Most of the system is settled. What remains:
 
-- **D1 — Ship unlocks:** Option A reprice (recommended) / Option B Ship Contracts / A+B combined later. If A: confirm the §2.2 ladder (Lancer 1,400 → Glasswing 7,000).
+- **D1 — Ship unlocks:** Option A reprice (recommended) / Option B Ship Missions / A+B combined later. If A: confirm the §2.2 ladder (Lancer 1,400 → Glasswing 7,000).
 - **D2 — Attunement name:** **DECIDED (Christopher, Dec 28, 2026): CHARTED.** A ship's first clear of a zone means that ship has CHARTED that zone. UI forms: "CHARTED 1/2" (star map, locked zones), ship cards list charted zones per ship, win screen notes a first clear as a new charting. The term lives in one centralized constants spot in code. SUNBOUND / PROVEN / OATHED / SUNSWORN / BRANDED and the earlier Kindling / Shardmark are all superseded.
 - **D3 — Death-rule valve:** V2 XP-only consolation (recommended) / V1 gate escrow / V3 wreck insurance node / V4 none. (V3 can stack with V2 if he wants both.)
 - **D4 — Ship leveling shape:** stat rolls as designed (BxP-faithful, shown on the card) — or fixed per-ship packages instead of rolls? And confirm the level-15 cap.
