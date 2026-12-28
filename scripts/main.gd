@@ -852,6 +852,8 @@ func _setup_graphics() -> void:
 			"z3_mistwraith", "z3_skimmer", "z3_drowner", "z3_siren",
 			"z3_belldiver", "z3_geyser", "z3_lantern", "z3_tidecaller",
 			"z3_tidemine", "boss_veilmother", "boss_wave_orb", "soul_bolt",
+			"boss_veilmother_vortex", "veil_wreck_bell", "veil_wreck_chapel",
+			"veil_wreck_hulls", "boss_scorch",
 			"z2_baron", "z2_pod", "z2_cranehead", "z2_weldarm", "z2_tank",
 			"reactor_barge", "reactor_barge_z2",
 			"prop_rig", "prop_buoy", "prop_crystal", "prop_deck",
@@ -3172,6 +3174,9 @@ func update_player(delta: float) -> void:
 		rings.append({"pos": player.pos, "r": 12.0, "grow": 260.0, "life": 0.28, "max": 0.28, "color": Color(0.49, 0.98, 1.0)})
 	if player.dash_time > 0.0:
 		player.dash_time -= delta
+		if player.dash_time <= 0.0 and state == "boss" and not boss.is_empty() and boss.has("habit"):
+			# Epic retrofit habit tracking: where the dash landed.
+			boss["habit"]["dash_ends"].append({"pos": player.pos, "age": 0.0})
 		var dash_lvl = effective_level("dash")
 		if dash_lvl > 0 or upgrades.get("slipstream", 0) > 0 or upgrades.get("phaseassassin", 0) > 0 or upgrades.get("slipstreamsov", 0) > 0:
 			# Dash Capacitor: dashing through ships damages + knocks them back, once per ship per dash.
@@ -7124,6 +7129,13 @@ func boss_make_parts(def_id: String) -> Array:
 		return [
 			{"id": "light_l", "name": "LEFT INNER LIGHT", "short": "LIGHT", "off": Vector2(-34, -192), "r": 32.0, "hp": 110.0, "max_hp": 110.0, "broken": false, "flash": 0.0},
 			{"id": "light_r", "name": "RIGHT INNER LIGHT", "short": "LIGHT", "off": Vector2(34, -192), "r": 32.0, "hp": 110.0, "max_hp": 110.0, "broken": false, "flash": 0.0},
+			# V1 SHE WEARS THE WRECKS (Dec 27, 2026): her weapons are
+			# parts too — the drowned ships inside her. They are only
+			# hittable while SURFACED (see boss_part_pos / damage
+			# gates); breaking one kills its attack for the fight.
+			{"id": "wreck_bell", "name": "THE BELL-WRECK", "short": "WRECK", "off": Vector2(0, 30), "r": 46.0, "hp": 70.0, "max_hp": 70.0, "broken": false, "flash": 0.0, "wreck": true},
+			{"id": "wreck_chapel", "name": "THE MAST-CHAPEL", "short": "WRECK", "off": Vector2(-70, -60), "r": 46.0, "hp": 70.0, "max_hp": 70.0, "broken": false, "flash": 0.0, "wreck": true},
+			{"id": "wreck_hulls", "name": "THE DROWNED HULLS", "short": "WRECK", "off": Vector2(75, 60), "r": 46.0, "hp": 70.0, "max_hp": 70.0, "broken": false, "flash": 0.0, "wreck": true},
 		]
 	if def_id == "salvage_baron":
 		return [
@@ -7156,6 +7168,63 @@ func boss_part_broken(part_id: String) -> bool:
 	return not part.is_empty() and bool(part.broken)
 
 
+func veil_wreck_state() -> Dictionary:
+	# V1: her three weapons live inside the water. Each wreck has a
+	# deep anchor (barely a shadow in her) and a surface anchor
+	# (pressed against her skin, hittable); "rise" 0..1 travels
+	# between them. Built lazily so check-built boss dicts work.
+	if not boss.has("wrecks") or boss["wrecks"].is_empty():
+		boss["wrecks"] = {
+			"wreck_bell": {"rise": 0.0, "deep": Vector2(0, 66), "surf": Vector2(0, -16), "spr": "veil_wreck_bell", "len": 178.0},
+			"wreck_chapel": {"rise": 0.0, "deep": Vector2(-38, -14), "surf": Vector2(-104, -100), "spr": "veil_wreck_chapel", "len": 192.0},
+			"wreck_hulls": {"rise": 0.0, "deep": Vector2(48, 88), "surf": Vector2(108, 34), "spr": "veil_wreck_hulls", "len": 196.0},
+		}
+	return boss["wrecks"]
+
+
+func veil_wreck_rise(wid: String) -> float:
+	var ws: Dictionary = boss.get("wrecks", {})
+	var w = ws.get(wid, {})
+	return float(w.get("rise", 0.0)) if not w.is_empty() else 0.0
+
+
+func veil_wrecks_gone() -> int:
+	var n = 0
+	for wid in ["wreck_bell", "wreck_chapel", "wreck_hulls"]:
+		if boss_part_broken(wid):
+			n += 1
+	return n
+
+
+func veil_invert() -> void:
+	# V1 — THE INVERSION (Dec 27, 2026): she turns inside out. The
+	# bell becomes the vortex (painted form), her lights go into
+	# orbit around it, the choir becomes the core of her, the bells
+	# rise instead of fall, and the sermon learns to spiral.
+	boss["inverted"] = true
+	boss["invert_t"] = 1.2
+	ebullets.clear()
+	boss["bells"] = []
+	boss["sermon_state"] = ""
+	boss["choir_state"] = ""
+	# the water rushes INWARD: motes suck toward her heart
+	for i in 40:
+		var a = randf() * TAU
+		var p = boss.pos + Vector2.from_angle(a) * randf_range(180.0, 330.0)
+		var pm = mk_particle(p, (boss.pos - p).normalized() * randf_range(160.0, 260.0), Color(0.5, 0.95, 0.9, 0.85), 0.9)
+		pm.r = randf_range(2.0, 4.5)
+		add_particle(pm)
+	burst(boss.pos, Color(0.5, 0.95, 0.9), 30, 300.0)
+	flashes.append({"pos": boss.pos, "r": 240.0, "life": 0.24, "max": 0.24, "color": Color(0.5, 0.95, 0.9)})
+	add_shake(14.0)
+	add_hitstop(0.09, 0.5)
+	rumble(0.65, 0.95, 0.5)
+	duck_music(5.0, 0.6)
+	if snd_boss_roar != null:
+		play_sfx(snd_boss_roar, -2.0, 0.42, 4) # lower: the drowned choir, inverted
+	add_floater(boss.pos + Vector2(0, -190), "SHE TURNS INSIDE OUT", Color(0.5, 0.95, 0.9), 24, 1.8)
+
+
 func boss_part_pos(part: Dictionary) -> Vector2:
 	if boss.get("def_id", "") == "salvage_baron":
 		# Raiju-9: parts live in the wolf's art space, rotating with it.
@@ -7163,6 +7232,20 @@ func boss_part_pos(part: Dictionary) -> Vector2:
 	if str(part.id) == "crane" and int(boss.get("phase", 1)) < 2 and not bool(part.broken):
 		var elbow = boss.pos + Vector2(190, -163) + Vector2(sin(time * 0.9) * 11.0, cos(time * 0.7) * 8.0)
 		return elbow + Vector2(36, 121) + boss_draw_offset()
+	if boss.get("def_id", "") == "veilmother":
+		# V1: wreck positions are dynamic — deep anchor lerps to the
+		# surface anchor as the wreck rises. Inverted, everything
+		# inside her ORBITS with the vortex, lights included.
+		if bool(part.get("wreck", false)):
+			var ws = veil_wreck_state()
+			var w = ws.get(str(part.id), {})
+			if not w.is_empty():
+				var off = Vector2(w.get("deep", part.off)).lerp(Vector2(w.get("surf", part.off)), float(w.get("rise", 0.0)))
+				if bool(boss.get("inverted", false)):
+					off = off.rotated(float(boss.get("vortex_rot", 0.0)))
+				return boss.pos + off + boss_draw_offset()
+		elif bool(boss.get("inverted", false)) and str(part.id) in ["light_l", "light_r"]:
+			return boss.pos + Vector2(part.off).rotated(float(boss.get("vortex_rot", 0.0))) + boss_draw_offset()
 	return boss.pos + part.off + boss_draw_offset()
 
 
@@ -7198,7 +7281,9 @@ func update_boss_parts(delta: float) -> void:
 		return
 	var alive_parts: Array = []
 	for part in boss.get("parts", []):
-		if not bool(part.broken):
+		# V1 wrecks never join the weak-point rotation: their window
+		# is their surfacing, readable in her silhouette instead.
+		if not bool(part.broken) and not bool(part.get("wreck", false)):
 			alive_parts.append(part)
 	if alive_parts.is_empty():
 		boss.weak_id = "core"
@@ -7265,6 +7350,44 @@ func break_boss_part(part: Dictionary) -> float:
 		# An inner light goes out: her aim lead halves (concept).
 		add_floater(pp + Vector2(0, -82), "A LIGHT GOES OUT — HER AIM WANES!", Color(0.5, 0.95, 0.9), 16, 1.3)
 		boss.vuln_t = maxf(float(boss.get("vuln_t", 0.0)), 3.0)
+	if bool(part.get("wreck", false)):
+		# V1: a wreck breaks — its attack dies with it for the rest
+		# of the fight. No hull chunk: the payoff is the silence.
+		match str(part.id):
+			"wreck_bell":
+				boss["bells"] = []
+				boss["bell_pend_t"] = 0.0
+				add_floater(pp + Vector2(0, -104), "THE BELL-WRECK BREAKS — NO MORE BELLS!", Color(0.5, 0.95, 0.9), 16, 1.5)
+			"wreck_chapel":
+				boss["sermon_state"] = ""
+				add_floater(pp + Vector2(0, -104), "THE MAST-CHAPEL BREAKS — NO MORE SERMONS!", Color(0.5, 0.95, 0.9), 16, 1.5)
+			"wreck_hulls":
+				boss["faces_pend_t"] = 0.0
+				add_floater(pp + Vector2(0, -104), "THE DROWNED HULLS BREAK — NO MORE FACES!", Color(0.5, 0.95, 0.9), 16, 1.5)
+		return 0.0
+	if boss.get("def_id", "") == "boulder_king":
+		# S3 SIEGE PROTOCOL doctrine (Dec 27, 2026): the ORDER he
+		# comes apart decides the fight. Both SPIRES down -> his
+		# barrage loses its aim and goes blind/wide. Both PLATES
+		# down -> he abandons the artillery and comes with his
+		# fists. The CROWN down -> command dies and every pattern
+		# loses its fairness rhythm (slower, gaps wander, aim jitters).
+		if str(part.id) in ["spire_l", "spire_r"] and boss_part_broken("spire_l") and boss_part_broken("spire_r") and not bool(boss.get("doc_spires", false)):
+			boss["doc_spires"] = true
+			add_floater(pp + Vector2(0, -104), "BOTH SPIRES DOWN — HIS BARRAGE GOES BLIND!", Color(1.0, 0.72, 0.35), 16, 1.5)
+		if str(part.id) in ["turret_l", "turret_r"] and boss_part_broken("turret_l") and boss_part_broken("turret_r") and not bool(boss.get("doc_plates", false)):
+			boss["doc_plates"] = true
+			add_floater(pp + Vector2(0, -104), "BOTH PLATES DOWN — HE COMES WITH HIS FISTS!", Color(1.0, 0.62, 0.3), 16, 1.5)
+		if str(part.id) == "crown" and not bool(boss.get("doc_crown", false)):
+			boss["doc_crown"] = true
+			add_floater(pp + Vector2(0, -104), "THE CROWN FALLS — HIS PATTERNS LOSE THEIR RHYTHM!", Color(0.49, 0.98, 1.0), 16, 1.5)
+		# THE AWAKENING: the last system breaks, the fortress dies.
+		var all_down = true
+		for p2 in boss.get("parts", []):
+			if not bool(p2.broken):
+				all_down = false
+		if all_down and not bool(boss.get("awakened", false)):
+			stoneheart_awaken()
 	return boss.max_hp * 0.025
 
 
@@ -7274,7 +7397,12 @@ func boss_bullet_hit(pos: Vector2, br: float) -> bool:
 	if pos.distance_to(boss.pos) < br + boss.r:
 		return true
 	for part in boss.get("parts", []):
-		if not bool(part.broken) and pos.distance_to(boss_part_pos(part)) < br + float(part.r):
+		if bool(part.broken):
+			continue
+		# V1: an unsurfaced wreck is inside the water — no purchase.
+		if bool(part.get("wreck", false)) and veil_wreck_rise(str(part.id)) <= 0.55:
+			continue
+		if pos.distance_to(boss_part_pos(part)) < br + float(part.r):
 			return true
 	return false
 
@@ -7428,6 +7556,24 @@ func update_boss_entrance(delta: float) -> void:
 		boss.enter_stage = 1
 		if snd_boss_roar != null:
 			play_sfx_at(snd_boss_roar, -4.0, 0.6, boss.pos)
+	# S3 entrance beat: his systems lock in one by one — plates,
+	# spires, crown seating with a clank and a burst, so the player
+	# meets the fortress piece by piece before the fight starts.
+	if stage >= 1 and int(boss.get("part_lock_n", 0)) < 5:
+		boss["part_lock_t"] = float(boss.get("part_lock_t", 0.0)) + delta
+		var lock_times = [0.35, 0.7, 1.05, 1.4, 1.75]
+		var lock_ids = ["turret_l", "spire_l", "crown", "spire_r", "turret_r"]
+		var ln = int(boss.get("part_lock_n", 0))
+		if float(boss.get("part_lock_t", 0.0)) >= lock_times[ln]:
+			boss["part_lock_n"] = ln + 1
+			var lp = boss_part(lock_ids[ln])
+			if not lp.is_empty():
+				var lpp = boss_part_pos(lp)
+				burst(lpp, Color(1.0, 0.82, 0.4), 16, 320.0)
+				spawn_debris(lpp, Color(0.55, 0.46, 0.38), 5, 260.0)
+				rings.append({"pos": lpp, "r": 10.0, "grow": 300.0, "life": 0.32, "max": 0.32, "color": Color(1.0, 0.82, 0.4)})
+				if snd_sting_armor_break != null:
+					play_sfx_at(snd_sting_armor_break, -7.0, 1.5, lpp)
 	if stage >= 1:
 		var t2 = clampf((e - 2.6) / 2.8, 0.0, 1.0)
 		var ease = 1.0 - pow(1.0 - t2, 3.0)
@@ -7529,7 +7675,27 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		# Grave of Ships timer, Faultline (extra attack), Seismic Slam
 		# windup + pending spike rings, Strata Shed count.
 		"grave_t": 5.0, "fault_t": 6.5, "fault_state": "", "fault_t2": 0.0,
-		"seismic": [], "slam_windup": 0.0, "shed": 0}
+		"seismic": [], "slam_windup": 0.0, "shed": 0,
+		# Epic retrofit shared systems (Dec 27, 2026): player-habit
+		# tracking for the fairness governor (dash landing points,
+		# signed orbit accumulation, range-band hold time).
+		"habit": {"dash_ends": [], "orbit_acc": 0.0, "orbit_prev_a": 0.0,
+			"primed": false, "band": 1, "band_t": 0.0},
+		# S3 Siege Protocol (Stoneheart): break-order doctrine flags,
+		# the Awakening, metronome volleys, Strata Stomp.
+		"doc_spires": false, "doc_plates": false, "doc_crown": false,
+		"awakened": false, "awake_t": 0.0, "slam_string": 0,
+		"volley_left": 0, "volley_t": 0.0, "stomp_t": 6.0,
+		"part_lock_t": 0.0, "part_lock_n": 0,
+		# T4 Never Twice (Tempest Fang): spent ground, the one lie,
+		# the storm-core transformation.
+		"spent": [], "lie_used": {}, "storm_core": false,
+		"core_home": Vector2.ZERO, "core_ring_t": 1.2, "core_ring_a": 0.0,
+		"core_arrive_t": 4.5, "core_away_t": 0.0,
+		# V1 She Wears the Wrecks (Veilmother): wreck state, reads,
+		# the inversion.
+		"wrecks": {}, "inverted": false, "invert_t": 0.0,
+		"bell_pend_t": 0.0, "faces_pend_t": 0.0, "vortex_rot": 0.0}
 
 
 	grave_rocks.clear()
@@ -7618,6 +7784,23 @@ func boss_enter_phase(new_phase: int) -> void:
 			boss.rod_t = minf(float(boss.get("rod_t", 6.0)), 2.5)
 		if new_phase >= 3:
 			boss.lash_t = minf(float(boss.get("lash_t", 8.0)), 3.0)
+		# T4 transformation — THE STORM CORE (phase 4, Dec 27, 2026):
+		# he stops prowling and becomes the eye of his own storm:
+		# parked at the arena's heart while ring strikes orbit him,
+		# riding strike-arrivals down onto the player's ground. The
+		# pounce and new Grounding Rods end; everything else continues.
+		if new_phase >= 4 and not bool(boss.get("storm_core", false)):
+			boss["storm_core"] = true
+			boss["core_home"] = Vector2(WORLD_CX, clampf(boss.pos.y, 210.0, WORLD_H - 210.0))
+			boss["core_ring_t"] = 1.2
+			boss["core_arrive_t"] = 3.2
+			for k in 5:
+				bolt_fx.append({"pos": boss.pos + Vector2.from_angle(TAU * float(k) / 5.0) * 90.0, "life": 0.3})
+			burst(boss.pos, Color(0.65, 0.85, 1.0), 46, 480.0)
+			add_shake(13.0)
+			if snd_boss_roar != null:
+				play_sfx(snd_boss_roar, -2.0, 1.3, 4)
+			add_floater(boss.pos + Vector2(0, -150), "THE STORM FINDS ITS EYE", Color(0.65, 0.85, 1.0), 22, 1.6)
 		return
 	if boss.get("def_id", "") == "veilmother":
 		# The water shudders and re-forms, darker. Phase breaks only
@@ -7681,7 +7864,50 @@ func boss_enter_phase(new_phase: int) -> void:
 	boss.vuln_t = 0.0
 	boss.radial_t = 4.6
 	boss.shed = new_phase - 1
-	spawn_grave_rocks(2) # the shed layer becomes arena cover
+	# S3: by the final phase the fortress comes apart whether the
+	# player aimed at its systems or not — any parts still standing
+	# break silently (no shard/score awards; that payoff belongs to
+	# aimed fire) and the mountain wakes.
+	if new_phase >= 4 and not bool(boss.get("awakened", false)):
+		for part in boss.get("parts", []):
+			if not bool(part.broken):
+				part.broken = true
+				part.hp = 0.0
+				burst(boss_part_pos(part), Color(1.0, 0.82, 0.4), 24, 380.0)
+				spawn_debris(boss_part_pos(part), Color(0.55, 0.46, 0.38), 8, 320.0)
+		stoneheart_awaken()
+	if not bool(boss.get("awakened", false)):
+		spawn_grave_rocks(2) # the shed layer becomes arena cover
+
+
+func stoneheart_awaken() -> void:
+	# S3 SIEGE PROTOCOL — THE AWAKENING (Dec 27, 2026): the fortress
+	# dies and the mountain wakes up. One quiet second (music ducks,
+	# the shed strata falls away), then he STANDS: artillery off for
+	# good, fists/slams/faultlines on a short fuse, and he fights at
+	# fist range. Ceremony only — no announcement beyond the title
+	# beat, consistent with the epic-intro title cards.
+	boss["awakened"] = true
+	boss["awake_t"] = 1.0
+	boss["volley_left"] = 0
+	boss.plate_state = ""
+	boss.radial_t = 999.0
+	boss.grave_t = 999.0
+	boss.fault_t = minf(float(boss.get("fault_t", 6.5)), 3.0)
+	burst(boss.pos, Color(0.85, 0.87, 0.91), 60, 520.0)
+	burst(boss.pos, Color(0.72, 0.58, 0.4), 46, 480.0)
+	spawn_debris(boss.pos, Color(0.62, 0.66, 0.74), 24, 420.0)
+	spawn_debris(boss.pos, Color(0.55, 0.46, 0.38), 26, 460.0)
+	spawn_smoke(boss.pos, 16, 100.0)
+	flashes.append({"pos": boss.pos, "r": 230.0, "life": 0.24, "max": 0.24, "color": Color(1.0, 0.85, 0.5)})
+	rings.append({"pos": boss.pos, "r": 30.0, "grow": 820.0, "life": 0.55, "max": 0.55, "color": Color(1.0, 0.82, 0.4)})
+	add_shake(16.0)
+	add_hitstop(0.1, 0.45)
+	rumble(0.7, 1.0, 0.5)
+	duck_music(6.0, 0.8) # the quiet second before he stands
+	if snd_boss_roar != null:
+		play_sfx(snd_boss_roar, -1.5, 0.62, 4) # deeper: the mountain's own voice
+	add_floater(boss.pos + Vector2(0, -190), "THE MOUNTAIN WAKES", Color(1.0, 0.82, 0.4), 24, 1.8)
 
 
 func boss_radial_burst() -> void:
@@ -7691,7 +7917,9 @@ func boss_radial_burst() -> void:
 	var n = [0, 18, 22, 26][int(boss.phase) - 1] - (3 if boss_part_broken("spire_l") else 0) - (3 if boss_part_broken("spire_r") else 0)
 	if n <= 0:
 		return
-	var gap_a = (player.pos - boss.pos).angle() # gap faces the player: dodge lane
+	# Crown down (S3 doctrine): the gap stops tracking the player and
+	# wanders — the ring's fairness rhythm is gone with its command.
+	var gap_a = randf() * TAU if bool(boss.get("doc_crown", false)) else (player.pos - boss.pos).angle()
 	var start_a = randf() * TAU
 	for i in n:
 		var a = start_a + TAU * float(i) / float(n)
@@ -7748,6 +7976,13 @@ func update_seismic(delta: float) -> void:
 	boss.seismic_fired = ring_idx
 	if keep.is_empty():
 		boss.seismic_fired = 0
+		# S3 doctrine: plates down (or awake), the slam comes in
+		# STRINGS — a second fist follows the first, no full reset.
+		if boss.get("def_id", "") == "boulder_king" and (bool(boss.get("doc_plates", false)) or bool(boss.get("awakened", false))) and int(boss.get("slam_string", 0)) < 1 and float(boss.get("slam_windup", 0.0)) <= 0.0:
+			boss["slam_string"] = int(boss.get("slam_string", 0)) + 1
+			boss.slam_windup = 0.5
+		else:
+			boss["slam_string"] = 0
 
 
 func spawn_seismic_ring(ring_idx: int) -> void:
@@ -7804,6 +8039,27 @@ func update_grave_rocks(delta: float) -> void:
 			g.pos = boss.pos + bd.normalized() * bmin
 		g.pos.x = clampf(g.pos.x, 60.0, W - 60.0)
 		g.pos.y = clampf(g.pos.y, 60.0, WORLD_H - 60.0)
+		# S3 salvage denial: a grave rock drifts to the nearest BROKEN
+		# part and plugs it — the fortress reclaims its own wreckage,
+		# and the plugged rock stops decaying while it holds the hole.
+		if not boss.is_empty() and boss.get("def_id", "") == "boulder_king":
+			var bp = Vector2.ZERO
+			var bd2 = -1.0
+			for part in boss.get("parts", []):
+				if bool(part.broken):
+					var pp3 = boss_part_pos(part)
+					var dd3 = g.pos.distance_squared_to(pp3)
+					if bd2 < 0.0 or dd3 < bd2:
+						bd2 = dd3
+						bp = pp3
+			if bd2 >= 0.0:
+				var to = bp - g.pos
+				if to.length() > 26.0:
+					g.pos += to.normalized() * minf(to.length(), 55.0 * delta)
+					g["plugged"] = false
+				else:
+					g["plugged"] = true
+					g.life = maxf(float(g.life), 6.0)
 		# cover eats BOTH sides' fire
 		for bi in range(bullets.size() - 1, -1, -1):
 			if bi >= bullets.size():
@@ -7849,9 +8105,21 @@ func update_grave_rocks(delta: float) -> void:
 #     is on the wrong side of it. Earth-charged like everything he
 #     throws: stone, strata, Stoneheart amber.
 func start_faultline() -> void:
-	var dir = ((player.pos - boss.pos).angle() + randf_range(-0.45, 0.45))
-	var d = Vector2.from_angle(dir)
 	var anchor = player.pos
+	# S3 habit-punisher (fairness governor, phase 2+): a player who
+	# keeps dashing to the same spot teaches the crack to open THERE
+	# instead — the faultline anchors on the dash-end cluster.
+	if int(boss.get("phase", 1)) >= 2 and habit_strength() > 0.45:
+		var ends = boss["habit"]["dash_ends"]
+		if ends.size() >= 3:
+			var c = Vector2.ZERO
+			for e2 in ends:
+				c += e2["pos"]
+			anchor = c / float(ends.size())
+	# Crown down (S3 doctrine): the crack's line wanders far wider.
+	var jit = 0.85 if bool(boss.get("doc_crown", false)) else 0.45
+	var dir = ((anchor - boss.pos).angle() + randf_range(-jit, jit))
+	var d = Vector2.from_angle(dir)
 	var spikes: Array = []
 	var steps = 26
 	for i in steps + 1:
@@ -7925,6 +8193,74 @@ func update_faultline(delta: float) -> void:
 #     strikes. Future: Witch water, Admiral ice, Tyrant fire,
 #     Dockmaster time, Reaper death, Listener light. All telegraphed,
 #     dodgeable, no flight interference, no phase announcements.
+func fire_barrage_pulse(phase: int, first: bool = false) -> void:
+	# One pulse of Stoneheart's S3 metronome barrage: up to two
+	# telegraphed boulder lanes, aimed at the player's lead — unless
+	# both spires are down (doctrine), when the pulse scatters blind
+	# and wide: no lead tracking, broad aim error, wider lane spread.
+	if int(boss.get("volley_left", 0)) <= 0:
+		return
+	boss["volley_left"] = int(boss.volley_left) - 1
+	var left = int(boss.get("volley_lanes", 0))
+	var n = mini(2, left)
+	boss["volley_lanes"] = left - n
+	var lead = player.pos + player.vel * 0.45
+	var blind = bool(boss.get("doc_spires", false))
+	var aim = (lead - boss.pos).angle()
+	if blind:
+		aim += randf_range(-0.9, 0.9)
+	var spread_step = 0.38 if blind else 0.24
+	for i in n:
+		var off = (float(i) - float(n - 1) * 0.5) * spread_step
+		if blind:
+			off += randf_range(-0.13, 0.13)
+		shard_strikes.append({"pos": boss.pos, "r": 30.0,
+			"life": 0.8, "max": 0.8, "kind": "boulder_lane",
+			"dir": aim + off, "seed": i,
+			"speed": 300.0 + float(phase) * 22.0})
+	if first:
+		add_floater(boss.pos + Vector2(0, -132), "BOULDER BARRAGE!",
+			Color(1.0, 0.72, 0.35), 19, 1.0)
+		play_sfx_at(snd_warn, -7.0, 0.65, boss.pos)
+
+
+func keelstar_place(target: Vector2) -> Dictionary:
+	# T4 NEVER TWICE placement (Dec 27, 2026), shared by Keelstar
+	# Strikes, storm-core ring strikes and strike-arrivals. The rule:
+	# lightning never strikes the same place twice. A DISCIPLINED
+	# strike tries the target, then a ring of offsets around it, and
+	# takes the first point that clears every spent mark (else the
+	# clearest point available). A WILD strike — discipline slipping
+	# as his horns break (50% per lost horn) — scatters anywhere near
+	# the target, obeys nothing, and leaves no mark.
+	var horns_down = 0
+	if boss.get("def_id", "") == "salvage_baron":
+		horns_down = (1 if boss_part_broken("crane") else 0) + (1 if boss_part_broken("antenna") else 0)
+	if horns_down > 0 and randf() < 0.5 * float(horns_down):
+		var w = target + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 260.0)
+		w.x = clampf(w.x, 70.0, W - 70.0)
+		w.y = clampf(w.y, 70.0, WORLD_H - 70.0)
+		return {"pos": w, "wild": true}
+	var cands: Array = [target]
+	for k in 8:
+		cands.append(target + Vector2.from_angle(TAU * float(k) / 8.0 + randf_range(-0.2, 0.2)) * randf_range(90.0, 170.0))
+	var best = target
+	var best_clear = -1.0e9
+	for c in cands:
+		var cc: Vector2 = c
+		cc.x = clampf(cc.x, 70.0, W - 70.0)
+		cc.y = clampf(cc.y, 70.0, WORLD_H - 70.0)
+		var clear = 1.0e9
+		for m in boss.get("spent", []):
+			clear = minf(clear, cc.distance_to(m["pos"]) - float(m.get("r", 58.0)))
+		if clear >= 24.0:
+			return {"pos": cc, "wild": false}
+		if clear > best_clear:
+			best_clear = clear
+			best = cc
+	return {"pos": best, "wild": false}
+
+
 func update_shard_infusion(delta: float, phase: int) -> void:
 	for si in range(shard_strikes.size() - 1, -1, -1):
 		if si >= shard_strikes.size():
@@ -7957,6 +8293,18 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 				add_shake(4.0)
 				if snd_booms_big.size() > 0:
 					play_sfx_at(snd_booms_big[0], -7.0, 0.62, origin)
+		elif str(hz.kind) == "stomp":
+			# STRATA STOMP eruption (S3 designed extra): one spike
+			# column where the player stood when the dust gathered.
+			burst(hz.pos, Color(0.85, 0.62, 0.4), 26, 380.0)
+			spawn_debris(hz.pos, Color(0.55, 0.46, 0.38), 10, 340.0)
+			spawn_smoke(hz.pos, 5, 60.0)
+			rings.append({"pos": hz.pos, "r": 12.0, "grow": 380.0, "life": 0.3, "max": 0.3, "color": Color(1.0, 0.72, 0.35)})
+			add_shake(5.0)
+			if snd_booms_big.size() > 0:
+				play_sfx_at(snd_booms_big[0], -6.0, 0.7, hz.pos)
+			if player.pos.distance_to(hz.pos) < float(hz.r):
+				damage_player(16.0 * status_out_mult(boss), boss, hz.pos)
 		else: # lightning
 			bolt_fx.append({"pos": hz.pos, "life": 0.28})
 			burst(hz.pos, Color(0.65, 0.8, 1.0), 24, 420.0)
@@ -7965,6 +8313,28 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 			play_sfx_at(snd_warn, -6.0, 1.7, hz.pos)
 			if player.pos.distance_to(hz.pos) < float(hz.r):
 				damage_player(18.0, boss, hz.pos)
+			if not boss.is_empty() and boss.get("def_id", "") == "salvage_baron":
+				# T4: a disciplined strike SPENDS its ground — the
+				# scorch stays as the rule's memory (cap 48, oldest
+				# forgotten). Wild strikes and the one lie leave the
+				# memory untouched.
+				if not bool(hz.get("wild", false)) and not bool(hz.get("nomark", false)):
+					var sp: Array = boss.get("spent", [])
+					sp.append({"pos": hz.pos, "r": 58.0, "rot": randf() * TAU})
+					while sp.size() > 48:
+						sp.remove_at(0)
+					boss["spent"] = sp
+				# Storm-core strike-arrival: he rides his own bolt
+				# down onto the struck ground, lingers, then returns.
+				if bool(hz.get("arrival", false)) and bool(boss.get("storm_core", false)):
+					bolt_fx.append({"pos": boss.pos, "life": 0.26})
+					boss.pos = Vector2(hz.pos)
+					boss.pos.x = clampf(boss.pos.x, 90.0, W - 90.0)
+					boss.pos.y = clampf(boss.pos.y, 90.0, WORLD_H - 90.0)
+					boss["core_away_t"] = 1.1
+					bolt_fx.append({"pos": boss.pos, "life": 0.26})
+					burst(boss.pos, Color(0.65, 0.8, 1.0), 22, 400.0)
+					add_shake(7.0)
 	for bi in range(bolt_fx.size() - 1, -1, -1):
 		if bi >= bolt_fx.size():
 			continue
@@ -7973,10 +8343,18 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 			bolt_fx.remove_at(bi)
 	if boss.is_empty():
 		return
+	var is_baron = boss.get("def_id", "") == "salvage_baron"
+	# S3 metronome: while a barrage volley is still pulsing, tick the
+	# beat and hold the next barrage off (the rest IS the rhythm).
+	if not is_baron and int(boss.get("volley_left", 0)) > 0:
+		boss.volley_t = float(boss.get("volley_t", 0.0)) - delta
+		if float(boss.volley_t) <= 0.0:
+			boss.volley_t = 0.55
+			fire_barrage_pulse(phase)
+		return
 	boss.infuse_t = float(boss.get("infuse_t", 4.5)) - delta
 	if float(boss.infuse_t) > 0.0:
 		return
-	var is_baron = boss.get("def_id", "") == "salvage_baron"
 	boss.infuse_t = ([7.6, 7.0, 6.4, 5.8] if is_baron else [8.0, 7.4, 6.8, 6.2])[phase - 1]
 	var lead = player.pos + player.vel * 0.45
 	if is_baron:
@@ -7987,30 +8365,49 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 		if horns_down > 0:
 			boss.infuse_t *= 1.3
 		var count = maxi(1, phase + 1 - horns_down)
-		for i in count:
-			var a = TAU * float(i) / float(count) + randf_range(-0.2, 0.2)
-			var at = lead + Vector2.from_angle(a) * (0.0 if i == 0 else randf_range(120.0, 165.0))
-			at.x = clampf(at.x, 70.0, W - 70.0)
-			at.y = clampf(at.y, 70.0, WORLD_H - 70.0)
-			shard_strikes.append({"pos": at, "r": 58.0, "life": 0.85,
-				"max": 0.85, "kind": "lightning"})
+		# T4 NEVER TWICE (Dec 27, 2026): every placement obeys the
+		# rule via keelstar_place — disciplined strikes relocate off
+		# spent ground; broken horns make strikes go wild instead.
+		# THE ONE LIE: from phase 3, once per phase, one strike breaks
+		# the rule and falls on spent ground near the player — with a
+		# longer gather (1.35s) so the lie is always fair.
+		var placed = 0
+		if phase >= 3 and not boss.get("spent", []).is_empty():
+			var lu: Dictionary = boss.get("lie_used", {})
+			if not lu.has(phase):
+				var best_m = null
+				var best_d = 320.0
+				for m in boss["spent"]:
+					var dd = player.pos.distance_to(m["pos"])
+					if dd < best_d:
+						best_d = dd
+						best_m = m
+				if best_m != null:
+					lu[phase] = true
+					boss["lie_used"] = lu
+					shard_strikes.append({"pos": best_m["pos"], "r": 58.0, "life": 1.35, "max": 1.35, "kind": "lightning", "lie": true, "nomark": true})
+					placed = 1
+		while placed < count:
+			var a = TAU * float(placed) / float(count) + randf_range(-0.2, 0.2)
+			var at = lead + Vector2.from_angle(a) * (0.0 if placed == 0 else randf_range(120.0, 165.0))
+			var pl = keelstar_place(at)
+			shard_strikes.append({"pos": pl["pos"], "r": 58.0, "life": 0.85,
+				"max": 0.85, "kind": "lightning", "wild": bool(pl["wild"])})
+			placed += 1
 		add_floater(boss.pos + Vector2(0, -132), "LIGHTNING STRIKE!",
 			Color(0.65, 0.8, 1.0), 19, 1.0)
 		play_sfx_at(snd_warn, -7.0, 1.4, boss.pos)
 	else:
-		# BOULDER BARRAGE: fan of telegraphed lanes aimed at the
-		# player's lead position, gaps between lanes to dodge through.
-		var lanes = phase + 2 # 3 / 4 / 5 / 6 boulders
-		var aim = (lead - boss.pos).angle()
-		for i in lanes:
-			var off = (float(i) - float(lanes - 1) * 0.5) * 0.24
-			shard_strikes.append({"pos": boss.pos, "r": 30.0,
-				"life": 0.8, "max": 0.8, "kind": "boulder_lane",
-				"dir": aim + off, "seed": i,
-				"speed": 300.0 + float(phase) * 22.0})
-		add_floater(boss.pos + Vector2(0, -132), "BOULDER BARRAGE!",
-			Color(1.0, 0.72, 0.35), 19, 1.0)
-		play_sfx_at(snd_warn, -7.0, 0.65, boss.pos)
+		# BOULDER BARRAGE (S3 metronome, Dec 27, 2026): the barrage
+		# fires in PULSES on a beat — two lanes, a breath, two lanes —
+		# instead of one instant fan. Plates down (or awake) the
+		# artillery is abandoned entirely and never fires again.
+		if bool(boss.get("doc_plates", false)) or bool(boss.get("awakened", false)):
+			return
+		boss["volley_lanes"] = phase + 2 # 3 / 4 / 5 / 6 boulders total
+		boss["volley_left"] = int(ceil(float(phase + 2) / 2.0))
+		boss["volley_t"] = 0.55
+		fire_barrage_pulse(phase, true)
 
 
 func draw_shard_strikes() -> void:
@@ -8019,8 +8416,25 @@ func draw_shard_strikes() -> void:
 	# no longer use a ring/circle telegraph at all (Dec 26 redo): the
 	# strike point gathers visible charge instead — see
 	# draw_keelstar_telegraph.
+	# T4 spent ground: painted scorch decals are the rule's memory,
+	# drawn under everything the storm is currently gathering.
+	if not boss.is_empty() and boss.get("def_id", "") == "salvage_baron":
+		for m in boss.get("spent", []):
+			draw_sprite("boss_scorch", m["pos"], float(m.get("rot", 0.0)), 150.0, Color(1, 1, 1, 0.55), shake_offset - cam)
 	for hz in shard_strikes:
 		var frac = 1.0 - clampf(float(hz.life) / float(hz.max), 0.0, 1.0)
+		if str(hz.kind) == "stomp":
+			# STRATA STOMP telegraph: dust motes spiral INWARD over
+			# the spot (gathering cue, overlay only) while the spike
+			# swells under the ground as a painted rock.
+			var c2: Vector2 = hz.pos
+			for m in 7:
+				var ma = float((int(hz.pos.x * 7.0) + m * 61) % 628) / 100.0
+				var mr = lerpf(48.0, 10.0, frac)
+				draw_circle(c2 + Vector2.from_angle(ma + time * 2.4) * mr, 2.2, Color(0.85, 0.66, 0.45, 0.25 + 0.5 * frac))
+			if not draw_sprite("asteroid1", c2 + Vector2(0, 6), 0.6, lerpf(18.0, 46.0, frac), Color(0.9, 0.8, 0.66, 0.35 + 0.45 * frac), shake_offset - cam):
+				draw_circle(c2, lerpf(6.0, 16.0, frac), Color(0.6, 0.48, 0.35, 0.5))
+			continue
 		if str(hz.kind) == "boulder_lane":
 			if boss.is_empty():
 				continue
@@ -8086,6 +8500,10 @@ func draw_keelstar_telegraph(hz: Dictionary, frac: float) -> void:
 	var r = float(hz.r)
 	var sd = int(c.x * 3.0 + c.y * 7.0)
 	var col = Color(0.65, 0.8, 1.0)
+	# T4: THE ONE LIE gathers WHITE-hot — the rule breaking reads
+	# differently from every honest strike before it lands.
+	if bool(hz.get("lie", false)):
+		col = Color(0.95, 0.99, 1.0)
 	# 1) rising charge glow at the strike point
 	glow_disc(self, c, lerpf(r * 0.45, r * 1.12, frac), col, 0.14 + 0.40 * frac)
 	# 2) crawling ground arcs: seeded directions, jagged hair-lines
@@ -8136,9 +8554,97 @@ func draw_keelstar_telegraph(hz: Dictionary, frac: float) -> void:
 		Color(1, 1, 1, 0.28 + 0.62 * frac), shake_offset - cam)
 
 
+func retrofit_defaults() -> void:
+	# Epic retrofit (Dec 27, 2026): lazily fill retrofit state keys so
+	# boss dicts built by checks/tools never crash the retrofit paths.
+	if boss.is_empty():
+		return
+	if not boss.has("habit"):
+		boss["habit"] = {"dash_ends": [], "orbit_acc": 0.0, "orbit_prev_a": 0.0,
+			"primed": false, "band": 1, "band_t": 0.0}
+	for k in ["doc_spires", "doc_plates", "doc_crown", "awakened", "storm_core", "inverted"]:
+		if not boss.has(k):
+			boss[k] = false
+	for k in ["awake_t", "volley_t", "stomp_t", "part_lock_t", "core_ring_t",
+			"core_arrive_t", "core_away_t", "bell_pend_t", "faces_pend_t",
+			"invert_t", "vortex_rot", "stand_lerp"]:
+		if not boss.has(k):
+			boss[k] = 0.0
+	for k in ["slam_string", "volley_left", "part_lock_n"]:
+		if not boss.has(k):
+			boss[k] = 0
+	if not boss.has("spent"):
+		boss["spent"] = []
+	if not boss.has("lie_used"):
+		boss["lie_used"] = {}
+	if not boss.has("wrecks"):
+		boss["wrecks"] = {}
+	if not boss.has("core_home"):
+		boss["core_home"] = Vector2.ZERO
+	if not boss.has("core_ring_a"):
+		boss["core_ring_a"] = 0.0
+
+
+func habit_tick(delta: float) -> void:
+	# Shared habit tracking (epic retrofit, Dec 27, 2026): how the
+	# player is fighting THIS boss — dash landing points, signed orbit
+	# direction around the boss, and range-band hold time. Feeds the
+	# fairness governor (habit_strength); punishers arm phase 2+.
+	var h = boss["habit"]
+	var ends = h["dash_ends"]
+	for i in range(ends.size() - 1, -1, -1):
+		ends[i]["age"] = float(ends[i].get("age", 0.0)) + delta
+		if float(ends[i]["age"]) > 4.5:
+			ends.remove_at(i)
+	var rel = player.pos - boss.pos
+	if rel.length() > 40.0:
+		var a = rel.angle()
+		if not bool(h["primed"]):
+			h["primed"] = true
+			h["orbit_prev_a"] = a
+		else:
+			var d = wrapf(a - float(h["orbit_prev_a"]), -PI, PI)
+			h["orbit_acc"] = clampf(float(h["orbit_acc"]) + d, -TAU * 1.5, TAU * 1.5)
+			h["orbit_prev_a"] = a
+	h["orbit_acc"] = move_toward(float(h["orbit_acc"]), 0.0, delta * 0.55)
+	var dist = rel.length()
+	var band = 0 if dist < 260.0 else (1 if dist < 460.0 else 2)
+	if band == int(h["band"]):
+		h["band_t"] = float(h["band_t"]) + delta
+	else:
+		h["band"] = band
+		h["band_t"] = 0.0
+
+
+func habit_strength() -> float:
+	# Fairness governor: 0 = varied play, 1 = one-note habit. Combines
+	# dash-end clustering, one-direction orbiting, and range camping.
+	if boss.is_empty() or int(boss.get("phase", 1)) < 2:
+		return 0.0
+	var h = boss["habit"]
+	var s = 0.0
+	var ends = h["dash_ends"]
+	if ends.size() >= 3:
+		var c = Vector2.ZERO
+		for e in ends:
+			c += e["pos"]
+		c /= float(ends.size())
+		var spread = 0.0
+		for e in ends:
+			spread += c.distance_to(e["pos"])
+		spread /= float(ends.size())
+		s = maxf(s, clampf(1.0 - spread / 190.0, 0.0, 1.0))
+	s = maxf(s, clampf(absf(float(h["orbit_acc"])) / TAU, 0.0, 1.0))
+	if float(h["band_t"]) > 5.0:
+		s = maxf(s, clampf((float(h["band_t"]) - 5.0) / 6.0, 0.0, 1.0))
+	return s
+
+
 func update_boss(delta: float) -> void:
 	if boss.is_empty():
 		return
+	retrofit_defaults()
+	habit_tick(delta)
 	if float(boss.get("burn_t", 0.0)) > 0.0:
 		boss["burn_t"] = maxf(0.0, float(boss.burn_t) - delta)
 		boss["burn_tick"] = float(boss.get("burn_tick", 0.0)) - delta
@@ -8203,10 +8709,21 @@ func update_boss(delta: float) -> void:
 	# Boulder King body CHARGE was a legacy carry-over (not in the
 	# Daidara concept) and was removed Dec 26, 2026 with the rest of
 	# the legacy set; his pressure is all earth projectiles now.
-	var hover = player.pos + Vector2(sin(boss.t * 0.45) * 185.0, -345.0 + sin(boss.t * 0.9) * 24.0)
+	# S3 doctrine movement: plates down, he closes to fist range;
+	# awake, he fights in your face.
+	var hover_gap = -345.0
+	if bool(boss.get("awakened", false)):
+		hover_gap = -215.0
+	elif bool(boss.get("doc_plates", false)):
+		hover_gap = -235.0
+	var hover = player.pos + Vector2(sin(boss.t * 0.45) * 185.0, hover_gap + sin(boss.t * 0.9) * 24.0)
 	hover.x = clampf(hover.x, WORLD_CX - 285.0, WORLD_CX + 285.0)
 	hover.y = clampf(hover.y, 165.0, WORLD_H - 165.0)
 	var track = [0.72, 0.8, 0.9, 1.05][phase - 1]
+	if bool(boss.get("awakened", false)):
+		track *= 1.35
+	elif bool(boss.get("doc_plates", false)):
+		track *= 1.25
 	boss.pos = boss.pos.lerp(hover, minf(1.0, delta * track))
 	# --- Daidara arm articulation (Dec 26 quality bar): poses are
 	# targets, angles are lerped — anticipation, swing, recovery.
@@ -8220,17 +8737,27 @@ func update_boss(delta: float) -> void:
 		raise = maxf(raise, 0.65) # winding up the seismic slam
 	if not faultline.is_empty() and not bool(faultline.get("fired", false)):
 		raise = maxf(raise, 0.9) # fists down on the faultline crack
+	if float(boss.get("awake_t", 0.0)) > 0.0:
+		raise = maxf(raise, 1.0) # the mountain rising: both arms up
 	var arm_rate = 3.4 if raise < float(boss.get("arm_raise", 0.0)) else 5.5
 	boss["arm_raise"] = lerpf(float(boss.get("arm_raise", 0.0)), raise, minf(1.0, delta * arm_rate))
 	var arm_r2 = float(boss.get("arm_raise", 0.0))
 	var arm_sway = sin(boss.t * 1.3) * 0.05
 	boss.arm_l = PI / 2.0 + 0.38 + arm_sway + arm_r2 * 1.9
 	boss.arm_r = PI / 2.0 - 0.38 - arm_sway - arm_r2 * 1.9
+	# S3 Awakening posture: once awake he STANDS — body lifts (draw
+	# side) and the arms drop wide, knuckle-forward. The pose blends
+	# over ~1.5s, never snaps.
+	boss["stand_lerp"] = move_toward(float(boss.get("stand_lerp", 0.0)), 1.0 if bool(boss.get("awakened", false)) else 0.0, delta * 0.7)
+	if bool(boss.get("awakened", false)):
+		var sl2 = float(boss.get("stand_lerp", 0.0))
+		boss.arm_l = lerpf(float(boss.arm_l), PI / 2.0 + 0.66 + arm_sway, sl2 * 0.75)
+		boss.arm_r = lerpf(float(boss.arm_r), PI / 2.0 - 0.66 - arm_sway, sl2 * 0.75)
 	# --- PLATE SHIFT (Daidara, Dec 26 concept): shoulder plates
 	# detach, orbit him as a physical screen, then are hurled across
 	# the arena. (The orbit no longer grants a shield pool — overshields
 	# were removed Dec 26, 2026; the plates themselves are the threat.)
-	if phase >= 2:
+	if phase >= 2 and not bool(boss.get("awakened", false)):
 		if str(boss.get("plate_state", "")) == "":
 			boss.plate_t = float(boss.get("plate_t", 8.0)) - delta
 			if float(boss.plate_t) <= 0.0 and (not boss_part_broken("turret_l") or not boss_part_broken("turret_r")):
@@ -8263,7 +8790,14 @@ func update_boss(delta: float) -> void:
 	#   of Ships (below) - Faultline (P3+, the one extra attack).
 	# The legacy plasma fan/radial/spiral bodies, the body charge,
 	# the falling-rock slam and the adds trickle are gone.
-	var rate_mult = (0.8 if boss.enraged else 1.0) * (1.0 - 0.06 * float(boss.get("shed", 0)))
+	# THE AWAKENING beat: for one second he does not attack — the
+	# fortress falls off him and the mountain stands up.
+	if float(boss.get("awake_t", 0.0)) > 0.0:
+		boss["awake_t"] = float(boss.awake_t) - delta
+		return
+	# Crown down (S3 doctrine): every cadence runs 18% slower — the
+	# trade for patterns that lost their fairness rhythm.
+	var rate_mult = (0.8 if boss.enraged else 1.0) * (1.0 - 0.06 * float(boss.get("shed", 0))) * (1.18 if bool(boss.get("doc_crown", false)) else 1.0)
 	# METEOR FAN: aimed fan of painted space rocks at the player.
 	boss.fire -= delta
 	if boss.fire <= 0.0:
@@ -8277,15 +8811,17 @@ func update_boss(delta: float) -> void:
 			spread.pop_front()
 		if boss_part_broken("turret_r") and spread.size() > 3:
 			spread.pop_back()
+		var fan_jitter = 0.09 if bool(boss.get("doc_crown", false)) else 0.0
 		var fi = 0
 		for a in spread:
 			ebullets.append({"pos": boss.pos + Vector2.from_angle(float(boss.face)) * 66.0,
-				"vel": Vector2.from_angle(base + a) * 205.0, "r": 7.5, "life": 5.0,
+				"vel": Vector2.from_angle(base + a + randf_range(-fan_jitter, fan_jitter)) * 205.0, "r": 7.5, "life": 5.0,
 				"dmg": (float(def.bullet_dmg) + (2.0 if boss.enraged else 0.0)) * status_out_mult(boss),
 				"rock": true, "seed": fi, "rot": randf() * TAU, "spin": randf_range(-3.0, 3.0), "trail_t": 0.0})
 			fi += 1
 	# SPIKE RING (P2+): ring of stone spikes, dodge gap at the player.
-	if phase >= 2:
+	# Plates down (doctrine) or awake: the ring is artillery — gone.
+	if phase >= 2 and not bool(boss.get("doc_plates", false)) and not bool(boss.get("awakened", false)):
 		boss.radial_t = float(boss.radial_t) - delta
 		if float(boss.radial_t) <= 0.0:
 			boss.radial_t = [0.0, 4.6, 4.0, 3.4][phase - 1] * rate_mult
@@ -8312,10 +8848,12 @@ func update_boss(delta: float) -> void:
 					"vel": Vector2.from_angle(a2) * 185.0, "r": 7.0, "life": 5.0,
 					"dmg": float(def.bullet_dmg) * status_out_mult(boss),
 					"rock": true, "seed": arm, "rot": randf() * TAU, "spin": randf_range(-3.0, 3.0), "trail_t": 0.0})
-		# FAULTLINE: the one extra attack (P3+).
+	# FAULTLINE: the one extra attack (P3+). Once AWAKE it runs at
+	# any phase on a short fuse — the mountain's fists own the fight.
+	if phase >= 3 or bool(boss.get("awakened", false)):
 		boss.fault_t = float(boss.get("fault_t", 6.5)) - delta
 		if float(boss.fault_t) <= 0.0 and faultline.is_empty():
-			boss.fault_t = [0.0, 0.0, 0.0, 12.5, 10.5][phase] * rate_mult
+			boss.fault_t = (7.25 if bool(boss.get("awakened", false)) else [0.0, 0.0, 0.0, 12.5, 10.5][phase]) * rate_mult
 			start_faultline()
 	# GRAVE OF SHIPS: drifting asteroid cover on a timer (also
 	# raised at every Strata Shed phase break).
@@ -8323,6 +8861,15 @@ func update_boss(delta: float) -> void:
 	if float(boss.grave_t) <= 0.0:
 		boss.grave_t = [16.0, 14.0, 12.0, 10.0][phase - 1] * rate_mult
 		spawn_grave_rocks(2)
+	# STRATA STOMP (S3 designed extra, Dec 27, 2026): on the rest
+	# beat, a fist comes down where the player stands — dust gathers
+	# (the only warning), then one spike column erupts. Phase 2+;
+	# the awake mountain is too busy with faultlines to bother.
+	if phase >= 2 and not bool(boss.get("awakened", false)):
+		boss["stomp_t"] = float(boss.get("stomp_t", 6.0)) - delta
+		if float(boss.stomp_t) <= 0.0:
+			boss["stomp_t"] = randf_range(6.5, 8.5) * rate_mult
+			shard_strikes.append({"pos": player.pos, "r": 55.0, "life": 0.65, "max": 0.65, "kind": "stomp"})
 	# (No adds trickle: Grave of Ships replaced the legacy summon
 	# trickle in the Dec 26, 2026 concept-set correction.)
 	# damage smoke + fire as phases break down
@@ -8415,6 +8962,20 @@ func update_veilmother(delta: float) -> void:
 	var lights_down = (1 if boss_part_broken("light_l") else 0) + (1 if boss_part_broken("light_r") else 0)
 	var lead_f = 0.45 * pow(0.5, float(lights_down))
 	var out_mult = status_out_mult(boss)
+	# V1 neglect tax: while her faces live, the choir and the sermon
+	# gather FASTER — ignoring her children feeds the song.
+	var tax = 1.35 if boss_adds_alive() > 0 else 1.0
+	# V1 THE INVERSION: past the deep threshold she turns inside
+	# out — and every wreck the player destroyed brings the turning
+	# EARLIER (+7% of her hull per wreck). Taking her weapons off
+	# her brings the vortex closer; that is the trade.
+	if bool(boss.get("inverted", false)):
+		boss["vortex_rot"] = float(boss.get("vortex_rot", 0.0)) + delta * (0.9 + 0.16 * float(veil_wrecks_gone()))
+	elif boss.hp <= boss.max_hp * (0.5 + 0.07 * float(veil_wrecks_gone())):
+		veil_invert()
+	if float(boss.get("invert_t", 0.0)) > 0.0:
+		boss["invert_t"] = float(boss.invert_t) - delta
+		return # the turning takes her whole attention for a breath
 	# --- VEIL SWEEPS (all phases) ---
 	boss["sweep_t"] = float(boss.get("sweep_t", 4.2)) - delta
 	if float(boss.get("sweep_t", 0.0)) <= 0.0:
@@ -8428,15 +8989,33 @@ func update_veilmother(delta: float) -> void:
 		for k in 2 + (1 if phase >= 3 else 0):
 			var wa = aim + randf_range(-0.5, 0.5)
 			ebullets.append({"pos": boss.pos + Vector2.from_angle(wa) * 90.0, "vel": Vector2.from_angle(wa) * 148.0, "r": 15.0, "life": 6.5, "dmg": 10.0 * out_mult, "wreck": true, "rot": randf() * TAU})
+		# V1 CROSSING SWEEPS (habit-punisher, fairness governor):
+		# camp the mid band and a second fan crosses from her flank,
+		# so the safe water you were standing in stops being safe.
+		if phase >= 2 and int(boss["habit"].get("band", 1)) == 1 and float(boss["habit"].get("band_t", 0.0)) > 5.0:
+			var side = 1.0 if player.pos.x < boss.pos.x else -1.0
+			var origin = boss.pos + Vector2(side * 170.0, 30.0)
+			var caim = (player.pos + player.vel * lead_f - origin).angle()
+			for k in 5:
+				var fa2 = caim + (float(k) - 2.0) * 0.15
+				ebullets.append({"pos": origin + Vector2.from_angle(fa2) * 60.0, "vel": Vector2.from_angle(fa2) * 218.0, "r": 5.5, "life": 5.0, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
 		burst(boss.pos, Color(0.5, 0.92, 0.9), 14, 300.0)
 		if snd_z2.has("hull_groan"):
 			play_sfx_at(snd_z2["hull_groan"], -8.0, 0.7, boss.pos)
 	# --- FACES IN THE WATER (all phases) ---
-	boss["faces_t"] = float(boss.get("faces_t", 6.0)) - delta
-	if float(boss.get("faces_t", 0.0)) <= 0.0:
-		boss["faces_t"] = [7.5, 6.8, 6.0, 5.4][phase - 1] * rate
-		if boss_adds_alive() < 6:
-			boss_spawn_adds(2 + (1 if phase >= 3 else 0), "mistwraith")
+	# V1: the DROWNED HULLS rise first (the read — lit windows in
+	# her silhouette), and only then do the faces come. Break the
+	# hulls and no faces ever come again.
+	if not boss_part_broken("wreck_hulls"):
+		if float(boss.get("faces_pend_t", 0.0)) > 0.0:
+			boss["faces_pend_t"] = float(boss.faces_pend_t) - delta
+			if float(boss.faces_pend_t) <= 0.0 and boss_adds_alive() < 6:
+				boss_spawn_adds(2 + (1 if phase >= 3 else 0), "mistwraith")
+		else:
+			boss["faces_t"] = float(boss.get("faces_t", 6.0)) - delta
+			if float(boss.get("faces_t", 0.0)) <= 0.0:
+				boss["faces_t"] = [7.5, 6.8, 6.0, 5.4][phase - 1] * rate
+				boss["faces_pend_t"] = 1.1 # the hulls rise first
 	# --- DROWNING BELLS (tick existing, spawn new P2+) ---
 	var bells: Array = boss.get("bells", [])
 	for bi in range(bells.size() - 1, -1, -1):
@@ -8472,17 +9051,25 @@ func update_veilmother(delta: float) -> void:
 				continue
 		bells[bi] = bell
 	boss["bells"] = bells
-	if phase >= 2:
-		boss["bell_t"] = float(boss.get("bell_t", 8.0)) - delta
-		if float(boss.get("bell_t", 0.0)) <= 0.0:
-			boss["bell_t"] = [0.0, 9.0, 8.0, 7.0][phase - 1] * rate
-			var bpos = player.pos + player.vel * lead_f
-			bpos.x = clampf(bpos.x, 90.0, W - 90.0)
-			bpos.y = clampf(bpos.y, 90.0, WORLD_H - 90.0)
-			bells = boss.get("bells", [])
-			bells.append({"pos": bpos, "t": 1.15, "state": "gather", "tick": 0.0})
-			boss["bells"] = bells
-			add_floater(bpos + Vector2(0, -120), "THE WATER GATHERS…", Color(0.5, 0.95, 0.9), 15, 0.9)
+	if phase >= 2 and not boss_part_broken("wreck_bell"):
+		# V1: the BELL-WRECK rises first (the read), and only when it
+		# has surfaced does the bell itself begin to gather. Break
+		# the bell-wreck and no bell ever falls again.
+		if float(boss.get("bell_pend_t", 0.0)) > 0.0:
+			boss["bell_pend_t"] = float(boss.bell_pend_t) - delta
+			if float(boss.bell_pend_t) <= 0.0:
+				var bpos = player.pos + player.vel * lead_f
+				bpos.x = clampf(bpos.x, 90.0, W - 90.0)
+				bpos.y = clampf(bpos.y, 90.0, WORLD_H - 90.0)
+				bells = boss.get("bells", [])
+				bells.append({"pos": bpos, "t": 1.15, "state": "gather", "tick": 0.0, "rising": bool(boss.get("inverted", false))})
+				boss["bells"] = bells
+				add_floater(bpos + Vector2(0, -120), "THE WATER GATHERS…", Color(0.5, 0.95, 0.9), 15, 0.9)
+		else:
+			boss["bell_t"] = float(boss.get("bell_t", 8.0)) - delta
+			if float(boss.get("bell_t", 0.0)) <= 0.0:
+				boss["bell_t"] = [0.0, 9.0, 8.0, 7.0][phase - 1] * rate
+				boss["bell_pend_t"] = 1.0 # the wreck rises first
 	# --- DROWNING CHOIR (P2+, the extra attack): rotating spiral ---
 	if phase >= 2:
 		if str(boss.get("choir_state", "")) == "sing":
@@ -8490,7 +9077,8 @@ func update_veilmother(delta: float) -> void:
 			boss["choir_step"] = float(boss.get("choir_step", 0.0)) - delta
 			boss["choir_a"] = float(boss.get("choir_a", 0.0)) + delta * 2.5
 			if float(boss.get("choir_step", 0.0)) <= 0.0:
-				boss["choir_step"] = 0.14
+				# Inverted, the choir is her CORE: denser and longer.
+				boss["choir_step"] = 0.14 * (0.45 if bool(boss.get("inverted", false)) else 1.0)
 				for arm in 2:
 					var ca = float(boss.get("choir_a", 0.0)) + float(arm) * PI
 					ebullets.append({"pos": boss.pos + Vector2.from_angle(ca) * 78.0, "vel": Vector2.from_angle(ca) * 172.0, "r": 5.5, "life": 5.5, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
@@ -8498,16 +9086,18 @@ func update_veilmother(delta: float) -> void:
 				boss["choir_state"] = ""
 				boss["choir_t"] = [0.0, 11.0, 10.0, 9.0][phase - 1] * rate
 		else:
-			boss["choir_t"] = float(boss.get("choir_t", 10.0)) - delta
+			boss["choir_t"] = float(boss.get("choir_t", 10.0)) - delta * tax
 			if float(boss.get("choir_t", 0.0)) <= 0.0:
 				boss["choir_state"] = "sing"
-				boss["choir_t2"] = 2.6
+				boss["choir_t2"] = 3.4 if bool(boss.get("inverted", false)) else 2.6
 				boss["choir_a"] = randf() * TAU
 				add_floater(boss.pos + Vector2(0, -170), "SHE SINGS…", Color(0.5, 0.95, 0.9), 16, 1.0)
 				if snd_boss_roar != null:
 					play_sfx_at(snd_boss_roar, -6.0, 0.5, boss.pos)
 	# --- TIDAL SERMON (P3+): three rings, random gap ---
-	if phase >= 3:
+	# V1: the sermon lives in the MAST-CHAPEL — break it and she
+	# never preaches again.
+	if phase >= 3 and not boss_part_broken("wreck_chapel"):
 		if str(boss.get("sermon_state", "")) == "tell":
 			boss["sermon_t2"] = float(boss.get("sermon_t2", 0.0)) - delta
 			if randf() < 0.8:
@@ -8522,18 +9112,30 @@ func update_veilmother(delta: float) -> void:
 				boss["sermon_step"] = 0.55
 				boss["sermon_rings"] = int(boss.get("sermon_rings", 0)) - 1
 				var gap_a = randf() * TAU # the gap is HERS to choose — never aimed
+				var last_ring = int(boss.get("sermon_rings", 0)) <= 0
 				for k in 26:
 					var oa = TAU * float(k) / 26.0
 					if absf(angle_difference(oa, gap_a)) < 0.3:
 						continue
-					ebullets.append({"pos": boss.pos + Vector2.from_angle(oa) * 82.0, "vel": Vector2.from_angle(oa) * 158.0, "r": 5.5, "life": 6.0, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true})
+					var ovel = Vector2.from_angle(oa) * 158.0
+					var orb = {"pos": boss.pos + Vector2.from_angle(oa) * 82.0, "vel": ovel, "r": 5.5, "life": 6.0, "dmg": float(def.bullet_dmg) * out_mult, "wave_orb": true}
+					if last_ring:
+						# V1 duel beat: the final ring HANGS in the
+						# water a breath — visible, gathering — then
+						# flies. A held threat you must re-solve.
+						orb["vel"] = Vector2.ZERO
+						orb["held_vel"] = ovel
+						orb["hold_t"] = 0.55
+					if bool(boss.get("inverted", false)):
+						orb["curve"] = 0.35 # in the vortex, the sermon spirals
+					ebullets.append(orb)
 				if snd_z2.has("hull_groan"):
 					play_sfx_at(snd_z2["hull_groan"], -6.0, 0.6, boss.pos)
 			if int(boss.get("sermon_rings", 0)) <= 0 and float(boss.get("sermon_step", 0.0)) <= 0.0:
 				boss["sermon_state"] = ""
 				boss["sermon_t"] = [0.0, 0.0, 10.5, 9.0][phase - 1] * rate
 		else:
-			boss["sermon_t"] = float(boss.get("sermon_t", 9.0)) - delta
+			boss["sermon_t"] = float(boss.get("sermon_t", 9.0)) - delta * tax
 			if float(boss.get("sermon_t", 0.0)) <= 0.0:
 				boss["sermon_state"] = "tell"
 				boss["sermon_t2"] = 0.7
@@ -8556,12 +9158,52 @@ func update_veilmother(delta: float) -> void:
 				burst(held, Color(0.5, 0.93, 0.9), 20, 340.0)
 		else:
 			boss["still_t"] = float(boss.get("still_t", 13.0)) - delta
-			if float(boss.get("still_t", 0.0)) <= 0.0:
+			if float(boss.get("still_t", 0.0)) <= 0.0 and not boss_part_broken("wreck_bell"):
+				# (The Stillness strikes WITH bells — no bell-wreck,
+				# no quiet strike. She can still dim nothing at all.)
 				boss["still_state"] = "dim"
 				boss["still_t2"] = 1.6
 				boss["still_dim"] = true
 				boss["still_pos"] = player.pos # the sound stops HERE
 				add_floater(boss.pos + Vector2(0, -170), "…THE WATER GOES QUIET.", Color(0.6, 0.9, 0.95), 16, 1.4)
+	# --- V1 WRECK READS (silhouette choreography) ---
+	# Each wreck rises toward her skin BEFORE its attack and holds
+	# while the attack runs, then sinks back into the deep. The
+	# silhouette IS the telegraph — there is no other warning. The
+	# light trade-off: the sermon's early read rides her LEFT light
+	# and the faces' read her RIGHT — break a light and that read
+	# dies (the attack still comes, unread). The bell's read is
+	# never lost: you always see the bell-wreck coming.
+	var ws = veil_wreck_state()
+	var bell_want = 0.0
+	if not boss_part_broken("wreck_bell"):
+		if float(boss.get("bell_pend_t", 0.0)) > 0.0 or not boss.get("bells", []).is_empty() or str(boss.get("still_state", "")) == "dim":
+			bell_want = 1.0
+		elif phase >= 2 and float(boss.get("bell_t", 8.0)) < 1.6:
+			bell_want = 1.0
+	var chapel_want = 0.0
+	if not boss_part_broken("wreck_chapel"):
+		if str(boss.get("sermon_state", "")) != "":
+			chapel_want = 1.0
+		elif phase >= 3 and float(boss.get("sermon_t", 9.0)) < 1.6 and not boss_part_broken("light_l"):
+			chapel_want = 1.0
+	var hulls_want = 0.0
+	if not boss_part_broken("wreck_hulls"):
+		if float(boss.get("faces_pend_t", 0.0)) > 0.0:
+			hulls_want = 1.0
+		elif float(boss.get("faces_t", 6.0)) < 1.6 and not boss_part_broken("light_r"):
+			hulls_want = 1.0
+	if int(boss.get("enter_stage", 0)) >= 1 and boss.fight_t < 1.2:
+		hulls_want = 1.0 # entrance beat: her hulls' windows glow as she rises
+	for wid in ["wreck_bell", "wreck_chapel", "wreck_hulls"]:
+		var want = bell_want if wid == "wreck_bell" else (chapel_want if wid == "wreck_chapel" else hulls_want)
+		if boss_part_broken(wid):
+			want = 0.0
+		var w = ws[wid]
+		var cur = float(w.get("rise", 0.0))
+		w["rise"] = move_toward(cur, want, delta * (1.4 if want > cur else 0.8))
+		ws[wid] = w
+	boss["wrecks"] = ws
 
 
 func update_baron(delta: float) -> void:
@@ -8610,7 +9252,33 @@ func update_baron(delta: float) -> void:
 	var rate = 0.75 if boss.enraged else 1.0
 	# Prowl movement: stalks wide of the player, always moving (Dec 26
 	# redesign). Holds position while pouncing or lashing.
-	if str(boss.get("pounce_state", "")) == "" and str(boss.get("lash_state", "")) == "":
+	if bool(boss.get("storm_core", false)):
+		# STORM CORE (T4 transformation): he is the storm's eye now —
+		# parked at the core while ring strikes orbit him on a beat,
+		# except when a strike-arrival pulls him down onto the struck
+		# ground; he lingers there a breath, then bolts home.
+		if float(boss.get("core_away_t", 0.0)) > 0.0:
+			boss["core_away_t"] = float(boss.core_away_t) - delta
+			if float(boss.core_away_t) <= 0.0:
+				bolt_fx.append({"pos": boss.pos, "life": 0.26})
+				boss.pos = Vector2(boss.get("core_home", boss.pos))
+				bolt_fx.append({"pos": boss.pos, "life": 0.26})
+				burst(boss.pos, Color(0.65, 0.8, 1.0), 18, 360.0)
+		else:
+			boss.pos = boss.pos.lerp(Vector2(boss.get("core_home", boss.pos)), minf(1.0, delta * 3.5))
+			boss["core_ring_t"] = float(boss.get("core_ring_t", 1.2)) - delta
+			if float(boss.core_ring_t) <= 0.0:
+				boss["core_ring_t"] = 1.1
+				boss["core_ring_a"] = float(boss.get("core_ring_a", 0.0)) + 0.85
+				var rp = Vector2(boss.get("core_home", boss.pos)) + Vector2.from_angle(float(boss.core_ring_a)) * randf_range(190.0, 280.0)
+				var pl = keelstar_place(rp)
+				shard_strikes.append({"pos": pl["pos"], "r": 58.0, "life": 0.85, "max": 0.85, "kind": "lightning", "wild": bool(pl["wild"])})
+			boss["core_arrive_t"] = float(boss.get("core_arrive_t", 4.5)) - delta
+			if float(boss.core_arrive_t) <= 0.0:
+				boss["core_arrive_t"] = 4.5
+				var pl2 = keelstar_place(player.pos + player.vel * 0.45)
+				shard_strikes.append({"pos": pl2["pos"], "r": 58.0, "life": 1.1, "max": 1.1, "kind": "lightning", "arrival": true, "wild": bool(pl2["wild"]), "nomark": true})
+	elif str(boss.get("pounce_state", "")) == "" and str(boss.get("lash_state", "")) == "":
 		var anchor = Vector2(WORLD_CX + sin(boss.t * 0.5) * 265.0,
 			clampf(player.pos.y - 335.0 + sin(boss.t * 0.83) * 34.0, 175.0, WORLD_H - 165.0))
 		boss.pos = boss.pos.lerp(anchor, minf(1.0, delta * 1.2))
@@ -8722,7 +9390,8 @@ func update_baron(delta: float) -> void:
 	# lightning hazard, calling Keelstar strikes on its own position
 	# until the player shoots it apart (it is a "rodwreck" enemy).
 	# Needs at least one horn: shoot both horns off and no new rods.
-	if phase >= 2:
+	# Storm core: the eye does not plant rods — that game is over.
+	if phase >= 2 and not bool(boss.get("storm_core", false)):
 		boss.rod_t = float(boss.get("rod_t", 6.0)) - delta
 		var rods_out = 0
 		for e in enemies:
@@ -8780,8 +9449,19 @@ func update_baron(delta: float) -> void:
 			burst(boss.pos, Color(0.65, 0.8, 1.0), 30, 430.0)
 			spawn_debris(boss.pos, Color(0.55, 0.5, 0.45), 8, 320.0)
 			add_shake(9.0)
+			# T4 pounce refresh: the landing SHATTERS spent ground
+			# around him — those marks crack away and the ground can
+			# be struck again. Mobility literally reopens the field.
+			var kept: Array = []
+			for m in boss.get("spent", []):
+				if boss.pos.distance_to(m["pos"]) > 100.0:
+					kept.append(m)
+				else:
+					burst(m["pos"], Color(0.65, 0.8, 1.0), 4, 200.0)
+			boss["spent"] = kept
 			# landing strike: a real lightning strike where he arrives
-			shard_strikes.append({"pos": boss.pos + pd * 90.0, "r": 58.0, "life": 0.5, "max": 0.5, "kind": "lightning"})
+			# (he IS the bolt — it spends no ground, hence "nomark")
+			shard_strikes.append({"pos": boss.pos + pd * 90.0, "r": 58.0, "life": 0.5, "max": 0.5, "kind": "lightning", "nomark": true})
 			bolt_fx.append({"pos": boss.pos + pd * 90.0, "life": 0.26})
 			play_sfx_at(snd_warn, -6.0, 1.5, boss.pos)
 	elif pst == "recover":
@@ -8791,7 +9471,7 @@ func update_baron(delta: float) -> void:
 			boss.pounce_t = [9.5, 8.5, 7.5, 6.5][phase - 1] * rate
 	else:
 		boss.pounce_t = float(boss.get("pounce_t", 5.0)) - delta
-		if float(boss.pounce_t) <= 0.0 and str(boss.get("lash_state", "")) == "":
+		if float(boss.pounce_t) <= 0.0 and str(boss.get("lash_state", "")) == "" and not bool(boss.get("storm_core", false)):
 			boss.pounce_state = "tell"
 			boss.pounce_t2 = 0.75
 			boss.pounce_target = player.pos + player.vel * 0.3
@@ -9146,6 +9826,10 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 	var part_bd = 1e9
 	for part in boss.get("parts", []):
 		if bool(part.broken):
+			continue
+		# V1: an unsurfaced wreck is inside the water — shots pass
+		# into the deep and find no purchase on it.
+		if bool(part.get("wreck", false)) and veil_wreck_rise(str(part.id)) <= 0.55:
 			continue
 		var pp = boss_part_pos(part)
 		var pd = hit_at.distance_to(pp)
@@ -9640,7 +10324,20 @@ func update_bullets(delta: float) -> void:
 			continue # array cleared/filtered mid-iteration (boss death, special, repulser)
 		var b = ebullets[bi]
 		b.life -= delta
-		b.pos += b.vel * delta
+		if float(b.get("hold_t", 0.0)) > 0.0:
+			# Held shot (Veilmother's held Sermon ring): hangs where it
+			# was born, gathering, until the hold expires; its life does
+			# not drain while held, then it flies its stored velocity.
+			b["hold_t"] = float(b["hold_t"]) - delta
+			b.life += delta
+			if float(b["hold_t"]) <= 0.0:
+				b.vel = b.get("held_vel", b.vel)
+		else:
+			if float(b.get("curve", 0.0)) != 0.0:
+				# Curved shot (inverted Sermon): velocity rotates in
+				# flight, spiralling the ring outward.
+				b.vel = b.vel.rotated(float(b["curve"]) * delta)
+			b.pos += b.vel * delta
 		if b.get("junk", false) or b.get("junk_shard", false) or b.get("boulder", false) or b.get("plate", false) or b.get("rock", false):
 			b["rot"] = float(b.get("rot", 0.0)) + float(b.get("spin", 3.0)) * delta
 		if b.get("rock", false):
@@ -18057,6 +18754,8 @@ func draw_daidara_plates(c: Vector2, btint: Color) -> void:
 
 func draw_daidara() -> void:
 	var c: Vector2 = boss.pos + boss_draw_offset()
+	# S3 Awakening: the standing mountain rides higher on screen.
+	c += Vector2(0, -26.0 * float(boss.get("stand_lerp", 0.0)))
 	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 	var es = float(boss.get("enter_scale", 1.0))
 	var sway = sin(time * 0.7) * 0.045
@@ -18105,6 +18804,12 @@ func draw_veilmother() -> void:
 			glow_disc(self, bp, lerpf(26.0, 105.0, gf), Color(0.45, 0.92, 0.9), 0.16 + gf * 0.3)
 			draw_circle(bp, lerpf(10.0, 44.0, gf), Color(0.4, 0.85, 0.88, 0.20 + gf * 0.25))
 			draw_circle(bp, lerpf(4.0, 18.0, gf), Color(0.75, 1.0, 0.97, 0.35 + gf * 0.3))
+			if bool(bell.get("rising", false)):
+				# V1 RISING BELL (inverted): the water swells UPWARD
+				# — motes climb out of the dome instead of pressing in.
+				for m in 5:
+					var mh = fmod(time * 95.0 + float(m) * 41.0 + bp.x, 110.0)
+					draw_circle(bp + Vector2(sin(float(m) * 2.3 + time * 3.0) * 22.0, -mh), 2.6, Color(0.75, 1.0, 0.97, 0.5 * (1.0 - mh / 110.0)))
 		else:
 			# The descended dome: a standing bell of water.
 			var pulse = 1.0 + sin(time * 3.2 + bp.x * 0.01) * 0.03
@@ -18112,6 +18817,10 @@ func draw_veilmother() -> void:
 			draw_arc(bp, 100.0 * pulse, 0, TAU, 40, Color(0.6, 0.97, 0.94, 0.5), 2.6, true)
 			draw_arc(bp, 78.0 * pulse, 0, TAU, 32, Color(0.6, 0.97, 0.94, 0.22), 1.8, true)
 			glow_disc(self, bp, 60.0, Color(0.45, 0.92, 0.9), 0.18)
+			if bool(bell.get("rising", false)):
+				# the risen dome vents a bright column upward
+				glow_disc(self, bp + Vector2(0, -70), 44.0, Color(0.45, 0.92, 0.9), 0.20)
+				glow_disc(self, bp + Vector2(0, -130), 30.0, Color(0.45, 0.92, 0.9), 0.13)
 	# --- the body ---
 	var sway = sin(time * 0.5) * 0.03
 	var btint = Color.WHITE.lerp(Color(1.15, 0.8, 0.75), (1.0 - frac) * 0.4)
@@ -18120,14 +18829,40 @@ func draw_veilmother() -> void:
 	if boss.flash > 0.0:
 		btint = btint.lerp(Color(2.2, 2.2, 2.2), clampf(boss.flash, 0.0, 1.0) * 0.7)
 	var blen = 600.0 * float(boss.get("enter_scale", 1.0))
-	if not draw_sprite("boss_veilmother", c, -PI / 2.0 + sway, blen, btint, shake_offset - cam):
+	if bool(boss.get("inverted", false)):
+		# V1 INVERTED FORM: the bell turned inside out — a painted
+		# whirlpool vortex, rotating, wrecks caught in its spiral.
+		if not draw_sprite("boss_veilmother_vortex", c, float(boss.get("vortex_rot", 0.0)), blen, btint, shake_offset - cam):
+			draw_circle(c, 120.0, Color(0.1, 0.3, 0.4, 0.8))
+	elif not draw_sprite("boss_veilmother", c, -PI / 2.0 + sway, blen, btint, shake_offset - cam):
 		draw_circle(c, 120.0, Color(0.1, 0.3, 0.4, 0.8))
+	# --- V1: the wrecks inside her (the silhouette reads) ---
+	var ws = veil_wreck_state()
+	for part in boss.get("parts", []):
+		if not bool(part.get("wreck", false)) or bool(part.broken):
+			continue
+		var w = ws.get(str(part.id), {})
+		if w.is_empty():
+			continue
+		var rise = float(w.get("rise", 0.0))
+		var pp2 = boss_part_pos(part)
+		var wlen = float(w.get("len", 150.0)) * (0.8 + 0.25 * rise) * float(boss.get("enter_scale", 1.0))
+		# Deep: a drowned shadow in the water. Surfaced: pressed to
+		# her skin and PULSING with the same warm glow language as a
+		# weak point — the shared "hittable now" read (no rings).
+		var wtint = Color(0.62, 0.78, 0.85, lerpf(0.34, 0.96, rise))
+		if rise > 0.55:
+			glow_disc(self, pp2, 66.0 * (0.75 + 0.25 * sin(time * 6.0)), Color(1.0, 0.82, 0.4), 0.38 * rise)
+			wtint = Color(1.12, 1.06, 0.95, lerpf(0.34, 0.96, rise))
+		if dim:
+			wtint = wtint * Color(0.55, 0.6, 0.68)
+		draw_sprite(str(w.get("spr", "")), pp2, sway * 0.6, wlen, wtint, shake_offset - cam)
 	# --- the Veilfire at her core ---
 	var core_pulse = 0.75 + 0.25 * sin(time * 2.6) + (1.0 - frac) * 0.5
 	glow_disc(self, c + Vector2(0, 26), 52.0 * core_pulse, Color(0.4, 0.98, 0.9), 0.4 if not dim else 0.15)
 	# --- her two inner lights ---
 	for part in boss.get("parts", []):
-		if bool(part.broken):
+		if bool(part.broken) or bool(part.get("wreck", false)):
 			continue # a drowned light: dark socket (parts pass draws it)
 		var pp = boss_part_pos(part)
 		var is_weak = str(boss.get("weak_id", "")) == str(part.id)

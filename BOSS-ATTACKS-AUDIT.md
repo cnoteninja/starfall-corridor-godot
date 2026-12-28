@@ -359,3 +359,35 @@ build time, per the standing SOP:
   one painted style throughout.
 - Verification: `trailer/zone3_check.gd` — 50 assertions, ALL PASS
   (roster purity, boss set by phase, lights, music variants).
+
+---
+
+# Addendum — Epic Retrofits (Dec 27–28, 2026)
+
+Re-audited after the S3 / T4 / V1 retrofits. Staged captures:
+`trailer/retrofit_contact.png` (six shots: S3 pulses, S3 awakening,
+T4 spent ground, T4 storm core, V1 wreck reads, V1 vortex), viewed
+directly. Verdict: **no flat attack bodies, no ring/disc telegraphs**
+in any retrofit mechanic.
+
+- **Stoneheart (S3):** metronome barrage reuses the painted
+  boulder-lane gather + painted rocks; Strata Stomp telegraphs with
+  inward-spiraling dust motes (timing overlay) over a swelling painted
+  asteroid — the stomp body is the painted rock itself. Awakened
+  faultline/spike bodies unchanged painted set. No new flat shapes.
+- **Tempest Fang (T4):** spent-ground marks are a new PAINTED decal
+  (`assets/boss_scorch.png`, sliced by
+  `tools/slice_retrofit_sprites.py`); strikes keep the painted
+  lightning gather; the Lie reads white-hot via tint only. Storm-core
+  ring strikes reuse the same painted set. No flat additions.
+- **Veilmother (V1):** three new PAINTED wreck sprites
+  (`veil_wreck_bell/chapel/hulls.png`) are her attack tells — bodies,
+  not telegraph shapes; inverted form is a new PAINTED vortex sprite
+  (`boss_veilmother_vortex.png`); rising bells add an upward glow
+  column (light effect); held/curved sermon orbs are the existing
+  painted wave orbs. The gold pulse on a surfaced wreck is the
+  weak-point glow family (effect, not a body).
+- Pipeline note: the first slice of the five new sprites keyed alpha
+  backwards (opaque magenta fields in captures); re-sliced with the
+  exact Zone 3 keying (inverted alpha + spill suppression) and
+  re-captured clean.
