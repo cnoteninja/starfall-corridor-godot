@@ -13115,6 +13115,73 @@ func fusion_eligible() -> Array:
 	return out
 
 
+func entry_cat(entry_id: String) -> String:
+	# Category ("WEAPON" / "PASSIVE") of any reactor list entry:
+	# a plain power id, an "asc:<id>" Ascension, or a "fused:<i>"
+	# superweapon (a fusion keeps its parents' category).
+	if entry_id.begins_with("fused:"):
+		var fi = int(entry_id.trim_prefix("fused:"))
+		if fi >= 0 and fi < fusions.size():
+			return str(fusions[fi].get("cat", "WEAPON"))
+		return "WEAPON"
+	if entry_id.begins_with("asc:"):
+		var e = ascension_entry(entry_id.trim_prefix("asc:"))
+		return str(e.get("cat", "WEAPON")) if not e.is_empty() else "WEAPON"
+	return power_cat(entry_id)
+
+
+func fuse_partner_blocked(a: String, b: String) -> bool:
+	# A pair with an authored Ascension EVOLVES via ASCEND instead of
+	# fusing. Same scope as the old step-2 filter: plain + plain only.
+	if a.begins_with("asc:") or a.begins_with("fused:") or b.begins_with("asc:") or b.begins_with("fused:"):
+		return false
+	return authored_pair_id(a, b) != ""
+
+
+func fuse_partners_for(target_id: String, pool: Array) -> Array:
+	# Valid FUSE partners for a first pick: same category only
+	# (Christopher, Dec 28, 2026), minus authored-Ascension pairs.
+	var out: Array = []
+	var tcat = entry_cat(target_id)
+	for u in pool:
+		var uid = str(u.id)
+		if uid == target_id or entry_cat(uid) != tcat:
+			continue
+		if fuse_partner_blocked(target_id, uid):
+			continue
+		out.append(u)
+	return out
+
+
+func fusion_has_valid_pair() -> bool:
+	var pool = fusion_eligible()
+	for u in pool:
+		if not fuse_partners_for(str(u.id), pool).is_empty():
+			return true
+	return false
+
+
+func overclock_partners_for(target_id: String, pool: Array) -> Array:
+	# Valid OVERCLOCK sacrifices for a target: same category only
+	# (Christopher, Dec 28, 2026).
+	var out: Array = []
+	var tcat = entry_cat(target_id)
+	for u in pool:
+		var uid = str(u.id)
+		if uid == target_id or entry_cat(uid) != tcat:
+			continue
+		out.append(u)
+	return out
+
+
+func overclock_has_valid_pair() -> bool:
+	var pool = overclock_eligible()
+	for u in pool:
+		if not overclock_partners_for(str(u.id), pool).is_empty():
+			return true
+	return false
+
+
 func overclock_options() -> Array:
 	var out: Array = []
 	if list_mode.begins_with("ascend"):
@@ -13128,14 +13195,27 @@ func overclock_options() -> Array:
 				out.append({"id": ev.id, "cat": "ASCENSION", "name": ev.name.replace("ASCENSION: ", ""), "desc": ev.desc})
 		return out
 	var pool = fusion_eligible() if list_mode == "fuse" else overclock_eligible()
+	if list_mode == "fuse":
+		# Same-category fusion only (Christopher, Dec 28, 2026): the
+		# first pick lists only powers that have a valid same-category
+		# partner; the partner pick lists only those partners.
+		if overclock_step == 2:
+			return fuse_partners_for(overclock_target, pool)
+		for u in pool:
+			if not fuse_partners_for(str(u.id), pool).is_empty():
+				out.append(u)
+		return out
+	if list_mode == "overclock":
+		# Same-category sacrifice only (Christopher, Dec 28, 2026):
+		# the target pick lists only powers with a valid same-category
+		# sacrifice; the sacrifice pick lists only those sacrifices.
+		if overclock_step == 2:
+			return overclock_partners_for(overclock_target, pool)
+		for u in pool:
+			if not overclock_partners_for(str(u.id), pool).is_empty():
+				out.append(u)
+		return out
 	for u in pool:
-		if overclock_step == 2 and u.id == overclock_target:
-			continue
-		if list_mode == "fuse" and overclock_step == 2 \
-				and not overclock_target.begins_with("asc:") and not overclock_target.begins_with("fused:") \
-				and not str(u.id).begins_with("asc:") and not str(u.id).begins_with("fused:") \
-				and authored_pair_id(overclock_target, str(u.id)) != "":
-			continue # this pair has an Ascension: it EVOLVES via ASCEND, it does not Fuse
 		out.append(u)
 	return out
 
@@ -13330,9 +13410,9 @@ func reactor_has_meaningful_choices() -> bool:
 		return true
 	if available_evolutions("PASSIVE").size() > 0:
 		return true
-	if fusion_eligible().size() >= 2:
+	if fusion_has_valid_pair():
 		return true
-	if overclock_eligible().size() >= 2:
+	if overclock_has_valid_pair():
 		return true
 	return not surge_pool_empty()
 
@@ -13489,14 +13569,18 @@ func offer_upgrades(from_reactor: bool) -> bool:
 		if available_evolutions("PASSIVE").size() > 0:
 			choices.append({"id": "ascend_accessory", "cat": "ASCENSION", "name": "ACCESSORY ASCEND",
 				"desc": "EVOLVE an accessory + accessory LV3 pair into a brand-new power — more than both together. Consumes both, takes one accessory slot."})
-		if fusion_eligible().size() >= 2:
+		if fusion_has_valid_pair():
 			choices.append({"id": "fuse", "cat": "FUSION", "name": "FUSE",
-				"desc": "COMBINE two LV3 powers into a LV1 superweapon (cap LV3): both abilities together in one slot, nothing lost, frees a slot. Pairs that have an Ascension cannot fuse — they EVOLVE via ASCEND instead."})
-		if overclock_eligible().size() >= 2:
+				"desc": "COMBINE two LV3 powers into a LV1 superweapon (cap LV3): both abilities together in one slot, nothing lost, frees a slot. Weapons fuse with weapons, accessories with accessories. Pairs that have an Ascension cannot fuse — they EVOLVE via ASCEND instead."})
+		if overclock_has_valid_pair():
 			choices.append({"id": "overclock", "cat": "OVERCLOCK", "name": "OVERCLOCK",
-				"desc": "Push one LV3 power, Ascended III, or LV3 superweapon one tier beyond its cap (LV4 / IV) by sacrificing a different LV3+ power."})
-		choices.append({"id": "fission", "cat": "SURGE", "name": "SURGE",
-			"desc": "Randomly level up 1-5 powers (Ascensions included, to their caps). Score if none can grow."})
+				"desc": "Push one LV3 power, Ascended III, or LV3 superweapon one tier beyond its cap (LV4 / IV) by sacrificing a different LV3+ power of the same category."})
+		if not surge_pool_empty():
+			# SURGE is offered only when at least one power can grow
+			# (Christopher, Dec 28, 2026): never a dead pick that
+			# falls back to score.
+			choices.append({"id": "fission", "cat": "SURGE", "name": "SURGE",
+				"desc": "Randomly level up 1-5 powers (Ascensions included, to their caps)."})
 	else:
 		choices = build_draft_choices()
 	card_sel = 0
@@ -13583,6 +13667,8 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 	normalize_fusions()
 	if first_id == second_id or first_id == "" or second_id == "":
 		return ""
+	if entry_cat(first_id) != entry_cat(second_id):
+		return "" # same-category fusion only (Christopher, Dec 28, 2026)
 	var comps: Array = []
 	var consumed: Array = []
 	var start_lvl = 1 # SUPERWEAPON LV1 = both LV3 abilities full
@@ -13618,10 +13704,9 @@ func apply_fusion(first_id: String, second_id: String) -> String:
 		fusions.erase(f)
 	for cid in comps:
 		upgrades[cid] = 0 # consumed as entries; LV3 effect fields stay as-is
-	var cat = "PASSIVE"
-	for cid in comps:
-		if power_cat(cid) == "WEAPON":
-			cat = "WEAPON"
+	# Same-category pairs only (guarded above), so the hybrid keeps
+	# its parents' category and occupies that category's slot.
+	var cat = entry_cat(first_id)
 	# Plain pair starts SUPERWEAPON LV1 with both LV3 abilities intact.
 	# Chain-fusing a LV3 superweapon / Ascension keeps its tier (its surge
 	# fields already carry), so surges can never be farmed by re-fusing.
@@ -13727,6 +13812,8 @@ func choose_overclock_option(i: int) -> void:
 		eligible_ids.append(str(e.id))
 	if first_id not in eligible_ids or second_id not in eligible_ids:
 		return # stale/invalid pick: Reactor not consumed
+	if entry_cat(first_id) != entry_cat(second_id):
+		return # cross-category sacrifice is not allowed (Dec 28, 2026)
 	var target_name = power_name(first_id)
 	var sacrifice_name = power_name(second_id)
 	var target_fusion: Dictionary = {}
@@ -13996,11 +14083,12 @@ func apply_upgrade(id: String) -> void:
 					apply_upgrade(pid)
 					upgrades[pid] = upgrades.get(pid, 0) + 1
 				n += 1
-			if n == 0:
-				score += 3000
-				add_floater(player.pos + Vector2(0, -44), "+3000 score", GOLD, 18, 1.4)
-			else:
+			if n > 0:
 				add_floater(player.pos + Vector2(0, -44), "SURGE x" + str(n), Color(0.78, 0.57, 1.0), 18, 1.4)
+			# n == 0 grants NOTHING: SURGE is only offered when the
+			# surge pool is non-empty (offer_upgrades gates on
+			# surge_pool_empty), so an empty pool here is unreachable
+			# and there is no score fallback (Christopher, Dec 28, 2026).
 		# --- Weapon Ascensions (weapon+weapon; merged LV3 effects kept)
 		"tempestbeam": player.ion = 4; player.chain += 2; player.tempest = 1; player.damage *= 1.15
 		"stormfield": player.ion = 4; player.damage *= 1.2 # bubble x1.7 via tesla_radius(), tick x1.5 via tesla_tick_damage()
