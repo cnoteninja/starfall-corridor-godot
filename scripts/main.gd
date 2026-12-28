@@ -501,6 +501,16 @@ var ships_return = "title"
 var special_charges = 3 # ship special weapon, 3 uses per run
 var special_flash_t = 0.0
 var special_flash_col = Color.WHITE # where ship-select Back goes: title or stages
+# --- Specials spectacle pass (Christopher, Dec 27, 2026): VISUALS ONLY.
+# Screen-space layers, delayed beat scheduling, Wingmate strafing passes,
+# and a themed-kill window so enemies die IN the special's own effect.
+var sfx_layers: Array = [] # {kind, color, peak, age, max, seed} screen-space
+var delayed_fx: Array = [] # {t, call} timed visual beats for specials
+var strafes: Array = [] # Wingmate Strike passes {from, to, t, max, fx_t}
+var fx_theme := "" # active themed-kill window (nova/cryo/bell/void/...)
+var fx_theme_until := 0.0
+var fx_theme_col := Color.WHITE
+var special_fx_col := Color.WHITE # firing special's color (boss resist FX)
 # Stage select (Christopher, Dec 23): title -> stage select -> ship select.
 # Demo: Zone 1 playable, Zones 2-8 locked previews of the full campaign.
 const STAGES := [
@@ -2023,6 +2033,7 @@ func start_run(continued: bool = false) -> void:
 	pickups.clear(); floaters.clear(); rings.clear(); arcs.clear(); afterimages.clear()
 	flashes.clear(); beams.clear(); starbursts.clear(); ghosts.clear()
 	vortices.clear(); debris.clear(); trail.clear(); hitstop = 0.0; hitstop_cd = 0.0
+	sfx_layers.clear(); delayed_fx.clear(); strafes.clear(); fx_theme = ""
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
 	sing_mines.clear(); hull_bugs.clear(); solar_trail.clear(); acid_bombs.clear(); acid_clouds.clear(); pending_blasts.clear(); black_holes.clear(); cryo_bombs.clear()
 	hazard_zones.clear(); rock_slams.clear(); shard_strikes.clear(); bolt_fx.clear(); grave_rocks.clear(); faultline = {}; latch_count = 0; hull_groan_t = 7.0
@@ -2923,6 +2934,45 @@ func _process(delta: float) -> void:
 	if Input.mouse_mode != want_mode:
 		Input.mouse_mode = want_mode
 	special_flash_t = maxf(0.0, special_flash_t - delta)
+	# Spectacle pass ticks (Dec 27, 2026): age screen layers always;
+	# delayed beats + strafing passes only tick in gameplay states.
+	for i in range(sfx_layers.size() - 1, -1, -1):
+		sfx_layers[i].age = float(sfx_layers[i].age) + delta
+		if float(sfx_layers[i].age) >= float(sfx_layers[i].max):
+			sfx_layers.remove_at(i)
+	if state in ["playing", "boss", "warning"]:
+		for i in range(delayed_fx.size() - 1, -1, -1):
+			var df = delayed_fx[i]
+			df.t = float(df.t) - delta
+			if float(df.t) <= 0.0:
+				delayed_fx.remove_at(i)
+				(df.call as Callable).call()
+		for i in range(strafes.size() - 1, -1, -1):
+			var sf = strafes[i]
+			sf.t = float(sf.t) + delta
+			if float(sf.t) >= float(sf.max):
+				strafes.remove_at(i)
+				continue
+			var hp2 = Vector2(sf.from).lerp(Vector2(sf.to), clampf(float(sf.t) / float(sf.max), 0.0, 1.0))
+			sf.fx_t = float(sf.fx_t) - delta
+			if float(sf.fx_t) <= 0.0:
+				sf.fx_t = 0.045
+				var sdir = (Vector2(sf.to) - Vector2(sf.from)).normalized()
+				beams.append({"from": hp2, "to": hp2 - sdir * 150.0, "life": 0.15, "max": 0.15, "color": Color(0.45, 1.0, 0.78)})
+				burst(hp2 - sdir * 22.0, Color(0.45, 1.0, 0.78), 2, 120.0)
+				flashes.append({"pos": hp2 - sdir * 12.0, "r": 24.0, "life": 0.3, "max": 0.3, "color": Color(0.45, 1.0, 0.78)}) # comet wake
+				var best: Dictionary = {}
+				var bd = 460.0
+				for e in enemies:
+					if e.get("dead", false):
+						continue
+					var dd = e.pos.distance_to(hp2)
+					if dd < bd:
+						bd = dd
+						best = e
+				if not best.is_empty():
+					beams.append({"from": hp2, "to": best.pos, "life": 0.13, "max": 0.13, "color": Color(0.3, 0.85, 1.0)})
+					starbursts.append({"pos": best.pos, "r": 8.0, "grow": 300.0, "life": 0.2, "max": 0.2, "color": Color(0.45, 1.0, 0.78)})
 	ship_bar_t = minf(1.0, ship_bar_t + delta * 2.2)
 	if state in ["title", "options", "stages", "ships", "meta", "records", "dead", "win", "intro"]:
 		# FREEZE FIX (Dec 26, 2026): menu/debrief screens draw in screen
@@ -5260,6 +5310,13 @@ func cryo_bomb_shatter(center: Vector2, frozen_list: Array = []) -> void:
 	starbursts.append({"pos": center, "r": 20.0, "grow": 1100.0, "life": 0.36, "max": 0.36, "color": Color(0.85, 0.98, 1.0)})
 	burst(center, Color(0.85, 0.98, 1.0), 60, 640.0)
 	spawn_debris(center, Color(0.68, 0.97, 1.0), 30, 520.0)
+	# Spectacle pass (Dec 27, 2026): the shatter beat gets its own flash
+	# pulse and re-arms the cryo kill theme so the shattering ships die
+	# as ice, not as generic orange explosions. Visuals only.
+	spec_layer("wash", Color(0.85, 0.98, 1.0), 0.13, 0.3)
+	fx_theme = "cryo"
+	fx_theme_col = Color(0.68, 0.97, 1.0)
+	fx_theme_until = time + 0.6
 	add_shake(7.0)
 	add_hitstop(0.045, 0.45)
 	if snd_subzero != null:
@@ -9740,6 +9797,7 @@ func use_special() -> void:
 		"glasswing": 10.0}
 	add_shake(float(special_shake.get(id, 10.0)))
 	add_hitstop(0.05, 0.4)
+	special_spectacle(id) # VISUALS ONLY spectacle pass (Dec 27, 2026)
 	ebullets.clear() # every special clears enemy fire: breathing room
 	match id:
 		"standard07": # NOVA BOMB: clear trash, elites/mini/boss only chipped
@@ -9890,6 +9948,197 @@ func use_special() -> void:
 			special_boss_chip(0.015)
 
 
+# --- Spectacle pass helpers (Dec 27, 2026, VISUALS ONLY) --------------
+# Beat structure per special: charge flash (the stock special_flash) ->
+# screen-filling main event (wash/layer + covering shockwaves) ->
+# lingering aftermath (delayed ember/petal/debris beats). Damage,
+# charges, cooldowns and boss chip numbers are never touched here.
+
+func spec_layer(kind: String, col: Color, peak: float, dur: float) -> void:
+	if sfx_layers.size() > 12:
+		sfx_layers.pop_front()
+	sfx_layers.append({"kind": kind, "color": col, "peak": peak, "age": 0.0, "max": dur, "seed": randf() * 100.0})
+
+
+func spec_delay(delay: float, call: Callable) -> void:
+	if delayed_fx.size() > 40:
+		delayed_fx.pop_front()
+	if delay <= 0.0:
+		call.call()
+		return
+	delayed_fx.append({"t": delay, "call": call})
+
+
+func _wave_now(p: Vector2, col: Color, grow: float) -> void:
+	rings.append({"pos": p, "r": 40.0, "grow": grow, "life": 0.62, "max": 0.62, "color": col})
+	rings.append({"pos": p, "r": 16.0, "grow": grow * 0.62, "life": 0.8, "max": 0.8, "color": Color.WHITE})
+	starbursts.append({"pos": p, "r": 26.0, "grow": 900.0, "life": 0.4, "max": 0.4, "color": col})
+
+
+func spec_wave(col: Color, delay: float, grow: float = 2350.0) -> void:
+	var p = player.pos
+	if delay <= 0.0:
+		_wave_now(p, col, grow)
+	else:
+		spec_delay(delay, func(): _wave_now(p, col, grow))
+
+
+func spec_scatter_embers(nspots: int, per: int, col: Color) -> void:
+	for i in nspots:
+		spawn_embers(cam + Vector2(randf() * W, randf() * H), per, col)
+
+
+func spec_scatter_debris(nspots: int, per: int, col: Color, speed: float) -> void:
+	for i in nspots:
+		spawn_debris(cam + Vector2(randf() * W, randf() * H), col, per, speed)
+
+
+func spawn_petals(pos: Vector2, n: int, col: Color) -> void:
+	# Void Blossom petals: slow violet petals that drift and sink.
+	var live_petals = 0
+	for q in particles:
+		if q.get("kind", "") == "petal":
+			live_petals += 1
+	n = mini(n, maxi(0, 72 - live_petals))
+	for i in n:
+		if particles.size() >= particle_cap():
+			break
+		var a = randf() * TAU
+		var p = mk_particle(pos + Vector2(randf_range(-20, 20), randf_range(-16, 16)),
+			Vector2.from_angle(a) * randf_range(40.0, 190.0), col, randf_range(1.1, 1.9))
+		p.r = randf_range(5.0, 9.5)
+		p.kind = "petal"
+		p["rot"] = randf() * TAU
+		p["vr"] = randf_range(-2.6, 2.6)
+		add_particle(p)
+
+
+func start_strafe(from: Vector2, to: Vector2, dur: float) -> void:
+	if strafes.size() > 5:
+		strafes.pop_front()
+	strafes.append({"from": from, "to": to, "t": 0.0, "max": dur, "fx_t": 0.0})
+
+
+func special_spectacle(id: String) -> void:
+	# The firing special's full visual signature. Runs BEFORE the damage
+	# match in use_special so themed kills (fx_theme window) cover every
+	# enemy the special itself kills. Feel-only timing change, flagged:
+	# hitstop deepened 0.05 -> 0.08s so the main event lands.
+	hitstop = maxf(hitstop, 0.08)
+	var col := Color.WHITE
+	match id:
+		"standard07":
+			col = Color(1.0, 0.72, 0.3)
+		"lancer":
+			col = Color(0.68, 0.97, 1.0)
+		"bastion":
+			col = GOLD
+		"wraith":
+			col = Color(0.66, 0.52, 1.0)
+		"carrier":
+			col = Color(0.45, 1.0, 0.78)
+		"pyre":
+			col = ORANGE
+		"scavenger_ship":
+			col = Color(0.5, 0.95, 0.5)
+		"glasswing":
+			col = Color(0.78, 0.94, 1.0)
+	special_fx_col = col
+	match id:
+		"standard07": # NOVA BOMB: white-orange nova bloom + debris ring
+			fx_theme = "nova"
+			fx_theme_col = col
+			fx_theme_until = time + 1.0
+			spec_layer("wash", Color(1.0, 0.88, 0.62), 0.30, 0.5)
+			spec_wave(col, 0.16)
+			for i in 14: # debris ring blown off the ship
+				if debris.size() >= [120, 80, 44][quality]:
+					break
+				var a = TAU * float(i) / 14.0 + randf_range(-0.1, 0.1)
+				debris.append({"pos": player.pos + Vector2.from_angle(a) * 130.0,
+					"vel": Vector2.from_angle(a) * 560.0, "rot": randf() * TAU,
+					"vr": randf_range(-7.0, 7.0), "life": randf_range(0.7, 1.0),
+					"max": 1.0, "color": Color(1.0, 0.75, 0.4), "size": randf_range(3.5, 7.5)})
+			spec_delay(0.35, func(): spec_scatter_embers(9, 3, Color(1.0, 0.62, 0.22)))
+			spec_delay(0.7, func(): spec_scatter_embers(7, 2, Color(1.0, 0.62, 0.22)))
+		"lancer": # CRYO BOMB: freeze wash + frost creeping in from the edges
+			fx_theme = "cryo"
+			fx_theme_col = col
+			fx_theme_until = time + 1.2
+			spec_layer("frost", col, 0.55, 1.5)
+			spec_delay(0.12, func(): spec_scatter_debris(7, 3, Color(0.85, 0.98, 1.0), 300.0))
+		"bastion": # CATHEDRAL BELL: golden rays + tolling wave after wave
+			fx_theme = "bell"
+			fx_theme_col = col
+			fx_theme_until = time + 1.0
+			spec_layer("rays", GOLD, 0.17, 1.3)
+			spec_layer("wash", Color(1.0, 0.92, 0.65), 0.15, 0.6)
+			spec_wave(GOLD, 0.22, 1500.0)
+			spec_wave(GOLD, 0.46, 1500.0)
+		"wraith": # VOID BLOSSOM: the light goes OUT, petals drift in the dark
+			fx_theme = "void"
+			fx_theme_col = col
+			fx_theme_until = time + 1.0
+			spec_layer("wash", Color(0.07, 0.03, 0.15), 0.5, 0.9)
+			spawn_petals(player.pos, 16, col)
+			spec_wave(col, 0.12, 2050.0)
+			spec_delay(0.25, func():
+				for i in 7:
+					spawn_petals(cam + Vector2(randf() * W, randf() * H), 3, col))
+			spec_delay(0.5, func(): spawn_petals(player.pos, 10, col))
+		"carrier": # WINGMATE STRIKE: three strafing passes rake the field
+			fx_theme = "wingmate"
+			fx_theme_col = col
+			fx_theme_until = time + 1.0
+			spec_layer("wash", col, 0.12, 0.5)
+			start_strafe(cam + Vector2(-90, H * 0.30), cam + Vector2(W + 90, H * 0.46), 0.55)
+			spec_delay(0.26, func(): start_strafe(cam + Vector2(W + 90, H * 0.62), cam + Vector2(-90, H * 0.44), 0.55))
+			spec_delay(0.52, func(): start_strafe(cam + Vector2(-90, H * 0.52), cam + Vector2(W + 90, H * 0.30), 0.55))
+		"pyre": # SOLAR FLARE: corona around the ship, gouts across the field
+			fx_theme = "solar"
+			fx_theme_col = col
+			fx_theme_until = time + 1.0
+			spec_layer("corona", ORANGE, 0.85, 0.8)
+			spec_layer("wash", Color(1.0, 0.55, 0.25), 0.20, 0.55)
+			for gd in [0.05, 0.2, 0.35]:
+				spec_delay(gd, func():
+					for i in 4:
+						var at = cam + Vector2(randf() * W, randf() * H)
+						flashes.append({"pos": at, "r": randf_range(80.0, 140.0), "life": 0.2, "max": 0.2, "color": Color(1.0, 0.6, 0.25)})
+						burst(at, ORANGE, 14, 360.0)
+						spawn_embers(at, 5, ORANGE))
+			spec_delay(0.55, func(): spec_scatter_embers(10, 3, ORANGE))
+		"scavenger_ship": # SCRAP STORM: a whirling spiral of painted scrap
+			fx_theme = "scrap"
+			fx_theme_col = col
+			fx_theme_until = time + 1.0
+			spec_layer("wash", col, 0.15, 0.5)
+			var scrap_tints = [Color(0.55, 0.95, 0.55), Color(0.62, 0.66, 0.6), Color(0.4, 0.5, 0.42)]
+			for i in 34:
+				if debris.size() >= [120, 80, 44][quality]:
+					break
+				var a = randf() * TAU
+				var rad = randf_range(70.0, 430.0)
+				var tang = Vector2.from_angle(a + PI / 2.0) * randf_range(300.0, 430.0)
+				var outv = Vector2.from_angle(a) * randf_range(60.0, 170.0)
+				debris.append({"pos": player.pos + Vector2.from_angle(a) * rad,
+					"vel": tang + outv, "rot": randf() * TAU, "vr": randf_range(-9.0, 9.0),
+					"life": randf_range(1.0, 1.5), "max": 1.5,
+					"color": scrap_tints[i % 3], "size": randf_range(5.5, 11.5)})
+			spec_wave(col, 0.3, 1650.0) # green shockwave rolls through after
+			spec_delay(0.25, func():
+				rings.append({"pos": player.pos, "r": 380.0, "grow": -1000.0, "life": 0.45, "max": 0.45, "color": Color(0.55, 1.0, 0.65)}))
+			spec_delay(0.3, func(): spawn_crystal_shards(player.pos, 6, 300.0))
+		"glasswing": # LISTENER SCREAM: distortion bands, edges vibrate, echoes
+			fx_theme = "listener"
+			fx_theme_col = col
+			fx_theme_until = time + 1.0
+			spec_layer("bands", col, 0.5, 0.85)
+			spec_layer("wash", col, 0.13, 0.4)
+			spec_wave(col, 0.2, 1750.0)
+			spec_wave(col, 0.42, 1750.0)
+
+
 func special_flash(col: Color) -> void:
 	special_flash_col = col
 	special_flash_t = 0.2
@@ -9911,8 +10160,24 @@ func special_boss_chip(frac: float) -> void:
 	# Weak vs boss ships by design: capped chip through normal boss defenses.
 	if boss.is_empty() or state != "boss":
 		return
+	var bpos = boss.pos
+	var brad = float(boss.r)
 	damage_boss(boss.max_hp * frac, player.pos)
-	add_floater(boss.pos + Vector2(0, -96), "SPECIAL RESISTED", Color(0.85, 0.87, 0.91), 14, 0.9)
+	add_floater(bpos + Vector2(0, -96), "SPECIAL RESISTED", Color(0.85, 0.87, 0.91), 14, 0.9)
+	# Spectacle pass (Dec 27, 2026): the resist must still LOOK like the
+	# boss shrugged off something enormous — hull flash, a screen-scale
+	# impact bloom on the boss, spark burst, shockwave, extra shake.
+	# Visuals only; the chip amount above is untouched.
+	if not boss.is_empty():
+		boss.flash = 1.0
+	var bcol = special_fx_col
+	var bdir = (player.pos - bpos).normalized()
+	flashes.append({"pos": bpos, "r": brad * 1.45, "life": 0.22, "max": 0.22, "color": bcol})
+	burst(bpos + bdir * brad, bcol, 26, 430.0)
+	impact_detail(bpos + bdir * brad, -bdir, bcol, 1.5)
+	rings.append({"pos": bpos, "r": brad * 0.72, "grow": 760.0, "life": 0.42, "max": 0.42, "color": bcol})
+	starbursts.append({"pos": bpos + bdir * brad * 0.8, "r": 18.0, "grow": 520.0, "life": 0.3, "max": 0.3, "color": bcol})
+	add_shake(3.5)
 
 
 func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = false,
@@ -10840,6 +11105,11 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 	var big: bool = e.type in ["bulwark", "tug", "magnet", "carrier"]
 	var is_mini: bool = e.get("mini", false) or e.get("reactor", false)
 	var is_elite: bool = e.get("elite", false)
+	# Spectacle pass (Dec 27, 2026): kills inside a special's themed
+	# window die IN that special's effect (ice, void implosion, gold...)
+	# instead of the generic orange explosion. Visuals only.
+	var theme = fx_theme if time < fx_theme_until else ""
+	var theme_col = fx_theme_col
 	if void_delete:
 		void_delete_fx(e.pos, clampf(e.r * 2.5, 48.0, 125.0), big or is_mini or is_elite)
 		if death_ghosts.size() < [24, 16, 10][quality]:
@@ -10863,14 +11133,36 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 				"r": e.r, "reactor": e.reactor, "life": 0.32, "max": 0.32})
 		burst(e.pos, Color(1.0, 0.95, 0.69), 26 if big else 14, 340.0 if big else 260.0)
 		spawn_crystal_shards(e.pos, 4 if big else 2, 260.0 if big else 200.0) # Dec 24 tune: was 9/5, read as shard spam at density
-		burst(e.pos, Color(1.0, 0.47, 0.28), 34 if big else 18, 300.0 if big else 230.0)
+		burst(e.pos, theme_col if theme != "" else Color(1.0, 0.47, 0.28), 34 if big else 18, 300.0 if big else 230.0)
 		burst(e.pos, e.color, 44 if big else 24, 380.0 if big else 300.0)
 		burst(e.pos, Color.WHITE, 16 if big else 10, 200.0)
 		spawn_debris(e.pos, e.color, 10 if big else 5, 240.0 if big else 180.0)
 		spawn_smoke(e.pos, 8 if big else 4, 70.0)
 		rings.append({"pos": e.pos, "r": 26.0 if big else 16.0, "grow": 720.0 if big else 520.0, "life": 0.34, "max": 0.34, "color": Color(1.0, 0.82, 0.4)})
 		rings.append({"pos": e.pos, "r": 8.0, "grow": 480.0 if big else 340.0, "life": 0.42, "max": 0.42, "color": Color(1.0, 0.47, 0.28)})
-		explosion_detail(e.pos, (120.0 if big else 74.0) * clampf(e.r / 24.0, 0.7, 1.8), e.color, 1.6 if big else 0.85)
+		if theme == "void":
+			# Blossom kills unmake ships: inward collapse, no fireball.
+			void_delete_fx(e.pos, clampf(e.r * 2.6, 48.0, 130.0), big or is_mini or is_elite, false)
+		elif theme == "cryo":
+			# Cryo kills shatter as ice: pale flash, ice burst, ice debris.
+			flashes.append({"pos": e.pos, "r": 56.0 if big else 38.0, "life": 0.16, "max": 0.16, "color": Color(0.85, 0.98, 1.0)})
+			burst(e.pos, Color(0.85, 0.98, 1.0), 20 if big else 12, 300.0 if big else 220.0)
+			spawn_debris(e.pos, Color(0.68, 0.97, 1.0), 8 if big else 5, 260.0 if big else 200.0)
+		else:
+			explosion_detail(e.pos, (120.0 if big else 74.0) * clampf(e.r / 24.0, 0.7, 1.8), theme_col if theme != "" else e.color, 1.6 if big else 0.85)
+		match theme: # themed aftermath, one signature garnish per special
+			"nova":
+				burst(e.pos, Color.WHITE, 8, 300.0)
+			"solar":
+				spawn_embers(e.pos, 5, ORANGE)
+			"scrap":
+				spawn_debris(e.pos, Color(0.55, 0.6, 0.5), 4, 300.0)
+			"bell":
+				rings.append({"pos": e.pos, "r": 12.0, "grow": 360.0, "life": 0.3, "max": 0.3, "color": GOLD})
+			"wingmate":
+				starbursts.append({"pos": e.pos, "r": 8.0, "grow": 340.0, "life": 0.22, "max": 0.22, "color": Color(0.45, 1.0, 0.78)})
+			"listener":
+				rings.append({"pos": e.pos, "r": 10.0, "grow": 520.0, "life": 0.28, "max": 0.28, "color": Color(0.78, 0.94, 1.0)})
 		if e.get("elite", false) or e.get("mini", false) or e.get("reactor", false):
 			starbursts.append({"pos": e.pos, "r": 16.0, "grow": 620.0, "life": 0.36, "max": 0.36, "color": GOLD})
 			rings.append({"pos": e.pos, "r": 20.0, "grow": 860.0, "life": 0.55, "max": 0.55, "color": GOLD})
@@ -13099,6 +13391,10 @@ func update_fx(delta: float) -> void:
 		elif pkind == "crystal":
 			p["rot"] = float(p.get("rot", 0.0)) + float(p.get("vr", 0.0)) * delta
 			p.vel.y += delta * 60.0 # crystals arc, then settle
+		elif pkind == "petal":
+			p["rot"] = float(p.get("rot", 0.0)) + float(p.get("vr", 0.0)) * delta
+			p.vel.y += delta * 34.0 # petals sink gently and sway
+			p.vel.x += sin(time * 2.6 + p.pos.y * 0.021 + float(p.get("rot", 0.0))) * delta * 34.0
 		elif pkind == "ember":
 			p.vel.y += delta * 150.0 # ember fallout sinks and drifts
 			p.vel.x += sin(time * 7.0 + p.pos.y * 0.05) * delta * 26.0
@@ -20346,6 +20642,23 @@ func draw_fx_layer(ci) -> void:
 			ci.draw_line(sb.pos + Vector2.from_angle(a) * sb.r * 0.35,
 				sb.pos + Vector2.from_angle(a) * sb.r, Color(sb.color, alpha), 2.6, true)
 		glow_disc(ci, sb.pos, sb.r * (1.25 if oc("crit") or oc("targeting") else 0.7), sb.color, 0.5 * alpha)
+	# Wingmate Strike strafing passes (spectacle pass, Dec 27, 2026):
+	# the wingmate itself, raking the field — drone sprite + hot glow.
+	for s in strafes:
+		var shp = Vector2(s.from).lerp(Vector2(s.to), clampf(float(s.t) / float(s.max), 0.0, 1.0))
+		var sdir2 = (Vector2(s.to) - Vector2(s.from)).normalized()
+		glow_disc(ci, shp, 46.0, Color(0.45, 1.0, 0.78), 0.45)
+		if sprites.has("drone"):
+			var dtex = sprites["drone"]
+			ci.draw_set_transform(shp, sdir2.angle(), Vector2.ONE)
+			ci.draw_texture_rect(dtex, Rect2(Vector2(-30, -30), Vector2(60, 60)), false, Color(1, 1, 1, 0.95))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			var spp = sdir2.orthogonal()
+			ci.draw_colored_polygon(PackedVector2Array([
+				shp + sdir2 * 20.0, shp + spp * 11.0 - sdir2 * 12.0,
+				shp - sdir2 * 6.0, shp - spp * 11.0 - sdir2 * 12.0]),
+				Color(0.45, 1.0, 0.78, 0.9))
 	# hot particles: textured GPU quads (spark streak / ember glow /
 	# flame teardrop), smoke handled in main pass
 	for p in particles:
@@ -20371,6 +20684,24 @@ func draw_fx_layer(ci) -> void:
 				ci.draw_colored_polygon(star_pts(p.pos, p.r, p.r * 0.42, 4, float(p.get("rot", 0.0))), Color(1.0, 0.82, 0.4, alpha))
 			var tw = 0.5 + 0.5 * sin(time * 11.0 + p.pos.x * 0.2)
 			ci.draw_line(p.pos + Vector2(-p.r, 0), p.pos + Vector2(p.r, 0), Color(1, 1, 1, alpha * tw * 0.8), 1.2, true)
+			continue
+		if pkind == "petal":
+			# Void Blossom petal: two-tone teardrop, tumbling in the dark.
+			var prot = float(p.get("rot", 0.0))
+			var pd = Vector2.from_angle(prot)
+			var pp2 = pd.orthogonal()
+			var pr = p.r
+			var pet_pts = PackedVector2Array([
+				p.pos + pd * pr * 1.5,
+				p.pos + pp2 * pr * 0.8 + pd * pr * 0.1,
+				p.pos - pd * pr * 1.1,
+				p.pos - pp2 * pr * 0.8 + pd * pr * 0.1])
+			ci.draw_colored_polygon(pet_pts, Color(p.color, alpha * 0.85))
+			var pet_in = PackedVector2Array([
+				p.pos + pd * pr * 0.8, p.pos + pp2 * pr * 0.38,
+				p.pos - pd * pr * 0.5, p.pos - pp2 * pr * 0.38])
+			ci.draw_colored_polygon(pet_in, Color(0.92, 0.86, 1.0, alpha * 0.7))
+			glow_disc(ci, p.pos, pr * 1.7, p.color, alpha * 0.3)
 			continue
 		if pkind == "ember":
 			alpha *= 0.55 + 0.45 * sin(time * 13.0 + p.pos.x * 0.11 + p.pos.y * 0.07)
@@ -20783,9 +21114,146 @@ func draw_sector_card() -> void:
 		text("Recover the fragment. Bring Vespera a sunrise.", Vector2(0, H / 2 + 66), 16, Color(0.85, 0.9, 1.0, a))
 
 
+# --- Spectacle pass screen layers (Dec 27, 2026) -----------------------
+# Drawn in draw_hud's screen space, under the HUD panels. Each kind is
+# one special's signature: frost creep (Cryo), light rays (Bell), sound
+# bands (Listener), corona (Solar Flare), plain washes (Nova / Void /
+# Wingmate / Scrap). Alpha discipline: peaks are brief and moderate so
+# the player ship and incoming fire stay readable throughout.
+
+func _sfx_hash(n: float) -> float:
+	var h = sin(n * 12.9898) * 43758.5453
+	return h - floor(h)
+
+
+func _sfx_env(l: Dictionary) -> float:
+	var age = float(l.age)
+	var dur = maxf(0.01, float(l.max))
+	var attack = clampf(age / 0.06, 0.0, 1.0)
+	return attack * pow(clampf(1.0 - age / dur, 0.0, 1.0), 1.35)
+
+
+func _spec_screen_pos(p: Vector2) -> Vector2:
+	# world -> HUD screen space (mirrors wbase()/wzoomv()).
+	return (p - cam) * view_zoom + Vector2(W, H) * 0.5 * (1.0 - view_zoom) + shake_offset * view_zoom
+
+
+func draw_sfx_layers() -> void:
+	for l in sfx_layers:
+		var env = _sfx_env(l)
+		if env <= 0.003:
+			continue
+		var peak = float(l.peak)
+		var col: Color = l.color
+		var seed = float(l.seed)
+		match str(l.kind):
+			"wash":
+				draw_rect(Rect2(0, 0, W, H), Color(col, peak * env))
+			"frost":
+				# ice-blue wash + jagged frost creeping in from all edges
+				draw_rect(Rect2(0, 0, W, H), Color(col, peak * env * 0.30))
+				var depth = lerpf(10.0, 66.0, clampf(float(l.age) / (float(l.max) * 0.55), 0.0, 1.0))
+				var ea = peak * env
+				for side in 4:
+					var pts = PackedVector2Array()
+					var nseg = 14
+					for si in nseg + 1:
+						var t01 = float(si) / float(nseg)
+						var jag = depth * (0.55 + 0.7 * _sfx_hash(seed + float(side) * 31.0 + float(si) * 7.0))
+						match side:
+							0:
+								pts.append(Vector2(t01 * W, jag))
+							1:
+								pts.append(Vector2(t01 * W, H - jag))
+							2:
+								pts.append(Vector2(jag, t01 * H))
+							3:
+								pts.append(Vector2(W - jag, t01 * H))
+					var poly = PackedVector2Array()
+					match side:
+						0:
+							poly.append(Vector2(0, 0))
+							poly.append_array(pts)
+							poly.append(Vector2(W, 0))
+						1:
+							poly.append(Vector2(0, H))
+							poly.append_array(pts)
+							poly.append(Vector2(W, H))
+						2:
+							poly.append(Vector2(0, 0))
+							poly.append_array(pts)
+							poly.append(Vector2(0, H))
+						3:
+							poly.append(Vector2(W, 0))
+							poly.append_array(pts)
+							poly.append(Vector2(W, H))
+					draw_colored_polygon(poly, Color(col, 0.34 * ea))
+					draw_polyline(pts, Color(1, 1, 1, 0.5 * ea), 2.0, true)
+				for i in 26: # frost sparkles twinkling along the creep front
+					var sd = i % 4
+					var t01 = _sfx_hash(seed + float(i) * 3.1)
+					var dd = depth * (0.3 + 0.7 * _sfx_hash(seed + float(i) * 7.7))
+					var sp = Vector2.ZERO
+					match sd:
+						0:
+							sp = Vector2(t01 * W, dd)
+						1:
+							sp = Vector2(t01 * W, H - dd)
+						2:
+							sp = Vector2(dd, t01 * H)
+						3:
+							sp = Vector2(W - dd, t01 * H)
+					var tw = ea * (0.4 + 0.6 * absf(sin(time * 8.0 + float(i))))
+					draw_circle(sp, 1.8, Color(1, 1, 1, tw))
+			"rays":
+				# Cathedral Bell: slow golden rays wheel out from the ship
+				var center = _spec_screen_pos(player.pos)
+				var ea2 = peak * env
+				for k in 10:
+					var ang = seed + float(l.age) * 0.8 + TAU * float(k) / 10.0
+					var w2 = 0.09 + 0.03 * sin(float(l.age) * 2.0 + float(k))
+					var a2 = ea2 * (0.5 if k % 2 == 0 else 0.28)
+					draw_colored_polygon(PackedVector2Array([center,
+						center + Vector2.from_angle(ang - w2) * 980.0,
+						center + Vector2.from_angle(ang + w2) * 980.0]), Color(col, a2))
+				draw_circle(center, 60.0, Color(1, 1, 1, ea2 * 0.35))
+			"bands":
+				# Listener Scream: pale distortion bands shear sideways,
+				# screen edges vibrate
+				var ea3 = peak * env
+				for i in 7:
+					var by = (float(i) + 0.5) * H / 7.0 + sin(float(l.age) * 3.0 + float(i)) * 4.0
+					var bh = 20.0 + 14.0 * sin(float(i) * 2.3)
+					var xoff = sin(float(l.age) * 26.0 + float(i) * 1.93) * 12.0
+					draw_rect(Rect2(xoff - 20, by - bh * 0.5, W + 40, bh), Color(col, 0.30 * ea3))
+					draw_rect(Rect2(xoff - 20, by - 1.0, W + 40, 2.0), Color(1, 1, 1, 0.5 * ea3))
+				var jx = sin(float(l.age) * 40.0) * 2.0
+				draw_rect(Rect2(2 + jx, 0, 2, H), Color(col, 0.6 * ea3))
+				draw_rect(Rect2(W - 4 - jx, 0, 2, H), Color(col, 0.6 * ea3))
+			"corona":
+				# Solar Flare: layered corona glow at the ship + flame
+				# tongues licking in from the top and bottom edges
+				var center2 = _spec_screen_pos(player.pos)
+				var ea4 = peak * env
+				draw_circle(center2, 380.0, Color(col, 0.16 * ea4))
+				draw_circle(center2, 240.0, Color(col.lightened(0.35), 0.20 * ea4))
+				draw_circle(center2, 140.0, Color(1.0, 0.95, 0.85, 0.22 * ea4))
+				var fscale = clampf(ea4 * 1.6, 0.0, 1.0)
+				for i in 14:
+					var fx0 = (float(i) + 0.5) * (W / 14.0) + (_sfx_hash(seed + float(i) * 3.0) - 0.5) * 22.0
+					var fh = (30.0 + 34.0 * (0.5 + 0.5 * sin(time * 22.0 + float(i) * 1.93))) * fscale
+					draw_colored_polygon(PackedVector2Array([
+						Vector2(fx0 - 20, H), Vector2(fx0 + 20, H), Vector2(fx0, H - fh)]),
+						Color(col, 0.30 * ea4))
+					draw_colored_polygon(PackedVector2Array([
+						Vector2(fx0 - 14, 0), Vector2(fx0 + 14, 0), Vector2(fx0, fh * 0.6)]),
+						Color(col, 0.22 * ea4))
+
+
 func draw_hud() -> void:
 	if special_flash_t > 0.0:
 		draw_rect(Rect2(0, 0, W, H), Color(special_flash_col, special_flash_t * 0.55))
+	draw_sfx_layers() # spectacle pass layers, under the HUD panels
 	# backing panels — SHARDLINE shard-cut (Dec 26, 2026)
 	draw_shard_panel(Rect2(12, 10, 252, 104), Color(CYAN, 0.55), Color(UI_VOID, 0.55), 9.0)
 	draw_shard_panel(Rect2(W - 264, 10, 252, 58), Color(CYAN, 0.55), Color(UI_VOID, 0.55), 9.0)
