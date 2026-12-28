@@ -91,12 +91,19 @@ procedural synthesis remains as fallback if a file is missing.
   3 accessory slots**. Roster (Dec 23, 2026 rework): **13 weapons** (Ion
   Cannon, **Nova Blaster**, Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
-  Hullborer Hive, Sub-Zero, Black Hole, Acid Bomb, Soul Steal Rounds**) + **11 accessories** (Overclocked Cannons, Split Shot,
+  Hullborer Hive, Sub-Zero, Black Hole, Acid Bomb, Soul Steal Rounds**) + **12 accessories** (Overclocked Cannons, Split Shot,
   Afterburner, Orbit Drone, Reactor Core, Crit Core,
-  **Scavenger Core, Detonator Rounds, Salvage Collector, Dash Capacitor,
-  Repulser Shield**).
-  Reactor Core is the damage accessory, Overclocked Cannons the fire-rate
-  one; Crit Core covers crit chance + crit damage. Dec 24, 2026 (Christopher):
+  **Tribute Core, Detonator Rounds, Salvage Collector, Dash Capacitor,
+  Repulser Shield, Giantslayer Core**).
+  Dec 27, 2026 accessory rework (Christopher): Reactor Core is **the
+  Vent** now — firing stores heat, a full store vents as a damage pulse
+  (Overclocked Cannons alone owns damage/fire-rate stats); Afterburner
+  owns dash speed/distance + the solar fire trail only, Dash Capacitor
+  alone owns dash recharge + dash-through damage; Scavenger Core became
+  **Tribute Core** (kills charge an extra special use — no kill healing;
+  heal cells + Soul Steal own sustain); new 12th accessory
+  **Giantslayer Core** (+damage vs elites/minibosses/bosses only).
+  Crit Core covers crit chance + crit damage. Dec 24, 2026 (Christopher):
   Armor Plating / Aegis Shield / Spite Armor removed; Salvage Collector
   (pickup field, bonus shards, stronger repairs) and Dash Capacitor (faster
   dash that damages ships you pass through) added instead; Repulser Shield
@@ -137,8 +144,8 @@ procedural synthesis remains as fallback if a file is missing.
   silhouettes/tints, starting loadouts, perks, weaknesses, and faction ties —
   **07 Standard** (free, Vespera), **Lancer** ◆600 (Iron Concord, fast/crit,
   hull 75, CRYO BOMB special: screen-wide freeze/shatter blast, tough ships and
-  bosses weakened +50% for 6s), **Scavenger** ◆700 (Merc Guild, +35% contract pay/magnet/kill
-  repair), **Bastion** ◆800 (Dawnbound, hull 150, Aegis + Spite start, slow),
+  bosses weakened +50% for 6s), **Scavenger** ◆700 (Merc Guild, +35% contract pay/magnet/kills
+  charge the special), **Bastion** ◆800 (Dawnbound, hull 150, Aegis + Spite start, slow),
   **Wraith** ◆900 (Wakeborn, cloak dash/backstab crit, hull 70), **Carrier**
   ◆1000 (Helion, Orbit Drone start/+45% drone damage, weak cannons), **Pyre**
   ◆1100 (Dawnbound splinter, Flak start, Flak/Hullborer +35%, heat/FULL BURN),
@@ -154,12 +161,14 @@ procedural synthesis remains as fallback if a file is missing.
   **Tesla Shield** shock bubble, seekers, cluster **Flak Cannon** shells
   with shrapnel cones, an orbiting **Plasma Saw**, pull-then-explode
   **Singularity Mines**, and **Hullborer Hive** drone bugs latching hulls for DoT —
-  13 weapons, 11 accessories, 30 ascensions (16 weapon + 14 accessory,
+  13 weapons, 12 accessories, 30 ascensions (16 weapon + 14 accessory,
   separate tracks), 15 triples (9 weapon + 6 accessory). Overdrive
   (rapid+reactor): heat, every 10th volley an overcharged slug, release
   to vent a shockwave. Salvage Collector widens the pickup field, pays bonus
-  shards, and strengthens repair pickups; Dash Capacitor speeds dash recharge
-  and damages ships dashed through; Repulser Shield pushes ships away
+  shards, and strengthens repair pickups; Dash Capacitor is the
+  dash-recharge piece (and damages ships dashed through); Tribute Core
+  turns kills into extra special charges; Giantslayer Core adds damage
+  vs elites, minibosses and bosses only; Repulser Shield pushes ships away
   when your hull takes damage, on a 6/5/4s cooldown by level.
 - Enemies: Drifters, Darts, Weavers (shoot back), Bulwarks, Mines.
 - Kill-streak banners, shard pickups with a soft low tick (bell ping removed Dec 23), chunky 90s RTS

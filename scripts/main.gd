@@ -139,14 +139,15 @@ const UPGRADES := [
 	{"id": "soulsteal", "cat": "WEAPON", "name": "Soul Steal Rounds", "desc": "Fires pale soul-light bolts at the nearest rogue. Shots can steal life force — stolen light from the shattered sun: 4.5% chance per hit to send a wisp home that restores 1 hull. Steals dim an enemy; 3 steals leave it HOLLOW — slower, and its death bursts into healing wisps."},
 	{"id": "rapid", "cat": "PASSIVE", "name": "Overclocked Cannons", "desc": "Cannons cycle 55% faster. Fire rate, pure and simple."},
 	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan. With Ion Cannon, splits the beam into extra beams instead."},
-	{"id": "afterburner", "cat": "PASSIVE", "name": "Afterburner", "desc": "Dash is faster and goes farther, and recharges quicker per level. Dashing leaves a trail of solar fire that burns enemies who fly through it."},
+	{"id": "afterburner", "cat": "PASSIVE", "name": "Afterburner", "desc": "Dash is faster and goes farther per level. Dashing leaves a trail of solar fire that burns enemies who fly through it. (Dash recharge belongs to Dash Capacitor.)"},
 	{"id": "drone", "cat": "PASSIVE", "name": "Orbit Drone", "desc": "A drone orbits your ship and auto-fires at the nearest enemy."},
-	{"id": "reactor", "cat": "PASSIVE", "name": "Reactor Core", "desc": "+18% damage and +5% fire rate. Damage focus."},
+	{"id": "reactor", "cat": "PASSIVE", "name": "Reactor Core", "desc": "THE VENT: firing stores heat in the reactor — watch the glow around your ship build. When the store fills, it vents as a damage pulse all around you. Higher levels store faster and vent harder."},
 	{"id": "crit", "cat": "PASSIVE", "name": "Crit Core", "desc": "+10% crit chance and +0.7x crit damage. Gold starbursts."},
-	{"id": "scavenger", "cat": "PASSIVE", "name": "Scavenger Core", "desc": "Kills restore hull, capped per second. Sustain, not immortality."},
+	{"id": "scavenger", "cat": "PASSIVE", "name": "Tribute Core", "desc": "Every kill is an offering. Kills build charge toward an EXTRA use of your ship special: fill the count, gain +1 special charge (up to your run's cap). Higher levels need fewer kills."},
 	{"id": "detonator", "cat": "PASSIVE", "name": "Detonator Rounds", "desc": "Kills explode, damaging nearby rogues. Explosions can chain."},
 	{"id": "magnet", "cat": "PASSIVE", "name": "Salvage Collector", "desc": "Pulls shards in from much farther. Every few shards pays a bonus shard, and repair cells restore +20% more hull per level."},
-	{"id": "dash", "cat": "PASSIVE", "name": "Dash Capacitor", "desc": "Dash recharges 20% faster per level. Dashing through ships damages and knocks them back."},
+	{"id": "dash", "cat": "PASSIVE", "name": "Dash Capacitor", "desc": "Dash recharges 28% faster per level — this is the dash-recharge piece. Dashing through ships damages and knocks them back."},
+	{"id": "giantslayer", "cat": "PASSIVE", "name": "Giantslayer Core", "desc": "Bonus damage against the big targets only: elites, minibosses and bosses take extra damage from everything you do (+10% at LV1, +18% LV2, +28% LV3). Trash is untouched. At LV4, breaking a boss part leaves the boss vulnerable for a few seconds."},
 	{"id": "repulser", "cat": "PASSIVE", "name": "Repulser Shield", "desc": "When your hull takes damage, a reflect bubble surrounds your ship for 2.5 seconds: enemy ships are pushed away and enemy fire is reflected back at them. Then it cools down for 50 seconds. Higher levels: shorter cooldown, wider bubble."},
 ]
 
@@ -179,7 +180,7 @@ const EVOLUTIONS := [
 	["meltingbrood", "Melting Brood", "acidbomb", "hullborer", "Drone bugs chew melted hulls much harder and acid clouds hatch fresh bugs on ships inside.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
 	["glasscannon", "Glass Cannon", "reactor", "crit", "Reactor Core + Crit Core EVOLVE: huge damage and crit, and periodic fans of forced-crit glass shards. Hull capped low. Kill first or die.", "PASSIVE"],
-	["harvestfield", "Harvest Field", "magnet", "scavenger", "Huge collector field. Kills heal more, repair cells restore 50% more, overheal becomes a shield.", "PASSIVE"],
+	["harvestfield", "Harvest Field", "magnet", "scavenger", "Huge collector field. Its pulse restores hull, repair cells restore 50% more, overheal becomes a shield, and kills feed the Tribute faster.", "PASSIVE"],
 	["pinball", "Solar Fan", "split", "afterburner", "+1 projectile; your dash solar-fire trail is wider, lasts longer and burns much harder.", "PASSIVE"],
 	["carrier", "Carrier Wing", "split", "drone", "Split Shot + Orbit Drone EVOLVE into a squadron: +2 drones with split shots that periodically converge in one coordinated strike on the toughest ship in range.", "PASSIVE"],
 	["overdrive", "Heat Slug", "rapid", "reactor", "Hold fire to build heat. Every 10th shot is an overcharged slug. Release to vent. Cannons also hit 15% harder and cycle 10% faster.", "PASSIVE"],
@@ -211,9 +212,9 @@ const TRIPLE_ASCENSIONS := [
 	# --- ACCESSORY triples (Christopher, Dec 23: three accessories, crazy ones)
 	["glassstar", "GLASS STAR", "reactor", "crit", "rapid", "Damage, crit and fire rate through the roof, fans of forced-crit glass shards, hull capped at 70. A star that shatters or shines.", "PASSIVE"],
 	["slipstreamsov", "SLIPSTREAM SOVEREIGN", "dash", "magnet", "rapid", "Near-constant dashing that hits harder, vacuum collector field, faster cannons — 60% faster while you dash. You are the weather.", "PASSIVE"],
-	["carriongod", "CARRION GOD", "scavenger", "detonator", "magnet", "Kills heal, explode and build overheal shield; the collector field drags every scrap home.", "PASSIVE"],
+	["carriongod", "CARRION GOD", "scavenger", "detonator", "magnet", "Kills explode and feed the Tribute; healing overflow builds an overheal shield; the collector field drags every scrap home.", "PASSIVE"],
 	["swarmsovereign", "SWARM SOVEREIGN", "drone", "split", "afterburner", "Drone fleet firing split shots everywhere over a huge solar-fire dash trail. Bullet cathedral, accessory edition.", "PASSIVE"],
-	["bloodengine", "BLOOD ENGINE", "scavenger", "rapid", "detonator", "Kill chains heal, explode and spin the cannons faster. Momentum is life.", "PASSIVE"],
+	["bloodengine", "BLOOD ENGINE", "scavenger", "rapid", "detonator", "Kill chains explode, feed the Tribute and spin the cannons faster. Momentum is life.", "PASSIVE"],
 	["thornsov", "THORN SOVEREIGN", "repulser", "dash", "scavenger", "Reflect bubble damages and heals, thorn shockwaves fire around you, cooldown much faster.", "PASSIVE"],
 ]
 
@@ -234,11 +235,12 @@ const OVERCLOCK_DESC := {
 	"soulsteal": "LV4: UNSTABLE — 8% steal chance, wisps restore 2 hull, bolts fly in threes.",
 	"rapid": "LV4: cannons cycle 90% faster again. A hose of light.",
 	"split": "LV4: +2 projectiles per volley.",
-	"afterburner": "LV4: UNSTABLE — dash is much faster and farther, recharges in a blink, and the solar fire trail is huge and burns hard.",
+	"afterburner": "LV4: UNSTABLE — dash is much faster and farther, and the solar fire trail is huge and burns hard.",
 	"drone": "LV4: +2 sparking overdrive drones. Your own escort wing.",
-	"reactor": "LV4: +45% damage and +15% fire rate.",
+	"reactor": "LV4: the vent stores heat far faster and the pulse hits much harder.",
 	"crit": "LV4: +15% crit chance and +1.2x crit damage.",
-	"scavenger": "LV4: 1.5 hull per kill, up to 8 hull/sec.",
+	"scavenger": "LV4: only 12 kills per +1 special charge.",
+	"giantslayer": "LV4: +40% damage vs elites, minibosses and bosses, and breaking a boss part leaves it vulnerable (+25% damage taken) for 2.5s.",
 	"detonator": "LV4: huge kill explosions that chain deep.",
 	"magnet": "LV4: enormous collector field, bonus shard every 2 shards, repair cells restore +80% hull.",
 	"dash": "LV4: dash recharges in under half a second and hits like a lance.",
@@ -293,7 +295,7 @@ const ASC_PLAIN_DESC := {
 	"twinsing": "Black Hole + Singularity Mines: faster singularities with wider pull, hotter crush and bigger collapse; mines pull much harder and blast bigger.",
 	"cryostorm": "Sub-Zero + Tesla Shield: +2 faster ice shards, frozen ships shatter into a frost nova, electric bubble shocks harder.",
 	"glasscannon": "Reactor Core + Crit Core EVOLVE: much more damage and crit, periodic fans of forced-crit glass shards, but your max hull is capped low.",
-	"harvestfield": "Salvage Collector + Scavenger Core: huge pickup field, kills heal more, repair cells restore much more, healing past full hull becomes a shield.",
+	"harvestfield": "Salvage Collector + Tribute Core: huge pickup field, its pulse restores hull, repair cells restore much more, healing past full hull becomes a shield. Kills feed the Tribute faster.",
 	"pinball": "Split Shot + Afterburner: +1 projectile, and dashing leaves a wider, longer, harder-burning solar fire trail.",
 	"carrier": "Split Shot + Orbit Drone EVOLVE: +2 drones with split shots; the wing periodically converges in a coordinated strike on the toughest ship in range.",
 	"overdrive": "Overclocked Cannons + Reactor Core: holding fire builds heat and fire rate; every 10th shot is a huge piercing slug, releasing vents a shockwave.",
@@ -315,16 +317,16 @@ const ASC_PLAIN_DESC := {
 	"frozensing": "Black Hole + Sub-Zero: gravity pulls ships into the crush core and chills them; a frozen singularity pulses ahead of you.",
 	"staticbrood2": "Chain Lightning + Plasma Saw: orbiting saw blades arc lightning to nearby ships.",
 	"blastwave": "Repulser Shield + Detonator Rounds: ships pushed by the reflect bubble explode into their neighbours.",
-	"thornharvest": "Repulser Shield + Scavenger Core: reflect bubble damages pushed ships and heals you.",
+	"thornharvest": "Repulser Shield + Tribute Core: reflect bubble damages pushed ships and heals you.",
 	"frozenhorizon": "Black Hole + Singularity Mines + Sub-Zero: gravity drags ships into a freezing, crushing core.",
 	"grindercat": "Plasma Saw + Singularity Mines + Tesla Shield: mines pull ships into your saw and electric bubble.",
 	"staticswarm": "Seeker Missiles + Hullborer Hive + Chain Lightning: missiles and bugs arc lightning between ships.",
-	"thornsov": "Repulser Shield + Dash Capacitor + Scavenger Core: damaging, healing reflect bubble plus thorn shockwaves.",
+	"thornsov": "Repulser Shield + Dash Capacitor + Tribute Core: damaging, healing reflect bubble plus thorn shockwaves.",
 	"glassstar": "Reactor + Crit + Rapid EVOLVE: huge damage, crit and fire rate, fans of forced-crit glass shards, but max hull capped at 70.",
 	"slipstreamsov": "Dash Capacitor + Salvage Collector + Overclocked Cannons EVOLVE: dash almost constantly with shockwaves, vacuum up every pickup, cannons fire faster — 60% faster while you dash.",
-	"carriongod": "Scavenger + Detonator + Salvage Collector: kills heal you, explode, and build an overheal shield; pickups fly to you.",
+	"carriongod": "Tribute + Detonator + Salvage Collector: kills explode and feed the Tribute faster, healing overflow builds an overheal shield; pickups fly to you.",
 	"swarmsovereign": "Drone + Split + Afterburner: drone fleet firing split shots everywhere, and your dash trail is a huge solar fire wake.",
-	"bloodengine": "Scavenger + Rapid + Detonator: kill chains heal you, explode, and speed up your cannons.",
+	"bloodengine": "Tribute + Rapid + Detonator: kill chains explode, feed the Tribute, and speed up your cannons.",
 }
 
 
@@ -485,7 +487,7 @@ const SHIPS := [
 		"loadout": "Flaming Rounds + Flak Cannon LV1", "perk": "Flak/Hullborer +35% · regular shot on fire, cooled rounds -5% damage; firing builds gun heat, full heat fires FULL BURN rounds", "weak": "Hull 95 · stop firing to cool the main gun.", "demo": true, "story": "Helion Combine hired Pyre. Helion does not want to save the sunrise. Helion wants to own it.", "plan": "PLAN: Own the sunrise. Meter the daylight.", "ending": "Morning comes back with a price list. Helion meters the daylight and leases sunrise to freezing worlds.", "special": "SOLAR FLARE", "special_desc": "Ignites the whole screen. Weak vs boss ships."},
 	{"id": "scavenger_ship", "name": "JACKAL", "faction": "The Cartel", "faction_id": "cartel", "faction_short": "CARTEL", "cost": 700,
 		"tint": Color(0.82, 1.08, 0.68), "sx": 0.95, "sy": 1.14,
-		"loadout": ".45 Ballistic Rounds + Scavenger Core LV1", "perk": "+35% Power Shards · huge magnet · kill repair", "weak": "Damage -10% · hull 110.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
+		"loadout": ".45 Ballistic Rounds + Tribute Core LV1", "perk": "+35% Power Shards · huge magnet · kills charge the special", "weak": "Damage -10% · hull 110.", "demo": true, "story": "The Cartel hired Jackal on percentage. Eight shards are the biggest score in the galaxy, if the price is right.", "plan": "PLAN: Sell the shards. Ransom the sunrise.", "ending": "The shards go to the highest bidder. The sunrise returns - after the Cartel is paid in full.", "special": "SCRAP STORM", "special_desc": "Vortex drags in and shreds trash for shards + hull. Weak vs boss ships."},
 	{"id": "glasswing", "name": "GLASSWING", "faction": "Machine Collective", "faction_id": "machines", "faction_short": "MACHINES", "cost": 1200,
 		"tint": Color(0.82, 1.12, 1.18), "sx": 1.1, "sy": 0.9,
 		"loadout": "Prism Repeater — beam pulses beam out to nearby ships on hit", "perk": "Damage +55% · +15% crit · +8% speed", "weak": "Hull 55. Beautiful. Breakable.", "demo": true, "story": "The Machine Collective hired Glasswing. The machines need power, and the shards are more power than anything left.", "plan": "PLAN: The sun as a power source for the machines.", "ending": "The machines take the sun as their power source. The lights stay on - for them first.", "special": "LISTENER SCREAM", "special_desc": "Shatters trash, freezes the rest. Weak vs boss ships."},
@@ -867,6 +869,7 @@ func _setup_graphics() -> void:
 			"icon_blackhole", "icon_subzero", "icon_acidbomb", "icon_soulsteal", "icon_rapid", "icon_split",
 			"icon_afterburner", "icon_drone", "icon_reactor", "icon_crit",
 			"icon_scavenger", "icon_detonator", "icon_magnet", "icon_dash",
+			"icon_giantslayer",
 			"icon_repulser",
 			"zone0", "zone1", "zone2", "zone3", "zone4", "zone5", "zone6", "zone7",
 			"pickup_shard", "pickup_medkit", "pickup_reactor", "fragment",
@@ -1374,7 +1377,7 @@ func reset_player() -> void:
 		"singmines": 0, "mines_timer": 0.0, "hullborer": 0, "hullborer_timer": 0.0, "hullborer_sfx_t": 0.0,
 		"subzero": 0, "subzero_timer": 0.0, "subzero_sfx_t": 0.0, "blackhole": 0, "blackhole_timer": 0.0, "acidbomb": 0, "acidbomb_timer": 0.0, "acid_bonus": 0,
 		"soulsteal": 0, "soulsteal_timer": 0.0,
-		"scavenger": 0, "scav_budget": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
+		"scavenger": 0, "scav_budget": 0.0, "vent_store": 0.0, "tribute_prog": 0.0, "detonator": 0, "deton_count": 0, "deton_window_t": 0.0,
 		"collector": 0, "collector_count": 0, "dashcap": 0, "dash_hits": [], "repulser": 0, "repulser_cd": 0.0, "repulser_flash": 0.0, "repulser_active_t": 0.0, "skyfall_t": 0.0, "abszero_t": 0.0, "overheal": 0.0,
 		"blood_heat": 0.0, "hull_cap": 0.0, "fusion_t": {}, "fusion_fired": {}, "fusion_hit_count": 0, "fusion_guard": false, # 0 = no cap; Glass Cannon/GLASS STAR set it
 		"ship_id": selected_ship, "ship_salvage_mult": 1.0, "ship_drone_mult": 1.0,
@@ -3220,6 +3223,17 @@ func update_player(delta: float) -> void:
 		elif player.heat > 0.0:
 			player.heat = maxf(0.0, player.heat - delta * 1.5)
 	player.was_firing = firing
+	# Reactor Core — THE VENT: firing stores heat; a full store vents.
+	if effective_level("reactor") > 0 and player.hp > 0.0:
+		if firing:
+			var rp2 = reactor_params()
+			player["vent_store"] = minf(100.0, float(player.get("vent_store", 0.0)) + float(rp2.store_rate) * delta)
+			if float(player.get("vent_store", 0.0)) >= 100.0:
+				reactor_vent()
+			elif float(player.get("vent_store", 0.0)) > 72.0 and randf() < 0.35:
+				spawn_embers(player.pos, 1, Color(1.0, 0.55, 0.25)) # about to vent
+		else:
+			player["vent_store"] = maxf(0.0, float(player.get("vent_store", 0.0)) - 10.0 * delta)
 	if has_contract("engineer") and player.hp > 0.0 and player.hp < player.max_hp and run_time - float(player.last_damage_t) >= 5.0:
 		player.engineer_t = float(player.engineer_t) + delta
 		if float(player.engineer_t) >= 10.0:
@@ -3693,7 +3707,8 @@ func trait_word(id: String) -> String:
 		"saw": "saw cuts", "singmines": "gravity mines", "hullborer": "drone bugs",
 		"blackhole": "gravity crush", "subzero": "freeze in place", "acidbomb": "acid aerosol clouds", "soulsteal": "soul-light bolts", "rapid": "rapid volleys",
 		"split": "split shots", "afterburner": "solar fire trail", "drone": "drone shots",
-		"reactor": "reactor bursts", "crit": "crit bursts", "scavenger": "healing",
+		"reactor": "reactor bursts", "crit": "crit bursts", "scavenger": "tribute",
+		"giantslayer": "giantslayer lances",
 		"detonator": "kill explosions", "magnet": "pickup pull", "dash": "dash shockwaves",
 		"repulser": "reflect bubble"}
 	return str(words.get(id, power_name(id)))
@@ -3705,8 +3720,9 @@ func synergy_desc(comps: Array) -> String:
 		parts.append(trait_word(cid))
 	var mods = {"rapid": "extra rapid shots", "split": "extra split shots",
 		"afterburner": "fusion hits ignite ships and lay solar fire", "drone": "drones join the volley",
-		"reactor": "blasts hit harder", "crit": "fusion shots always crit",
-		"scavenger": "fusion hits heal you", "detonator": "fusion hits explode",
+		"reactor": "fusion bursts charge the Vent", "crit": "fusion shots always crit",
+		"giantslayer": "fusion hits lance the toughest target, harder vs the big ones",
+		"scavenger": "fusion hits feed the Tribute (special charge)", "detonator": "fusion hits explode",
 		"magnet": "pickups and ships get pulled in", "dash": "dash recharges with a shockwave",
 		"repulser": "a reflect bubble shoves ships back and reflects enemy fire"}
 	var extra: Array = []
@@ -3982,7 +3998,7 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 					"dmg": player.damage * 0.9 * (1.45 if "reactor" in comps else 1.0), "pierce": 0,
 					"ricochet": player.ricochet, "burn": "afterburner" in comps, "life": 1.1, "hit": [], "cannon": true,
 					"force_crit": "crit" in comps, "splash_r": 75.0 if "detonator" in comps else 0.0, "splash_frac": 0.6})
-			if "scavenger" in comps: heal_player(0.8, false)
+			if "scavenger" in comps: tribute_gain(0.4)
 			if "magnet" in comps: fusion_pull_pickups()
 		"split":
 			var sn = 5 + (4 if "rapid" in comps else 0)
@@ -3993,7 +4009,7 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 					"ricochet": player.ricochet, "burn": "afterburner" in comps, "life": 1.1, "hit": [], "cannon": true,
 					"force_crit": "crit" in comps, "splash_r": 75.0 if "detonator" in comps else 0.0, "splash_frac": 0.6})
 			if "drone" in comps: fusion_drone_volley("trait_split_drone", "chain" in comps or "tesla" in comps)
-			if "scavenger" in comps: heal_player(0.8, false)
+			if "scavenger" in comps: tribute_gain(0.4)
 		"afterburner":
 			# Solar fire wake at the target + dash recharged: the burn
 			# is the trait, partner accessories widen/heat it.
@@ -4003,7 +4019,7 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 			player.dash_charges = mini(int(player.dash_max_charges), int(player.dash_charges) + 1)
 			if "detonator" in comps: fusion_cluster("trait_afterburner_boom", 95.0, 2.0, Color(1.0, 0.47, 0.28))
 			if "magnet" in comps: fusion_pull_pickups()
-			if "scavenger" in comps: heal_player(0.8, false)
+			if "scavenger" in comps: tribute_gain(0.4)
 		"drone":
 			fusion_drone_volley("trait_drone", "chain" in comps or "tesla" in comps)
 			if "crit" in comps and target != null:
@@ -4011,10 +4027,15 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 				damage_enemy(target, player.damage * player.crit_mult, true, true, 0, drone_pos(0))
 			if "afterburner" in comps: lay_solar_fire(pos, 1.0, false)
 			if "magnet" in comps: fusion_pull_pickups()
-			if "scavenger" in comps: heal_player(0.8, false)
+			if "scavenger" in comps: tribute_gain(0.4)
 		"reactor":
 			var rr = 100.0 + (60.0 if "detonator" in comps else 0.0)
 			fusion_fx(pos, Color(1.0, 0.62, 0.25), rr)
+			# The Vent identity inside a fusion: bursts feed the store.
+			if effective_level("reactor") > 0:
+				player["vent_store"] = minf(100.0, float(player.get("vent_store", 0.0)) + 25.0)
+				if float(player.get("vent_store", 0.0)) >= 100.0:
+					reactor_vent()
 			for e in enemies.duplicate():
 				if not e.get("dead", false) and e.get("entered", true) and e.pos.distance_to(pos) < rr + e.r:
 					if "subzero" in comps: apply_cryo_enemy(e, 2)
@@ -4024,7 +4045,7 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 					if e != target:
 						add_arc(pos, e.pos, Color(0.49, 0.98, 1.0), 4.0)
 						damage_enemy(e, player.damage * 1.4, true, true, 0, pos)
-			if "scavenger" in comps: heal_player(1.2, false)
+			if "scavenger" in comps: tribute_gain(0.6)
 			if "magnet" in comps: fusion_pull_pickups()
 		"crit":
 			starbursts.append({"pos": pos, "r": 12.0, "grow": 420.0, "life": 0.28, "max": 0.28, "color": GOLD})
@@ -4033,17 +4054,17 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 				fusion_ring_bullets("trait_crit_ring", 8, 1.1, 0, true)
 			if "detonator" in comps: fusion_cluster("trait_crit_boom", 105.0, 2.2, Color(1.0, 0.47, 0.28))
 			if "dash" in comps: player.dash_charges = mini(int(player.dash_max_charges), int(player.dash_charges) + 1)
-			if "scavenger" in comps: heal_player(1.2, false)
+			if "scavenger" in comps: tribute_gain(0.6)
 		"scavenger":
-			heal_player(1.5 + (1.5 if "magnet" in comps else 0.0), false)
-			burst(player.pos, GREEN, 8, 160.0)
+			tribute_gain(1.5 + (1.5 if "magnet" in comps else 0.0))
+			burst(player.pos, GOLD, 8, 160.0)
 			if "repulser" in comps or "dash" in comps:
-				# Thorn pulse: the heal comes with teeth.
-				fusion_pulse("trait_scav_thorn", 230.0, 1.3, GREEN, 0.6, 420.0, 0.0, 0.8)
+				# Thorn pulse: the tribute comes with teeth.
+				fusion_pulse("trait_scav_thorn", 230.0, 1.3, GOLD, 0.6, 420.0, 0.0, 0.0)
 			elif target != null:
 				damage_enemy(target, player.damage * 0.8, true, true, 0, player.pos)
 			if "magnet" in comps: fusion_pull_pickups()
-			if "detonator" in comps: fusion_cluster("trait_scav_boom", 95.0, 1.8, GREEN)
+			if "detonator" in comps: fusion_cluster("trait_scav_boom", 95.0, 1.8, GOLD)
 		"detonator":
 			if "magnet" in comps or "blackhole" in comps or "repulser" in comps:
 				# Drag ships into the blast first, then it goes off.
@@ -4059,7 +4080,7 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 				for e in fusion_targets(3):
 					add_arc(pos, e.pos, Color(0.49, 0.98, 1.0), 4.0)
 					damage_enemy(e, player.damage * 1.2, true, true, 0, pos)
-			if "scavenger" in comps: heal_player(1.0, false)
+			if "scavenger" in comps: tribute_gain(0.5)
 		"magnet":
 			fusion_pull_pickups()
 			fusion_fx(player.pos, GOLD, 180.0)
@@ -4069,11 +4090,12 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 				if not e.get("dead", false) and e.get("entered", true) and e.pos.distance_to(pos) < 320.0 + e.r and e.pos.distance_to(pos) > 24.0:
 					e.pos = e.pos.lerp(pos, 0.22)
 			if target != null: damage_enemy(target, player.damage * 0.8, true, true, 0, player.pos)
-			if "scavenger" in comps: heal_player(1.5, false)
+			if "scavenger" in comps: tribute_gain(0.75)
 			if "detonator" in comps: fusion_cluster("trait_magnet_boom", 110.0, 2.2, Color(1.0, 0.47, 0.28))
 			if "afterburner" in comps: lay_solar_fire(pos, 1.0, "crit" in comps)
 		"dash":
-			fusion_pulse("trait_dash", 190.0, 1.4, Color(0.49, 0.98, 1.0), 0.0, 380.0, 0.0, 0.8 if "scavenger" in comps else 0.0)
+			fusion_pulse("trait_dash", 190.0, 1.4, Color(0.49, 0.98, 1.0), 0.0, 380.0, 0.0, 0.0)
+			if "scavenger" in comps: tribute_gain(0.5)
 			player.dash_charges = mini(int(player.dash_max_charges), int(player.dash_charges) + 1)
 			if "split" in comps or "afterburner" in comps:
 				fusion_ring_bullets("trait_dash_ring", 8, 1.0, 0, "crit" in comps)
@@ -4083,8 +4105,25 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 				damage_enemy(target, player.damage * player.crit_mult, true, true, 0, player.pos)
 			if "detonator" in comps: fusion_cluster("trait_dash_boom", 105.0, 2.0, Color(1.0, 0.47, 0.28))
 			if "magnet" in comps: fusion_pull_pickups()
+		"giantslayer":
+			# A lance for the biggest thing on the field.
+			var gt = null
+			var gbest = -1.0
+			for e in enemies:
+				if e.get("dead", false) or not e.get("entered", true):
+					continue
+				var gscore = float(e.get("max_hp", 1.0)) * (3.0 if giantslayer_big(e) else 1.0)
+				if gscore > gbest:
+					gbest = gscore
+					gt = e
+			if gt != null:
+				add_arc(player.pos, gt.pos, GOLD, 5.0)
+				burst(gt.pos, GOLD, 10, 240.0)
+				damage_enemy(gt, player.damage * 2.6, true, true, 0, player.pos)
+			if "scavenger" in comps: tribute_gain(0.4)
 		"repulser":
-			fusion_pulse("trait_repulser", 240.0, 1.2, Color(0.55, 0.95, 1.0), 0.6, 520.0, 0.0, 1.0 if "scavenger" in comps else 0.0)
+			fusion_pulse("trait_repulser", 240.0, 1.2, Color(0.55, 0.95, 1.0), 0.6, 520.0, 0.0, 0.0)
+			if "scavenger" in comps: tribute_gain(0.5)
 			ebullets = ebullets.filter(func(b): return b.pos.distance_to(player.pos) > 220.0)
 			if "detonator" in comps: fusion_cluster("trait_repulser_boom", 130.0, 2.2, Color(1.0, 0.47, 0.28))
 			if "split" in comps or "afterburner" in comps:
@@ -4430,6 +4469,74 @@ func afterburner_params() -> Dictionary:
 		"trail_life": [0.0, 1.6, 2.2, 3.0, 4.0][lvl] * (1.0 + 0.3 * float(bonus)),
 		"trail_r": [0.0, 34.0, 42.0, 52.0, 66.0][lvl] * (1.0 + 0.3 * float(bonus)),
 		"dps_mult": [0.0, 2.2, 3.2, 4.6, 7.0][lvl] * (1.0 + 0.45 * float(bonus))}
+
+
+func reactor_params() -> Dictionary:
+	# Reactor Core — THE VENT (Dec 27, 2026 rework; the +damage/+rate
+	# stat stick is gone, that ground is Overclocked Cannons' alone).
+	var lvl = clampi(effective_level("reactor"), 0, 4)
+	return {"level": lvl,
+		"store_rate": [0.0, 16.7, 20.0, 25.0, 33.3][lvl], # heat per second of held fire: fills in ~6/5/4/3s
+		"pulse_mult": [0.0, 6.0, 9.0, 13.0, 20.0][lvl], # vent pulse = player.damage x this
+		"pulse_r": 175.0}
+
+
+func reactor_vent() -> void:
+	var rp = reactor_params()
+	var dmg = player.damage * float(rp.pulse_mult)
+	player["vent_store"] = 0.0
+	aoe_damage(player.pos, float(rp.pulse_r), dmg, false, 0, false, false)
+	if state == "boss" and not boss.is_empty() and boss.pos.distance_to(player.pos) < float(rp.pulse_r) + boss.r:
+		damage_boss(dmg, player.pos)
+	flashes.append({"pos": player.pos, "r": 90.0, "life": 0.12, "max": 0.12, "color": Color(1.0, 0.62, 0.25)})
+	rings.append({"pos": player.pos, "r": 16.0, "grow": float(rp.pulse_r) / 0.22, "life": 0.22, "max": 0.22, "color": Color(1.0, 0.62, 0.25)})
+	burst(player.pos, Color(1.0, 0.62, 0.25), 22, 330.0)
+	spawn_embers(player.pos, 12, Color(1.0, 0.55, 0.25))
+	add_floater(player.pos + Vector2(0, -46), "VENT!", Color(1.0, 0.72, 0.3), 15, 0.8)
+	play_sfx_at(snd_nova, -6.0, 0.8, player.pos)
+	shake = minf(shake + 3.0, 8.0)
+
+
+func tribute_need() -> int:
+	# Tribute Core (id "scavenger", Dec 27, 2026 rework): kills per
+	# +1 special charge by level.
+	var lvl = clampi(effective_level("scavenger"), 1, 4)
+	return [30, 24, 18, 12][lvl - 1]
+
+
+func special_max_charges() -> int:
+	return 4 if has_contract("extra_cell") else 3
+
+
+func tribute_gain(amount: float) -> void:
+	if effective_level("scavenger") <= 0 or player.hp <= 0.0:
+		return
+	var mult = 1.5 if (upgrades.get("carriongod", 0) > 0 or upgrades.get("bloodengine", 0) > 0 or upgrades.get("harvestfield", 0) > 0) else 1.0
+	player["tribute_prog"] = minf(float(player.get("tribute_prog", 0.0)) + amount * mult, float(tribute_need()))
+	tribute_try_grant()
+
+
+func tribute_try_grant() -> void:
+	# A banked full count pays out the moment a charge slot is free.
+	if effective_level("scavenger") <= 0:
+		return
+	if float(player.get("tribute_prog", 0.0)) >= float(tribute_need()) and special_charges < special_max_charges():
+		player["tribute_prog"] = 0.0
+		special_charges += 1
+		add_floater(player.pos + Vector2(0, -52), "TRIBUTE PAID — SPECIAL +1 (×%d LEFT)" % special_charges, GOLD, 16, 1.3)
+		burst(player.pos, GOLD, 14, 240.0)
+		play_sfx_at(snd_nova, -8.0, 1.4, player.pos)
+
+
+func giantslayer_pct() -> float:
+	var lvl = clampi(effective_level("giantslayer"), 0, 4)
+	return [0.0, 0.10, 0.18, 0.28, 0.40][lvl]
+
+
+func giantslayer_big(e: Dictionary) -> bool:
+	# The big targets: elites, minibosses (incl. fusion-reactor
+	# carriers), and carrier-class ships. Bosses route via damage_boss.
+	return e.get("elite", false) or e.get("mini", false) or e.get("reactor", false) or e.type == "carrier"
 
 
 func spawn_solar_trail_node() -> void:
@@ -5866,11 +5973,9 @@ func update_hull_bugs(delta: float) -> void:
 
 
 func update_new_weapons(delta: float) -> void:
-	# Scavenger heal budget refill + Detonator perf window (always tick)
-	var scav_lvl = effective_level("scavenger")
-	if scav_lvl > 0:
-		var rate: float = [2.5, 3.5, 5.0, 8.0][clampi(scav_lvl, 1, 4) - 1]
-		player.scav_budget = minf(rate, player.scav_budget + rate * delta)
+	# Tribute Core: a banked full count pays out as soon as a special
+	# slot frees up (checked every frame here) + Detonator perf window.
+	tribute_try_grant()
 	player.deton_window_t -= delta
 	if player.deton_window_t <= 0.0:
 		player.deton_window_t = 0.3
@@ -7302,6 +7407,10 @@ func update_boss_parts(delta: float) -> void:
 func break_boss_part(part: Dictionary) -> float:
 	# Ceremony + permanent fight change. Returns hull chunk damage.
 	part.broken = true
+	# Giantslayer LV4 kicker: a broken part leaves the boss vulnerable.
+	if effective_level("giantslayer") >= 4 and not boss.is_empty():
+		boss["gs_weaken_t"] = 2.5
+		add_floater(boss.pos + Vector2(0, -float(boss.r) - 30), "VULNERABLE!", Color(1.0, 0.82, 0.4), 16, 1.0)
 	part.hp = 0.0
 	var pp = boss_part_pos(part)
 	burst(pp, Color(1.0, 0.82, 0.4), 42, 420.0)
@@ -8645,6 +8754,8 @@ func update_boss(delta: float) -> void:
 		return
 	retrofit_defaults()
 	habit_tick(delta)
+	if float(boss.get("gs_weaken_t", 0.0)) > 0.0:
+		boss["gs_weaken_t"] = maxf(0.0, float(boss["gs_weaken_t"]) - delta) # Giantslayer IV window
 	if float(boss.get("burn_t", 0.0)) > 0.0:
 		boss["burn_t"] = maxf(0.0, float(boss.burn_t) - delta)
 		boss["burn_tick"] = float(boss.get("burn_tick", 0.0)) - delta
@@ -9811,6 +9922,14 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		return
 	var def = boss_def()
 	var dmg = amount
+	# Giantslayer Core: bosses are the biggest target there is. The
+	# bonus lands before the armor DPS budget (which still caps hull
+	# damage per second — the floor holds; parts take it in full).
+	var gs_pct2 = giantslayer_pct()
+	if gs_pct2 > 0.0:
+		dmg *= 1.0 + gs_pct2
+		if float(boss.get("gs_weaken_t", 0.0)) > 0.0:
+			dmg *= 1.25 # LV4 part-break vulnerability window
 	if float(boss.get("frozen_t", 0.0)) > 0.0 and float(boss.get("cryo_fresh_t", 0.0)) <= 0.0:
 		boss["frozen_t"] = 0.0
 		dmg += player.damage * 6.0 # shatter bonus vs boss
@@ -10602,6 +10721,11 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 	var dmg = amount
 	if e.get("mini", false):
 		dmg = minf(dmg, e.max_hp * 0.12) # mini per-hit cap (shield replaces frontal armor)
+	# Giantslayer Core (Dec 27, 2026): bonus vs the big targets only,
+	# applied after the mini cap so the bonus survives it; trash pays 0.
+	var gs_pct = giantslayer_pct()
+	if gs_pct > 0.0 and giantslayer_big(e):
+		dmg *= 1.0 + gs_pct
 	# Unified shield rule (Christopher, Dec 24): a visible shield BLOCKS
 	# hull damage completely until broken — overflow on the breaking hit
 	# is discarded, no chip-through. Break = VULNERABLE: +25% hull damage
@@ -10810,22 +10934,10 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 		# top of kill_enemy — carriers roll at the mini chance there.)
 	elif randf() < 0.55:
 		pickups.append({"pos": e.pos, "vel": Vector2(randf_range(-30, 30), 40), "r": 5.0, "reactor": false, "repair": 0.0})
-	# Scavenger Core: heal per kill, token-bucket capped per second
-	var scav_lvl = effective_level("scavenger")
-	if scav_lvl > 0 and player.hp > 0.0:
-		var per_kill: float = [0.35, 0.6, 0.9, 1.5][clampi(scav_lvl, 1, 4) - 1]
-		if upgrades.get("carriongod", 0) > 0 or upgrades.get("bloodengine", 0) > 0 or upgrades.get("harvestfield", 0) > 0:
-			per_kill *= 1.8
-		var want = minf(per_kill, player.scav_budget)
-		var healed = minf(want, player.max_hp - player.hp)
-		if want > healed and overheal_cap() > 0.0:
-			player.overheal = minf(overheal_cap(), player.overheal + (want - healed))
-			healed = want
-		if healed > 0.0:
-			player.scav_budget -= healed
-			player.hp = minf(player.max_hp, player.hp + healed)
-			if randf() < 0.25:
-				burst(player.pos, GREEN, 3, 120.0)
+	# Tribute Core (Dec 27, 2026 rework): every kill is an offering —
+	# kills build charge toward an extra special use. NO kill healing
+	# (heal cells + Soul Steal own sustain now).
+	tribute_gain(1.0)
 	if upgrades.get("bloodengine", 0) > 0:
 		player.blood_heat = minf(1.0, player.blood_heat + 0.08) # BLOOD ENGINE momentum
 	# Detonator Rounds: kill explosion, chains with depth + perf caps
@@ -12237,13 +12349,13 @@ func remove_power(id: String) -> void:
 		"torpedo": player.explosive = maxi(0, player.explosive - 3); player.bullet_r = maxf(4.0, player.bullet_r - 3.0)
 		"rapid": player.fire_rate /= pow(1.55, 3)
 		"split": player.projectiles = maxi(1, player.projectiles - 3)
-		"afterburner": player.afterburner = maxi(0, int(player.get("afterburner", 0)) - 3); player.dash_cd_max /= pow(0.88, 3); solar_trail.clear()
+		"afterburner": player.afterburner = maxi(0, int(player.get("afterburner", 0)) - 3); solar_trail.clear()
 		"damage": player.damage /= pow(1.85, 3); player.bullet_r = maxf(4.0, player.bullet_r - 6.0)
 		"explosive": player.explosive = maxi(0, player.explosive - 3)
 		"pierce": player.pierce = maxi(0, player.pierce - 3)
 		"chain": player.chain = maxi(0, player.chain - 3)
 		"drone": player.drones = maxi(0, player.drones - 3)
-		"reactor": player.fire_rate /= pow(1.05, 3); player.damage /= pow(1.18, 3)
+		"reactor": pass # Vent has no stat multipliers to unwind (Dec 27 rework)
 		"targeting": player.crit = maxf(0.0, player.crit - 0.36)
 		"speed": player.speed /= pow(1.2, 3)
 		"crit":
@@ -12267,7 +12379,7 @@ func remove_power(id: String) -> void:
 		"scavenger": player.scavenger = maxi(0, player.scavenger - 3); player.scav_budget = 0.0
 		"detonator": player.detonator = maxi(0, player.detonator - 3)
 		"magnet": player.collector = maxi(0, player.collector - 3); player.magnet = maxf(190.0, player.magnet - 450.0)
-		"dash": player.dashcap = maxi(0, player.dashcap - 3); player.dash_cd_max /= pow(0.8, 3)
+		"dash": player.dashcap = maxi(0, player.dashcap - 3); player.dash_cd_max /= pow(0.72, 3)
 		"repulser": player.repulser = maxi(0, player.repulser - 3); player.repulser_cd = 0.0; player.repulser_active_t = 0.0
 	enforce_hull_cap()
 
@@ -12283,13 +12395,13 @@ func apply_overclock(id: String) -> void:
 		"torpedo": player.explosive += 2; player.bullet_r += 2.0
 		"rapid": player.fire_rate *= 1.9
 		"split": player.projectiles += 2
-		"afterburner": player.afterburner = 4; player.dash_cd_max *= 0.75
+		"afterburner": player.afterburner = 4 # IV strength lives in afterburner_params (speed/trail); no recharge (Dash Capacitor's lane)
 		"damage": player.damage *= 2.2; player.bullet_r += 3.0
 		"explosive": player.explosive += 2
 		"pierce": player.pierce += 3
 		"chain": player.chain += 2
 		"drone": player.drones += 2
-		"reactor": player.fire_rate *= 1.15; player.damage *= 1.45
+		"reactor": pass # Vent IV: reactor_params LV4 row (faster store, harder pulse)
 		"targeting":
 			player.crit += 0.20
 			player.crit_mult = maxf(player.crit_mult, 4.5)
@@ -12370,13 +12482,13 @@ func apply_upgrade(id: String) -> void:
 		"torpedo": player.explosive += 1; player.bullet_r += 1.0
 		"rapid": player.fire_rate *= 1.55
 		"split": player.projectiles += 1
-		"afterburner": player.afterburner = int(player.get("afterburner", 0)) + 1; player.dash_cd_max *= 0.88 # Afterburner (Dec 25): dash recharges quicker per level
+		"afterburner": player.afterburner = int(player.get("afterburner", 0)) + 1 # Afterburner: dash speed/distance + solar trail ONLY (Dec 27 rework: recharge is Dash Capacitor's alone)
 		"damage": player.damage *= 1.85; player.bullet_r += 2.0
 		"explosive": player.explosive += 1
 		"pierce": player.pierce += 1
 		"chain": player.chain += 1
 		"drone": player.drones += 1
-		"reactor": player.fire_rate *= 1.05; player.damage *= 1.18
+		"reactor": pass # Reactor Core is THE VENT now (Dec 27 rework): level-driven heat store in the player update; no stat multipliers
 		"targeting": player.crit += 0.12 # parked Dec 23 (cut from draft)
 		"speed": player.speed *= 1.2
 		"crit": # Crit Core covers chance + damage (Targeting Computer cut Dec 23)
@@ -12417,7 +12529,7 @@ func apply_upgrade(id: String) -> void:
 		"scavenger": player.scavenger += 1
 		"detonator": player.detonator += 1
 		"magnet": player.collector += 1; player.magnet += 150.0 # Salvage Collector (Dec 24)
-		"dash": player.dashcap += 1; player.dash_cd_max *= 0.8 # Dash Capacitor (Dec 24)
+		"dash": player.dashcap += 1; player.dash_cd_max *= 0.72 # Dash Capacitor (Dec 24; Dec 27 rework: absorbs Afterburner's old recharge share — Cap alone now gives the old combined rate)
 		"repulser": player.repulser += 1; player.repulser_cd = 0.0 # Repulser Shield (Dec 24): ready on pickup
 		"salvage", "salvage_r":
 			player.hp = minf(player.max_hp, player.hp + 50.0)
@@ -14936,6 +15048,12 @@ func _draw() -> void:
 	if state not in ["dead", "title", "options", "intro", "stages", "ships", "meta", "records"]:
 		var blink: bool = player.invuln > 0.0 and int(time * 14.0) % 2 == 0
 		if not blink:
+			# Reactor Vent heat tell: the store glows around the hull,
+			# brighter and wider as it fills — play around the vent.
+			if effective_level("reactor") > 0:
+				var vfrac = clampf(float(player.get("vent_store", 0.0)) / 100.0, 0.0, 1.0)
+				if vfrac > 0.02:
+					glow_disc(self, player.pos, 30.0 + 52.0 * vfrac, Color(1.0, 0.55, 0.2), 0.08 + 0.30 * vfrac)
 			draw_hero(player.pos, player.angle, Color.WHITE, 0.8)
 		for i in player.drones:
 			draw_drone(drone_pos(i))
@@ -20710,12 +20828,24 @@ func draw_hud() -> void:
 		draw_rect(Rect2(19, H - 49, 138.0 * pyre_f, 8), pyre_col)
 		draw_rect(Rect2(18, H - 50, 140, 10), INK, false, 1.2)
 		text("FULL BURN" if pyre_hot_bar else ("GUN COOLING..." if pyre_f > 0.02 and not player.was_firing else "GUN HEAT"), Vector2(164, H - 41), 12, pyre_col, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
+	elif effective_level("reactor") > 0:
+		var vent_f: float = clampf(float(player.get("vent_store", 0.0)) / 100.0, 0.0, 1.0)
+		draw_rect(Rect2(18, H - 50, 140, 10), Color(0, 0, 0, 0.55))
+		var vent_col = Color(1.0, 0.82, 0.4).lerp(Color(1.0, 0.35, 0.12), vent_f)
+		if vent_f > 0.85 and int(time * 10.0) % 2 == 0:
+			vent_col = Color.WHITE
+		draw_rect(Rect2(19, H - 49, 138.0 * vent_f, 8), vent_col)
+		draw_rect(Rect2(18, H - 50, 140, 10), INK, false, 1.2)
+		text("REACTOR VENT %d%%" % int(vent_f * 100.0), Vector2(164, H - 41), 12, vent_col, HORIZONTAL_ALIGNMENT_LEFT, 220.0)
 	var spec_ship = ship_def(str(player.get("ship_id", selected_ship)))
 	text("%s  [Q]" % str(spec_ship.get("special", "SPECIAL")), Vector2(18, H - 62), 13,
 		GOLD if special_charges > 0 else Color(0.55, 0.5, 0.45), HORIZONTAL_ALIGNMENT_LEFT, 230.0)
 	for i in maxi(3, special_charges):
 		var pip = Vector2(26 + i * 24, H - 46)
 		draw_circle(pip, 6.5, GOLD if i < special_charges else Color(1, 1, 1, 0.14))
+	if effective_level("scavenger") > 0:
+		text("TRIBUTE %d/%d KILLS → +1 SPECIAL" % [int(float(player.get("tribute_prog", 0.0))), tribute_need()],
+			Vector2(120, H - 40), 11, Color(1.0, 0.85, 0.5), HORIZONTAL_ALIGNMENT_LEFT, 300.0)
 	text(("DASH READY x%d" % int(player.dash_charges)) if int(player.dash_charges) > 0 else "DASH", Vector2(114, H - 18), 13,
 		ICE if dash_f >= 1.0 else Color(0.8, 0.85, 0.95), HORIZONTAL_ALIGNMENT_LEFT, 110.0)
 	if effective_level("repulser") > 0:
@@ -22882,6 +23012,10 @@ func draw_pause() -> void:
 			HORIZONTAL_ALIGNMENT_RIGHT, 200.0)
 	else:
 		text("×0 LEFT — EMPTY", srow.position + Vector2(srow.size.x - 216, 26), 15, Color(1.0, 0.5, 0.45),
+			HORIZONTAL_ALIGNMENT_RIGHT, 200.0)
+	if effective_level("scavenger") > 0:
+		text("TRIBUTE %d/%d KILLS" % [int(float(player.get("tribute_prog", 0.0))), tribute_need()],
+			srow.position + Vector2(srow.size.x - 216, 40), 11, Color(1.0, 0.85, 0.5),
 			HORIZONTAL_ALIGNMENT_RIGHT, 200.0)
 	# Ascension recipes you're partway to
 	var recipes: Array = []
