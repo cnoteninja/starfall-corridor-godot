@@ -100,6 +100,16 @@ const UPGRADE_COST_MAX := 56
 const CORR_UPGRADE_COST_BASE := 16
 const CORR_UPGRADE_COST_GROWTH := 2
 const CORR_UPGRADE_COST_MAX := 40
+# Soft draft cap (Dec 29, 2026, Christopher's numbers): the base curve
+# above runs untouched through draft 18 (cumulative 558 progress);
+# from draft 19 the cost grows +15 per draft past the knee, ceiling
+# 100 — draft 19 = 40, 20 = 55, 21 = 70, 22 = 85, 23+ = 100. A
+# Christopher-pace run (~2,370 progress) lands at ~37 drafts instead
+# of ~63, so a build maxes out near the boss instead of at gate 2.
+# Normal runs (11-15 drafts) never reach the knee. Banked ◆ untouched.
+const CORR_UPGRADE_COST_KNEE := 18
+const CORR_UPGRADE_COST_SOFT_GROWTH := 15
+const CORR_UPGRADE_COST_SOFT_MAX := 100
 const OFFER_GRACE := 0.5 # seconds of damage protection the instant an upgrade/core is earned (Christopher, Dec 26, 2026: grace window ONLY — nothing about a pending choice protects beyond it)
 const REACTOR_SPAWN_GAP := 25.0 # min seconds between reactor EVENT
 # spawns: fraction gates alone still cluster on very fast runs (kill
@@ -165,7 +175,6 @@ const UPGRADES := [
 	{"id": "split", "cat": "PASSIVE", "name": "Split Shot", "desc": "+1 projectile per volley in a widening fan."},
 	{"id": "afterburner", "cat": "PASSIVE", "name": "Afterburner", "desc": "Dash is faster and goes farther per level. Dashing leaves a trail of solar fire that burns enemies who fly through it. (Dash recharge belongs to Dash Capacitor.)"},
 	{"id": "drone", "cat": "PASSIVE", "name": "Orbit Drone", "desc": "A drone orbits your ship and fires a weaker copy of YOUR ship's main cannon at the nearest enemy — same pattern, half damage. Each level adds a drone."},
-	{"id": "ricochet_acc", "cat": "PASSIVE", "name": "Ricochet", "desc": "Your main-gun shots BOUNCE: a hit chains to the nearest enemy in range at reduced damage. Higher levels bounce more times, carry more damage per hop, and reach further. Main cannons only — slotted weapons don't bounce."},
 	{"id": "crit", "cat": "PASSIVE", "name": "Deadeye", "desc": "+10% crit chance and +0.7x crit damage. Gold starbursts."},
 	{"id": "onslaught", "cat": "PASSIVE", "name": "Onslaught", "desc": "Kills feed the onslaught: the more you kill, the harder your MAIN GUNS hit — up to +5% cannon damage at LV1, +10% LV2, +15% LV3, +20% overclocked. The bonus never decays: what you build, you keep for the run. Elites feed +2, mini-bosses +4."},
 	{"id": "detonator", "cat": "PASSIVE", "name": "Detonator Rounds", "desc": "Kills explode, damaging nearby rogues. Explosions can chain."},
@@ -203,7 +212,6 @@ const EVOLUTIONS := [
 	["tempestscythe", "Tempest Scythe", "beamscythe", "chain", "Beam Scythe + Chain Lightning EVOLVE: the burn lasts 25% longer and chain arcs leap off the beam into nearby ships. +15% damage.", "WEAPON"],
 	["broadside", "Broadside", "scattergun", "flak", "Scattergun + Flak Cannon EVOLVE: one unified close-range broadside — four extra pellets, a tighter cone, and knockback that lands from farther out. +12% damage.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
-	["glasscannon", "Glass Cannon", "ricochet_acc", "crit", "Ricochet + Deadeye EVOLVE: huge damage and crit, main-gun hits shatter into fans of forced-crit glass shards. Hull capped low. Kill first or die.", "PASSIVE"],
 	["clusterharvest", "Cluster Harvest", "magnet", "detonator", "Salvage Collector + Detonator Rounds EVOLVE: the collector field drags ships into a packed cluster, and every kill in the pack explodes through all of them. Every scrap flies home.", "PASSIVE"],
 	["slaughter", "Slaughter Engine", "onslaught", "detonator", "Onslaught + Detonator Rounds EVOLVE: kill explosions inherit your full Onslaught bonus and grow wider, and every kill feeds the Onslaught twice as fast. +15% damage.", "PASSIVE"],
 	["pinball", "Solar Fan", "split", "afterburner", "+1 projectile; your dash solar-fire trail is wider, lasts longer and burns much harder.", "PASSIVE"],
@@ -230,7 +238,6 @@ const TRIPLE_ASCENSIONS := [
 	["staticswarm", "STATIC SWARM", "seeker", "hullborer", "chain", "Missiles and drone bugs arc lightning between ships; the swarm is wired together.", "WEAPON"],
 	["meltdown", "MELTDOWN PROTOCOL", "acidbomb", "flak", "singmines", "Mines drag ships into huge acid clouds while bomblet flak rains through the melt. Nothing keeps its shape.", "WEAPON"],
 	# --- ACCESSORY triples (Christopher, Dec 23: three accessories, crazy ones)
-	["glassstar", "GLASS STAR", "ricochet_acc", "crit", "rapid", "Damage, crit and fire rate through the roof, fans of forced-crit glass shards, hull capped at 70. A star that shatters or shines.", "PASSIVE"],
 	["slipstreamsov", "SLIPSTREAM SOVEREIGN", "dash", "magnet", "rapid", "Near-constant dashing that hits harder, vacuum collector field, faster cannons — 60% faster while you dash. You are the weather.", "PASSIVE"],
 	["swarmsovereign", "SWARM SOVEREIGN", "drone", "split", "afterburner", "Drone fleet firing split shots everywhere over a huge solar-fire dash trail. Bullet cathedral, accessory edition.", "PASSIVE"],
 	["bloodengine", "BLOOD ENGINE", "onslaught", "rapid", "detonator", "Kill chains explode, every kill feeds the circuit's surge and the Onslaught, and momentum spins the cannons faster. Momentum is life.", "PASSIVE"],
@@ -257,7 +264,6 @@ const OVERCLOCK_DESC := {
 	"split": "LV4: +2 projectiles per volley.",
 	"afterburner": "LV4: UNSTABLE — dash is much faster and farther, and the solar fire trail is huge and burns hard.",
 	"drone": "LV4: +2 sparking overdrive drones. Your own escort wing.",
-	"ricochet_acc": "LV4: four bounces per shot at 80% damage carry and long reach — one shot can gut a whole pack.",
 	"crit": "LV4: +15% crit chance and +1.2x crit damage.",
 	"onslaught": "LV4: the cap rises to +20% main-gun damage, and the charge fills faster.",
 	"giantslayer": "LV4: +40% damage vs elites, minibosses and bosses, and breaking a boss part leaves it vulnerable (+25% damage taken) for 2.5s.",
@@ -311,7 +317,6 @@ const ASC_PLAIN_DESC := {
 	"grinderfield": "Plasma Saw + Singularity Mines: faster saw halo plus mines that pull enemies into it.",
 	"twinsing": "Black Hole + Singularity Mines: faster singularities with wider pull, hotter crush and bigger collapse; mines pull much harder and blast bigger.",
 	"cryostorm": "Sub-Zero + Tesla Shield: +2 faster ice shards, frozen ships shatter into a frost nova, electric bubble shocks harder.",
-	"glasscannon": "Ricochet + Deadeye EVOLVE: much more damage and crit, main-gun hits shatter into fans of forced-crit glass shards, but your max hull is capped low.",
 	"clusterharvest": "Salvage Collector + Detonator Rounds: huge pickup field that drags ships into a packed cluster; kills in the pack explode through all of them, and every scrap flies home.",
 	"pinball": "Split Shot + Afterburner: +1 projectile, and dashing leaves a wider, longer, harder-burning solar fire trail.",
 	"carrier": "Split Shot + Orbit Drone EVOLVE: +2 drones with split shots; the wing periodically converges in a coordinated strike on the toughest ship in range.",
@@ -337,7 +342,6 @@ const ASC_PLAIN_DESC := {
 	"grindercat": "Plasma Saw + Singularity Mines + Tesla Shield: mines pull ships into your saw and electric bubble.",
 	"staticswarm": "Seeker Missiles + Hullborer Hive + Chain Lightning: missiles and bugs arc lightning between ships.",
 	"thornsov": "Repulser Shield + Dash Capacitor + Detonator Rounds: damaging, healing reflect bubble, pushed ships explode, plus thorn shockwaves.",
-	"glassstar": "Reactor + Deadeye + Kill Circuit EVOLVE: huge damage, crit and fire rate, fans of forced-crit glass shards, but max hull capped at 70.",
 	"slipstreamsov": "Dash Capacitor + Salvage Collector + Kill Circuit EVOLVE: dash almost constantly with shockwaves, vacuum up every pickup, cannons fire faster — 60% faster while you dash.",
 	"swarmsovereign": "Drone + Split + Afterburner: drone fleet firing split shots everywhere, and your dash trail is a huge solar fire wake.",
 	"bloodengine": "Onslaught + Kill Circuit + Detonator: kill chains explode, every kill feeds the surge and the Onslaught, and momentum speeds up your cannons.",
@@ -1080,7 +1084,12 @@ func _setup_graphics() -> void:
 			"z4_bearer_center", "z4_colourguard", "z4_floemother",
 			"z4_standard", "z4_geyser_flame",
 			"z4prop_crystal", "z4prop_floe", "z4prop_spire",
-			"elite_plate", "rearguard_plate",
+			"z4_frozen_rock1", "z4_frozen_rock2", "z4_frozen_rock3",
+			"z4_frozen_rig", "z4_frozen_buoy", "z4_frozen_crystal",
+			"z1_elite_plate", "z1_rearguard_plate",
+			"z2_elite_plate", "z2_rearguard_plate",
+			"z3_elite_plate", "z3_rearguard_plate",
+			"z4_elite_plate", "z4_rearguard_plate",
 			"admiral_body", "admiral_arm", "admiral_halo", "admiral_star",
 			"admiral_cloak", "admiral_platform", "admiral_icicle",
 			"admiral_crownshard", "admiral_bladearc", "admiral_squall",
@@ -1094,7 +1103,7 @@ func _setup_graphics() -> void:
 			"icon_afterburner", "icon_drone", "icon_reactor", "icon_crit",
 			"icon_scavenger", "icon_onslaught", "icon_detonator", "icon_magnet", "icon_dash",
 			"icon_giantslayer",
-			"icon_repulser",
+			"icon_repulser", "icon_parasite", "icon_scattergun",
 			"zone0", "zone1", "zone2", "zone3", "zone4", "zone5", "zone6", "zone7",
 			"pickup_shard", "pickup_medkit", "pickup_reactor", "fragment",
 			"fragment_stoneheart", "fragment_keelstar", "fragment_veilfire",
@@ -4099,7 +4108,6 @@ func fire_volley(from: Vector2, angle: float) -> void:
 				"vel": Vector2.from_angle(a) * 720.0,
 				"r": player.bullet_r, "dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * ons_mult * (2.2 if backstab else 1.0), "pierce": player.pierce,
 				"ricochet": player.ricochet, "life": 1.4, "hit": [], "cannon": true, "force_crit": backstab,
-				"rbounce": int(ricochet_params().bounces), "rcarry": float(ricochet_params().carry), "rrange": float(ricochet_params().range),
 			})
 		else:
 			# Unique default fire per ship (Christopher Dec 25, 2026):
@@ -4122,7 +4130,6 @@ func fire_volley(from: Vector2, angle: float) -> void:
 					"dmg": player.damage * float(player.get("ship_cannon_mult", 1.0)) * ons_mult * float(pel.get("dmg", 1.0)) * copy_mult * (2.2 if backstab else 1.0) * ((1.0 / 0.95) if pyre_hot else 1.0),
 					"pierce": 0 if gun == "carrier" else player.pierce + int(pel.get("pierce", 0)),
 					"ricochet": 0 if gun == "carrier" else player.ricochet, "life": 1.7 if gun == "carrier" else float(pel.get("life", 1.4)), "hit": [], "cannon": true, "force_crit": backstab,
-					"rbounce": int(ricochet_params().bounces), "rcarry": float(ricochet_params().carry), "rrange": float(ricochet_params().range),
 					"gun": gun, "missile": gun == "carrier", "accel": 1100.0 if gun == "carrier" else 0.0, "max_speed": 800.0 if gun == "carrier" else 0.0, "splash_r": 52.0 if gun == "carrier" else 0.0, "splash_frac": 0.30 if gun == "carrier" else 0.0, "lancer_slow": gun == "lancer", "void_delete": gun == "wraith", "prism": gun == "glasswing", "burn": gun == "pyre", "burn_mult": (0.85 if pyre_hot else 0.1), "burn_time": (2.2 if pyre_hot else 1.2), "overheated": pyre_hot, "light": gun == "bastion",
 				})
 	var nose = from + Vector2.from_angle(angle) * 38.0
@@ -4302,7 +4309,7 @@ func trait_word(id: String) -> String:
 		"blackhole": "gravity crush", "subzero": "freeze in place", "acidbomb": "acid aerosol clouds", "rapid": "surging volleys",
 		"parasite": "life-force sips", "beamscythe": "beam sweeps", "scattergun": "pellet bursts",
 		"split": "split shots", "afterburner": "solar fire trail", "drone": "drone shots",
-		"ricochet_acc": "ricochet chains", "crit": "crit bursts", "onslaught": "onslaught volleys",
+		"crit": "crit bursts", "onslaught": "onslaught volleys",
 		"giantslayer": "giantslayer lances",
 		"detonator": "kill explosions", "magnet": "pickup pull", "dash": "dash shockwaves",
 		"repulser": "reflect bubble"}
@@ -4319,7 +4326,7 @@ func synergy_desc(comps: Array) -> String:
 		parts.append(trait_word(cid))
 	var mods = {"rapid": "extra surging shots", "split": "extra split shots",
 		"afterburner": "fusion hits ignite ships and lay solar fire", "drone": "drones join the volley",
-		"ricochet_acc": "ricochet chains reach further", "crit": "fusion shots always crit",
+		"crit": "fusion shots always crit",
 		"giantslayer": "fusion hits lance the toughest target, harder vs the big ones",
 		"onslaught": "fusion hits feed the Onslaught (main-gun damage)", "detonator": "fusion hits explode",
 		"parasite": "fusion sips mend the hull", "beamscythe": "fusion beams burn wider", "scattergun": "fusion cones shove ships",
@@ -4400,22 +4407,6 @@ func fusion_ring_bullets(id: String, n: int, dmg_mult: float, ricochet_n: int = 
 			"vel": Vector2.from_angle(a) * 680.0, "r": player.bullet_r + 1.0,
 			"dmg": player.damage * dmg_mult, "pierce": 0, "ricochet": ricochet_n,
 			"life": 1.1, "hit": [], "cannon": true, "force_crit": force_crit})
-	fusion_fx(player.pos, GOLD, 90.0)
-
-
-func fusion_shard_fan(id: String, n: int, dmg_mult: float) -> void:
-	# Glass Cannon / GLASS STAR evolution delivery: an aimed fan of
-	# forced-crit glass shards at the nearest ship (not a radial ring —
-	# the shards hunt a target like the build does).
-	fusion_mark(id)
-	var targets = fusion_targets(1, 820.0)
-	var aim = (targets[0].pos - player.pos).angle() if not targets.is_empty() else player.angle
-	for i in n:
-		var a = aim + (float(i) - float(n - 1) / 2.0) * 0.085
-		bullets.append({"pos": player.pos + Vector2.from_angle(a) * 24.0,
-			"vel": Vector2.from_angle(a) * 860.0, "r": player.bullet_r * 0.8 + 1.0,
-			"dmg": player.damage * dmg_mult, "pierce": 1, "ricochet": 0,
-			"life": 1.1, "hit": [], "cannon": true, "force_crit": true})
 	fusion_fx(player.pos, GOLD, 90.0)
 
 
@@ -4587,7 +4578,7 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 			for i in rn:
 				var a = (pos - player.pos).angle() + (float(i) - float(rn - 1) / 2.0) * 0.09
 				bullets.append({"pos": player.pos, "vel": Vector2.from_angle(a) * 760.0, "r": player.bullet_r,
-					"dmg": player.damage * 0.9 * (1.45 if "ricochet_acc" in comps else 1.0), "pierce": 0,
+					"dmg": player.damage * 0.9, "pierce": 0,
 					"ricochet": player.ricochet, "burn": "afterburner" in comps, "life": 1.1, "hit": [], "cannon": true,
 					"force_crit": "crit" in comps, "splash_r": 75.0 if "detonator" in comps else 0.0, "splash_frac": 0.6})
 			if "onslaught" in comps: onslaught_feed(0.4)
@@ -4597,7 +4588,7 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 			for i in sn:
 				var a = (pos - player.pos).angle() + (float(i) - float(sn - 1) / 2.0) * 0.16
 				bullets.append({"pos": player.pos, "vel": Vector2.from_angle(a) * 720.0, "r": player.bullet_r,
-					"dmg": player.damage * 0.8 * (1.45 if "ricochet_acc" in comps else 1.0), "pierce": 0,
+					"dmg": player.damage * 0.8, "pierce": 0,
 					"ricochet": player.ricochet, "burn": "afterburner" in comps, "life": 1.1, "hit": [], "cannon": true,
 					"force_crit": "crit" in comps, "splash_r": 75.0 if "detonator" in comps else 0.0, "splash_frac": 0.6})
 			if "drone" in comps: fusion_drone_volley("trait_split_drone", "chain" in comps or "tesla" in comps)
@@ -4606,7 +4597,7 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 			# Solar fire wake at the target + dash recharged: the burn
 			# is the trait, partner accessories widen/heat it.
 			fusion_mark("trait_afterburner")
-			var ab_scale = 1.0 + (0.35 if "split" in comps else 0.0) + (0.35 if "rapid" in comps else 0.0) + (0.45 if "ricochet_acc" in comps else 0.0)
+			var ab_scale = 1.0 + (0.35 if "split" in comps else 0.0) + (0.35 if "rapid" in comps else 0.0)
 			lay_solar_fire(pos, ab_scale, "crit" in comps)
 			player.dash_charges = mini(int(player.dash_max_charges), int(player.dash_charges) + 1)
 			if "detonator" in comps: fusion_cluster("trait_afterburner_boom", 95.0, 2.0, Color(1.0, 0.47, 0.28))
@@ -4620,24 +4611,6 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 			if "afterburner" in comps: lay_solar_fire(pos, 1.0, false)
 			if "magnet" in comps: fusion_pull_pickups()
 			if "onslaught" in comps: onslaught_feed(0.4)
-		"ricochet_acc":
-			# Ricochet identity inside a fusion: two cannon shots that
-			# carry the chain bounce into the pack.
-			var rp_f = ricochet_params()
-			fusion_fx(pos, Color(1.0, 0.82, 0.4), 60.0)
-			for k in 2:
-				var aim = pos + Vector2.UP * 100.0
-				if target != null: aim = target.pos
-				var dir_f = (aim - player.pos).normalized()
-				if dir_f.length() < 0.1: dir_f = Vector2.UP
-				var spread_f = -0.09 if k == 0 else 0.09
-				bullets.append({
-					"pos": player.pos + dir_f * 20.0, "vel": dir_f.rotated(spread_f) * 760.0,
-					"r": player.bullet_r, "dmg": player.damage * 0.85 * (1.45 if "crit" in comps else 1.0),
-					"pierce": 0, "ricochet": 0, "life": 1.2, "hit": [], "cannon": true,
-					"rbounce": int(rp_f.bounces), "rcarry": float(rp_f.carry), "rrange": float(rp_f.range)})
-			if "onslaught" in comps: onslaught_feed(0.6)
-			if "magnet" in comps: fusion_pull_pickups()
 		"parasite":
 			# Parasite identity inside a fusion: the hit SIPHONS —
 			# heavy damage on the target and life-force back to the hull.
@@ -4682,7 +4655,7 @@ func apply_trait(id: String, comps: Array, target, center: Vector2) -> void:
 			if "magnet" in comps: fusion_pull_pickups()
 		"crit":
 			starbursts.append({"pos": pos, "r": 12.0, "grow": 420.0, "life": 0.28, "max": 0.28, "color": GOLD})
-			if target != null: damage_enemy(target, player.damage * player.crit_mult * (1.45 if "ricochet_acc" in comps else 1.0), true, true, 0, player.pos)
+			if target != null: damage_enemy(target, player.damage * player.crit_mult, true, true, 0, player.pos)
 			if "split" in comps or "afterburner" in comps or "rapid" in comps:
 				fusion_ring_bullets("trait_crit_ring", 8, 1.1, 0, true)
 			if "detonator" in comps: fusion_cluster("trait_crit_boom", 105.0, 2.2, Color(1.0, 0.47, 0.28))
@@ -4861,8 +4834,6 @@ func update_fusions(delta: float) -> void:
 					fusion_mark(id); spawn_hull_bugs(3, true)
 					var mt = fusion_targets(1, 760.0)
 					lay_acid_cloud(mt[0].pos if not mt.is_empty() else player.pos + Vector2.from_angle(player.angle) * 300.0, 1.15, false)
-			"glasscannon":
-				if fusion_ready(id, 2.4, delta): fusion_shard_fan(id, 8, 1.2)
 			"clusterharvest":
 				if fusion_ready(id, 2.6, delta):
 					# The pack is the weapon: the field drags ships
@@ -4931,8 +4902,6 @@ func update_fusions(delta: float) -> void:
 			"solar":
 				if fusion_ready(tid, 2.6, delta):
 					fusion_cluster(tid, 170.0, 4.0, Color(1.0, 0.7, 0.28)); fusion_seekers(tid, 3, 3.2)
-			"glassstar":
-				if fusion_ready(tid, 2.4, delta): fusion_shard_fan(tid, 12, 1.6)
 			"slipstreamsov":
 				if fusion_ready(tid, 2.2, delta):
 					fusion_pull_pickups(); fusion_pulse(tid, 260.0, 2.2, Color(0.49, 0.98, 1.0), 0.0, 460.0)
@@ -5036,10 +5005,6 @@ func remove_ascension(id: String) -> void:
 		"grinderfield": player.damage /= 1.2
 		"judgementstorm": player.chain = maxi(0, player.chain - 2); player.crit = maxf(0.0, player.crit - 0.05); player.damage /= 1.1
 		"twinsing", "cryostorm", "frozensing", "staticbrood2", "blastwave", "corrosionbarrage", "meltingbrood": player.damage /= 1.12; player.acid_bonus = maxi(0, int(player.get("acid_bonus", 0)) - 1)
-		"glasscannon":
-			player.damage /= 1.6; player.crit = maxf(0.0, player.crit - 0.2)
-			player.crit_mult = maxf(3.0, player.crit_mult - 1.5); player.fire_rate /= 1.15
-			player.hull_cap = 0.0
 		"clusterharvest": player.magnet = maxf(190.0, player.magnet - 220.0); player.damage /= 1.1
 		"pinball": player.projectiles = maxi(1, player.projectiles - 1); player.afterburner_bonus = maxi(0, int(player.get("afterburner_bonus", 0)) - 1); player.damage /= 1.25
 		"carrier": player.drones = maxi(0, player.drones - 2); player.drone_split = 0
@@ -5055,10 +5020,6 @@ func remove_ascension(id: String) -> void:
 		"shockwave": player.damage /= 1.2
 		"solar": player.seekers = maxi(0, player.seekers - 3); player.damage /= 1.3; player.railgun = mini(player.railgun, 3)
 		"abszero": player.chain = maxi(0, player.chain - 3); player.damage /= 1.2; player.tesla = mini(player.tesla, 3); player.subzero = mini(player.subzero, 3)
-		"glassstar":
-			player.damage /= 2.0; player.crit = maxf(0.0, player.crit - 0.25)
-			player.crit_mult = maxf(3.0, player.crit_mult - 2.0); player.fire_rate /= 1.5
-			player.bullet_r = maxf(4.0, player.bullet_r - 2.0); player.hull_cap = 0.0
 		"slipstreamsov": player.dash_cd_max /= 0.45; player.magnet = maxf(190.0, player.magnet - 320.0); player.fire_rate /= 1.35; player.damage /= 1.2
 		"swarmsovereign":
 			player.drones = maxi(0, player.drones - 4); player.drone_split = 0
@@ -5153,23 +5114,6 @@ func afterburner_params() -> Dictionary:
 		"trail_life": [0.0, 1.6, 2.2, 3.0, 4.0][lvl] * (1.0 + 0.3 * float(bonus)),
 		"trail_r": [0.0, 34.0, 42.0, 52.0, 66.0][lvl] * (1.0 + 0.3 * float(bonus)),
 		"dps_mult": [0.0, 2.2, 3.2, 4.6, 7.0][lvl] * (1.0 + 0.45 * float(bonus))}
-
-
-func ricochet_params() -> Dictionary:
-	# Ricochet (Dec 28, 2026, Christopher: replaces Reactor Core / THE
-	# VENT, which he was "not into"). Main-gun hits chain to the
-	# nearest enemy in range at reduced damage. First-pass tuning:
-	# LV1 1 bounce at 60% carry over 300px; LV2 2 at 65% / 320px;
-	# LV3 3 at 70% / 340px; LV4 (Overclocked) 4 at 80% / 380px. A
-	# bounced hit at LV1 deals ~0.6x a direct hit — enough to finish
-	# corridor trash in a packed lane, chip damage only on heavies,
-	# so focused fire still matters. A SUPERWEAPON hybrid carrying
-	# Ricochet feeds at LV3 (components ride at LV3 strength).
-	var lvl = clampi(effective_level("ricochet_acc"), 0, 4)
-	return {"level": lvl,
-		"bounces": [0, 1, 2, 3, 4][lvl],
-		"carry": [0.0, 0.60, 0.65, 0.70, 0.80][lvl], # damage fraction kept per hop
-		"range": [0.0, 300.0, 320.0, 340.0, 380.0][lvl]}
 
 
 func special_max_charges() -> int:
@@ -6081,9 +6025,10 @@ func parasite_attach(e: Dictionary) -> void:
 	for l in links:
 		if not bool(l.get("boss", false)) and l.get("host", null) == e:
 			return # already tethered to this host
-	links.append({"host": e, "boss": false, "arc_t": 0.0, "fx_t": 0.0})
+	links.append({"host": e, "boss": false, "arc_t": 0.0, "fx_t": 0.0, "tick_t": 0.0, "age": 0.0})
 	player["parasite_links"] = links
-	burst(e.pos, Color(0.55, 1.0, 0.45), 10, 200.0)
+	burst(e.pos, Color(0.55, 1.0, 0.45), 16, 260.0)
+	rings.append({"pos": e.pos, "r": 10.0, "grow": 300.0, "life": 0.3, "max": 0.3, "color": Color(0.55, 1.0, 0.45)})
 	play_sfx_at(snd_ricochet, -8.0, 0.7, e.pos)
 
 
@@ -6095,7 +6040,7 @@ func parasite_attach_boss() -> void:
 	for l in links:
 		if bool(l.get("boss", false)):
 			return
-	links.append({"host": null, "boss": true, "arc_t": 0.0, "fx_t": 0.0})
+	links.append({"host": null, "boss": true, "arc_t": 0.0, "fx_t": 0.0, "tick_t": 0.0, "age": 0.0})
 	player["parasite_links"] = links
 	burst(boss.pos, Color(0.55, 1.0, 0.45), 12, 220.0)
 
@@ -6107,6 +6052,24 @@ func update_parasite(delta: float) -> void:
 		return
 	var pp = parasite_params()
 	var links: Array = player.get("parasite_links", [])
+	# Wither fades once a host is off the tether (the live links below
+	# re-raise it); boss wither fades the same way.
+	var linked_hosts: Array = []
+	for l in links:
+		if not bool(l.get("boss", false)) and l.get("host", null) != null:
+			linked_hosts.append(l.get("host", null))
+	for e in enemies:
+		var w0 = float(e.get("wither", 0.0))
+		if w0 > 0.0 and not (e in linked_hosts):
+			e["wither"] = maxf(0.0, w0 - delta / 0.8)
+	if not boss.is_empty():
+		var bw0 = float(boss.get("wither", 0.0))
+		var boss_linked = false
+		for l in links:
+			if bool(l.get("boss", false)):
+				boss_linked = true
+		if bw0 > 0.0 and not boss_linked:
+			boss["wither"] = maxf(0.0, bw0 - delta / 0.8)
 	# Work the live links: drain, heal, and the visible flow.
 	for i in range(links.size() - 1, -1, -1):
 		var link = links[i]
@@ -6127,6 +6090,20 @@ func update_parasite(delta: float) -> void:
 			alive = false # drifted too far: the tether snaps
 			burst(hpos, Color(0.55, 1.0, 0.45), 6, 150.0)
 		if not alive:
+			# Drained-death payoff (Dec 29, 2026 FX overhaul): a host
+			# that DIES on the tether bursts its remaining life-force
+			# home to the ship — distinct from a range snap's puff.
+			var dead_host = link.get("host", null)
+			if not bool(link.get("boss", false)) and dead_host != null and bool(dead_host.get("dead", false)):
+				var dpos: Vector2 = dead_host.pos
+				burst(dpos, Color(0.6, 1.0, 0.5), 18, 300.0)
+				rings.append({"pos": dpos, "r": 12.0, "grow": 380.0, "life": 0.34, "max": 0.34, "color": Color(0.6, 1.0, 0.5)})
+				for mi in 6:
+					if particles.size() < particle_cap():
+						var rush = mk_particle(dpos, (player.pos - dpos) * randf_range(2.2, 3.4), Color(0.65, 1.0, 0.55), 0.42)
+						rush.r = randf_range(2.6, 4.4)
+						add_particle(rush)
+				add_floater(dpos + Vector2(0, -26), "DRAINED", Color(0.6, 1.0, 0.5), 13, 0.8)
 			links.remove_at(i)
 			continue
 		var dps = player.damage * float(pp.dps_mult)
@@ -6140,13 +6117,30 @@ func update_parasite(delta: float) -> void:
 		else:
 			damage_boss(dps * delta, boss.pos, true)
 		player.hp = minf(player.max_hp, player.hp + float(pp.heal) * delta)
-		# The flow must READ: a living beam plus life-force motes
-		# streaming host -> ship along the tether, every frame.
-		beams.append({"from": hpos, "to": player.pos, "life": 0.07, "max": 0.07, "color": Color(0.55, 1.0, 0.45)})
+		# Wither (Dec 29, 2026 FX overhaul): the host visibly wastes
+		# while the link holds — draw_parasite_wither reads this.
+		link["age"] = float(link.get("age", 0.0)) + delta
+		if bool(link.get("boss", false)):
+			boss["wither"] = minf(1.0, float(boss.get("wither", 0.0)) + delta / 1.4)
+		else:
+			var host3 = link.get("host", null)
+			if host3 != null:
+				host3["wither"] = minf(1.0, float(host3.get("wither", 0.0)) + delta / 1.1)
+		# The flow must READ: the strand itself is drawn by
+		# draw_parasite_links(); here we feed it life-force motes
+		# streaming host -> ship, drain ticks and wither drips.
 		if particles.size() < particle_cap():
 			var mote = mk_particle(hpos, (player.pos - hpos) * 2.6, Color(0.6, 1.0, 0.5), 0.38)
-			mote.r = randf_range(2.0, 3.4)
+			mote.r = randf_range(2.6, 4.2)
 			add_particle(mote)
+		link["tick_t"] = float(link.get("tick_t", 0.0)) - delta
+		if float(link["tick_t"]) <= 0.0:
+			link["tick_t"] = 0.34
+			burst(hpos, Color(0.6, 1.0, 0.5), 4, 130.0)
+			if particles.size() < particle_cap():
+				var drip = mk_particle(hpos + Vector2(randf_range(-8.0, 8.0), randf_range(-4.0, 8.0)), Vector2(randf_range(-24.0, 24.0), 130.0), Color(0.45, 0.62, 0.42), 0.5)
+				drip.r = randf_range(1.8, 3.0)
+				add_particle(drip)
 		# Conductive Tether (Parasite + Chain Lightning fusion): the
 		# link arcs off the host into its neighbours.
 		link["arc_t"] = float(link.get("arc_t", 0.0)) - delta
@@ -6210,6 +6204,70 @@ func update_parasite(delta: float) -> void:
 		"life": 1.15, "hit": [], "parasite": true})
 	player.parasite_timer = float(pp.cd)
 	play_sfx_at(snd_ricochet, -9.0, 0.6, player.pos)
+
+
+func draw_parasite_links() -> void:
+	# Parasite tether, drawn as a LIVING strand (Dec 29, 2026 FX
+	# overhaul, Christopher: the old 1-frame beam read as nothing):
+	# a thick undulating organic cord with traveling life-force
+	# pulses, the painted anchor maw gripping the host, and an
+	# intake glow where the stream reaches the ship.
+	if effective_level("parasite") <= 0:
+		return
+	var links: Array = player.get("parasite_links", [])
+	for link in links:
+		var hpos = Vector2.ZERO
+		if bool(link.get("boss", false)):
+			if boss.is_empty():
+				continue
+			hpos = boss.pos
+		else:
+			var host = link.get("host", null)
+			if host == null or bool(host.get("dead", false)):
+				continue
+			hpos = host.pos
+		if not on_screen(hpos, 120.0) and not on_screen(player.pos, 120.0):
+			continue
+		var age = float(link.get("age", 0.0))
+		var dist = hpos.distance_to(player.pos)
+		var segs = clampi(int(dist / 26.0), 4, 22)
+		var dirv = player.pos - hpos
+		var perp = dirv.normalized().orthogonal() if dirv.length() > 1.0 else Vector2.RIGHT
+		var pts = PackedVector2Array()
+		for si in segs + 1:
+			var t = float(si) / float(segs)
+			var sway = sin(t * 9.0 - time * 7.0 - age * 3.0) * 13.0 * sin(t * PI)
+			var throb = sin(t * 22.0 - time * 13.0) * 3.0 * sin(t * PI)
+			pts.append(hpos.lerp(player.pos, t) + perp * (sway + throb))
+		draw_polyline(pts, Color(0.30, 0.85, 0.35, 0.30), 13.0, true)
+		draw_polyline(pts, Color(0.45, 1.0, 0.45, 0.55), 6.5, true)
+		draw_polyline(pts, Color(0.85, 1.0, 0.8, 0.9), 2.2, true)
+		# traveling pulses: stolen life-force visibly flowing home
+		for pk in 2:
+			var pt = fmod(time * 0.85 + age * 0.35 + float(pk) * 0.5, 1.0)
+			var ppos = hpos.lerp(player.pos, pt) + perp * (sin(pt * 9.0 - time * 7.0 - age * 3.0) * 13.0 * sin(pt * PI))
+			glow_disc(self, ppos, 13.0, Color(0.6, 1.0, 0.5), 0.65)
+			draw_circle(ppos, 3.6, Color(0.9, 1.0, 0.85, 0.95))
+		# the maw at the host + the intake glow at the ship
+		if not weapon_sprite(self, "proj_parasite", hpos, time * 2.4, 52.0):
+			glow_disc(self, hpos, 20.0, Color(0.55, 1.0, 0.45), 0.6)
+		glow_disc(self, player.pos, 20.0 + 4.0 * sin(time * 9.0), Color(0.6, 1.0, 0.5), 0.5)
+
+
+func draw_parasite_wither(e: Dictionary) -> void:
+	# Wither overlay (Dec 29, 2026 FX overhaul): a tethered host
+	# wastes away — a desaturated pallor veil, a dark rim that
+	# closes in as the wither builds (the shrink read), and a
+	# sickly inner pulse. One pass for every hull type, called
+	# from the enemy draw loop right after the hull itself.
+	var w = float(e.get("wither", 0.0))
+	if w <= 0.01:
+		return
+	var vr = enemy_visual_radius(e)
+	var pulse = 1.0 + 0.05 * sin(time * 11.0 + float(e.get("seed", 0.0)) * 20.0)
+	draw_circle(e.pos, vr * pulse, Color(0.52, 0.62, 0.5, 0.34 * w))
+	draw_arc(e.pos, vr * (1.14 - 0.30 * w) * pulse, 0, TAU, 40, Color(0.10, 0.16, 0.10, 0.55 * w), 2.5 + 3.5 * w, true)
+	draw_arc(e.pos, vr * 0.55 * pulse, 0, TAU, 32, Color(0.6, 1.0, 0.5, 0.20 * w), 2.0, true)
 
 
 # --- Beam Scythe (Dec 28, 2026, Christopher — renamed from The
@@ -6324,7 +6382,17 @@ func update_scattergun(delta: float) -> void:
 		bullets.append({"pos": from, "vel": Vector2.from_angle(a) * randf_range(780.0, 860.0),
 			"r": 5.0, "dmg": pdmg, "dmg0": pdmg, "pierce": 0, "ricochet": 0,
 			"life": 0.42, "life0": 0.42, "hit": [], "scatter": true})
-	burst(from, Color(1.0, 0.62, 0.25), 8, 220.0)
+	# Muzzle violence (Dec 29, 2026 FX overhaul, Christopher: the
+	# old 8-particle puff read as nothing): a hot flash, a fat blast
+	# tongue down the aim line, embers, a shock ring and a kick of
+	# shake — point-blank has to FEEL like point-blank.
+	burst(from, Color(1.0, 0.62, 0.25), 16, 300.0)
+	burst(from, Color(1.0, 0.9, 0.7), 6, 200.0)
+	flashes.append({"pos": from, "r": 40.0, "life": 0.09, "max": 0.09, "color": Color(1.0, 0.72, 0.35)})
+	beams.append({"from": from, "to": from + Vector2.from_angle(player.angle) * 110.0, "life": 0.06, "max": 0.06, "color": Color(1.0, 0.62, 0.25)})
+	spawn_embers(from, 8, Color(1.0, 0.62, 0.25))
+	rings.append({"pos": from, "r": 8.0, "grow": 420.0, "life": 0.18, "max": 0.18, "color": Color(1.0, 0.72, 0.35)})
+	add_shake(1.6)
 	if int(upgrades.get("broadside", 0)) > 0:
 		fusion_mark("broadside") # audit Dec 28, 2026: the widened volley IS Broadside's firing signature
 	play_sfx_at(snd_shoots[randi() % snd_shoots.size()], -4.0, 0.7, player.pos)
@@ -8605,7 +8673,7 @@ func update_enemies(delta: float) -> void:
 					e["wake_t"] = 0.3
 					denial_zones.append({"pos": e.pos, "r": 26.0,
 						"life": 2.0, "max_life": 2.0, "tick": 0.0, "dmg": 2.0 * tier_bullet_mult(e),
-						"color": Color(0.62, 0.82, 1.0)})
+						"color": Color(0.62, 0.82, 1.0), "style": "frost"})
 			"lancer":
 				# Picket Lancer: frost gathers on the lance (bright
 				# crystals, frozen hull — the tell), then a volley
@@ -12944,6 +13012,15 @@ func update_bullets(delta: float) -> void:
 					if not e.get("elite", false) and not e.get("mini", false) and not e.get("reactor", false) and e.type != "carrier":
 						if player.pos.distance_to(e.pos) < float(scattergun_params().kb_range):
 							e["kb"] = (e.pos - player.pos).normalized() * 300.0
+					# Impact shred (Dec 29, 2026 FX overhaul): sparks scale
+					# with the pellet's remaining bite — point-blank hits
+					# tear, long-range hits merely spark.
+					var sfrac = clampf(b.dmg / maxf(0.01, float(b.get("dmg0", b.dmg))), 0.0, 1.0)
+					burst(b.pos, Color(1.0, 0.62, 0.25), 3 + int(6.0 * sfrac), 200.0 + 160.0 * sfrac)
+					burst(b.pos, Color(1.0, 0.92, 0.75), 1 + int(3.0 * sfrac), 170.0)
+					if sfrac > 0.72:
+						spawn_debris(b.pos, Color(1.0, 0.62, 0.25), 3, 240.0)
+						starbursts.append({"pos": b.pos, "r": 7.0, "grow": 240.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.72, 0.35)})
 				if b.get("light", false):
 					burst(e.pos, Color(1.0, 0.85, 0.45), 8, 240.0) # dawnlight impact
 				if b.get("burn", false):
@@ -13000,29 +13077,6 @@ func update_bullets(delta: float) -> void:
 						burst(b.pos, Color(1.0, 0.82, 0.4), 8, 180.0)
 						play_sfx_at(snd_ricochet, -7.0, randf_range(0.95, 1.25), b.pos)
 						break # redirected: not consumed
-				if int(b.get("rbounce", 0)) > 0 and b.get("cannon", false) and not b.get("seeker", false) and not b.get("shrapnel", false) and not b.get("missile", false) and float(b.get("splash_r", 0.0)) <= 0.0:
-					# Ricochet (Dec 28, 2026): a main-gun hit chains to
-					# the nearest enemy in range at reduced damage.
-					# The painted shot itself hops; a fast gold tracer
-					# supplements the hop so the chain reads clearly.
-					var rb_target = null
-					var rb_bd = float(b.get("rrange", 300.0))
-					for other in enemies_near(b.pos, rb_bd + 24.0):
-						if other.get("dead", false) or other in b.hit or not other.get("entered", true) or float(other.get("grace", 0.0)) > 0.0:
-							continue
-						var od2: float = other.pos.distance_to(b.pos)
-						if od2 < rb_bd:
-							rb_bd = od2
-							rb_target = other
-					if rb_target != null:
-						beams.append({"from": b.pos, "to": rb_target.pos, "life": 0.09, "max": 0.09, "color": Color(1.0, 0.82, 0.4)})
-						b["rbounce"] = int(b.get("rbounce", 0)) - 1
-						b.dmg *= float(b.get("rcarry", 0.6))
-						b.vel = (rb_target.pos - b.pos).normalized() * maxf(b.vel.length(), 720.0)
-						b.life = maxf(b.life, 0.55)
-						burst(b.pos, Color(1.0, 0.82, 0.4), 6, 160.0)
-						play_sfx_at(snd_ricochet, -7.0, randf_range(0.95, 1.25), b.pos)
-						break # redirected: not consumed
 				if b.pierce > 0:
 					b.pierce -= 1
 				else:
@@ -13049,6 +13103,11 @@ func update_bullets(delta: float) -> void:
 					apply_cryo_boss(b.pos)
 				if b.get("parasite", false):
 					parasite_attach_boss()
+				if b.get("scatter", false):
+					var sfrac_b = clampf(b.dmg / maxf(0.01, float(b.get("dmg0", b.dmg))), 0.0, 1.0)
+					burst(b.pos, Color(1.0, 0.62, 0.25), 3 + int(6.0 * sfrac_b), 200.0 + 160.0 * sfrac_b)
+					if sfrac_b > 0.72:
+						starbursts.append({"pos": b.pos, "r": 7.0, "grow": 240.0, "life": 0.16, "max": 0.16, "color": Color(1.0, 0.72, 0.35)})
 				if b.get("burn", false):
 					var boss_burn_dps = player.damage * 2.4 * float(b.get("burn_mult", 1.0))
 					if float(boss.get("burn_t", 0.0)) <= 0.0 or boss_burn_dps >= float(boss.get("burn_dps", 0.0)):
@@ -13949,8 +14008,13 @@ func add_upgrade_progress(n: int) -> void:
 		upgrades_earned += 1
 		pending_choices += 1
 		if corridor_mode():
-			upgrade_cost = mini(CORR_UPGRADE_COST_MAX,
-				CORR_UPGRADE_COST_BASE + upgrades_earned * CORR_UPGRADE_COST_GROWTH)
+			if upgrades_earned >= CORR_UPGRADE_COST_KNEE:
+				# soft cap slope past the knee (Dec 29, 2026)
+				upgrade_cost = mini(CORR_UPGRADE_COST_SOFT_MAX,
+					CORR_UPGRADE_COST_MAX + (upgrades_earned - CORR_UPGRADE_COST_KNEE) * CORR_UPGRADE_COST_SOFT_GROWTH)
+			else:
+				upgrade_cost = mini(CORR_UPGRADE_COST_MAX,
+					CORR_UPGRADE_COST_BASE + upgrades_earned * CORR_UPGRADE_COST_GROWTH)
 		else:
 			upgrade_cost = mini(UPGRADE_COST_MAX,
 				UPGRADE_COST_BASE + upgrades_earned * UPGRADE_COST_GROWTH)
@@ -14508,11 +14572,24 @@ func draw_carrier_ship() -> void:
 func draw_denial_zones() -> void:
 	# Lingering hazard pools (Zone 3 gates): translucent water with a
 	# bright rim — terrain telegraph, damage only, never a pull.
+	# Frost wakes (Zone 4 skaters, Dec 29, 2026 fix pass) draw as
+	# FROST SLICKS instead: at peak density there are ~150-200 live
+	# wakes, and 200 bright-rimmed rings drowned the fight ("ring
+	# soup"). Same zones, same radius/damage/life — only the draw
+	# changed: a soft slick fill plus two short cracked-rim dashes,
+	# no full rim, no inner pulse ring.
 	for z in denial_zones:
 		var zp: Vector2 = z.pos
 		var zr = float(z.r)
 		var fade = clampf(float(z.life) / maxf(0.01, float(z.get("max_life", 1.0))), 0.0, 1.0)
 		var zc: Color = z.get("color", Color(0.55, 0.95, 0.85))
+		if str(z.get("style", "")) == "frost":
+			draw_circle(zp, zr, Color(zc, 0.05 + 0.08 * fade))
+			var rot0 = zp.x * 0.11 + zp.y * 0.07
+			for dash in 2:
+				var da = rot0 + float(dash) * 2.4
+				draw_arc(zp, zr - 1.5, da, da + 0.85, 10, Color(zc, 0.10 + 0.16 * fade), 1.6, true)
+			continue
 		draw_circle(zp, zr, Color(zc, 0.16 + 0.10 * fade))
 		draw_arc(zp, zr, 0, TAU, 40, Color(zc, 0.55 + 0.35 * fade), 2.4, true)
 		draw_arc(zp, zr * (0.72 + 0.08 * sin(time * 3.0 + zp.x * 0.05)), 0, TAU, 32, Color(zc, 0.30), 1.6, true)
@@ -14529,8 +14606,31 @@ func draw_ice_columns() -> void:
 		var bot = cam.y + (H / view_zoom) + 140.0
 		if str(c.get("state", "mark")) == "mark":
 			var mf = 1.0 - clampf(float(c.t) / 0.9, 0.0, 1.0)
-			draw_line(Vector2(cx, top), Vector2(cx, bot), Color(0.55, 0.8, 1.0, 0.14 + 0.3 * mf), 3.0, true)
-			draw_line(Vector2(cx, top), Vector2(cx, bot), Color(0.8, 0.93, 1.0, 0.25 + 0.45 * mf), 1.4, true)
+			# Frost seam (Dec 29, 2026 fix pass): the mark used to draw
+			# as two straight full-height bright lines — in play it
+			# read as a random LIGHTNING streak (Zone 2's element) in
+			# the Ice Ring. Now the ice CRACKS along the lane instead:
+			# a soft cold band plus short offset crack stitches that
+			# multiply and brighten as the charge builds. Same lane,
+			# same 0.9 s mark, same burn — only the telegraph's look.
+			draw_line(Vector2(cx, top), Vector2(cx, bot), Color(0.55, 0.8, 1.0, 0.04 + 0.07 * mf), 52.0, true)
+			var seam_col = Color(0.78, 0.9, 1.0)
+			var si = 0
+			var sy = top
+			while sy < bot:
+				var jit = (scatter01(int(cx * 3.0) + si * 17, 211) - 0.5) * 13.0
+				var seg_len = 24.0 + scatter01(int(cx * 5.0) + si * 29, 223) * 18.0
+				var grow = clampf(mf * 1.6 - float(si % 3) * 0.22, 0.15, 1.0)
+				draw_line(Vector2(cx + jit, sy), Vector2(cx + jit * 0.4, sy + seg_len),
+					Color(seam_col, (0.16 + 0.38 * mf) * grow), 2.1, true)
+				if si % 3 == 1:
+					var bx = cx + jit
+					var bdir = 1.0 if si % 2 == 0 else -1.0
+					draw_line(Vector2(bx, sy + seg_len * 0.5),
+						Vector2(bx + bdir * (7.0 + 6.0 * mf), sy + seg_len * 0.5 + 9.0),
+						Color(seam_col, 0.12 + 0.26 * mf), 1.4, true)
+				sy += 47.0
+				si += 1
 			glow_disc(self, Vector2(cx, player.pos.y), 60.0 + 30.0 * mf, Color(0.5, 0.75, 1.0), 0.12 + 0.2 * mf)
 		else:
 			var bf = clampf(float(c.t) / 1.6, 0.0, 1.0)
@@ -14556,20 +14656,36 @@ func draw_obstacles() -> void:
 				draw_rect(Rect2(ob.pos.x - 22, ob.pos.y - float(ob.r) - 12, 44, 4), Color(1, 1, 1, 0.15))
 				draw_rect(Rect2(ob.pos.x - 22, ob.pos.y - float(ob.r) - 12, 44.0 * clampf(float(ob.hp) / float(ob.max_hp), 0.0, 1.0), 4), Color(0.65, 0.85, 1.0))
 			continue
-		var nm = names[int(ob.kind) % names.size()]
+		# Zone 3 obstacles are drowned shallows stone, not Belt rock
+		# (Dec 29, 2026 fix pass — debris matches its zone).
+		var nm = "z3prop_rock" if selected_stage == 2 else names[int(ob.kind) % names.size()]
+		var otint = Color(0.62, 0.55, 0.88) if selected_stage == 2 else Color(0.95, 0.92, 0.88)
 		if sprites.has(nm):
-			draw_sprite(nm, ob.pos, float(ob.rot), 120.0 * float(ob.scale), Color(0.95, 0.92, 0.88), shake_offset - cam)
+			draw_sprite(nm, ob.pos, float(ob.rot), 120.0 * float(ob.scale), otint, shake_offset - cam)
 		if float(ob.hp) < float(ob.max_hp):
 			draw_rect(Rect2(ob.pos.x - 22, ob.pos.y - float(ob.r) - 12, 44, 4), Color(1, 1, 1, 0.15))
-			draw_rect(Rect2(ob.pos.x - 22, ob.pos.y - float(ob.r) - 12, 44.0 * clampf(float(ob.hp) / float(ob.max_hp), 0.0, 1.0), 4), Color(1.0, 0.8, 0.5))
+			draw_rect(Rect2(ob.pos.x - 22, ob.pos.y - float(ob.r) - 12, 44.0 * clampf(float(ob.hp) / float(ob.max_hp), 0.0, 1.0), 4), Color(0.6, 0.9, 0.85) if selected_stage == 2 else Color(1.0, 0.8, 0.5))
 
 
 func draw_corridor_props() -> void:
+	# Set dressing matches its zone (Dec 29, 2026 fix pass —
+	# Christopher: "debris matches its zone"): Zone 4 streams FROZEN
+	# rocks and ring ice, Zone 3 drowned Shallows wreckage, Zone 2
+	# derelict-fleet pieces. Only Zone 1 flies the Belt set.
 	var names = ["asteroid1", "asteroid2", "asteroid3", "prop_rig", "prop_buoy", "prop_crystal"]
+	var ptint = Color(0.85, 0.88, 0.98, 0.9)
+	if selected_stage == 3:
+		names = ["z4_frozen_rock1", "z4_frozen_rock2", "z4_frozen_rock3", "z4prop_floe", "z4prop_crystal", "z4prop_spire"]
+		ptint = Color(0.9, 0.94, 1.0, 0.9)
+	elif selected_stage == 2:
+		names = ["z3prop_rock", "z3prop_hulk", "z3prop_coral", "z3prop_rock", "z3prop_hulk", "z3prop_spire"]
+		ptint = Color(0.72, 0.66, 0.88, 0.9)
+	elif selected_stage == 1:
+		names = ["prop_derelict", "prop_deck", "prop_containers", "prop_shuttle", "prop_derelict", "prop_deck"]
 	for p in corridor_props:
 		var nm = names[int(p.kind) % names.size()]
 		if sprites.has(nm):
-			draw_sprite(nm, p.pos, float(p.rot), 120.0 * float(p.scale), Color(0.85, 0.88, 0.98, 0.9), shake_offset - cam)
+			draw_sprite(nm, p.pos, float(p.rot), 120.0 * float(p.scale), ptint, shake_offset - cam)
 
 
 func build_reactor_fracs() -> Array:
@@ -14890,9 +15006,6 @@ const FUSION_PAIRS := [
 	# accessories — shared engines
 	["afterburner", "dash", "Dash Engine", "One dash system: faster recharge, longer fire trail, harder through-hits."],
 	# accessories — the bounce (Ricochet's axis is the main gun alone)
-	["split", "ricochet_acc", "Crossfire Fan", "Every shot in the wider fan bounces enemy to enemy — a packed group eats the whole volley twice."],
-	["rapid", "ricochet_acc", "Circuit Bounce", "The surge pours out main-gun shots and every shot keeps bouncing — kill-fed rate feeding kill-fed chains."],
-	["onslaught", "ricochet_acc", "Killing Angles", "Bounced hits carry the full Onslaught bonus, and bounce kills feed the charge — the guns grow on kills they never aimed at."],
 ]
 
 
@@ -15471,7 +15584,11 @@ func choose_upgrade(i: int) -> void:
 		apply_upgrade(u.id)
 	else:
 		apply_upgrade(u.id)
-		upgrades[u.id] = upgrades.get(u.id, 0) + 1
+		if u.id != "salvage":
+			# Power Shards fallback pays flat (+50 hull / +2000 score in
+			# apply_upgrade) and must NEVER accrue a level — the counter
+			# rendered as a fake "LV 31 -> LV 3" card (bug, Dec 29, 2026).
+			upgrades[u.id] = upgrades.get(u.id, 0) + 1
 	if u.cat in ["ASCENSION", "TRIPLE", "SURGE"]:
 		rumble(0.5, 0.85, 0.45)
 	heal_player(6.0) # draft-pick repair (raised Dec 24: armor accessories removed)
@@ -16102,7 +16219,6 @@ func remove_power(id: String) -> void:
 		"pierce": player.pierce = maxi(0, player.pierce - 3)
 		"chain": player.chain = maxi(0, player.chain - 3)
 		"drone": player.drones = maxi(0, player.drones - 3)
-		"ricochet_acc": pass # Ricochet is level-driven (ricochet_params); no stat multipliers to unwind
 		"targeting": player.crit = maxf(0.0, player.crit - 0.36)
 		"speed": player.speed /= pow(1.2, 3)
 		"crit":
@@ -16149,7 +16265,6 @@ func apply_overclock(id: String) -> void:
 		"pierce": player.pierce += 3
 		"chain": player.chain += 2
 		"drone": player.drones += 2
-		"ricochet_acc": pass # Ricochet IV: ricochet_params LV4 row (4 bounces, 80% carry, 380px reach)
 		"targeting":
 			player.crit += 0.20
 			player.crit_mult = maxf(player.crit_mult, 4.5)
@@ -16279,7 +16394,6 @@ func apply_upgrade(id: String) -> void:
 		"pierce": player.pierce += 1
 		"chain": player.chain += 1
 		"drone": player.drones += 1
-		"ricochet_acc": pass # Ricochet is level-driven: main-gun bullets carry the chain bounce (fire_volley stamps rbounce); no stat multipliers
 		"targeting": player.crit += 0.12 # parked Dec 23 (cut from draft)
 		"speed": player.speed *= 1.2
 		"crit": # Deadeye covers chance + damage (Targeting Computer cut Dec 23)
@@ -16390,11 +16504,6 @@ func apply_upgrade(id: String) -> void:
 		"twinsing": player.damage *= 1.12; player.blackhole_timer = minf(player.blackhole_timer, 0.6) # faster/wider/+1 delete via blackhole_params(); mines via mine_params()
 		"cryostorm": player.damage *= 1.12; player.subzero_timer = minf(player.subzero_timer, 0.35) # +2 shards/frost nova via subzero_params()/shatter
 		# --- Accessory Ascensions (accessory+accessory)
-		"glasscannon":
-			player.damage *= 1.6; player.crit += 0.2; player.crit_mult += 1.5; player.fire_rate *= 1.15
-			var gc_cap = minf(player.max_hp, maxf(60.0, player.max_hp - 40.0)) # Glasswing 45: cap must not RAISE hull
-			player.hull_cap = gc_cap if player.get("hull_cap", 0.0) <= 0.0 else minf(float(player.hull_cap), gc_cap)
-			player.max_hp = float(player.hull_cap); player.hp = minf(player.hp, player.max_hp)
 		"clusterharvest": player.magnet += 220.0; player.damage *= 1.1 # cluster drag + explosions via the tick
 		"pinball": player.projectiles += 1; player.afterburner_bonus = int(player.get("afterburner_bonus", 0)) + 1; player.damage *= 1.25 # Solar Fan
 		"carrier": player.drones += 2; player.drone_split = 1
@@ -16436,12 +16545,6 @@ func apply_upgrade(id: String) -> void:
 			player.tesla = 4; player.subzero = 4; player.chain += 3; player.abszero_t = 0.8
 			player.damage *= 1.2
 		# --- Accessory Triples: merged LV3 effects + crazy package
-		"glassstar":
-			player.damage *= 2.0; player.crit += 0.25; player.crit_mult += 2.0
-			player.fire_rate *= 1.5; player.bullet_r += 2.0
-			var gs_cap = minf(70.0, player.max_hp) # Glasswing 45: cap must not RAISE hull
-			player.hull_cap = gs_cap if player.get("hull_cap", 0.0) <= 0.0 else minf(float(player.hull_cap), gs_cap)
-			player.max_hp = float(player.hull_cap); player.hp = minf(player.hp, player.max_hp)
 		"slipstreamsov":
 			player.dash_cd_max *= 0.45; player.magnet += 320.0; player.fire_rate *= 1.35; player.damage *= 1.2
 		"swarmsovereign":
@@ -17449,12 +17552,13 @@ func _make_audio() -> void:
 	# plays in Zone 1's corridor. Fallback = motif.
 	var finale = _load_wav("res://assets/music_finale.wav", true)
 	music_streams.append(finale if finale != null else music_streams[3])
-	# Zone 4 Ice Ring score (tools/render_zone4_music.py): variants
-	# 16 sparse / 17 groove / 18 boss / 19 surge — a frozen naval
-	# hymn: Iron Concord brass, glockenspiel ice notes, fleet horns
-	# (ZONE4-CONCEPTS.md music line). Rendered at the fleet tempo
-	# (132 BPM) so the fleet-family timing keeps crossfades
-	# phase-locked. Fallback = Zone 1 set.
+	# Zone 4 Ice Ring score (tools/render_zone4_music_v2.py,
+	# "Cold Iron", Dec 29, 2026): variants 16 sparse / 17 groove /
+	# 18 boss / 19 surge — v1's frozen naval hymn didn't land for
+	# Christopher; v2 is pounding deep 808 bass under an ice-cold
+	# top (grim D-minor loop, tolling ice bells, frozen choir, low
+	# fleet horns), same 132 BPM fleet-family timing so crossfades
+	# stay phase-locked. Fallback = Zone 1 set.
 	for ring_name in ["sparse", "groove", "boss", "surge"]:
 		var ring = _load_wav("res://assets/music_ring_%s.ogg" % ring_name, true)
 		var ring_fb = {"sparse": 0, "groove": 1, "boss": 4, "surge": 2}[ring_name]
@@ -18901,6 +19005,7 @@ func _draw() -> void:
 		if not on_screen(e.pos, 90.0):
 			continue # cull off-screen draws (density perf)
 		draw_enemy(e)
+		draw_parasite_wither(e)
 		if e.get("mini", false):
 			# frontal armor arc: gold = armored side, flank for full damage
 			var mface = float(e.get("face", 0.0))
@@ -18914,18 +19019,22 @@ func _draw() -> void:
 			draw_arc(e.pos, e.r + 12.0, -time * 3.0, -time * 3.0 + TAU * 0.65, 24, Color(0.49, 0.98, 1.0, 0.55), 2.0, true)
 	# Painted ladder livery pass (Dec 29, 2026): drawn AFTER every
 	# hull so a plate is never buried under a neighbour in a dense
-	# pack. Elite wear the gold winged crest, Rear Guard the spiked
-	# gunmetal mantle — readable the instant a tiered ship enters.
-	# No flat markers, no tint shortcuts.
+	# pack. Elite wear a winged crest, Rear Guard a spiked mantle —
+	# one tier silhouette language across all zones, but each zone
+	# skins its plates in its own identity and palette (Christopher:
+	# the tiers must be unique to the level they are on). Readable
+	# the instant a tiered ship enters. No flat markers, no tints.
 	for e in enemies:
 		if not on_screen(e.pos, 90.0):
 			continue
 		var ladder_tier = int(e.get("spawn_tier", 0))
 		if ladder_tier > 0:
-			var plate_name = "elite_plate" if ladder_tier == 1 else "rearguard_plate"
+			var plate_name = "z%d_%s" % [selected_stage + 1,
+				"elite_plate" if ladder_tier == 1 else "rearguard_plate"]
 			# size floors: small hulls still get a crest that reads
 			var plate_len = maxf(e.r * (3.4 if ladder_tier == 1 else 3.6), 64.0 if ladder_tier == 1 else 74.0)
 			draw_sprite(plate_name, e.pos, (player.pos - e.pos).angle(), plate_len, Color(1, 1, 1, 0.97), shake_offset - cam)
+	draw_parasite_links()
 	for g in (death_ghosts if fx_live else []):
 		if on_screen(g.pos, 100.0):
 			var ga = clampf(g.life / g.max, 0.0, 1.0)
@@ -18950,6 +19059,11 @@ func _draw() -> void:
 	if not boss.is_empty() and state in ["boss", "warning", "upgrade"]:
 		draw_fragment_seep()
 		draw_boss()
+		if not boss.is_empty() and float(boss.get("wither", 0.0)) > 0.01:
+			var bw2 = float(boss.get("wither", 0.0))
+			var bvr = boss_visual_radius()
+			draw_circle(boss.pos, bvr, Color(0.52, 0.62, 0.5, 0.30 * bw2))
+			draw_arc(boss.pos, bvr * (1.10 - 0.26 * bw2), 0, TAU, 48, Color(0.10, 0.16, 0.10, 0.5 * bw2), 3.0 + 4.0 * bw2, true)
 		draw_boss_parts()
 		draw_boss_defenses()
 		draw_weak_point()
@@ -19943,7 +20057,7 @@ func draw_mid_scenery(y0: float, y1: float) -> void:
 			var x = WORLD_CX + side * (corridor_half(y) + 44.0 + scatter01(row * 2 + (1 if side > 0.0 else 0), 97) * 72.0)
 			var kind = (hsh + sector) % 3
 			var pc = Vector2(x, y)
-			var prop_name = ["z3prop_spire", "z3prop_coral", "z3prop_hulk"][kind] if selected_stage == 2 else (["prop_deck", "prop_containers", "prop_shuttle"][kind] if selected_stage == 1 else ["prop_rig", "prop_buoy", "prop_crystal"][kind]) # Zone 3: its own drowned spires, shard-coral and hulks (Dec 27 visual pass)
+			var prop_name = ["z3prop_spire", "z3prop_coral", "z3prop_hulk"][kind] if selected_stage == 2 else (["prop_deck", "prop_containers", "prop_shuttle"][kind] if selected_stage == 1 else (["z4_frozen_rig", "z4_frozen_buoy", "z4_frozen_crystal"][kind] if selected_stage == 3 else ["prop_rig", "prop_buoy", "prop_crystal"][kind])) # Zone 3: its own drowned spires, shard-coral and hulks (Dec 27 visual pass); Zone 4: FROZEN variants of the Belt set (Dec 29 fix pass — no generic Belt junk in the Ice Ring)
 			if sprites.has(prop_name):
 				# Painted prop sprite (Dec 24 flat-scenery fix); hash varies
 				# rotation/tint, beacon overlay stays dynamic below.
@@ -20237,9 +20351,9 @@ func draw_near_debris(y0: float, y1: float) -> void:
 				var x = WORLD_CX + side * (corridor_half(y) + 16.0 + scatter01(seed_i, 107) * 64.0)
 				var r = 4.0 + pow(scatter01(seed_i, 109), 1.6) * 15.0
 				var rot = scatter01(seed_i, 113) * TAU + time * (0.1 + scatter01(seed_i, 127) * 0.35) * (1.0 if scatter01(seed_i, 131) > 0.5 else -1.0)
-				var rock = "z3prop_rock" if selected_stage == 2 else "asteroid" + str(1 + int(scatter01(seed_i, 137) * 2.99))
+				var rock = "z3prop_rock" if selected_stage == 2 else ("z4_frozen_rock" + str(1 + int(scatter01(seed_i, 137) * 2.99)) if selected_stage == 3 else "asteroid" + str(1 + int(scatter01(seed_i, 137) * 2.99))) # Zone 4 near debris: ice-crusted frozen rocks (Dec 29 fix pass), never blue-tinted Belt rock
 				if sprites.has(rock):
-					var tint = Color(0.55, 0.66, 0.72) if selected_stage == 1 else (Color(0.62, 0.55, 0.88) if selected_stage == 2 else Color(0.58, 0.64, 0.82))
+					var tint = Color(0.55, 0.66, 0.72) if selected_stage == 1 else (Color(0.62, 0.55, 0.88) if selected_stage == 2 else (Color(0.85, 0.9, 1.0) if selected_stage == 3 else Color(0.58, 0.64, 0.82)))
 					tint = tint.lerp(Color.WHITE, scatter01(seed_i, 139) * 0.25)
 					draw_sprite(rock, Vector2(x, y), rot - PI / 2.0, r * 2.9, tint, shake_offset - cam)
 				else:
@@ -24040,8 +24154,6 @@ func draw_fx_layer(ci) -> void:
 			triple_col = Color(1.0, 0.8, 0.35)
 		elif upgrades.get("abszero", 0) > 0:
 			triple_col = Color(0.68, 0.97, 1.0)
-		elif upgrades.get("glassstar", 0) > 0:
-			triple_col = Color(1.0, 0.95, 0.8)
 		elif upgrades.get("slipstreamsov", 0) > 0:
 			triple_col = Color(0.49, 0.98, 1.0)
 		elif upgrades.get("swarmsovereign", 0) > 0:
@@ -24388,8 +24500,6 @@ func draw_fx_layer(ci) -> void:
 				var ht = float(hk) / 3.0
 				var hp2 = bpos - dir * r * (1.0 + ht * 5.0) + dir.orthogonal() * sin(time * 26.0 + ht * 9.0) * r * 0.9
 				ci.draw_circle(hp2, 1.9, Color(1.0, 0.82, 0.4, 0.9))
-		if upgrades.get("glasscannon", 0) > 0 or upgrades.get("glassstar", 0) > 0:
-			ci.draw_colored_polygon(star_pts(bpos, r * 2.3, r * 0.8, 4, time * 9.0), Color(1.0, 0.95, 0.8, 0.55))
 	# enemy bullet halos
 	for b in ebullets:
 		glow_disc(ci, b.pos, b.r * (1.5 if b.get("boulder", false) else 2.4),
@@ -25188,12 +25298,6 @@ func draw_hud() -> void:
 		draw_rect(Rect2(19, H - 49, 138.0 * pyre_f, 8), pyre_col)
 		draw_rect(Rect2(18, H - 50, 140, 10), INK, false, 1.2)
 		text("FULL BURN" if pyre_hot_bar else ("GUN COOLING..." if pyre_f > 0.02 and not player.was_firing else "GUN HEAT"), Vector2(164, H - 41), 12, pyre_col, HORIZONTAL_ALIGNMENT_LEFT, 300.0)
-	elif effective_level("ricochet_acc") > 0:
-		# Ricochet readout (Dec 28, 2026): level-fixed, so text only —
-		# no bar to fill. Its own line above the special label so it
-		# never collides with the pips / Onslaught readout row.
-		var rp_hud = ricochet_params()
-		text("RICOCHET ×%d — %d%% CARRY" % [int(rp_hud.bounces), int(roundf(float(rp_hud.carry) * 100.0))], Vector2(18, H - 84), 12, Color(1.0, 0.82, 0.4), HORIZONTAL_ALIGNMENT_LEFT, 260.0)
 	var spec_ship = ship_def(str(player.get("ship_id", selected_ship)))
 	text("%s  [Q]" % str(spec_ship.get("special", "SPECIAL")), Vector2(18, H - 62), 13,
 		GOLD if special_charges > 0 else Color(0.55, 0.5, 0.45), HORIZONTAL_ALIGNMENT_LEFT, 230.0)
@@ -26017,9 +26121,15 @@ func draw_weapon_bodies() -> void:
 		if b.get("parasite", false) and float(b.get("delay", 0.0)) <= 0.0:
 			if not weapon_sprite(self, "proj_parasite", b.pos, b.vel.angle() + PI / 2.0, 46.0):
 				draw_circle(b.pos, 6.0, Color(0.55, 1.0, 0.45))
-	# Scattergun pellets: painted molten slugs, solid.
+	# Scattergun pellets: painted molten slugs, solid — with a hot
+	# tracer streak and glow so the cone reads as violence in
+	# flight (Dec 29, 2026 FX overhaul).
 	for b in bullets:
 		if b.get("scatter", false) and float(b.get("delay", 0.0)) <= 0.0:
+			var bdir = b.vel.normalized() if b.vel.length() > 1.0 else Vector2.UP
+			var frac2 = clampf(float(b.get("dmg", 0.0)) / maxf(0.01, float(b.get("dmg0", 1.0))), 0.0, 1.0)
+			draw_line(b.pos - bdir * (16.0 + 14.0 * frac2), b.pos, Color(1.0, 0.55, 0.2, 0.55), 3.2, true)
+			glow_disc(self, b.pos, 13.0, Color(1.0, 0.6, 0.25), 0.35 + 0.3 * frac2)
 			if not weapon_sprite(self, "proj_pellet", b.pos, b.vel.angle() + PI / 2.0, 27.0):
 				draw_circle(b.pos, 4.0, Color(1.0, 0.62, 0.25))
 	# Plasma Saw blades: steel toothed disc, cyan ring (icon match).
@@ -26137,14 +26247,14 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 		"judgementstorm": "icon_chain", "minefield": "icon_singmines",
 		"grinderfield": "icon_saw",
 		"twinsing": "icon_blackhole", "cryostorm": "icon_subzero",
-		"glasscannon": "icon_crit", "clusterharvest": "icon_magnet",
+		"clusterharvest": "icon_magnet",
 		"pinball": "icon_afterburner", "carrier": "icon_drone",
 		"slipstream": "icon_dash",
 		"bulletstorm": "icon_afterburner",
 		"clusterrounds": "icon_detonator", "phaseassassin": "icon_dash",
 		"tractorwing": "icon_magnet", "shockwave": "icon_repulser",
 		"solar": "icon_railgun",
-		"abszero": "icon_subzero", "glassstar": "icon_crit",
+		"abszero": "icon_subzero",
 		"slipstreamsov": "icon_dash",
 		"swarmsovereign": "icon_drone", "bloodengine": "icon_detonator", "frozensing": "icon_blackhole", "staticbrood2": "icon_saw",
 		"blastwave": "icon_repulser", "frozenhorizon": "icon_subzero", "corrosionbarrage": "icon_acidbomb", "meltingbrood": "icon_acidbomb", "meltdown": "icon_acidbomb",
@@ -26235,7 +26345,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				var x = -26.0 + i * 24.0
 				icon_line(center, sc, Vector2(x, -22), Vector2(x + 16, 0), CYAN, 6.0)
 				icon_line(center, sc, Vector2(x + 16, 0), Vector2(x, 22), CYAN, 6.0)
-		"crit", "executioner", "glasscannon", "glassstar":
+		"crit", "executioner":
 			ink_poly(self, star_pts(center, 31 * sc, 13 * sc, 5, -PI / 2), GOLD if id == "crit" else RED, 2.6)
 			draw_circle(center, 7.0 * sc, RED if id == "crit" else GOLD)
 			if id == "executioner":
@@ -26301,17 +26411,6 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 				orb.append(orb[0])
 				draw_polyline(orb, Color(PURPLE, 0.8), 2.2 * sc, true)
 			draw_circle(center, 7.0 * sc, GOLD)
-		"ricochet_acc":
-			# Ricochet glyph (Dec 28, 2026): three shot-dots linked by
-			# hop arcs — the bounce read at icon scale.
-			var hop1 = center + Vector2(-26, 12) * sc
-			var hop2 = center + Vector2(0, -16) * sc
-			var hop3 = center + Vector2(26, 10) * sc
-			draw_arc(center + Vector2(-13, -8) * sc, 15.0 * sc, PI * 1.05, PI * 1.95, 20, GOLD, 2.6 * sc, true)
-			draw_arc(center + Vector2(13, -10) * sc, 15.0 * sc, PI * 1.05, PI * 1.95, 20, GOLD, 2.6 * sc, true)
-			draw_circle(hop1, 6.0 * sc, Color.WHITE)
-			draw_circle(hop2, 6.0 * sc, GOLD)
-			draw_circle(hop3, 6.0 * sc, Color.WHITE)
 		"targeting":
 			draw_arc(center, 26.0 * sc, 0, TAU, 40, RED, 3.5 * sc, true)
 			draw_arc(center, 13.0 * sc, 0, TAU, 32, RED, 2.6 * sc, true)
@@ -26592,11 +26691,11 @@ func draw_upgrade() -> void:
 			text(asc_tier_label(aid4, lvl) + " → " + ROMAN[clampi(lvl, 0, ROMAN.size() - 1)] + " / " + ROMAN[asc_max_level(aid4) - 1],
 				r.position + Vector2(0, 38 if compact else 44), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 48 if compact else 54), lvl, asc_max_level(aid4), GOLD)
-		elif lvl > 0 and u.cat in ["WEAPON", "PASSIVE", "FUSION"]:
+		elif lvl > 0 and u.cat in ["WEAPON", "PASSIVE", "FUSION"] and u.id != "salvage":
 			var tot = (HYBRID_OVERCLOCK_LEVEL if lvl >= HYBRID_OVERCLOCK_LEVEL else HYBRID_MAX_LEVEL) if u.cat == "FUSION" else 3
 			text("LV %d → LV %d" % [lvl, mini(lvl + 1, tot)], r.position + Vector2(0, 38 if compact else 44), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 48 if compact else 54), lvl, tot, cat_color)
-		elif lvl <= 0 and u.cat in ["WEAPON", "PASSIVE"]:
+		elif lvl <= 0 and u.cat in ["WEAPON", "PASSIVE"] and u.id != "salvage":
 			text("NEW — LV1 ON PICK", r.position + Vector2(0, 38 if compact else 44), 14, cat_color, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 48 if compact else 54), 0, 3, cat_color)
 		# icon medallion: glow ring, rotating dashed arc, reticle when selected

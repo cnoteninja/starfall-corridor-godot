@@ -830,3 +830,52 @@ Christopher's live playtest notebook, all items approved and shipped:
   2,2,2,3,4,4,5 = 22. (6) Stoneheart phase 1 gained the TRACKING
   Strata Stomp (camp-spot fix). Kill budgets re-derived for 4:00:
   Z1 560 / Z2 640 / Z3 720.
+
+## Dec 29, 2026 — Ricochet removal + Parasite/Scattergun overhaul (Christopher)
+
+- **Ricochet accessory REMOVED entirely** (Christopher: "a useless
+  skill"). Gone: the accessory and its draft entry, its procedural
+  icon glyph, `ricochet_params()` and the rbounce chain-bounce
+  (stamps + bullet consumer), the HUD readout, and every recipe
+  touching it — fusion pairs **Crossfire Fan** (Split), **Circuit
+  Bounce** (Rapid) and **Killing Angles** (Onslaught); the **Glass
+  Cannon** Ascension (Ricochet + Deadeye) and the **GLASS STAR**
+  Triple (Ricochet + Deadeye + Kill Circuit), including their
+  shard-fan delivery and hull-cap stat packages; and the Ricochet
+  partner bonuses inside other hybrids' trait hits (Rapid/Split
+  volleys, Afterburner wake scale, Deadeye trait crit). The generic
+  bullet `ricochet` field (wall-bounce for Pinball etc.) is a
+  separate mechanic and stays. Ricochet joins Ion Cannon and Soul
+  Steal on the removed ledger — never re-pitch it.
+- **New totals: 25 powers (14 weapons / 11 accessories) / 37 fusion
+  pairs / 27 evolutions / 10 triples.** Combination matrix
+  re-verified from code: no recipe references a removed id, no
+  orphaned Ascension/Triple components remain.
+- **Flag — Deadeye (crit) is now the thinnest accessory:** the
+  removal took its only Triple and its headline Ascension. It keeps
+  the **Executioner** Ascension, but it has **zero authored fusion
+  pairs** (it never had any) and zero Triples. Not fixed here —
+  flagged for Christopher rather than inventing a replacement.
+  (Pre-existing, unrelated: Giantslayer has no pairs/Ascensions/
+  Triples at all; Magnet has no authored pairs.)
+- **Parasite icon + FX overhaul:** new painted icon
+  (assets/icon_parasite.png — fanged anchor maw gripping a glowing
+  life-orb, tether-tendril curling away; it previously fell back to
+  a procedural glyph). The tether is now drawn as a living strand —
+  thick undulating cord, traveling life-force pulses, the painted
+  anchor maw at the host, intake glow at the ship — replacing the
+  1-frame beam. Tethered hosts **wither**: desaturated pallor veil,
+  a dark rim that closes in (shrink read), drip motes, drain-tick
+  bursts every 0.34s. A host that dies on the tether pays off with
+  a life-force rush to the ship and a DRAINED floater. Drain/heal
+  numbers unchanged (parasite_params untouched).
+- **Scattergun icon + FX overhaul:** new painted icon
+  (assets/icon_scattergun.png — riveted double-barrel mid-blast).
+  The pellet sprite was repainted MOLTEN (assets/proj_pellet.png —
+  the old one was a blue-white dart that clashed with the weapon's
+  molten fiction). Firing now lands: muzzle flash + blast tongue +
+  embers + shock ring + a kick of shake; pellets fly with hot
+  tracer streaks and glow scaled by remaining bite; impacts shred
+  — spark bursts scale with the pellet's damage fraction, and
+  point-blank hits (frac > 0.72) throw debris and a starburst.
+  Pellet count/spread/damage/falloff numbers unchanged.

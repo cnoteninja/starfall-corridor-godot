@@ -94,10 +94,11 @@ procedural synthesis remains as fallback if a file is missing.
   Seeker Missiles, Tesla
   Shield, Chain Lightning, **Flak Cannon, Plasma Saw, Singularity Mines,
   Hullborer Hive, Sub-Zero, Black Hole, Acid Bomb, Parasite, Beam Scythe,
-  Scattergun**) + **12 accessories** (Kill Circuit, Split Shot,
-  Afterburner, Orbit Drone, Ricochet, Deadeye,
+  Scattergun**) + **11 accessories** (Kill Circuit, Split Shot,
+  Afterburner, Orbit Drone, Deadeye,
   **Onslaught, Detonator Rounds, Salvage Collector, Dash Capacitor,
-  Repulser Shield, Giantslayer**).
+  Repulser Shield, Giantslayer**). (Dec 29, 2026: Ricochet removed
+  entirely, with its Glass Cannon / GLASS STAR evolutions.)
   **Kill Circuit** (Dec 28, 2026, replaces Overclocked Cannons in the same
   slot): kills grant a stacking fire-rate surge that decays over time —
   the buff must be fed by killing, and its ceiling is a stack cap.

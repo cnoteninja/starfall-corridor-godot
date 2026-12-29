@@ -1,5 +1,24 @@
 # Starfall Corridor — Audio Spec: HTML (WebAudio) vs Godot (AudioStreamWAV)
 
+> **Update Dec 29, 2026 — Zone 4 music v2 "Cold Iron"**
+> (Christopher on v1's frozen naval hymn: doesn't land; sharpened
+> direction: "pounding deep bass, and make it cold as ice"):
+> `tools/render_zone4_music_v2.py` replaces variants 16-19 in
+> place (same filenames, 132 BPM, 641455-frame loops, RMS
+> .085/.155/.175/.190). A true 808 stem (Zone 2 v6 recipe) pounds
+> a syncopated D-minor pattern that intensifies per variant
+> (sparse 2 tolls/bar → groove 6 hits → surge +16th pickups →
+> boss 10 hits with octave jumps), doubled by a mid-bass knock
+> layer so the pulse survives laptop speakers. Top stays ice:
+> grim loop D-D-Bb-A / D-G-Bb-A (ends on the dominant, never
+> resolves), frozen detuned choir, tolling ice bells with long
+> rests, low fleet horns, wind-and-crackle bed. Low-band
+> (<120 Hz) energy share vs v1: .42→.87 sparse, .64→.76 groove,
+> .65→.75 surge, .66→.71 boss. Seam check in the v2 script is
+> local (boundary step vs steepest slope within 0.1 s of the
+> seam) because the loop point is the boss downbeat itself.
+> v1 script kept as history.
+
 > **Update Dec 24, 2026 — smoother transitions + Zone 2 music v6 808 bass**
 > (Christopher: "the music transitions need to be smoother as they go
 > up tempo. and I think we need a lil more bass in zone 2. like 808s
