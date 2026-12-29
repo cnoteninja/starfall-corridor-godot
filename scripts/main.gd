@@ -325,7 +325,7 @@ const ASC_PLAIN_DESC := {
 	"broadside": "Scattergun + Flak Cannon EVOLVE: +4 pellets, a tighter cone, knockback from farther out, +12% damage.",
 	"slaughter": "Onslaught + Detonator Rounds EVOLVE: kill explosions inherit the Onslaught bonus and grow wider; kills feed the Onslaught twice as fast. +15% damage.",
 	"meltdown": "Acid Bomb + Flak + Singularity Mines: mines pull ships into huge acid clouds under bomblet rain.",
-	"frozensing": "Black Hole + Sub-Zero: gravity pulls ships into the crush core and chills them; a frozen singularity pulses ahead of you.",
+	"frozensing": "Black Hole + Sub-Zero: gravity pulls ships into the singularity's core and chills them; a frozen singularity pulses ahead of you.",
 	"staticbrood2": "Chain Lightning + Plasma Saw: orbiting saw blades arc lightning to nearby ships.",
 	"blastwave": "Repulser Shield + Detonator Rounds: ships pushed by the reflect bubble explode into their neighbours.",
 	"frozenhorizon": "Black Hole + Singularity Mines + Sub-Zero: gravity drags ships into a freezing, crushing core.",
@@ -5127,6 +5127,8 @@ func onslaught_level() -> int:
 	for f in fusions:
 		if "onslaught" in f.get("comps", []):
 			return 3
+	if int(upgrades.get("slaughter", 0)) > 0:
+		return 3 # audit fix Dec 28, 2026: Slaughter Engine IS Onslaught ascended — the fusions[] loop above never sees it (ascensions live in upgrades[]), so without this carry the ascended build resolved Onslaught level 0: doubled kill feed dead, kill explosions inherited nothing, and the player's main-gun Onslaught bonus vanished on ascend. Blood Engine needed the same explicit carry below; Slaughter was simply missed.
 	if int(upgrades.get("bloodengine", 0)) > 0:
 		return 3
 	return 0
@@ -6098,6 +6100,8 @@ func update_parasite(delta: float) -> void:
 		link["fx_t"] = float(link.get("fx_t", 0.0)) - delta
 		if float(link["fx_t"]) <= 0.0:
 			link["fx_t"] = 0.9
+			if int(upgrades.get("broodleech", 0)) > 0:
+				fusion_mark("broodleech") # audit Dec 28, 2026: Brood Leech's deeper drain/heal pulses here — count the pulse as its firing signature
 			add_floater(player.pos + Vector2(0, -34), "+" + str(int(roundf(float(pp.heal)))), Color(0.6, 1.0, 0.5), 12, 0.7)
 	player["parasite_links"] = links
 	# Fire the next anchor when a link slot is free.
@@ -6209,6 +6213,7 @@ func update_beamscythe(delta: float) -> void:
 				if arc_best != null:
 					add_arc(mid, arc_best.pos, Color(0.85, 0.72, 1.0), 4.0)
 					damage_enemy(arc_best, player.damage * 1.2, true, false)
+					fusion_mark("tempestscythe") # audit Dec 28, 2026: the leap arc IS Tempest Scythe's firing signature
 	else:
 		player.beamscythe_timer -= delta
 		if player.beamscythe_timer <= 0.0:
@@ -6251,6 +6256,8 @@ func update_scattergun(delta: float) -> void:
 			"r": 5.0, "dmg": pdmg, "dmg0": pdmg, "pierce": 0, "ricochet": 0,
 			"life": 0.42, "life0": 0.42, "hit": [], "scatter": true})
 	burst(from, Color(1.0, 0.62, 0.25), 8, 220.0)
+	if int(upgrades.get("broadside", 0)) > 0:
+		fusion_mark("broadside") # audit Dec 28, 2026: the widened volley IS Broadside's firing signature
 	play_sfx_at(snd_shoots[randi() % snd_shoots.size()], -4.0, 0.7, player.pos)
 
 
@@ -12393,6 +12400,8 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 	var is_elite: bool = e.get("elite", false)
 	kc_feed(4 if is_mini else (2 if is_elite else 1)) # Kill Circuit: mini-bosses feed +4, elites +2
 	onslaught_feed((4.0 if is_mini else (2.0 if is_elite else 1.0)) * (2.0 if upgrades.get("slaughter", 0) > 0 else 1.0)) # Onslaught: same weighting, but the charge never decays; Slaughter Engine doubles the feed
+	if int(upgrades.get("slaughter", 0)) > 0:
+		fusion_mark("slaughter") # audit Dec 28, 2026: the doubled feed IS Slaughter's firing signature — count it
 	# Spectacle pass (Dec 27, 2026): kills inside a special's themed
 	# window die IN that special's effect (ice, void implosion, gold...)
 	# instead of the generic orange explosion. Visuals only.
@@ -14060,6 +14069,8 @@ func offer_upgrades(from_reactor: bool) -> bool:
 		return true
 	if state == "win":
 		return true # the win summary is final: NO offer presents over it (Dec 27, 2026)
+	if state == "extraction":
+		return true # audit fix Dec 28, 2026: extraction is part of the win flow (the carrier is docking) — NO offer presents there either. A reactor core collected in the boss-death frame's pickup continuation opened the fusion menu over the extraction and stalled the win (post_boss_offer_check case C). The core is spent, like every un-presented choice at the win.
 	if state == "upgrade":
 		# Never overwrite a live presentation: hold behind it instead
 		# (instant — resume_after_pick presents it the moment it closes).
