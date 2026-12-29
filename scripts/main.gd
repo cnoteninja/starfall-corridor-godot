@@ -82,6 +82,19 @@ const FIRST_UPGRADE_COST := 10 # collected shards for the first upgrade: build s
 const UPGRADE_COST_BASE := 18
 const UPGRADE_COST_GROWTH := 4
 const UPGRADE_COST_MAX := 56
+# Corridor draft costs (Dec 28, 2026, power audit): the corridor
+# director supplies ~5x the old arena kill pace (~11 kills/s measured
+# in Christopher's playtest and the audit harness, vs the 2.3/s the
+# costs above were calibrated on), so shard income — and therefore
+# draft choices — ran ~3x fast and the build completed at 1:48 of a
+# 5:00 run. Corridor costs are re-derived from the MEASURED pace:
+# ~2,400-3,000 kills a fighting run -> ~1,300-1,650 shards -> the
+# curve below pays ~12 choices by the boss. Build completes AT the
+# boss again. Arena zones keep the old curve (their pace is the old
+# pace).
+const CORR_UPGRADE_COST_BASE := 44
+const CORR_UPGRADE_COST_GROWTH := 11
+const CORR_UPGRADE_COST_MAX := 170
 const OFFER_GRACE := 0.5 # seconds of damage protection the instant an upgrade/core is earned (Christopher, Dec 26, 2026: grace window ONLY — nothing about a pending choice protects beyond it)
 const REACTOR_SPAWN_GAP := 25.0 # min seconds between reactor EVENT
 # spawns: fraction gates alone still cluster on very fast runs (kill
@@ -382,6 +395,22 @@ var pending_choices = 0 # upgrade choices earned, not yet presented: normally ze
 var upgrades_earned = 0 # upgrade choices earned this zone (drives the escalating shard cost)
 var upgrade_progress = 0 # collected shards banked toward the next upgrade choice
 var upgrade_cost = FIRST_UPGRADE_COST # collected shards the next upgrade choice costs
+# Surge pools (Dec 28, 2026, power audit): Ascension/hybrid tier
+# surges feed ONE additive pool each instead of multiplying the
+# player's stats per item per tier. Two Ascensions at III used to
+# stack dmg x1.5^4 = x5.06 (plus x1.69 fire, +2 projectiles, +2
+# chain) — the core of the runaway build. Now every surge tier adds
+# its step to the pool (dmg +0.50, rate +0.14 per tier) and the
+# player stat moves by the pool ratio, so a second Ascension's tiers
+# still help — they just stop multiplying the first one's. Per-item
+# contributions are recorded so sacrifice removal stays exact.
+var surge_pool_dmg := 1.0
+var surge_pool_rate := 1.0
+var surge_contrib := {} # ascension id -> {dmg, rate, crit, bullet, chain_own, proj, chain_shared}
+var surge_proj_used := 0 # the shared +1 projectile from any tier-III+ Ascension (granted once)
+var surge_chain_used := 0 # the shared +1 chain, same rule
+var hybrid_pool_dmg := 1.0
+var hybrid_pool_rate := 1.0
 var upgrade_flash_t = 0.0 # HUD progress-bar flash timer when a choice triggers
 var held_core = false # a reactor core collected while a presentation was open: its fusion menu follows on resume (the only reactor hold, and it is instant)
 var offer_grace_t = 0.0 # remaining earn-instant grace (see OFFER_GRACE); ticked in playing/boss
@@ -2452,6 +2481,9 @@ func start_run(continued: bool = false, quick: bool = false) -> void:
 	next_reactor_event = 0; reactor_events_owed = 0; reactor_events_fired = 0
 	reactor_fracs = [] # rebuilt lazily by the event scheduler (contract known by then)
 	fusions = []; fusion_count = 0; banished = {}; ascended_components = []
+	surge_pool_dmg = 1.0; surge_pool_rate = 1.0; surge_contrib = {}
+	surge_proj_used = 0; surge_chain_used = 0
+	hybrid_pool_dmg = 1.0; hybrid_pool_rate = 1.0
 	# Contract loadout snapshot: only the 5 equipped nodes apply.
 	run_loadout = meta_loadout.duplicate()
 	rerolls = 1 + (1 if has_contract("quartermaster") else 0)
@@ -4878,18 +4910,56 @@ func remove_ascension(id: String) -> void:
 		ascended_components.erase(cid)
 		upgrades[cid] = 0
 	upgrades[id] = 0
-	# reverse surges II..lvl
-	var triple = is_triple_ascension(id)
-	for tier in range(2, lvl + 1):
-		var oc = 1.35 if tier >= 4 else 1.0
-		player.damage /= (1.85 if triple else 1.5) * oc
-		player.fire_rate /= (1.22 if triple else 1.14) * (1.1 if tier >= 4 else 1.0)
-		player.bullet_r = maxf(4.0, player.bullet_r - (1.2 if triple else 0.8) * oc)
-		player.crit = maxf(0.0, player.crit - (0.08 if triple else 0.05) * oc)
-		if triple: player.chain = maxi(0, player.chain - 1)
-		if tier >= 3:
-			player.chain = maxi(0, player.chain - 1)
+	# Reverse this Ascension's surge contributions (pooled, Dec 28,
+	# 2026): subtract exactly the steps it added and move the player
+	# stats by the pool ratio. The shared tier-III projectile/chain
+	# come out with it — and pass to another tier-III+ Ascension
+	# that remains, if one is waiting on them.
+	var c: Dictionary = surge_contrib.get(id, {})
+	if not c.is_empty():
+		var old_d = surge_pool_dmg
+		var old_r = surge_pool_rate
+		surge_pool_dmg = maxf(1.0, surge_pool_dmg - float(c.get("dmg", 0.0)))
+		surge_pool_rate = maxf(1.0, surge_pool_rate - float(c.get("rate", 0.0)))
+		if old_d > 1.0:
+			player.damage *= surge_pool_dmg / old_d
+		if old_r > 1.0:
+			player.fire_rate *= surge_pool_rate / old_r
+		player.bullet_r = maxf(4.0, player.bullet_r - float(c.get("bullet", 0.0)))
+		player.crit = maxf(0.0, player.crit - float(c.get("crit", 0.0)))
+		if float(c.get("extra_dmg", 1.0)) != 1.0:
+			player.damage /= float(c.extra_dmg)
+		if float(c.get("extra_rate", 1.0)) != 1.0:
+			player.fire_rate /= float(c.extra_rate)
+		player.chain = maxi(0, player.chain - int(c.get("chain_own", 0)))
+		if int(c.get("proj", 0)) > 0:
 			player.projectiles = maxi(1, player.projectiles - 1)
+			surge_proj_used = 0
+		if int(c.get("chain_shared", 0)) > 0:
+			player.chain = maxi(0, player.chain - 1)
+			surge_chain_used = 0
+		surge_contrib.erase(id)
+		# Re-grant the shared tier-III gifts to a remaining Ascension.
+		for ae in owned_ascensions():
+			var aid = str(ae.id)
+			if int(upgrades.get(aid, 0)) < 3:
+				continue
+			var ac: Dictionary = surge_contrib.get(aid, {})
+			if ac.is_empty():
+				continue
+			var granted = false
+			if surge_proj_used == 0 and int(ac.get("proj", 0)) == 0:
+				surge_proj_used = 1
+				ac.proj = 1
+				player.projectiles += 1
+				granted = true
+			if surge_chain_used == 0 and int(ac.get("chain_shared", 0)) == 0:
+				surge_chain_used = 1
+				ac.chain_shared = 1
+				player.chain += 1
+				granted = true
+			if granted:
+				surge_contrib[aid] = ac
 	# reverse bonus package
 	match id:
 		"homingsun": player.seekers = maxi(0, player.seekers - 2); player.damage /= 1.2
@@ -12699,8 +12769,12 @@ func add_upgrade_progress(n: int) -> void:
 		upgrade_progress -= upgrade_cost
 		upgrades_earned += 1
 		pending_choices += 1
-		upgrade_cost = mini(UPGRADE_COST_MAX,
-			UPGRADE_COST_BASE + upgrades_earned * UPGRADE_COST_GROWTH)
+		if corridor_mode():
+			upgrade_cost = mini(CORR_UPGRADE_COST_MAX,
+				CORR_UPGRADE_COST_BASE + upgrades_earned * CORR_UPGRADE_COST_GROWTH)
+		else:
+			upgrade_cost = mini(UPGRADE_COST_MAX,
+				UPGRADE_COST_BASE + upgrades_earned * UPGRADE_COST_GROWTH)
 		offer_grace_t = OFFER_GRACE # earn instant only; a pending choice itself protects nothing
 		upgrade_flash_t = 0.9
 
@@ -12829,8 +12903,21 @@ func normalize_fusions() -> void:
 		if lvl > cap:
 			var excess = lvl - cap
 			if player.has("damage"):
-				player.damage = float(player.damage) / pow(1.18, excess)
-				player.fire_rate = float(player.fire_rate) / pow(1.06, excess)
+				# Pooled (Dec 28, 2026): each excess tier was one base
+				# surge step (0.18 dmg / 0.06 rate) in the hybrid pool.
+				var cut_d = minf(float(f.get("sp_dmg", 0.0)), 0.18 * float(excess))
+				var cut_r = minf(float(f.get("sp_rate", 0.0)), 0.06 * float(excess))
+				if cut_d > 0.0 or cut_r > 0.0:
+					var old_d = hybrid_pool_dmg
+					var old_r = hybrid_pool_rate
+					hybrid_pool_dmg = maxf(1.0, hybrid_pool_dmg - cut_d)
+					hybrid_pool_rate = maxf(1.0, hybrid_pool_rate - cut_r)
+					if old_d > 1.0:
+						player.damage = float(player.damage) * hybrid_pool_dmg / old_d
+					if old_r > 1.0:
+						player.fire_rate = float(player.fire_rate) * hybrid_pool_rate / old_r
+					f["sp_dmg"] = float(f.get("sp_dmg", 0.0)) - cut_d
+					f["sp_rate"] = float(f.get("sp_rate", 0.0)) - cut_r
 				player.bullet_r = maxf(4.0, float(player.bullet_r) - 0.4 * float(excess))
 				player.crit = maxf(0.0, float(player.crit) - 0.02 * float(excess))
 			f.level = cap
@@ -12843,14 +12930,26 @@ func remove_fusion(f: Dictionary) -> void:
 	# reverse its surge tiers (incl. the Overclock IV extra). No free
 	# multipliers left behind, same rule as sacrificing an Ascension.
 	var lvl = int(f.get("level", 1))
+	# Pooled surge reversal (Dec 28, 2026): subtract this fusion's
+	# recorded pool steps by ratio; bullet/crit were direct adds and
+	# reverse per tier as before.
+	var sp_d = float(f.get("sp_dmg", 0.0))
+	var sp_r = float(f.get("sp_rate", 0.0))
+	if sp_d > 0.0 or sp_r > 0.0:
+		var old_d = hybrid_pool_dmg
+		var old_r = hybrid_pool_rate
+		hybrid_pool_dmg = maxf(1.0, hybrid_pool_dmg - sp_d)
+		hybrid_pool_rate = maxf(1.0, hybrid_pool_rate - sp_r)
+		if old_d > 1.0:
+			player.damage = float(player.damage) * hybrid_pool_dmg / old_d
+		if old_r > 1.0:
+			player.fire_rate = float(player.fire_rate) * hybrid_pool_rate / old_r
+		f["sp_dmg"] = 0.0
+		f["sp_rate"] = 0.0
 	for tier in range(2, mini(lvl, HYBRID_MAX_LEVEL) + 1):
-		player.damage = float(player.damage) / 1.18
-		player.fire_rate = float(player.fire_rate) / 1.06
 		player.bullet_r = maxf(4.0, float(player.bullet_r) - 0.4)
 		player.crit = maxf(0.0, float(player.crit) - 0.02)
 	if bool(f.get("overclocked", false)):
-		player.damage = float(player.damage) / (1.18 * 1.25)
-		player.fire_rate = float(player.fire_rate) / (1.06 * 1.10)
 		player.bullet_r = maxf(4.0, float(player.bullet_r) - 0.4)
 		player.crit = maxf(0.0, float(player.crit) - 0.02)
 	for cid in f.comps:
@@ -13223,7 +13322,13 @@ func update_reactor_events() -> void:
 	var corr = corridor_mode()
 	while next_reactor_event < reactor_fracs.size():
 		var f = float(reactor_fracs[next_reactor_event])
-		var tripped = (journey_t >= bt * f or kills >= int(kg * f)) if corr else (run_time >= bt * f or kills >= int(kg * f))
+		# Corridor trips on the CLOCK only (Dec 28, 2026, power audit):
+		# the kill trip let a fast build farm all 10 reactor events in
+		# the first half of the run (Christopher had both Ascensions at
+		# III by 1:48). The corridor's law is "the clock drives" — kill
+		# pace can no longer compress the reactor schedule. Arena zones
+		# keep the kill trip (their goals are kill-based).
+		var tripped = (journey_t >= bt * f) if corr else (run_time >= bt * f or kills >= int(kg * f))
 		if tripped:
 			next_reactor_event += 1
 			# Corridor: no events during gate fights, none owed past 85%.
@@ -14618,6 +14723,15 @@ func choose_overclock_option(i: int) -> void:
 		upgrades[taid] = int(upgrades.get(taid, 0)) + 1 # one tier beyond draft cap
 		apply_upgrade(taid) # bonus + tier surge stack again
 		player.damage *= 1.25; player.fire_rate *= 1.10 # unstable overclock surge
+		# Record the unstable extra on the Ascension's surge contrib so
+		# remove_ascension reverses it too (the old code leaked this
+		# x1.25/x1.10 forever if the overclocked Ascension was later
+		# sacrificed — found in the Dec 28, 2026 power audit).
+		var oc_c: Dictionary = surge_contrib.get(taid, {})
+		if not oc_c.is_empty():
+			oc_c.extra_dmg = float(oc_c.get("extra_dmg", 1.0)) * 1.25
+			oc_c.extra_rate = float(oc_c.get("extra_rate", 1.0)) * 1.10
+			surge_contrib[taid] = oc_c
 	elif first_id.begins_with("fused:"):
 		target_fusion.level = HYBRID_OVERCLOCK_LEVEL
 		target_fusion.overclocked = true
@@ -14745,36 +14859,78 @@ func apply_hybrid_surge(f: Dictionary, overclock: bool = false) -> void:
 	# SUPERWEAPON LV2-3 surge tier (cap LV3 like Ascensions: 2 tiers =
 	# ~x1.39 damage, ~x1.12 fire rate). Overclock IV (sacrifice only)
 	# adds the unstable extra on top, same as Ascended IV.
-	player.damage *= 1.18
-	player.fire_rate *= 1.06
+	# POOLED (Dec 28, 2026, power audit): same fix as the Ascension
+	# surge — steps feed the shared hybrid pool additively instead of
+	# multiplying per superweapon, and are recorded on the fusion
+	# dict so remove_fusion / normalize_fusions reverse exactly.
+	var d_step = 0.18 + (0.25 if overclock else 0.0)
+	var r_step = 0.06 + (0.10 if overclock else 0.0)
+	var old_d = hybrid_pool_dmg
+	var old_r = hybrid_pool_rate
+	hybrid_pool_dmg += d_step
+	hybrid_pool_rate += r_step
+	player.damage *= hybrid_pool_dmg / old_d
+	player.fire_rate *= hybrid_pool_rate / old_r
+	f["sp_dmg"] = float(f.get("sp_dmg", 0.0)) + d_step
+	f["sp_rate"] = float(f.get("sp_rate", 0.0)) + r_step
 	player.bullet_r += 0.4
 	player.crit += 0.02
 	player.asc_nova = maxi(int(player.get("asc_nova", 0)), 2)
-	if overclock:
-		player.damage *= 1.25
-		player.fire_rate *= 1.10
 
 
 func apply_ascension_surge(id: String) -> void:
 	# Cap is III (Christopher Dec 24), so each tier is a huge jump:
 	# II unlocks Ascension Nova, III adds chain nova + projectile,
 	# Overclock IV (sacrifice) is bigger still. LV3 peak ~= old LV6/7.
+	# POOLED (Dec 28, 2026, power audit): the per-tier steps now feed
+	# the shared additive surge pool instead of multiplying player
+	# stats directly — one Ascension at III is nearly as strong as
+	# before (pool x2.0 dmg vs x2.25), but a SECOND Ascension's tiers
+	# add +0.50/+0.14 steps instead of multiplying the first one's
+	# (two at III: pool x3.0, not x5.06). The tier-III projectile and
+	# chain are granted ONCE per run across all Ascensions. Steps are
+	# recorded per Ascension in surge_contrib so remove_ascension can
+	# reverse exactly what an item contributed.
 	var lvl: int = upgrades.get(id, 1)
 	if lvl <= 1:
 		return
 	var triple = is_triple_ascension(id)
-	var oc = 1.35 if lvl >= 4 else 1.0 # Overclock IV multiplier on the surge
-	player.damage *= (1.85 if triple else 1.5) * oc
-	player.fire_rate *= (1.22 if triple else 1.14) * (1.1 if lvl >= 4 else 1.0)
-	player.bullet_r += (1.2 if triple else 0.8) * oc
-	player.crit += (0.08 if triple else 0.05) * oc
-	if triple:
-		player.chain += 1
+	var c: Dictionary = surge_contrib.get(id, {"tiers": 0, "dmg": 0.0, "rate": 0.0, "crit": 0.0, "bullet": 0.0, "chain_own": 0, "proj": 0, "chain_shared": 0})
+	while int(c.tiers) < lvl - 1:
+		var tier = int(c.tiers) + 2 # the tier this step belongs to
+		var oc = 1.35 if tier >= 4 else 1.0 # Overclock IV multiplier on the surge
+		var d_step = (0.85 if triple else 0.50) * oc
+		var r_step = (0.22 if triple else 0.14) * (1.1 if tier >= 4 else 1.0)
+		var old_d = surge_pool_dmg
+		var old_r = surge_pool_rate
+		surge_pool_dmg += d_step
+		surge_pool_rate += r_step
+		player.damage *= surge_pool_dmg / old_d
+		player.fire_rate *= surge_pool_rate / old_r
+		var b_step = (1.2 if triple else 0.8) * oc
+		var cr_step = (0.08 if triple else 0.05) * oc
+		player.bullet_r += b_step
+		player.crit += cr_step
+		c.dmg = float(c.dmg) + d_step
+		c.rate = float(c.rate) + r_step
+		c.bullet = float(c.bullet) + b_step
+		c.crit = float(c.crit) + cr_step
+		if triple:
+			player.chain += 1
+			c.chain_own = int(c.chain_own) + 1
+		if tier >= 3:
+			if surge_proj_used == 0:
+				surge_proj_used = 1
+				c.proj = 1
+				player.projectiles += 1
+			if surge_chain_used == 0:
+				surge_chain_used = 1
+				c.chain_shared = 1
+				player.chain += 1
+		c.tiers = int(c.tiers) + 1
+	surge_contrib[id] = c
 	player.asc_nova = maxi(int(player.get("asc_nova", 0)), lvl + (1 if triple else 0))
 	player.asc_nova_t = minf(float(player.get("asc_nova_t", 0.0)), 1.0)
-	if lvl >= 3:
-		player.chain += 1
-		player.projectiles += 1
 
 
 func apply_upgrade(id: String) -> void:
