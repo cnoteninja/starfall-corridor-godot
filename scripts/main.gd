@@ -2932,13 +2932,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			card_sel = maxi(0, card_sel - 1)
 		elif state == "upgrade" and overclock_step == 0 and (k == KEY_RIGHT or k == KEY_D):
 			card_sel = maxi(0, mini(choices.size() - 1, card_sel + 1))
+		elif state == "upgrade" and overclock_step == 0 and reactor_mode and (k == KEY_UP or k == KEY_W):
+			card_sel = maxi(0, card_sel - reactor_nav_cols(choices.size()))
+		elif state == "upgrade" and overclock_step == 0 and reactor_mode and (k == KEY_DOWN or k == KEY_S):
+			card_sel = maxi(0, mini(choices.size() - 1, card_sel + reactor_nav_cols(choices.size())))
 		elif state == "upgrade" and overclock_step == 0 and (k == KEY_ENTER or k == KEY_SPACE):
 			choose_upgrade(card_sel)
 		elif state == "upgrade" and not reactor_mode and k == KEY_R:
 			reroll_draft()
 		elif state == "upgrade" and not reactor_mode and k == KEY_B:
 			banish_selected()
-		elif state == "upgrade" and k >= KEY_1 and k <= KEY_6:
+		elif state == "upgrade" and k >= KEY_1 and k <= KEY_8:
 			choose_upgrade(k - KEY_1)
 		elif paused and state in ["playing", "boss", "warning"] and (k == KEY_LEFT or k == KEY_A):
 			pause_sel = (pause_sel + 3) % 4
@@ -3093,7 +3097,8 @@ func _unhandled_input(event: InputEvent) -> void:
 							break
 			else:
 				for i in choices.size():
-					if card_rect(i).has_point(mp):
+					var hit_r = reactor_card_rect(i, choices.size()) if reactor_mode else card_rect(i)
+					if hit_r.has_point(mp):
 						choose_upgrade(i)
 						break
 		elif state in ["dead", "win"]:
@@ -3430,6 +3435,10 @@ func pad_poll() -> void:
 			else:
 				if dr:
 					card_sel = mini(choices.size() - 1, card_sel + 1)
+				if reactor_mode and du:
+					card_sel = maxi(0, card_sel - reactor_nav_cols(choices.size()))
+				if reactor_mode and dd:
+					card_sel = mini(choices.size() - 1, card_sel + reactor_nav_cols(choices.size()))
 				# left stick flick also moves selection (edge via prev sign)
 				var sx = pad_axis(JOY_AXIS_LEFT_X)
 				var sign_now = 1 if sx > 0.6 else (-1 if sx < -0.6 else 0)
@@ -15392,6 +15401,13 @@ func offer_upgrades(from_reactor: bool) -> bool:
 			# falls back to score.
 			choices.append({"id": "fission", "cat": "SURGE", "name": "SURGE",
 				"desc": "Randomly level up 1-5 powers (Ascensions included, to their caps)."})
+		# POWER SHARDS is ALWAYS on the Reactor menu (Christopher,
+		# Dec 29, 2026): the draft screen's fallback card as a choice
+		# on every variant. A player who likes their build scraps the
+		# core for the draft card's own payout (+50 hull repair,
+		# +2000 score, NO ◆) — kit completely untouched.
+		choices.append({"id": "salvage", "cat": "PASSIVE", "name": "Power Shards",
+			"desc": "Scrap the core instead: +50 hull repair and +2000 score. Your current kit stays exactly as it is — nothing merged, nothing sacrificed."})
 	else:
 		choices = build_draft_choices()
 	card_sel = 0
@@ -15413,6 +15429,25 @@ func choose_upgrade(i: int) -> void:
 		card_sel_visual = 0.0
 		upgrade_open_t = time
 		play_sfx(snd_upgrade, -6.0)
+		return
+	if u.id == "salvage" and reactor_mode:
+		# POWER SHARDS (Christopher, Dec 29, 2026): the draft fallback
+		# card as a Reactor choice. Reuses apply_upgrade's salvage
+		# path — +50 hull repair (capped at max hull), +2000 score,
+		# NO ◆ — with ZERO changes to the kit. Core spent; menu closes.
+		apply_upgrade("salvage")
+		banner_text = "POWER SHARDS"
+		banner_t = 1.6
+		burst(player.pos, Color(1.0, 0.82, 0.4), 46, 320.0)
+		burst(player.pos, Color(0.49, 0.98, 1.0), 30, 220.0)
+		rings.append({"pos": player.pos, "r": 16.0, "grow": 520.0, "life": 0.45, "max": 0.45, "color": Color(1.0, 0.82, 0.4)})
+		play_sfx(snd_upgrade, -3.0)
+		choices = []
+		reactor_mode = false
+		overclock_step = 0
+		overclock_target = ""
+		list_mode = ""
+		resume_after_pick()
 		return
 	if u.id.begins_with("fused:"):
 		normalize_fusions()
@@ -26487,7 +26522,7 @@ func draw_upgrade() -> void:
 	var accent = PURPLE if reactor_mode else CYAN
 	draw_upgrade_header("FUSION REACTOR" if reactor_mode else "CHOOSE AN UPGRADE",
 		("Triple / Weapon Ascend / Accessory Ascend / Fuse / Overclock / Surge." if reactor_mode else "Base powers and superweapons cap LV3. Ascended I already beats LV3 — Ascended tiers cap at III."), accent)
-	text((("D-pad + %s to pick." % pad_label("confirm")) if pad_active else ("Pick 1-6 or click." if reactor_mode else "Pick 1-3 or click.")), Vector2(0, 116), 13, Color(0.6, 0.78, 0.92))
+	text((("D-pad + %s to pick." % pad_label("confirm")) if pad_active else (("Pick 1-%d or click." % choices.size()) if reactor_mode else "Pick 1-3 or click.")), Vector2(0, 116), 13, Color(0.6, 0.78, 0.92))
 	if not reactor_mode:
 		for btn in [[reroll_rect(), "↻ REROLL ×" + str(rerolls) + ((" (" + pad_label("x") + ")") if pad_active else " (R)"), rerolls > 0],
 				[banish_rect(), "✕ BANISH ×" + str(banishes) + ((" (" + pad_label("y") + ")") if pad_active else " (B)"), banishes > 0]]:
@@ -26499,7 +26534,11 @@ func draw_upgrade() -> void:
 	var mouse = get_global_mouse_position()
 	for i in choices.size():
 		var u: Dictionary = choices[i]
-		var r = card_rect(i)
+		# Reactor menu uses its grid layout (same as the pairing
+		# screens): with Power Shards the menu can hold 7 cards, and
+		# the one-row draft rect would squeeze them to ~121px.
+		var r = reactor_card_rect(i, choices.size()) if reactor_mode else card_rect(i)
+		var compact = r.size.y < 260.0 # Reactor grid rows: compact layout, same as pairing screens
 		var deal = upgrade_deal(i)
 		r.position.y += (1.0 - deal) * 44.0
 		var hover = r.has_point(mouse) or i == card_sel
@@ -26551,46 +26590,50 @@ func draw_upgrade() -> void:
 		if u.id.begins_with("asc:"):
 			var aid4 = u.id.trim_prefix("asc:")
 			text(asc_tier_label(aid4, lvl) + " → " + ROMAN[clampi(lvl, 0, ROMAN.size() - 1)] + " / " + ROMAN[asc_max_level(aid4) - 1],
-				r.position + Vector2(0, 44), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 54), lvl, asc_max_level(aid4), GOLD)
+				r.position + Vector2(0, 38 if compact else 44), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 48 if compact else 54), lvl, asc_max_level(aid4), GOLD)
 		elif lvl > 0 and u.cat in ["WEAPON", "PASSIVE", "FUSION"]:
 			var tot = (HYBRID_OVERCLOCK_LEVEL if lvl >= HYBRID_OVERCLOCK_LEVEL else HYBRID_MAX_LEVEL) if u.cat == "FUSION" else 3
-			text("LV %d → LV %d" % [lvl, mini(lvl + 1, tot)], r.position + Vector2(0, 44), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 54), lvl, tot, cat_color)
+			text("LV %d → LV %d" % [lvl, mini(lvl + 1, tot)], r.position + Vector2(0, 38 if compact else 44), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 48 if compact else 54), lvl, tot, cat_color)
 		elif lvl <= 0 and u.cat in ["WEAPON", "PASSIVE"]:
-			text("NEW — LV1 ON PICK", r.position + Vector2(0, 44), 14, cat_color, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 54), 0, 3, cat_color)
+			text("NEW — LV1 ON PICK", r.position + Vector2(0, 38 if compact else 44), 14, cat_color, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			draw_upgrade_pips(r.position + Vector2(r.size.x / 2, 48 if compact else 54), 0, 3, cat_color)
 		# icon medallion: glow ring, rotating dashed arc, reticle when selected
-		var med = r.position + Vector2(r.size.x / 2, 88)
-		glow_disc(self, med, 48.0, cat_color, 0.5 if hover else 0.3)
-		draw_circle(med, 38.0, Color(0.02, 0.04, 0.1, 0.85))
-		draw_arc(med, 38.0, 0, TAU, 44, Color(cat_color, 0.8), 2.2, true)
+		var med_r = 30.0 if compact else 38.0
+		var med = r.position + Vector2(r.size.x / 2, 76 if compact else 88)
+		glow_disc(self, med, med_r + 10.0, cat_color, 0.5 if hover else 0.3)
+		draw_circle(med, med_r, Color(0.02, 0.04, 0.1, 0.85))
+		draw_arc(med, med_r, 0, TAU, 44, Color(cat_color, 0.8), 2.2, true)
 		for k in 6:
 			var a0 = time * (0.9 if hover else 0.4) + TAU * float(k) / 6.0
-			draw_arc(med, 43.0, a0, a0 + 0.55, 10, Color(GOLD, 0.75 if hover else 0.4), 2.4, true)
+			draw_arc(med, med_r + 5.0, a0, a0 + 0.55, 10, Color(GOLD, 0.75 if hover else 0.4), 2.4, true)
 		if hover:
-			detail_reticle(med, 52.0, Color(GOLD, 0.85))
+			detail_reticle(med, med_r + 14.0, Color(GOLD, 0.85))
+		var pair_off = 17.0 if compact else 21.0
+		var pair_sc = 0.5 if compact else 0.62
 		if u.id.begins_with("fused:"):
 			var comps: Array = fusions[int(u.id.trim_prefix("fused:"))].comps
-			draw_upgrade_icon(comps[0], med + Vector2(-21, 0), 0.62)
+			draw_upgrade_icon(comps[0], med + Vector2(-pair_off, 0), pair_sc)
 			if comps.size() > 1:
-				draw_upgrade_icon(comps[1], med + Vector2(21, 0), 0.62)
+				draw_upgrade_icon(comps[1], med + Vector2(pair_off, 0), pair_sc)
 			text("+", med + Vector2(-10, 8), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
 		elif u.id.begins_with("asc:"):
 			var comps3 = ascension_components(u.id.trim_prefix("asc:"))
-			draw_upgrade_icon(comps3[0], med + Vector2(-21, 0), 0.62)
+			draw_upgrade_icon(comps3[0], med + Vector2(-pair_off, 0), pair_sc)
 			if comps3.size() > 1:
-				draw_upgrade_icon(comps3[1], med + Vector2(21, 0), 0.62)
+				draw_upgrade_icon(comps3[1], med + Vector2(pair_off, 0), pair_sc)
 			text("★", med + Vector2(-10, -28), 20, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
 		else:
-			draw_upgrade_icon(u.id, med, 0.9 if hover else 0.82)
+			draw_upgrade_icon(u.id, med, (0.72 if hover else 0.66) if compact else (0.9 if hover else 0.82))
 		var narrow = r.size.x < 190.0
 		# Reserved zones (Dec 24 overlap fix): name 1 line, description
-		# auto-shrinking to fit an 84px zone, gain strip pinned at bottom.
-		# Description can never reach the gain strip.
-		draw_wrapped_text_fit(u.name, r.position + Vector2(10, 140), 15 if narrow else 19, Color.WHITE, r.size.x - 20, true, 1, 11)
-		draw_wrapped_text_fit(u.desc, r.position + Vector2(14, 158), 10 if narrow else 12,
-			Color(0.8, 0.94, 1.0), r.size.x - 28, true, 8, 9, 84.0)
+		# auto-shrinking to fit its zone, gain strip pinned at bottom.
+		# Description can never reach the gain strip. Compact (grid)
+		# cards shrink the zone to match, like the pairing screens.
+		draw_wrapped_text_fit(u.name, r.position + Vector2(10, 114 if compact else 140), 15 if (narrow or compact) else 19, Color.WHITE, r.size.x - 20, true, 1, 11)
+		draw_wrapped_text_fit(u.desc, r.position + Vector2(14, 126 if compact else 158), 10 if narrow else (11 if compact else 12),
+			Color(0.8, 0.94, 1.0), r.size.x - 28, true, 8, 9, 56.0 if compact else 84.0)
 		# gain strip + key hint
 		ink_poly(self, shard_pts(Rect2(r.position + Vector2(8, r.size.y - 42), Vector2(r.size.x - 16, 20)), 5.0),
 			Color(GOLD, 0.14 if hover else 0.08), 1.0, Color(GOLD, 0.55))
@@ -26598,7 +26641,10 @@ func draw_upgrade() -> void:
 			GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		text("[ %d ]" % (i + 1), r.position + Vector2(0, r.size.y - 8), 14, Color.WHITE if hover else GOLD,
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	draw_loadout()
+	# A 5+ card Reactor grid uses the full height (same rule as the
+	# pairing screens) — the loadout panel would overlap row two.
+	if not (reactor_mode and choices.size() > 4):
+		draw_loadout()
 
 func reactor_option_icon(id: String, center: Vector2, sc: float) -> void:
 	# One representative icon for any option id (plain / asc: / fused:).
