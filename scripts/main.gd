@@ -539,6 +539,7 @@ const TIERS := [
 const ZONE1_KILL_BUDGET := 560 # corridor Zone 1 pacing budget, re-derived for the 4:00 full-width clock (Dec 28, 2026): the human-pace reference run lands ~490 kills by the journey end plus gate-fight trickle (~540-600 total), so the 85% floors (159 / 318 / 476) stay invisible in a fighting run and only stop a turtle. (The 5:00-era 880 assumed the surge-stacking audit pace and would have held the boss door against a normal player.)
 const ZONE2_KILL_BUDGET := 640 # Zone 2 corridor budget: denser director (difficulty 0.88) feeds more kills over the same 4:00; floors = 85% (181 / 363 / 544)
 const ZONE3_KILL_BUDGET := 720 # Zone 3 corridor budget: densest director (difficulty 1.00); floors = 85% (204 / 408 / 612)
+const ZONE4_KILL_BUDGET := 800 # Zone 4 corridor budget: director difficulty 1.10; floors = 85% (227 / 453 / 680)
 # Kill floors (Option C's guard): ~85% of the pro-rata budget at each
 # checkpoint. Invisible in a fighting run; they only stop a turtle.
 const KILL_FLOOR_FRAC := 0.85
@@ -607,7 +608,7 @@ var fx_theme_until := 0.0
 var fx_theme_col := Color.WHITE
 var special_fx_col := Color.WHITE # firing special's color (boss resist FX)
 # Stage select (Christopher, Dec 23): title -> stage select -> ship select.
-# Zones 1-3 playable (corridor package); Zones 4-8 locked previews.
+# Zones 1-4 playable (corridor package); Zones 5-8 locked previews.
 const STAGES := [
 	{"name": "ASTEROID BELT", "boss": "Stoneheart Titan", "fragment": "STONEHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall reactors cracked the sun here", "lore": "Core heat is rationed and the sky stays black. Planetfall wants its sunrise back. Every faction is listening.", "taunt": "YOU ARE STANDING ON ME."},
 	{"name": "DERELICT FLEET", "boss": "Tempest Fang", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Cartel salvage claim · Wakeborn wrecks", "lore": "The Cartel claims every wreck here, Keelstar included. Wakeborn families in the hulls need that shard for a home.", "taunt": "Every wreck is mine. So is the storm."},
@@ -740,6 +741,7 @@ var carrier_t := 0.0 # time in the current carrier state
 var extract_t := 0.0 # extraction sequence clock (corridor boss down)
 var obstacles: Array = [] # corridor field obstacles {pos,r,hp,max_hp,dmg,kind,rot,spin,scale}
 var obstacle_timer := 3.0
+var geyser_timer := 6.0 # Zone 4 cold-fire geyser cadence (open road only)
 var floor_timer := 0.0 # pressure-floor refill cadence
 var gate_intro_t := 0.0 # brief mini-boss title-card pause remaining
 var dps_log: Array = [] # [run_time, dmg] rolling 20s window for adaptive gate HP
@@ -809,6 +811,7 @@ var muffle_cutoff = 18000.0
 var sector_t = 0.0
 var hazard_zones: Array = [] # legacy Baron fuel/rain zones — no longer spawned (Dec 26 Raiju-9 attack correction); kept as an empty array for save/harness compatibility
 var denial_zones: Array = [] # lingering hazard pools from Zone 3 gate mini-bosses (Dec 28, 2026): {pos, r, life, max_life, tick, dmg, color}. DAMAGE ONLY — a pool never pulls, pushes or slows the player (agency SOP).
+var ice_columns: Array = [] # Zone 4 cold-fire columns (wisp plants, ring geysers): {x, state, t, tick}. A telegraphed vertical lane of blue flame across the road — DAMAGE ONLY, never touches flight (agency SOP).
 var rock_slams: Array = [] # legacy array, kept for harness compat (Daidara's falling-rock slam was retired Dec 26, 2026)
 var grave_rocks: Array = [] # Daidara GRAVE OF SHIPS: drifting asteroid cover {pos,vel,r,hp,max_hp,seed,rot,spin,life}
 var faultline: Dictionary = {} # Daidara FAULTLINE (extra attack): {a,b,t,fired,spikes:[{pos,delay,age,hit}]}
@@ -1048,6 +1051,14 @@ func _setup_graphics() -> void:
 			"prop_rig", "prop_buoy", "prop_crystal", "prop_deck",
 			"prop_containers", "prop_shuttle", "prop_derelict", "prop_sign",
 			"z3prop_spire", "z3prop_coral", "z3prop_hulk", "z3prop_rock",
+			"z4_skater", "z4_lancer", "z4_floebreaker", "z4_floe",
+			"z4_wisp", "z4_calfberg", "z4_berglet", "z4_bearer",
+			"z4_bearer_center", "z4_colourguard", "z4_floemother",
+			"z4_standard", "z4_geyser_flame",
+			"z4prop_crystal", "z4prop_floe", "z4prop_spire",
+			"admiral_body", "admiral_arm", "admiral_halo", "admiral_star",
+			"admiral_cloak", "admiral_platform", "admiral_icicle",
+			"admiral_crownshard", "admiral_bladearc", "admiral_squall",
 			"supply_ship", "carrier_ship",
 			"ship_standard07", "ship_lancer", "ship_bastion", "ship_wraith",
 			"ship_carrier", "ship_pyre", "ship_scavenger_ship", "ship_glasswing",
@@ -1092,6 +1103,8 @@ func _setup_graphics() -> void:
 		store_sprite("nebula", "res://assets/nebula.jpg")
 	if ResourceLoader.exists("res://assets/nebula_shallows.jpg"):
 		store_sprite("nebula_shallows", "res://assets/nebula_shallows.jpg")
+	if ResourceLoader.exists("res://assets/ice_ring.jpg"):
+		store_sprite("ice_ring", "res://assets/ice_ring.jpg")
 	if ResourceLoader.exists("res://assets/menu_keyart.jpg"):
 		store_sprite("menu_keyart", "res://assets/menu_keyart.jpg")
 	if ResourceLoader.exists("res://assets/intro_reactor_ring.jpg"):
@@ -1982,12 +1995,14 @@ func zone_unlocked(i: int) -> bool:
 	# it (CHART_COSTS). Fragments remain the story ledger only.
 	if i == 0:
 		return true
-	if i > 2:
-		return false
+	if i > 3:
+		return false # Zones 5-8 are locked previews in this build
 	return charted_count(i - 1) >= int(CHART_COSTS[i])
 
 
 func zone_goal() -> int:
+	if selected_stage == 3:
+		return ZONE4_KILL_BUDGET # Zone 4 Ice Ring corridor budget (Dec 29, 2026)
 	if selected_stage == 2:
 		return ZONE3_KILL_BUDGET # Zone 3 Nebula Shallows corridor budget (Dec 28, 2026)
 	if selected_stage == 1:
@@ -1996,17 +2011,18 @@ func zone_goal() -> int:
 
 
 func zone_boss_time() -> float:
-	if selected_stage <= 2:
-		return RUN_DURATION # corridor zones 1-3: boss at the 4:00 journey end, every tier (Dec 28, 2026)
+	if selected_stage <= 3:
+		return RUN_DURATION # corridor zones 1-4: boss at the 4:00 journey end, every tier (Dec 28, 2026)
 	return RUN_DURATION
 
 
 # --- Corridor + CHARTED + leveling helpers (Dec 28, 2026) --------------
 func corridor_mode() -> bool:
-	# The corridor package covers Zones 1-3 (Dec 28, 2026, Christopher's
-	# ruling: Zones 2-3 convert from their legacy flow). Zones 4-8 keep
-	# their legacy structure until their own conversions.
-	return selected_stage <= 2
+	# The corridor package covers Zones 1-4 (Dec 28, 2026, Christopher's
+	# ruling: Zones 2-3 convert from their legacy flow; Zone 4 joined
+	# Dec 29, 2026). Zones 5-8 keep their legacy structure until their
+	# own conversions.
+	return selected_stage <= 3
 
 
 func active_tier() -> int:
@@ -2223,18 +2239,24 @@ func zone_difficulty() -> float:
 	# mobs and at a faster clip"): 1.00 — peak cap 140 (+14 late = 154
 	# vs Zone 2's 137), spawn interval floor 0.148s (vs 0.168), batch
 	# 7 (vs 6), packs 10 (vs 8), surges 30 (vs 26), elites ~8%.
+	if selected_stage == 3:
+		return 1.10 # Zone 4 step-up (Dec 29, 2026): the blockade presses harder than the Shallows — denser director on the same 4:00 clock
 	if selected_stage == 2:
 		return 1.00
 	return 0.88 if selected_stage == 1 else ZONE_DIFFICULTY
 
 
 func zone_boss_id() -> String:
+	if selected_stage == 3:
+		return "frost_admiral"
 	if selected_stage == 2:
 		return "veilmother"
 	return "salvage_baron" if selected_stage == 1 else "boulder_king"
 
 
 func zone_fragment_id() -> String:
+	if selected_stage == 3:
+		return "palecrown"
 	if selected_stage == 2:
 		return "veilfire"
 	return "keelstar" if selected_stage == 1 else "emberheart"
@@ -2284,13 +2306,13 @@ func summary_button_rect(i: int) -> Rect2:
 
 func can_continue() -> bool:
 	# Continue chain: beating a zone opens the next (fragment = unlock).
-	return state == "win" and selected_stage < 2 and zone_unlocked(selected_stage + 1)
+	return state == "win" and selected_stage < 3 and zone_unlocked(selected_stage + 1)
 
 
 func summary_labels() -> Array:
 	if state == "win":
 		var cont = ("CONTINUE TO ZONE %d" % (selected_stage + 2)) if can_continue() else \
-			(("ZONE %d — %s %d/%d" % [selected_stage + 2, CHART_TERM, charted_count(selected_stage), int(CHART_COSTS[selected_stage + 1])]) if selected_stage < 2 else ("ZONE %d — COMING SOON" % (selected_stage + 3)))
+			(("ZONE %d — %s %d/%d" % [selected_stage + 2, CHART_TERM, charted_count(selected_stage), int(CHART_COSTS[selected_stage + 1])]) if selected_stage < 3 else ("ZONE %d — COMING SOON" % (selected_stage + 3)))
 		return [cont, "REPLAY ZONE %d" % (selected_stage + 1), "STAR MAP", "TITLE"]
 	return ["RUN AGAIN", "CHANGE SHIP", "TITLE"]
 
@@ -2473,7 +2495,7 @@ func start_run(continued: bool = false, quick: bool = false) -> void:
 	sfx_layers.clear(); delayed_fx.clear(); strafes.clear(); fx_theme = ""
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
 	sing_mines.clear(); hull_bugs.clear(); solar_trail.clear(); acid_bombs.clear(); acid_clouds.clear(); pending_blasts.clear(); black_holes.clear(); cryo_bombs.clear()
-	hazard_zones.clear(); denial_zones.clear(); rock_slams.clear(); shard_strikes.clear(); bolt_fx.clear(); grave_rocks.clear(); faultline = {}; latch_count = 0; hull_groan_t = 7.0
+	hazard_zones.clear(); denial_zones.clear(); ice_columns.clear(); rock_slams.clear(); shard_strikes.clear(); bolt_fx.clear(); grave_rocks.clear(); faultline = {}; latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_choices = 0; held_core = false; pending_boss = false
 	offer_grace_t = 0.0
@@ -2522,7 +2544,7 @@ func start_run(continued: bool = false, quick: bool = false) -> void:
 	carrier_state = "deck" if corridor_mode() else "gone"
 	carrier_pos = Vector2(WORLD_CX, DECK_Y + 46.0)
 	carrier_t = 0.0; extract_t = 0.0
-	obstacles.clear(); obstacle_timer = 3.0; floor_timer = 0.0
+	obstacles.clear(); obstacle_timer = 3.0; geyser_timer = 6.0; floor_timer = 0.0
 	gate_intro_t = 0.0; dps_log.clear(); gate_last_ttk = 0.0
 	run_new_charting = false; run_levelups = []
 	run_level_detail = []; run_level_summary = {}
@@ -2566,7 +2588,7 @@ func start_run(continued: bool = false, quick: bool = false) -> void:
 	music_intensity = 0.0; music_pressure = 0.0; music_duck = 0.0; music_duck_hold = 0.0
 	music_loops = 0; music_bar = 0; music_last_pos = 0.0
 	if music_on:
-		set_music_variant(11 if selected_stage == 2 else (7 if selected_stage == 1 else 0), 0.0)
+		set_music_variant(16 if selected_stage == 3 else (11 if selected_stage == 2 else (7 if selected_stage == 1 else 0)), 0.0)
 
 
 func corridor_width_factor() -> float:
@@ -7252,7 +7274,7 @@ func zone_ramp(t: float, difficulty := ZONE_DIFFICULTY, dur_override := 0.0) -> 
 		ramp.hp_scale = chp
 		ramp.cap = mini(int(ramp.cap), CORRIDOR_ALIVE_CAP)
 	var arr := 0.0
-	if selected_stage == 1 or selected_stage == 2:
+	if selected_stage == 1 or selected_stage == 2 or selected_stage == 3:
 		arr = 1.0 - smoothstep(50.0, 90.0, t)
 		if arr > 0.0:
 			ramp.batch = maxi(int(ramp.batch), int(roundf(lerpf(1.0, 5.0, arr))))
@@ -7285,6 +7307,14 @@ func arrival_batch_type(t: float) -> String:
 	# workhorse type dominates, second type supports, third joins
 	# only once the zone's weight table introduces it (t >= 20s).
 	var roll = randf() * 100.0
+	if selected_stage == 3:
+		if t < 20.0:
+			return "skater" if roll < 70.0 else "bearer"
+		if roll < 55.0:
+			return "skater"
+		if roll < 80.0:
+			return "bearer"
+		return "lancer"
 	if selected_stage == 2:
 		if t < 20.0:
 			return "mistwraith" if roll < 70.0 else "skimmer"
@@ -7382,7 +7412,9 @@ func update_spawning(delta: float) -> void:
 			# pack: same type, clustered, one direction (none in the opening)
 			var anchor = spawn_point()
 			var ptype = "drifter"
-			if selected_stage == 2:
+			if selected_stage == 3:
+				ptype = ["skater", "bearer", "lancer"][randi() % 3] if t > 75.0 else "skater"
+			elif selected_stage == 2:
 				ptype = ["mistwraith", "skimmer", "drowner"][randi() % 3] if t > 75.0 else "mistwraith"
 			elif selected_stage == 1:
 				ptype = ["scrap", "boarder", "welder"][randi() % 3] if t > 75.0 else "scrap"
@@ -7425,7 +7457,7 @@ func update_spawning(delta: float) -> void:
 			var half = corridor_half(pos.y) - 30.0
 			pos.x = clampf(pos.x, WORLD_CX - half, WORLD_CX + half)
 			pos.y = clampf(pos.y, 30.0, WORLD_H - 30.0)
-			spawn_enemy(("skimmer" if k % 3 == 0 else "mistwraith") if selected_stage == 2 else (("boarder" if k % 3 == 0 else "scrap") if selected_stage == 1 else ("dart" if k % 3 == 0 else "drifter")), pos)
+			spawn_enemy(("bearer" if k % 3 == 0 else "skater") if selected_stage == 3 else (("skimmer" if k % 3 == 0 else "mistwraith") if selected_stage == 2 else (("boarder" if k % 3 == 0 else "scrap") if selected_stage == 1 else ("dart" if k % 3 == 0 else "drifter"))), pos)
 		# Dec 25, 2026 (Christopher): no spawn audio alerts and no
 		# spawn banners — only the big boss gets a banner.
 
@@ -7438,7 +7470,23 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		# Type mix follows the ramp: opening is mostly drifters/darts so the
 		# player learns the space; weavers/bulwarks/mines join gradually.
 		var weights = {"drifter": 85.0, "dart": 15.0, "weaver": 0.0, "bulwark": 0.0, "mine": 0.0}
-		if selected_stage == 2:
+		if selected_stage == 3:
+			# Ice Ring roster only — the Concord blockade (Dec 29, 2026,
+			# ZONE4-CONCEPTS.md): white hulls, ice and cold fire. No
+			# Zone 1-3 types in Zone 4.
+			weights = {"skater": 78.0, "bearer": 22.0}
+			if run_time >= 95.0:
+				weights = {"skater": 24.0, "lancer": 17.0, "bearer": 16.0,
+					"wisp": 12.0, "calfberg": 12.0, "floebreaker": 10.0, "bearer_center": 9.0}
+			elif run_time >= 60.0:
+				weights = {"skater": 28.0, "lancer": 18.0, "bearer": 17.0,
+					"wisp": 11.0, "calfberg": 11.0, "floebreaker": 8.0, "bearer_center": 7.0}
+			elif run_time >= 35.0:
+				weights = {"skater": 40.0, "lancer": 20.0, "bearer": 18.0,
+					"wisp": 11.0, "calfberg": 11.0}
+			elif run_time >= 20.0:
+				weights = {"skater": 52.0, "lancer": 24.0, "bearer": 24.0}
+		elif selected_stage == 2:
 			# Nebula Shallows roster only — no Zone 1/2 types in Zone 3.
 			weights = {"mistwraith": 82.0, "skimmer": 18.0}
 			if run_time >= 95.0:
@@ -7536,6 +7584,21 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"lantern": e.merge({"r": 13.0, "hp": 4.0, "speed": 96.0, "score": 260, "color": Color(0.4, 0.9, 0.85), "lunge_t": randf_range(1.4, 2.4), "lunge_state": "", "lunge_dir": Vector2.DOWN})
 		"tidecaller": e.merge({"r": 19.0, "hp": 10.0, "speed": 56.0, "score": 450, "color": Color(0.5, 0.9, 0.8), "drop_t": randf_range(1.6, 2.8)})
 		"tidemine": e.merge({"r": 12.0, "hp": 2.0, "speed": 0.0, "score": 100, "color": Color(0.5, 0.9, 0.85), "arm_t": 0.8})
+		# --- Zone 4 Ice Ring roster (all-new, Dec 29, 2026): the
+		# blockade's own hulls and ice — every type echoes the Frost
+		# Admiral (formation, signals, cold fire) without wearing him.
+		"skater": e.merge({"r": 11.0, "hp": 2.0, "speed": 172.0, "score": 150, "color": Color(0.75, 0.88, 1.0), "wake_t": 0.0})
+		"lancer": e.merge({"r": 13.0, "hp": 5.0, "speed": 80.0, "score": 300, "color": Color(0.8, 0.9, 1.0), "gather_t": randf_range(1.6, 2.6), "gather_state": ""})
+		"floebreaker": e.merge({"r": 26.0, "hp": 18.0, "speed": 40.0, "score": 550, "color": Color(0.35, 0.45, 0.6), "pair_token": -1, "floe_gone": false})
+		"z4floe": e.merge({"r": 30.0, "hp": 55.0, "speed": 0.0, "score": 0, "color": Color(0.7, 0.85, 1.0),
+			"no_credit": true, "host": {}}) # the breaker's pushed shield-floe: terrain that swims
+		"wisp": e.merge({"r": 14.0, "hp": 6.0, "speed": 50.0, "score": 380, "color": Color(0.55, 0.8, 1.0), "column_t": randf_range(2.2, 3.4), "column_state": "", "column_x": 0.0})
+		"calfberg": e.merge({"r": 24.0, "hp": 16.0, "speed": 42.0, "score": 500, "color": Color(0.65, 0.82, 1.0)})
+		"berglet": e.merge({"r": 10.0, "hp": 2.0, "speed": 118.0, "score": 100, "color": Color(0.7, 0.88, 1.0), "life_t": 9.0})
+		"bearer": e.merge({"r": 14.0, "hp": 5.0, "speed": 84.0, "score": 260, "color": Color(0.85, 0.92, 1.0), "volley_t": randf_range(1.8, 2.8)})
+		"bearer_center": e.merge({"r": 15.0, "hp": 7.0, "speed": 84.0, "score": 320, "color": Color(0.9, 0.95, 1.0), "volley_t": randf_range(1.8, 2.8)})
+		"z4standard": e.merge({"r": 16.0, "hp": 40.0, "speed": 0.0, "score": 0, "color": Color(0.8, 0.9, 1.0),
+			"no_credit": true}) # a planted frost standard (Colour Guard): no kill credit, shoot it down
 		# Cable-whelp (Raiju-9's Pack Voltage, Dec 26, 2026): a storm-drone
 		# shed from the wolf's cable mass. Hunts the player and bites with
 		# a charged arc — see the "whelp" arm in update_enemies.
@@ -7578,6 +7641,15 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 			"mini": true, "bell_t": 3.4, "fan_t": 3.8}) # Drowning Bell read: strike at the player's position + denial water that lingers
 		"mistprowler": e.merge({"r": 38.0, "hp": 1425.0, "speed": 52.0, "score": 6500, "color": Color(0.55, 0.9, 0.9),
 			"mini": true, "shed_t": 5.4, "vortex_t": 4.4, "fan_t": 3.2}) # vortex denial pools + mistwraith sheds
+		# --- Corridor gate mini-bosses, Zone 4 (Dec 29, 2026): own
+		# silhouettes, the Admiral's POWERS only (crown-shard volleys,
+		# standards, calving, cold fire) — never his shape. HP is flat;
+		# spawn_gate re-stamps it to the anchor (50% of the Frost
+		# Admiral's 3225 -> 1613).
+		"colourguard": e.merge({"r": 44.0, "hp": 1613.0, "speed": 38.0, "score": 6000, "color": Color(0.85, 0.92, 1.0),
+			"mini": true, "fan_t": 3.4, "rally_t": 9.0, "picket_t": 5.6}) # crown-shard volleys in Admiral rhythm, rally standards, picket advances
+		"floemother": e.merge({"r": 46.0, "hp": 1613.0, "speed": 34.0, "score": 6500, "color": Color(0.7, 0.86, 1.0),
+			"mini": true, "calve_t": 6.5, "breath_t": 5.2, "crack_t": 7.0, "breath_state": ""}) # calving, cold-fire breath, Deep Crack geyser lines
 	if type == "tug":
 		# Dictionary.merge() never overwrites existing keys, so the tug
 		# merge's shield grant was silently dead (base dict has 0.0) —
@@ -7588,7 +7660,7 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		e["shield_hp"] = 14.0
 		e["shield_max"] = 14.0
 	var ramp = zone_ramp(journey_frac() * 720.0, zone_difficulty(), 720.0) if corridor_mode() else zone_ramp(run_time, zone_difficulty())
-	if type in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "gate_rod", "tollkeeper", "mistprowler"]:
+	if type in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "gate_rod", "tollkeeper", "mistprowler", "colourguard", "floemother", "z4standard", "z4floe"]:
 		pass # gate pieces keep their flat tuned HP/speed (see match above)
 	else:
 		e.hp = roundf(e.hp * ramp.hp_scale) # 0.8x opening -> 2.2x at boss
@@ -7612,8 +7684,14 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		if type == "belldiver":
 			e["shield_hp"] = 18.0
 			e["shield_max"] = 18.0
+	# Zone 4 step-up (Dec 29, 2026): Ring hulls are tougher again and
+	# quicker than Shallows fare (director difficulty 1.10 on top).
+	# Open play only — boss/gate summons keep their own tuning.
+	if selected_stage == 3 and state == "playing":
+		e.hp = roundf(e.hp * 1.55)
+		e.speed *= 1.14
 	# Elite variants only once the ramp is well underway (~1:35+)
-	if force_type == "" and randf() < ramp.elite_chance and type not in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "gate_rod", "tollkeeper", "mistprowler"]:
+	if force_type == "" and randf() < ramp.elite_chance and type not in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "gate_rod", "tollkeeper", "mistprowler", "colourguard", "floemother", "z4standard", "z4floe"]:
 		e.elite = true
 		e.hp *= 4.0
 		e.r *= 1.35
@@ -7693,6 +7771,44 @@ func gate_zap(e: Dictionary, zp: Vector2) -> void:
 		play_sfx_at(snd_enemy_shot, -8.0, 1.5, zp)
 
 
+var z4_pair_seq := 0 # unique tokens pairing a Floebreaker with its floe
+
+func z4_pair_find(token: int, type_name: String) -> Dictionary:
+	# Token lookup (no dict-in-dict references: a floe/breaker
+	# reference cycle makes Dictionary hashing recurse).
+	if token < 0:
+		return {}
+	for o in enemies:
+		if o.type == type_name and int(o.get("pair_token", -1)) == token and not o.get("dead", false):
+			return o
+	return {}
+
+func update_ice_columns(delta: float) -> void:
+	# Cold-fire columns (Zone 4): "mark" phase is a pure telegraph
+	# (a brightening seam on the ice, no damage), then the column
+	# burns for its life and ticks damage on anything parked in the
+	# lane. The player always has the mark phase to step out.
+	for c in ice_columns.duplicate():
+		c["t"] = float(c.get("t", 0.0)) - delta
+		if str(c.get("state", "mark")) == "mark":
+			if float(c.t) <= 0.0:
+				c["state"] = "burn"
+				c["t"] = 1.6
+				c["tick"] = 0.0
+				burst(Vector2(float(c.x), player.pos.y), Color(0.55, 0.8, 1.0), 18, 300.0)
+				if snd_enemy_shot != null:
+					play_sfx_at(snd_enemy_shot, -8.0, 0.6, Vector2(float(c.x), player.pos.y))
+			continue
+		if float(c.t) <= 0.0:
+			ice_columns.erase(c)
+			continue
+		c["tick"] = float(c.get("tick", 0.0)) - delta
+		if float(c.tick) <= 0.0:
+			c["tick"] = 0.5
+			if absf(player.pos.x - float(c.x)) < 30.0 and not player.get("dashing", false):
+				damage_player(4.0, null, Vector2(float(c.x), player.pos.y))
+
+
 func update_denial_zones(delta: float) -> void:
 	for z in denial_zones.duplicate():
 		z["life"] = float(z.life) - delta
@@ -7708,6 +7824,7 @@ func update_denial_zones(delta: float) -> void:
 
 func update_enemies(delta: float) -> void:
 	update_denial_zones(delta)
+	update_ice_columns(delta)
 	latch_count = 0
 	# Separation via shared spatial hash (reused by bullet collision).
 	# Only near the player: far off-screen stacking is invisible, skip it.
@@ -8354,6 +8471,192 @@ func update_enemies(delta: float) -> void:
 						ebullets.append({"pos": e.pos + Vector2.from_angle(ma) * 14.0, "vel": Vector2.from_angle(ma) * 165.0, "r": 5.0, "life": 3.4, "dmg": 6.0, "wave_orb": true})
 					damage_player(7.0, e)
 					continue
+			# --- Zone 4 Ice Ring behaviors (Dec 29, 2026)
+			"skater":
+				# Rime Skater: the fastest thing on the ice — it
+				# carves S-turns across the player's line and its
+				# runners leave a brief frost-wake denial patch.
+				e.vel = dir * e.speed + perp * sin(e.t * 5.2 + e.seed * 9.0) * 88.0
+				e["wake_t"] = float(e.get("wake_t", 0.0)) - delta
+				if float(e["wake_t"]) <= 0.0 and e.entered:
+					e["wake_t"] = 0.3
+					denial_zones.append({"pos": e.pos, "r": 26.0,
+						"life": 2.0, "max_life": 2.0, "tick": 0.0, "dmg": 2.0,
+						"color": Color(0.62, 0.82, 1.0)})
+			"lancer":
+				# Picket Lancer: frost gathers on the lance (bright
+				# crystals, frozen hull — the tell), then a volley
+				# of 3 painted icicles down its line.
+				if str(e.get("gather_state", "")) == "gather":
+					e.vel = Vector2.ZERO
+					e["gather_t"] = float(e.get("gather_t", 0.0)) - delta
+					if randf() < 0.7:
+						burst(e.pos + dir * 26.0, Color(0.75, 0.9, 1.0), 1, 60.0)
+					if float(e["gather_t"]) <= 0.0:
+						e["gather_state"] = ""
+						e["gather_t"] = randf_range(2.4, 3.4)
+						for k in 3:
+							var fa = to_player.angle() + (float(k) - 1.0) * 0.09
+							ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 26.0, "vel": Vector2.from_angle(fa) * 305.0, "r": 6.0, "life": 3.4, "dmg": 7.0, "ice_shard": true, "rot": fa})
+						if snd_enemy_shot != null:
+							play_sfx_at(snd_enemy_shot, -8.0, 1.15, e.pos)
+				else:
+					var ld = to_player.length()
+					e.vel = dir * e.speed if ld > 430.0 else (-dir * e.speed * 0.6 if ld < 330.0 else perp * sin(e.t * 0.8 + e.seed * 7.0) * e.speed * 0.5)
+					e["gather_t"] = float(e.get("gather_t", 2.0)) - delta
+					if float(e.get("gather_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0 and ld < 640.0:
+						e["gather_state"] = "gather"
+						e["gather_t"] = 0.6
+			"floebreaker":
+				# Floebreaker: pushes a growing shield-floe ahead
+				# of itself; the floe eats fire until it calves
+				# into a berg hazard (kill_enemy), then the breaker
+				# itself is exposed and presses in.
+				if int(e.get("pair_token", -1)) < 0 and not bool(e.get("floe_gone", false)) and e.entered:
+					z4_pair_seq += 1
+					e["pair_token"] = z4_pair_seq
+					var fl = spawn_enemy("z4floe", e.pos + dir * 58.0)
+					fl.entered = true
+					fl["pair_token"] = z4_pair_seq
+				e.vel = dir * e.speed if to_player.length() > 260.0 else dir * e.speed * 0.3
+			"z4floe":
+				# The pushed floe: rides ahead of its breaker.
+				e.vel = Vector2.ZERO
+				var fhost = z4_pair_find(int(e.get("pair_token", -1)), "floebreaker")
+				if not fhost.is_empty():
+					var fdir = (player.pos - fhost.pos).normalized()
+					e.pos = fhost.pos + fdir * 58.0
+				else:
+					# Orphaned floe calves into a berg on the spot.
+					e["dead"] = true
+					enemies.erase(e)
+					spawn_obstacle(e.pos, "berg")
+					continue
+			"wisp":
+				# Coldfire Wisp: drifts, brightens (the tell), and
+				# plants a telegraphed cold-fire column on the
+				# player's lane — then relocates in a wash of
+				# blue flame. Never touches the player directly.
+				if str(e.get("column_state", "")) == "mark":
+					e.vel = Vector2.ZERO
+					e["column_t"] = float(e.get("column_t", 0.0)) - delta
+					if float(e["column_t"]) <= 0.0:
+						e["column_state"] = ""
+						e["column_t"] = randf_range(3.4, 4.6)
+						ice_columns.append({"x": float(e.get("column_x", player.pos.x)), "state": "mark", "t": 0.9, "tick": 0.0})
+						burst(e.pos, Color(0.55, 0.8, 1.0), 22, 320.0)
+						e.pos = Vector2(clampf(player.pos.x + randf_range(-280.0, 280.0), 80.0, W - 80.0),
+							clampf(player.pos.y - randf_range(260.0, 420.0), 80.0, WORLD_H - 80.0))
+						burst(e.pos, Color(0.55, 0.8, 1.0), 22, 320.0)
+				else:
+					e.vel = dir * e.speed + perp * sin(e.t * 1.8 + e.seed * 8.0) * 30.0
+					e["column_t"] = float(e.get("column_t", 2.8)) - delta
+					if float(e.get("column_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0:
+						e["column_state"] = "mark"
+						e["column_t"] = 0.7
+						e["column_x"] = clampf(player.pos.x, 60.0, W - 60.0)
+			"calfberg":
+				# Calfberg: a slow berg with a mind — drifts at the
+				# player and calves on death (kill_enemy).
+				e.vel = dir * e.speed + perp * sin(e.t * 1.4 + e.seed * 7.0) * 18.0
+			"berglet":
+				# Berglet: homes for a few seconds, then melts.
+				e.vel = dir * e.speed
+				e["life_t"] = float(e.get("life_t", 9.0)) - delta
+				if float(e["life_t"]) <= 0.0:
+					e["dead"] = true
+					enemies.erase(e)
+					burst(e.pos, Color(0.7, 0.86, 1.0), 8, 160.0)
+					continue
+			"bearer", "bearer_center":
+				# Standard-Bearer line: flies loose formation,
+				# fires 2-round icicle bursts. In a linked line
+				# (3+ hulls around a center) every hull takes
+				# reduced damage — kill the center to break it
+				# (damage_enemy / z4_linked).
+				e.vel = dir * e.speed * 0.55 + Vector2.DOWN * 26.0 + perp * sin(e.t * 1.6 + e.seed * 8.0) * 22.0
+				e["volley_t"] = float(e.get("volley_t", 2.2)) - delta
+				if float(e.get("volley_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0 and to_player.length() < 620.0:
+					e["volley_t"] = randf_range(2.4, 3.4)
+					for k in 2:
+						var ba = to_player.angle() + (float(k) - 0.5) * 0.12
+						ebullets.append({"pos": e.pos + Vector2.from_angle(ba) * 20.0, "vel": Vector2.from_angle(ba) * 232.0, "r": 5.5, "life": 3.8, "dmg": 6.0, "ice_shard": true, "rot": ba})
+					if snd_enemy_shot != null:
+						play_sfx_at(snd_enemy_shot, -9.0, 0.95, e.pos)
+			"z4standard":
+				e.vel = Vector2.ZERO
+			# --- Corridor gate mini-bosses, Zone 4 (Dec 29, 2026)
+			"colourguard":
+				# Ceremonial cruiser: crown-shard volleys in the
+				# Admiral's rhythm, rally standards that armor
+				# the road, picket advances that refill the line.
+				gate_keep_range(e, 250.0, 430.0, 0.5)
+				e["fan_t"] = float(e.get("fan_t", 3.4)) - delta
+				if float(e.get("fan_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0:
+					e["fan_t"] = 3.4
+					var cbase = to_player.angle()
+					for k in 5:
+						var ca2 = cbase + (float(k) - 2.0) * 0.11
+						ebullets.append({"pos": e.pos + Vector2.from_angle(ca2) * 34.0, "vel": Vector2.from_angle(ca2) * 218.0, "r": 6.5, "life": 4.2, "dmg": 8.0, "crown_shard": true, "rot": ca2})
+					if snd_enemy_shot != null:
+						play_sfx_at(snd_enemy_shot, -7.0, 0.8, e.pos)
+				e["rally_t"] = float(e.get("rally_t", 9.0)) - delta
+				if float(e.get("rally_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0:
+					e["rally_t"] = 11.0
+					var std_out = 0
+					for o in enemies:
+						if o.type == "z4standard" and not o.get("dead", false):
+							std_out += 1
+					if std_out < 2:
+						var st = spawn_enemy("z4standard", e.pos + Vector2(randf_range(-120.0, 120.0), 90.0))
+						st.entered = true
+						add_floater(st.pos + Vector2(0, -52), "THE COLOURS ARE PLANTED", Color(0.75, 0.88, 1.0), 13, 1.6)
+				e["picket_t"] = float(e.get("picket_t", 5.6)) - delta
+				if float(e.get("picket_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0:
+					e["picket_t"] = 7.5
+					if enemies.size() < corridor_alive_cap(CORRIDOR_ALIVE_CAP):
+						for pk in 3:
+							var pb = spawn_enemy("bearer", e.pos + Vector2((float(pk) - 1.0) * 74.0, -70.0))
+							pb.entered = true
+							pb.grace = 0.4
+			"floemother":
+				# Berg-leviathan: calves calfbergs, breathes a
+				# cold-fire cone, and cracks the deep ice under
+				# the player's position (gate-kit strike + pool).
+				gate_keep_range(e, 230.0, 400.0, 0.4)
+				gate_strike_update(e, delta)
+				e["calve_t"] = float(e.get("calve_t", 6.5)) - delta
+				if float(e.get("calve_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0:
+					e["calve_t"] = 7.5
+					var cb = spawn_enemy("calfberg", e.pos + Vector2(randf_range(-90.0, 90.0), 60.0))
+					cb.entered = true
+					cb.grace = 0.4
+					burst(cb.pos, Color(0.7, 0.86, 1.0), 18, 280.0)
+				if str(e.get("breath_state", "")) == "tell":
+					e.vel = Vector2.ZERO
+					e["breath_t"] = float(e.get("breath_t", 0.0)) - delta
+					if randf() < 0.7:
+						burst(e.pos + dir * 40.0, Color(0.55, 0.8, 1.0), 2, 90.0)
+					if float(e["breath_t"]) <= 0.0:
+						e["breath_state"] = ""
+						e["breath_t"] = randf_range(5.5, 7.0)
+						var bb = to_player.angle()
+						for k in 9:
+							var ba2 = bb + (float(k) - 4.0) * 0.09
+							ebullets.append({"pos": e.pos + Vector2.from_angle(ba2) * 40.0, "vel": Vector2.from_angle(ba2) * 196.0, "r": 7.0, "life": 2.6, "dmg": 7.0, "cold_flame": true})
+						if snd_enemy_shot != null:
+							play_sfx_at(snd_enemy_shot, -7.0, 0.6, e.pos)
+				else:
+					e["breath_t"] = float(e.get("breath_t", 5.2)) - delta
+					if float(e.get("breath_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0 and to_player.length() < 560.0:
+						e["breath_state"] = "tell"
+						e["breath_t"] = 0.8
+				e["crack_t"] = float(e.get("crack_t", 7.0)) - delta
+				if float(e.get("crack_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0:
+					e["crack_t"] = 8.5
+					if e.get("strike", {}).is_empty():
+						e["strike"] = {"pos": player.pos, "t": 1.0, "tmax": 1.0, "r": 95.0, "dmg": 8.0,
+							"color": Color(0.62, 0.82, 1.0), "pool": true, "pool_r": 85.0, "pool_life": 2.6, "pool_dmg": 3.0}
 			"carrier":
 				# Prize barge: slow heavy route across the arena, never chases.
 				# Core vents periodically; when hurt it boosts along its route
@@ -8502,6 +8805,10 @@ func update_enemies(delta: float) -> void:
 			if e.type == "surveyor": contact_dmg = 7.0 if str(e.get("lunge_state", "")) == "dash" else 5.0 # anchor: half of Stoneheart's charge (14) / contact (10)
 			if e.type in ["galvanizer", "rodkeeper"]: contact_dmg = 6.0 # anchor: half of Tempest Fang's contact (12)
 			if e.type in ["tollkeeper", "mistprowler"]: contact_dmg = 6.0 # anchor: half of the Veilmother's contact (12)
+			if e.type in ["colourguard", "floemother"]: contact_dmg = 6.0 # anchor: half of the Frost Admiral's contact (12)
+			if e.type in ["floebreaker", "calfberg"]: contact_dmg = 8.0 # heavy ice hulls
+			if e.type == "berglet": contact_dmg = 5.0
+			if e.type in ["z4floe", "z4standard"]: contact_dmg = 4.0 # terrain pieces, not rams
 			if e.get("elite", false): contact_dmg = 9.0 # was 8.0 (global difficulty, Dec 26, 2026)
 			if e.reactor: contact_dmg = 8.0 if e.type == "carrier" else 10.0 # barge is a prize, not a ram
 			damage_player(contact_dmg, e)
@@ -8531,6 +8838,7 @@ const BOSS_INTROS := {
 	"boulder_king": {"title": "STONEHEART TITAN", "epithet": "the Mountain That Stood Up", "clear": "crush", "accent": Color(1.0, 0.8, 0.45)},
 	"salvage_baron": {"title": "TEMPEST FANG", "epithet": "the Storm That Learned Hunger", "clear": "blast", "accent": Color(0.55, 0.85, 1.0)},
 	"veilmother": {"title": "THE VEILMOTHER", "epithet": "", "clear": "drown", "accent": Color(0.45, 0.95, 0.9)},
+	"frost_admiral": {"title": "THE FROST ADMIRAL", "epithet": "Winter Has a Fleet Now", "clear": "crush", "accent": Color(0.65, 0.85, 1.0)},
 }
 
 const BOSS_DEFS := {
@@ -8570,6 +8878,23 @@ const BOSS_DEFS := {
 		"hit_cap_frac": 0.055,
 		"armor_dps": [34.0, 40.0, 47.0, 56.0],
 		"front_factor": [1.0, 1.0, 1.0, 1.0]},
+	# THE FROST ADMIRAL (Zone 4, Dec 29, 2026 — F1 THE BLOCKADE, the
+	# picked concept): he does not fight you, his FLEET does — an
+	# ice-floe gun-platform line firing broadsides on signals from
+	# six halo stars. COMPLETE attack set is the concept set —
+	# Signal Broadsides, Crown-Shard Salvo, Lance Thrust, Whiteout
+	# Squall, The Dismissal (his transformation) — plus ONE extra:
+	# Crossing the T. NO legacy attacks from any other boss.
+	# Breakables ARE the doctrine: 6 halo stars (his signals) + 4
+	# gun platforms (his line). Stars first = the line fires ragged;
+	# platforms first = he dismisses the fleet and duels you himself.
+	# HP 3225: the +375 step over the Veilmother (2850), sized by the
+	# boss check against a Zone-4-strength build (armor governs TTK).
+	"frost_admiral": {"name": "THE FROST ADMIRAL", "hp": 3225.0, "r": 88.0,
+		"contact": 12.0, "charge_contact": 16.0, "bullet_dmg": 8.0,
+		"hit_cap_frac": 0.05,
+		"armor_dps": [42.0, 49.0, 57.0, 66.0],
+		"front_factor": [1.0, 1.0, 1.0, 1.0]},
 }
 
 
@@ -8582,6 +8907,22 @@ func boss_def() -> Dictionary:
 # damage that bypasses the armor DPS budget from a per-window pool, so
 # aim and build power show up in boss TTK again.
 func boss_make_parts(def_id: String) -> Array:
+	if def_id == "frost_admiral":
+		# F1 THE BLOCKADE: the fleet is the boss's body — six halo
+		# STARS (his signals; positions ride the rotating halo in
+		# boss_part_pos) and four gun PLATFORMS in line abreast
+		# below him (positions ride boss.line_spread). Breaking all
+		# stars leaves the line firing ragged; breaking all
+		# platforms triggers THE DISMISSAL (update_admiral).
+		var parts: Array = []
+		for si in 6:
+			var sa = -PI / 2.0 + TAU * float(si) / 6.0
+			parts.append({"id": "star_%d" % si, "name": "HALO STAR", "short": "STAR",
+				"off": Vector2.from_angle(sa) * 118.0, "r": 30.0, "hp": 70.0, "max_hp": 70.0, "broken": false, "flash": 0.0})
+		for pi2 in 4:
+			parts.append({"id": "plat_%d" % pi2, "name": "GUN PLATFORM", "short": "PLATFORM",
+				"off": Vector2((float(pi2) - 1.5) * 150.0, 205.0), "r": 44.0, "hp": 130.0, "max_hp": 130.0, "broken": false, "flash": 0.0})
+		return parts
 	if def_id == "veilmother":
 		# Her only organs: the two lights inside the water. They are
 		# her tracking — breaking one halves the lead on her aimed
@@ -8687,6 +9028,15 @@ func veil_invert() -> void:
 
 
 func boss_part_pos(part: Dictionary) -> Vector2:
+	if boss.get("def_id", "") == "frost_admiral":
+		# F1: stars ride the rotating halo; platforms hold the line
+		# abreast below him, spread by boss.line_spread (the line
+		# closes as platforms die — update_admiral).
+		if str(part.id).begins_with("plat"):
+			var pidx = int(str(part.id).trim_prefix("plat_"))
+			return boss.pos + boss_draw_offset() + Vector2((float(pidx) - 1.5) * float(boss.get("line_spread", 150.0)), 205.0)
+		if str(part.id).begins_with("star"):
+			return boss.pos + boss_draw_offset() + Vector2(part.off).rotated(float(boss.get("halo_rot", 0.0)))
 	if boss.get("def_id", "") == "salvage_baron":
 		# Raiju-9: parts live in the wolf's art space, rotating with it.
 		return boss.pos + boss_draw_offset() + Vector2(part.off).rotated(float(boss.face) + PI / 2.0)
@@ -8889,7 +9239,7 @@ func make_arena_rubble() -> void:
 			# Rubble matches the zone: Belt rock for Stoneheart, Fleet
 			# debris in Zone 2, violet shallows stone in Zone 3 (Dec 27
 			# visual pass -- no Belt asteroids in the Shallows arena).
-			var rubble_pool = ["z3prop_rock"] if selected_stage == 2 else ["asteroid1", "asteroid2", "asteroid3", "boss_debris"]
+			var rubble_pool = ["z4prop_floe", "z4prop_crystal"] if selected_stage == 3 else (["z3prop_rock"] if selected_stage == 2 else ["asteroid1", "asteroid2", "asteroid3", "boss_debris"])
 			arena_rubble.append({"pos": Vector2(x, y),
 				"spr": rubble_pool[randi() % rubble_pool.size()],
 				"len": randf_range(70.0, 170.0), "rot": randf() * TAU,
@@ -9015,6 +9365,42 @@ func update_boss_entrance(delta: float) -> void:
 			boss.enter_sink = 0.0
 			boss.enter_scale = 1.0
 		return
+	if boss.get("def_id", "") == "frost_admiral":
+		# THE FROST ADMIRAL: the ring itself closes — floe-walls
+		# crush in from the margins, the ice sings, and he comes
+		# down the road with his line forming up below him.
+		if e > 2.6 and stage == 0:
+			boss.enter_stage = 1
+			if snd_boss_roar != null:
+				play_sfx_at(snd_boss_roar, -4.0, 0.7, boss.pos) # a fleet horn answers down the ring
+			for side in [-1.0, 1.0]:
+				var fob = spawn_obstacle(Vector2(WORLD_CX + side * (corridor_half(boss.pos.y) - 60.0), boss.pos.y + randf_range(-160.0, 160.0)), "berg")
+				if not fob.is_empty():
+					fob["drift"] = -side * 10.0 # the walls lean inward
+		if stage >= 1:
+			var t4 = clampf((e - 2.6) / 2.8, 0.0, 1.0)
+			var ease4 = 1.0 - pow(1.0 - t4, 3.0)
+			boss.enter_sink = (1.0 - ease4) * 160.0
+			boss.enter_scale = lerpf(0.62, 1.0, ease4)
+			boss["halo_rot"] = float(boss.get("halo_rot", 0.0)) + delta * 0.25
+			if randf() < 0.75:
+				var wp4 = boss.pos + Vector2(randf_range(-1.0, 1.0) * (corridor_half(boss.pos.y) - 30.0), randf_range(-300.0, 300.0))
+				burst(wp4, Color(0.65, 0.85, 1.0), 3, 260.0)
+				spawn_debris(wp4, Color(0.6, 0.72, 0.88), 1, 220.0)
+			if randf() < 0.6:
+				burst(boss.pos + Vector2(randf_range(-170, 170), randf_range(60, 200)), Color(0.7, 0.86, 1.0), 3, 280.0)
+		if e > 4.4 and stage == 1:
+			boss.enter_stage = 2
+			burst(boss.pos, Color(0.65, 0.85, 1.0), 44, 480.0)
+			spawn_debris(boss.pos, Color(0.6, 0.72, 0.88), 14, 420.0)
+			rings.append({"pos": boss.pos, "r": 30.0, "grow": 700.0, "life": 0.5, "max": 0.5, "color": Color(0.65, 0.85, 1.0)})
+			add_shake(12.0)
+			if snd_boss_roar != null:
+				play_sfx_at(snd_boss_roar, -3.0, 0.75, boss.pos)
+		if e > 5.4:
+			boss.enter_sink = 0.0
+			boss.enter_scale = 1.0
+		return
 	# DAIDARA: the mountain bursts up out of the belt rock and the
 	# corridor walls crack and fall away around it.
 	if e > 2.6 and stage == 0:
@@ -9096,7 +9482,7 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 	if music_on:
 		# Queue boss score for the next bar boundary (warning is 2.6s, so
 		# it lands inside the warning) — no mid-bar cut.
-		music_pending = 13 if def_id == "veilmother" else (9 if def_id == "salvage_baron" else 4)
+		music_pending = 18 if def_id == "frost_admiral" else (13 if def_id == "veilmother" else (9 if def_id == "salvage_baron" else 4))
 		music_riser_done = false
 	var def = BOSS_DEFS[def_id]
 	var bhp = float(def.hp)
@@ -9160,7 +9546,17 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 		# V1 She Wears the Wrecks (Veilmother): wreck state, reads,
 		# the inversion.
 		"wrecks": {}, "inverted": false, "invert_t": 0.0,
-		"bell_pend_t": 0.0, "faces_pend_t": 0.0, "vortex_rot": 0.0}
+		"bell_pend_t": 0.0, "faces_pend_t": 0.0, "vortex_rot": 0.0,
+		# F1 THE BLOCKADE (Frost Admiral): the fleet line + halo
+		# signals, the break-order doctrine, THE DISMISSAL.
+		"halo_rot": 0.0, "line_spread": 150.0,
+		"dismissed": false, "dismiss_t": 0.0,
+		"signal_t": 3.2, "signal_state": "", "signal_t2": 0.0, "signal_star": -1,
+		"salvo_t": 6.5, "salvo_state": "", "salvo_t2": 0.0,
+		"lance_t": 8.5, "lance_state": "", "lance_t2": 0.0, "lance_dir": Vector2.DOWN,
+		"squall_t": 13.0, "squall_state": "", "squall_t2": 0.0, "squall_x": 0.0,
+		"cross_t": 16.0, "cross_state": "", "cross_t2": 0.0, "cross_gap_x": 0.0,
+		"arc_t": 5.5, "arc_state": "", "arc_t2": 0.0}
 
 
 	grave_rocks.clear()
@@ -9173,6 +9569,9 @@ func spawn_boss(def_id: String = "boulder_king") -> void:
 	elif def_id == "veilmother":
 		boss.enter_sink = 200.0 # she rises out of the shallows
 		boss.enter_scale = 0.7
+	elif def_id == "frost_admiral":
+		boss.enter_sink = 160.0 # he comes down the ring road with his fleet
+		boss.enter_scale = 0.62
 	make_arena_rubble()
 
 
@@ -9187,7 +9586,7 @@ func boss_adds_alive() -> int:
 func boss_spawn_adds(n: int, kind: String = "") -> void:
 	# kind == "whelp": Raiju-9's Pack Voltage sheds cable-whelp drones
 	# (Dec 26, 2026 concept set) instead of generic zone adds.
-	var types = ["mistwraith", "skimmer", "drowner", "mistwraith", "geyser", "belldiver"] if selected_stage == 2 else (["scrap", "boarder", "welder", "scrap", "fuelpod", "tug"] if selected_stage == 1 else ["drifter", "dart", "weaver", "drifter", "dart", "bulwark"])
+	var types = ["skater", "bearer", "lancer", "skater", "wisp", "floebreaker"] if selected_stage == 3 else (["mistwraith", "skimmer", "drowner", "mistwraith", "geyser", "belldiver"] if selected_stage == 2 else (["scrap", "boarder", "welder", "scrap", "fuelpod", "tug"] if selected_stage == 1 else ["drifter", "dart", "weaver", "drifter", "dart", "bulwark"]))
 	if kind != "":
 		types = [kind]
 	for i in n:
@@ -9296,6 +9695,34 @@ func boss_enter_phase(new_phase: int) -> void:
 		if new_phase >= 3:
 			boss["sermon_t"] = minf(float(boss.get("sermon_t", 10.0)), 3.0)
 			boss["still_t"] = minf(float(boss.get("still_t", 14.0)), 5.0)
+		return
+	if boss.get("def_id", "") == "frost_admiral":
+		# The fleet shudders and re-forms on new signals. Phase breaks
+		# only deepen the concept set (never announced): P2 unlocks
+		# the Whiteout Squall, P3 unlocks Crossing the T, P4 quickens
+		# every signal. He RAGES like every boss, then the WEAKENED
+		# window pays out. (THE DISMISSAL is not a phase — it is the
+		# player's doing, in update_admiral, when the line dies.)
+		ebullets.clear()
+		boss["signal_state"] = ""
+		boss["salvo_state"] = ""
+		boss["lance_state"] = ""
+		burst(boss.pos, Color(0.65, 0.85, 1.0), 55, 440.0)
+		burst(boss.pos, Color(0.85, 0.92, 1.0), 40, 380.0)
+		spawn_debris(boss.pos, Color(0.6, 0.7, 0.85), 16, 360.0)
+		rings.append({"pos": boss.pos, "r": 30.0, "grow": 760.0, "life": 0.5, "max": 0.5, "color": Color(0.65, 0.85, 1.0)})
+		flashes.append({"pos": boss.pos, "r": 200.0, "life": 0.2, "max": 0.2, "color": Color(0.65, 0.85, 1.0)})
+		add_shake(12.0)
+		add_hitstop(0.09, 0.6)
+		rumble(0.6, 0.9, 0.45)
+		if snd_boss_roar != null:
+			play_sfx(snd_boss_roar, -2.5, 0.7, 4) # a fleet horn, far off
+		duck_music(4.0, 0.45)
+		status_start_rage(boss, true)
+		if new_phase >= 2:
+			boss["squall_t"] = minf(float(boss.get("squall_t", 13.0)), 4.0)
+		if new_phase >= 3:
+			boss["cross_t"] = minf(float(boss.get("cross_t", 16.0)), 5.0)
 		return
 	# STRATA SHED (Daidara concept, Dec 26, 2026): at every phase break
 	# he sheds a rock layer — painted strata bursts off him, he raises
@@ -10180,6 +10607,9 @@ func update_boss(delta: float) -> void:
 	if float(boss.get("frozen_t", 0.0)) > 0.0:
 		return # boss resisted freeze: brief full stop, no move/attacks
 	var chill_delta = delta * boss_chill_factor()
+	if boss.get("def_id", "") == "frost_admiral":
+		update_admiral(chill_delta)
+		return
 	if boss.get("def_id", "") == "veilmother":
 		update_veilmother(chill_delta)
 		return
@@ -10438,6 +10868,312 @@ func update_boss(delta: float) -> void:
 #  cap > VISIBLE SHIELD (blocks hull until broken; flank/pods bypass) >
 #  vulnerable +25% window > armor DPS budget. from_pos = hit origin.
 
+
+
+func admiral_stars_alive() -> Array:
+	var out: Array = []
+	for part in boss.get("parts", []):
+		if str(part.id).begins_with("star") and not bool(part.broken):
+			out.append(part)
+	return out
+
+
+func admiral_plats_alive() -> Array:
+	var out: Array = []
+	for part in boss.get("parts", []):
+		if str(part.id).begins_with("plat") and not bool(part.broken):
+			out.append(part)
+	return out
+
+
+func admiral_dismiss() -> void:
+	# F1 — THE DISMISSAL (the transformation): the line is gone, so
+	# he ends the war of fleets and starts a duel. The cloak sheds,
+	# the surviving stars scatter and die (silently — no awards;
+	# that payoff belongs to aimed fire), the bullets clear, and
+	# he RAGES like every phase break. Never announced as a phase;
+	# the floater is his own voice, a character moment.
+	boss["dismissed"] = true
+	boss["dismiss_t"] = 1.5
+	ebullets.clear()
+	boss["signal_state"] = ""
+	boss["salvo_state"] = ""
+	boss["squall_state"] = ""
+	boss["cross_state"] = ""
+	for part in boss.get("parts", []):
+		if str(part.id).begins_with("star") and not bool(part.broken):
+			part.broken = true
+			part.hp = 0.0
+			burst(boss_part_pos(part), Color(0.65, 0.85, 1.0), 20, 340.0)
+	burst(boss.pos, Color(0.75, 0.88, 1.0), 46, 460.0)
+	spawn_debris(boss.pos, Color(0.7, 0.8, 0.95), 14, 380.0)
+	rings.append({"pos": boss.pos, "r": 30.0, "grow": 720.0, "life": 0.5, "max": 0.5, "color": Color(0.65, 0.85, 1.0)})
+	add_shake(11.0)
+	add_hitstop(0.08, 0.55)
+	rumble(0.55, 0.9, 0.45)
+	duck_music(4.0, 0.45)
+	if snd_boss_roar != null:
+		play_sfx(snd_boss_roar, -2.5, 0.65, 4) # one horn, close this time
+	add_floater(boss.pos + Vector2(0, -170), "\"THEN I WILL DO IT MYSELF.\"", Color(0.75, 0.88, 1.0), 22, 1.9)
+	status_start_rage(boss, true)
+	boss["salvo_t"] = minf(float(boss.get("salvo_t", 6.5)), 2.2)
+	boss["arc_t"] = 2.8
+
+
+func update_admiral(delta: float) -> void:
+	# THE FROST ADMIRAL — F1 THE BLOCKADE (Dec 29, 2026, the picked
+	# concept). COMPLETE attack set (concept + one extra):
+	#   Signal Broadside (fleet up) — a halo star flares; every
+	#     surviving platform answers with a 3-icicle fan. Stars are
+	#     his signals: kill them and the line fires RAGGED (late,
+	#     partial, wide); kill them all and it fires blind.
+	#   Crown-Shard Salvo (all) — he raises the blade; 5 crown
+	#     shards at your position. The Colour Guard fires the same
+	#     rhythm at half strength — the fleet's grammar is his.
+	#   Lance Thrust (all) — a tracked line, then he IS the lance:
+	#     a charge down the read line (charge contact 16).
+	#   Whiteout Squall (P2+) — a column of blowing snow parks on
+	#     your lane: damage ticks inside it, nowhere else.
+	#   Crossing the T (P3+, THE EXTRA) — a full-width icicle wall;
+	#     the only gap is point-blank in front of him.
+	#   Blade Arcs (duel only) — crescent waves off the greatblade.
+	# THE DISMISSAL (transformation, not a phase): when the last
+	# platform dies he sheds the fleet — and the cloak — and duels
+	# you himself: faster salvos, arcs, closer hover. Break-order
+	# doctrine: stars first leaves his hull guarded by an intact
+	# line; platforms first buys the duel early, while he is strong.
+	var def = boss_def()
+	var phase = int(boss.phase)
+	boss.t += delta
+	boss.fight_t += delta
+	update_boss_parts(delta)
+	boss.flash = maxf(0.0, float(boss.flash) - delta * 5.0)
+	var dps_cap = float(def.armor_dps[phase - 1])
+	var brittle = 1.0 + (float(boss.get("weaken_pct", 0.0)) if float(boss.get("weaken_t", 0.0)) > 0.0 else 0.0)
+	boss.armor_budget = minf(dps_cap * 1.6 * brittle, float(boss.armor_budget) + dps_cap * brittle * delta)
+	boss.armor_note_t = maxf(0.0, float(boss.armor_note_t) - delta)
+	boss.vuln_t = maxf(0.0, float(boss.get("vuln_t", 0.0)) - delta)
+	status_tick(boss, delta, true)
+	boss["fire_acc"] = maxf(0.0, float(boss.get("fire_acc", 0.0)) - delta * 30.0)
+	if float(boss.get("def_cd", 0.0)) <= 0.0 and float(boss.get("def_t", 0.0)) <= 0.0 and float(boss.get("rage_t", 0.0)) <= 0.0 and float(boss.get("status_weak_t", 0.0)) <= 0.0 and float(boss.get("fire_acc", 0.0)) >= 120.0:
+		status_start_defensive(boss, true) # the fleet closes ranks around him
+	boss.dmg_acc_t -= delta
+	if boss.dmg_acc_t <= 0.0:
+		boss.dmg_acc_t = 0.3
+		if float(boss.dmg_acc) >= 1.0:
+			add_floater(boss.pos + Vector2(randf_range(-30, 30), -82),
+				str(int(float(boss.dmg_acc) * 10.0)), Color(0.7, 0.88, 1.0), 16, 0.55)
+		boss.dmg_acc = 0.0
+	if not boss.enraged and boss.fight_t > (35.0 if contract_active and contract_id == "early_enrage" else 90.0):
+		boss.enraged = true
+		if snd_boss_roar != null:
+			play_sfx(snd_boss_roar, -2.0, 0.6)
+	var rate = 0.8 if boss.enraged else 1.0
+	for bi in range(bolt_fx.size() - 1, -1, -1):
+		if bi >= bolt_fx.size():
+			continue
+		bolt_fx[bi].life -= delta
+		if bolt_fx[bi].life <= 0.0:
+			bolt_fx.remove_at(bi)
+	var out_mult = status_out_mult(boss)
+	var dismissed = bool(boss.get("dismissed", false))
+	boss["dismiss_t"] = maxf(0.0, float(boss.get("dismiss_t", 0.0)) - delta)
+	boss["halo_rot"] = float(boss.get("halo_rot", 0.0)) + delta * (0.22 if not dismissed else 0.0)
+	# --- THE DISMISSAL check: the line is dead, the duel begins.
+	var plats = admiral_plats_alive()
+	if not dismissed and plats.is_empty():
+		admiral_dismiss()
+		dismissed = true
+	# The line closes as platforms die (living platforms only).
+	var spread_t = 150.0 * (0.45 + 0.55 * float(plats.size()) / 4.0) if not dismissed else 0.0
+	boss["line_spread"] = lerpf(float(boss.get("line_spread", 150.0)), spread_t, clampf(delta * 1.6, 0.0, 1.0))
+	# --- Movement: a slow, certain loom. The fleet admiral does not
+	# hurry; in the duel he comes closer and tracks harder.
+	var hover_off = -318.0 if dismissed else -438.0
+	var hover = player.pos + Vector2(sin(boss.t * (0.55 if dismissed else 0.4)) * (150.0 if dismissed else 185.0), hover_off + sin(boss.t * 0.9) * 22.0)
+	hover.x = clampf(hover.x, WORLD_CX - 300.0, WORLD_CX + 300.0)
+	hover.y = clampf(hover.y, 165.0, WORLD_H - 165.0)
+	var track = ([0.72, 0.82, 0.92, 1.04][phase - 1]) * (1.35 if dismissed else 1.0)
+	var thrusting = str(boss.get("lance_state", "")) == "thrust"
+	if not thrusting:
+		boss.pos = boss.pos.lerp(hover, minf(1.0, delta * track))
+	boss.face = PI / 2.0
+	if randf() < 0.4:
+		burst(boss.pos + Vector2(randf_range(-130, 130), randf_range(40, 170)), Color(0.65, 0.85, 1.0), 1, 110.0) # frost sheds off the fleet
+	# --- SIGNAL BROADSIDE (fleet up only)
+	if not dismissed:
+		var stars = admiral_stars_alive()
+		if str(boss.get("signal_state", "")) == "flare":
+			boss["signal_t2"] = float(boss.get("signal_t2", 0.0)) - delta
+			if float(boss["signal_t2"]) <= 0.0:
+				boss["signal_state"] = ""
+				var dead_stars = 6 - stars.size()
+				for part in plats:
+					# Ragged fire: every dead star is a chance a
+					# platform answers late, wide, or not at all.
+					if dead_stars > 0 and randf() < float(dead_stars) * 0.09:
+						continue
+					var pp = boss_part_pos(part)
+					var pa = (player.pos - pp).angle()
+					var rag = 0.12 + float(dead_stars) * 0.05
+					for k in 3:
+						var fa = pa + (float(k) - 1.0) * rag + randf_range(-0.03, 0.03) * float(dead_stars)
+						ebullets.append({"pos": pp + Vector2.from_angle(fa) * 30.0, "vel": Vector2.from_angle(fa) * 262.0, "r": 6.0, "life": 4.2, "dmg": float(def.bullet_dmg) * out_mult, "ice_shard": true, "rot": fa})
+					if snd_enemy_shot != null:
+						play_sfx_at(snd_enemy_shot, -8.0, 0.8, pp)
+				boss["signal_t"] = (2.7 if stars.is_empty() else 4.2) * rate * randf_range(0.9, 1.1)
+		else:
+			boss["signal_t"] = float(boss.get("signal_t", 3.2)) - delta
+			if float(boss["signal_t"]) <= 0.0:
+				if stars.is_empty():
+					# Blind fire: no signal at all — the line just
+					# shoots, ragged and late (short flare state).
+					boss["signal_state"] = "flare"
+					boss["signal_t2"] = 0.25
+					boss["signal_star"] = -1
+				else:
+					var pick = stars[randi() % stars.size()]
+					boss["signal_state"] = "flare"
+					boss["signal_t2"] = 0.55
+					boss["signal_star"] = int(str(pick.id).trim_prefix("star_"))
+	# --- CROWN-SHARD SALVO
+	if str(boss.get("salvo_state", "")) == "aim":
+		boss["salvo_t2"] = float(boss.get("salvo_t2", 0.0)) - delta
+		if float(boss["salvo_t2"]) <= 0.0:
+			boss["salvo_state"] = ""
+			var sa = (player.pos + player.vel * 0.25 - boss.pos).angle()
+			var nsh = 7 if dismissed else 5
+			for k in nsh:
+				var fa2 = sa + (float(k) - float(nsh - 1) * 0.5) * 0.13
+				ebullets.append({"pos": boss.pos + Vector2.from_angle(fa2) * 70.0, "vel": Vector2.from_angle(fa2) * 246.0, "r": 6.5, "life": 4.6, "dmg": float(def.bullet_dmg) * 1.25 * out_mult, "crown_shard": true, "rot": fa2})
+			if snd_enemy_shot != null:
+				play_sfx_at(snd_enemy_shot, -6.5, 0.9, boss.pos)
+			boss["salvo_t"] = (5.4 if dismissed else 7.0) * rate * randf_range(0.9, 1.1)
+	else:
+		boss["salvo_t"] = float(boss.get("salvo_t", 6.5)) - delta
+		if float(boss["salvo_t"]) <= 0.0 and str(boss.get("lance_state", "")) == "":
+			boss["salvo_state"] = "aim"
+			boss["salvo_t2"] = 0.5
+	# --- LANCE THRUST
+	match str(boss.get("lance_state", "")):
+		"aim":
+			boss["lance_t2"] = float(boss.get("lance_t2", 0.0)) - delta
+			var want = (player.pos - boss.pos).angle()
+			var cur = float(boss.get("lance_dir", Vector2.DOWN).angle())
+			var nd = cur + clampf(wrapf(want - cur, -PI, PI), -delta * 1.7, delta * 1.7)
+			boss["lance_dir"] = Vector2.from_angle(nd)
+			if float(boss["lance_t2"]) <= 0.0:
+				boss["lance_state"] = "thrust"
+				boss["lance_t2"] = 0.45
+				boss["lance_hit"] = false
+				if snd_enemy_shot != null:
+					play_sfx_at(snd_enemy_shot, -6.0, 0.55, boss.pos)
+		"thrust":
+			boss["lance_t2"] = float(boss.get("lance_t2", 0.0)) - delta
+			boss.pos += Vector2(boss.get("lance_dir", Vector2.DOWN)) * 625.0 * delta
+			boss.pos.x = clampf(boss.pos.x, 70.0, W - 70.0)
+			boss.pos.y = clampf(boss.pos.y, 90.0, WORLD_H - 90.0)
+			burst(boss.pos, Color(0.7, 0.88, 1.0), 2, 200.0)
+			if not bool(boss.get("lance_hit", false)) and boss.pos.distance_to(player.pos) < boss.r + player.r + 12.0 and not player.get("dashing", false):
+				boss["lance_hit"] = true
+				damage_player(float(def.charge_contact) * out_mult, boss)
+			if float(boss["lance_t2"]) <= 0.0:
+				boss["lance_state"] = "recover"
+				boss["lance_t2"] = 0.85
+		"recover":
+			boss["lance_t2"] = float(boss.get("lance_t2", 0.0)) - delta
+			if float(boss["lance_t2"]) <= 0.0:
+				boss["lance_state"] = ""
+				boss["lance_t"] = (7.5 if dismissed else 9.5) * rate * randf_range(0.9, 1.1)
+		"":
+			boss["lance_t"] = float(boss.get("lance_t", 8.5)) - delta
+			if float(boss["lance_t"]) <= 0.0 and str(boss.get("salvo_state", "")) == "":
+				boss["lance_state"] = "aim"
+				boss["lance_t2"] = 0.7
+				boss["lance_dir"] = (player.pos - boss.pos).normalized()
+	# --- WHITEOUT SQUALL (P2+)
+	if phase >= 2:
+		match str(boss.get("squall_state", "")):
+			"warn":
+				boss["squall_t2"] = float(boss.get("squall_t2", 0.0)) - delta
+				if float(boss["squall_t2"]) <= 0.0:
+					boss["squall_state"] = "blow"
+					boss["squall_t2"] = 2.2
+					boss["squall_tick"] = 0.0
+			"blow":
+				boss["squall_t2"] = float(boss.get("squall_t2", 0.0)) - delta
+				boss["squall_tick"] = float(boss.get("squall_tick", 0.0)) - delta
+				if float(boss["squall_tick"]) <= 0.0:
+					boss["squall_tick"] = 0.5
+					if absf(player.pos.x - float(boss.get("squall_x", 0.0))) < 68.0 and not player.get("dashing", false):
+						damage_player(5.0 * out_mult, boss, Vector2(float(boss.get("squall_x", 0.0)), player.pos.y))
+				if randf() < 0.8:
+					burst(Vector2(float(boss.get("squall_x", 0.0)) + randf_range(-60, 60), player.pos.y + randf_range(-320, 320)), Color(0.85, 0.92, 1.0), 2, 140.0)
+				if float(boss["squall_t2"]) <= 0.0:
+					boss["squall_state"] = ""
+					boss["squall_t"] = 13.0 * rate * randf_range(0.9, 1.1)
+			"":
+				boss["squall_t"] = float(boss.get("squall_t", 13.0)) - delta
+				if float(boss["squall_t"]) <= 0.0:
+					boss["squall_state"] = "warn"
+					boss["squall_t2"] = 1.0
+					boss["squall_x"] = clampf(player.pos.x, 90.0, W - 90.0)
+	# --- CROSSING THE T (P3+, the extra)
+	if phase >= 3:
+		match str(boss.get("cross_state", "")):
+			"warn":
+				boss["cross_t2"] = float(boss.get("cross_t2", 0.0)) - delta
+				if float(boss["cross_t2"]) <= 0.0:
+					boss["cross_state"] = "fire"
+					boss["cross_t2"] = 0.5
+					admiral_cross_wave(def, out_mult)
+			"fire":
+				boss["cross_t2"] = float(boss.get("cross_t2", 0.0)) - delta
+				if float(boss["cross_t2"]) <= 0.0:
+					boss["cross_state"] = ""
+					boss["cross_t"] = 16.0 * rate * randf_range(0.9, 1.1)
+					admiral_cross_wave(def, out_mult)
+			"":
+				boss["cross_t"] = float(boss.get("cross_t", 16.0)) - delta
+				if float(boss["cross_t"]) <= 0.0:
+					boss["cross_state"] = "warn"
+					boss["cross_t2"] = 1.1
+					boss["cross_gap_x"] = clampf(boss.pos.x, 120.0, W - 120.0)
+					if snd_warn != null:
+						play_sfx_at(snd_warn, -9.0, 1.3, boss.pos)
+	# --- BLADE ARCS (the duel only)
+	if dismissed:
+		if str(boss.get("arc_state", "")) == "swing":
+			boss["arc_t2"] = float(boss.get("arc_t2", 0.0)) - delta
+			if float(boss["arc_t2"]) <= 0.0:
+				boss["arc_state"] = ""
+				var aa = (player.pos - boss.pos).angle()
+				for k in 2:
+					var fa3 = aa + (float(k) - 0.5) * 0.34
+					ebullets.append({"pos": boss.pos + Vector2.from_angle(fa3) * 74.0, "vel": Vector2.from_angle(fa3) * 214.0, "r": 16.0, "life": 3.4, "dmg": 11.0 * out_mult, "blade_arc": true, "rot": fa3, "curve": (0.45 if k == 0 else -0.45)})
+				if snd_enemy_shot != null:
+					play_sfx_at(snd_enemy_shot, -6.0, 0.7, boss.pos)
+				boss["arc_t"] = 5.2 * rate * randf_range(0.9, 1.1)
+		else:
+			boss["arc_t"] = float(boss.get("arc_t", 5.5)) - delta
+			if float(boss["arc_t"]) <= 0.0 and str(boss.get("lance_state", "")) == "":
+				boss["arc_state"] = "swing"
+				boss["arc_t2"] = 0.45
+
+
+func admiral_cross_wave(def: Dictionary, out_mult: float) -> void:
+	# One rank of the T: an icicle wall across the whole road with
+	# a single gap — point-blank in front of him (his position when
+	# the signal locked). Fly to him or eat the wall.
+	var gap_x = float(boss.get("cross_gap_x", boss.pos.x))
+	var wy = boss.pos.y + 130.0
+	var x = WORLD_CX - corridor_half(wy) + 24.0
+	while x < WORLD_CX + corridor_half(wy) - 10.0:
+		if absf(x - gap_x) > 58.0:
+			ebullets.append({"pos": Vector2(x, wy), "vel": Vector2(0, 252.0), "r": 6.0, "life": 4.6, "dmg": 9.0 * out_mult, "ice_shard": true, "rot": PI / 2.0})
+		x += 46.0
+	if snd_enemy_shot != null:
+		play_sfx_at(snd_enemy_shot, -6.5, 0.75, boss.pos)
 
 
 func update_veilmother(delta: float) -> void:
@@ -12496,12 +13232,47 @@ func status_tick(ent: Dictionary, delta: float, is_boss_ent: bool) -> void:
 		ent.pos += Vector2(float(ent["tremble_x"]), float(ent["tremble_y"]))
 
 
+func z4_linked(e: Dictionary) -> bool:
+	# Standard-Bearer line check (Zone 4): a line is 3+ bearer hulls
+	# (either kind) within 150px of each other WITH a center hull in
+	# the knot. Linked hulls take reduced damage; killing the center
+	# breaks every link at once (no center, no line).
+	if e.type != "bearer" and e.type != "bearer_center":
+		return false
+	var n = 0
+	var has_center = false
+	for o in enemies:
+		if o.get("dead", false):
+			continue
+		if o.type == "bearer" or o.type == "bearer_center":
+			if o.pos.distance_squared_to(e.pos) <= 150.0 * 150.0:
+				n += 1
+				if o.type == "bearer_center":
+					has_center = true
+	return n >= 3 and has_center
+
+
+func z4_standard_armor(e: Dictionary) -> bool:
+	# Rally Standard aura (Colour Guard): enemies near a planted
+	# frost standard take reduced damage until it is shot down.
+	for o in enemies:
+		if o.type == "z4standard" and not o.get("dead", false):
+			if o.pos.distance_squared_to(e.pos) <= 170.0 * 170.0:
+				return true
+	return false
+
+
 func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: bool = false, deton_depth: int = 0, from_pos: Vector2 = Vector2.INF, void_delete: bool = false) -> void:
 	if e.get("dead", false):
 		return
 	if not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 		return # spawn protection: no off-screen clearing
 	var dmg = amount
+	if selected_stage == 3:
+		if z4_linked(e):
+			dmg *= 0.55 # frost-beam line: linked hulls share the cold
+		if e.type != "z4standard" and z4_standard_armor(e):
+			dmg *= 0.6 # under a rally standard's colours
 	if e.get("mini", false):
 		dmg = minf(dmg, e.max_hp * 0.12) # mini per-hit cap (shield replaces frontal armor)
 	# Giantslayer Core (Dec 27, 2026): bonus vs the big targets only,
@@ -12603,7 +13374,37 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 		# Terrain pieces (Surveyor stakes): no kills, no score, no drops.
 		e["dead"] = true
 		enemies.erase(e)
+		if e.type == "z4floe":
+			# The Floebreaker's shield-floe, shot apart, calves where
+			# it floated: a drifting berg hazard takes its place.
+			var fhost = z4_pair_find(int(e.get("pair_token", -1)), "floebreaker")
+			if not fhost.is_empty():
+				fhost["floe_gone"] = true
+			spawn_obstacle(e.pos, "berg")
+			burst(e.pos, Color(0.7, 0.86, 1.0), 16, 260.0)
 		return
+	if e.type == "calfberg":
+		# Calving (Zone 4): a dying berg mothers three homing
+		# berglets and leaves a small berg hazard behind.
+		for ci in 3:
+			var ca = TAU * float(ci) / 3.0 + randf_range(-0.3, 0.3)
+			var bl = spawn_enemy("berglet", e.pos + Vector2.from_angle(ca) * 30.0)
+			bl.entered = true
+			bl.grace = 0.3
+		var cob = spawn_obstacle(e.pos, "berg")
+		if not cob.is_empty():
+			cob["r"] = 22.0
+			cob["hp"] = 20.0
+			cob["max_hp"] = 20.0
+			cob["scale"] = 0.9
+		burst(e.pos, Color(0.7, 0.86, 1.0), 20, 300.0)
+	if e.type == "floebreaker":
+		# Its floe outlives it by a moment — as a drifting berg.
+		var fl = z4_pair_find(int(e.get("pair_token", -1)), "z4floe")
+		if not fl.is_empty():
+			fl["dead"] = true
+			enemies.erase(fl)
+			spawn_obstacle(fl.pos, "berg")
 	if not void_delete and float(e.get("frozen_t", 0.0)) > 0.0 and not e.get("cryo_shattering", false):
 		e["cryo_shattering"] = true
 		e["frozen_t"] = 0.0
@@ -13285,10 +14086,12 @@ func gate_anchor_hp() -> float:
 
 func gate_advance_speed(type: String) -> float:
 	match type:
-		"gravehauler", "rodkeeper", "tollkeeper":
+		"gravehauler", "rodkeeper", "tollkeeper", "floemother":
 			return 9.0 # heavy hulls press slowly
 		"galvanizer":
 			return 11.0
+		"colourguard":
+			return 10.0 # the Guard advances in ceremony — steady, not fast
 		_:
 			return 13.0 # surveyor / mistprowler: quick press
 
@@ -13314,12 +14117,21 @@ func obstacle_place_ok(pos: Vector2, r: float) -> bool:
 	return true
 
 
-func spawn_obstacle(at := Vector2.INF) -> Dictionary:
+func spawn_obstacle(at := Vector2.INF, force_kind := "") -> Dictionary:
 	var large = randf() < 0.4
 	var ob = {"r": 34.0 if large else 20.0, "hp": 14.0 if large else 6.0,
 		"dmg": 10.0 if large else 6.0, "kind": randi() % 3,
 		"rot": randf() * TAU, "spin": randf_range(-0.2, 0.2),
 		"scale": 1.4 if large else 0.9, "pos": at}
+	if selected_stage == 3 or force_kind == "berg":
+		# Zone 4: drifting bergs — bigger, tougher, they wander
+		# sideways as they come down the road (ZONE4-CONCEPTS.md §1).
+		ob["kind"] = "berg"
+		ob["r"] = 40.0 if large else 24.0
+		ob["hp"] = 55.0 if large else 26.0
+		ob["dmg"] = 10.0 if large else 6.0
+		ob["scale"] = 1.5 if large else 1.0
+		ob["drift"] = randf_range(-16.0, 16.0)
 	ob["max_hp"] = ob.hp
 	if at != Vector2.INF:
 		obstacles.append(ob)
@@ -13350,8 +14162,21 @@ func update_obstacles(delta: float) -> void:
 	if obstacle_timer <= 0.0 and obstacles.size() < OBSTACLE_MAX and state == "playing":
 		obstacle_timer = randf_range(2.5, 4.0)
 		spawn_obstacle()
+	if selected_stage == 3 and state == "playing":
+		# Cold-fire geysers (Zone 4 ambient hazard): a seam on the
+		# ice swells, then a column of blue flame owns that lane for
+		# a breath. Never under a gate or the boss — open road only.
+		geyser_timer -= delta
+		if geyser_timer <= 0.0:
+			geyser_timer = randf_range(5.5, 8.5)
+			var gx = WORLD_CX + randf_range(-1.0, 1.0) * (corridor_half(player.pos.y) - 70.0)
+			ice_columns.append({"x": gx, "state": "mark", "t": 0.9, "tick": 0.0})
 	for ob in obstacles.duplicate():
 		ob.pos.y += (scroll_speed + 26.0) * delta
+		if str(ob.get("kind", "")) == "berg":
+			ob.pos.x += float(ob.get("drift", 0.0)) * delta
+			var bhalf = corridor_half(ob.pos.y) - 20.0
+			ob.pos.x = clampf(ob.pos.x, WORLD_CX - bhalf, WORLD_CX + bhalf)
 		ob.rot += float(ob.spin) * delta
 		if float(ob.pos.y) >= WORLD_H - 30.0:
 			# (Redesign #2: no barrier to shred on and no hull to
@@ -13411,11 +14236,13 @@ const GATE_TYPES := [
 	["gravehauler", "surveyor"],
 	["galvanizer", "rodkeeper"],
 	["tollkeeper", "mistprowler"],
+	["colourguard", "floemother"],
 ]
 const GATE_NAMES := [
 	["GRAVEHAULER", "THE SURVEYOR"],
 	["THE GALVANIZER", "THE RODKEEPER"],
 	["THE TOLLKEEPER", "THE MISTPROWLER"],
+	["THE COLOUR GUARD", "THE FLOEMOTHER"],
 ]
 
 func spawn_gate(idx: int) -> void:
@@ -13423,7 +14250,7 @@ func spawn_gate(idx: int) -> void:
 	trickle_age = 0.0
 	trickle_timer = 1.2
 	gate_intro_t = 1.9 # brief title-card pause, boss-intro pattern scaled down
-	var z = clampi(selected_stage, 0, 2)
+	var z = clampi(selected_stage, 0, 3)
 	var type = str(GATE_TYPES[z][idx])
 	# Field clears of trash at arrival, like a boss arrival: cleared
 	# mobs give no drops, no score, no kill credit.
@@ -13469,6 +14296,11 @@ func on_gate_cleared(e: Dictionary) -> void:
 	# The Rodkeeper's planted rods go down with their keeper.
 	for o in enemies.duplicate():
 		if o.type == "gate_rod":
+			o["dead"] = true
+			enemies.erase(o)
+	# The Colour Guard's planted standards fall with the Guard.
+	for o in enemies.duplicate():
+		if o.type == "z4standard":
 			o["dead"] = true
 			enemies.erase(o)
 	# The gate pays in road supplies: heal cells + a fat shard burst.
@@ -13545,9 +14377,44 @@ func draw_denial_zones() -> void:
 		draw_arc(zp, zr * (0.72 + 0.08 * sin(time * 3.0 + zp.x * 0.05)), 0, TAU, 32, Color(zc, 0.30), 1.6, true)
 
 
+func draw_ice_columns() -> void:
+	# Cold-fire columns (Zone 4): the mark phase is a brightening
+	# seam + rising glow (telegraph overlay); the burn phase is a
+	# lane of PAINTED geyser-flame sprites stacked up the road —
+	# the flame bodies are art, never flat fills.
+	for c in ice_columns:
+		var cx = float(c.x)
+		var top = cam.y - 140.0
+		var bot = cam.y + (H / view_zoom) + 140.0
+		if str(c.get("state", "mark")) == "mark":
+			var mf = 1.0 - clampf(float(c.t) / 0.9, 0.0, 1.0)
+			draw_line(Vector2(cx, top), Vector2(cx, bot), Color(0.55, 0.8, 1.0, 0.14 + 0.3 * mf), 3.0, true)
+			draw_line(Vector2(cx, top), Vector2(cx, bot), Color(0.8, 0.93, 1.0, 0.25 + 0.45 * mf), 1.4, true)
+			glow_disc(self, Vector2(cx, player.pos.y), 60.0 + 30.0 * mf, Color(0.5, 0.75, 1.0), 0.12 + 0.2 * mf)
+		else:
+			var bf = clampf(float(c.t) / 1.6, 0.0, 1.0)
+			var yy = top
+			var flip = false
+			while yy < bot:
+				draw_sprite("z4_geyser_flame", Vector2(cx, yy), -PI / 2.0 if not flip else PI / 2.0, 150.0,
+					Color(0.85, 0.93, 1.0, 0.55 + 0.4 * bf), shake_offset - cam)
+				yy += 96.0
+				flip = not flip
+			draw_line(Vector2(cx - 30.0, top), Vector2(cx - 30.0, bot), Color(0.6, 0.85, 1.0, 0.25 * bf), 2.0, true)
+			draw_line(Vector2(cx + 30.0, top), Vector2(cx + 30.0, bot), Color(0.6, 0.85, 1.0, 0.25 * bf), 2.0, true)
+
+
 func draw_obstacles() -> void:
 	var names = ["asteroid1", "asteroid2", "asteroid3"]
 	for ob in obstacles:
+		if str(ob.get("kind", "")) == "berg":
+			# Zone 4 drifting bergs: painted ice, cold-fire seams.
+			if sprites.has("z4prop_floe"):
+				draw_sprite("z4prop_floe", ob.pos, float(ob.rot), 120.0 * float(ob.scale), Color(0.95, 0.98, 1.0), shake_offset - cam)
+			if float(ob.hp) < float(ob.max_hp):
+				draw_rect(Rect2(ob.pos.x - 22, ob.pos.y - float(ob.r) - 12, 44, 4), Color(1, 1, 1, 0.15))
+				draw_rect(Rect2(ob.pos.x - 22, ob.pos.y - float(ob.r) - 12, 44.0 * clampf(float(ob.hp) / float(ob.max_hp), 0.0, 1.0), 4), Color(0.65, 0.85, 1.0))
+			continue
 		var nm = names[int(ob.kind) % names.size()]
 		if sprites.has(nm):
 			draw_sprite(nm, ob.pos, float(ob.rot), 120.0 * float(ob.scale), Color(0.95, 0.92, 0.88), shake_offset - cam)
@@ -16415,6 +17282,16 @@ func _make_audio() -> void:
 	# plays in Zone 1's corridor. Fallback = motif.
 	var finale = _load_wav("res://assets/music_finale.wav", true)
 	music_streams.append(finale if finale != null else music_streams[3])
+	# Zone 4 Ice Ring score (tools/render_zone4_music.py): variants
+	# 16 sparse / 17 groove / 18 boss / 19 surge — a frozen naval
+	# hymn: Iron Concord brass, glockenspiel ice notes, fleet horns
+	# (ZONE4-CONCEPTS.md music line). Rendered at the fleet tempo
+	# (132 BPM) so the fleet-family timing keeps crossfades
+	# phase-locked. Fallback = Zone 1 set.
+	for ring_name in ["sparse", "groove", "boss", "surge"]:
+		var ring = _load_wav("res://assets/music_ring_%s.ogg" % ring_name, true)
+		var ring_fb = {"sparse": 0, "groove": 1, "boss": 4, "surge": 2}[ring_name]
+		music_streams.append(ring if ring != null else music_streams[ring_fb])
 	# Zone 2 SFX with Zone 1 fallbacks (never silent if a file is missing).
 	var z2_files = {"latch": "sfx_z2_latch", "welder": "sfx_z2_welder",
 		"magnet": "sfx_z2_magnet", "mine_arm": "sfx_z2_mine_arm",
@@ -16559,6 +17436,8 @@ func desired_music_variant() -> int:
 	# switched at bar boundaries with the existing crossfade. Hysteresis
 	# bands keep it from flapping when density hovers at a threshold.
 	if state in ["warning", "boss"]:
+		if selected_stage == 3:
+			return 18 # Frost Admiral: the ring boss loop (the Admiral's hymn)
 		if selected_stage == 2:
 			return 13 # Veilmother: the shallows boss loop
 		return 9 if selected_stage == 1 else 4
@@ -16567,8 +17446,22 @@ func desired_music_variant() -> int:
 	if state in ["title", "options", "stages", "ships", "meta", "records", "dead", "win"]:
 		return 6 # title theme, continuous across menus, returns after a run
 	if state == "upgrade":
-		return music_variant if music_variant in [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15] else 1 # hold through drafts
+		return music_variant if music_variant in [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] else 1 # hold through drafts
 	var i = music_intensity
+	if selected_stage == 3:
+		# Ice Ring set: 16 sparse -> 17 groove -> 19 surge, same
+		# enter-high / exit-low hysteresis as the Shallows branch.
+		if music_variant == 19:
+			return 19 if i >= 0.46 else (17 if i >= 0.11 else 16)
+		if music_variant == 17:
+			if i >= 0.58:
+				return 19
+			return 17 if i >= 0.11 else 16
+		if i >= 0.58:
+			return 19
+		if i >= 0.19:
+			return 17
+		return 16
 	if selected_stage == 2:
 		# Nebula Shallows set: 11 sparse -> 12 groove -> 14 surge,
 		# same enter-high / exit-low hysteresis as the Fleet branch
@@ -16661,7 +17554,7 @@ func set_music_variant(v: int, offset: float) -> void:
 	# Offset domain differs per stream family: gameplay loops wrap on the
 	# 124 BPM loop, the title theme on its 84 BPM loop, the intro score is
 	# a one-shot joined at the elapsed beat time.
-	var start_pos = fmod(offset, FLEET_LOOP_DUR if (v >= 7 and v <= 14) else music_loop_dur)
+	var start_pos = fmod(offset, FLEET_LOOP_DUR if (v >= 7 and v <= 14) or (v >= 16 and v <= 19) else music_loop_dur)
 	if v == 6:
 		start_pos = fmod(offset, 22.857143)
 	elif v == 5:
@@ -16681,7 +17574,7 @@ func set_music_variant(v: int, offset: float) -> void:
 		# jump — one bar for a step up, two bars for a big jump or any
 		# step down, long cinematic fades for menu handoffs. Switches are
 		# queued to bar boundaries in update_music, phase preserved.
-		var bar_dur = FLEET_BAR_DUR if (v >= 7 and v <= 14) or (old_variant >= 7 and old_variant <= 14) else BAR_DUR
+		var bar_dur = FLEET_BAR_DUR if (v >= 7 and v <= 14) or (v >= 16 and v <= 19) or (old_variant >= 7 and old_variant <= 14) or (old_variant >= 16 and old_variant <= 19) else BAR_DUR
 		var ro = music_rank(old_variant)
 		var rn = music_rank(v)
 		music_fade_up = rn >= ro
@@ -18155,10 +19048,14 @@ func draw_background() -> void:
 	# light, drowned spires) -- not the shared nebula.jpg the Belt/Fleet
 	# tint-shift. Other zones keep the shared matte.
 	var use_shallows = selected_stage == 2 and spr("nebula_shallows") != null
-	if spr("nebula") != null or use_shallows:
+	# Zone 4 visual identity (Dec 29, 2026): the Ice Ring flies over
+	# its OWN painted matte (the ring band, the cracked ice world,
+	# the frozen blockade fleet) — white/pale-blue/black, no sun.
+	var use_ring = selected_stage == 3 and spr("ice_ring") != null
+	if spr("nebula") != null or use_shallows or use_ring:
 		# Painted nebula matte, slow parallax against camera (two depths:
 		# far layer barely moves, wisps/stars below move faster).
-		var tex = spr("nebula_shallows") if use_shallows else spr("nebula")
+		var tex = spr("ice_ring") if use_ring else (spr("nebula_shallows") if use_shallows else spr("nebula"))
 		var ts = tex.get_size()
 		var cover = maxf((W + 160.0) / ts.x, (H + 160.0) / ts.y)
 		var dw = ts.x * cover
@@ -18167,7 +19064,7 @@ func draw_background() -> void:
 			-fmod(cam.y * 0.045 + 400.0, 80.0) - 40.0)
 		# No sun in this system: Zone 1 base is cold starlight; warm light
 		# only comes from fixtures, the Stoneheart fragment, Vespera canopy.
-		var neb_tint = Color(0.96, 0.92, 1.08) if use_shallows else (Color(0.3, 0.62, 0.72) if selected_stage == 2 else (Color(0.45, 0.8, 0.78) if selected_stage == 1 else Color(0.55, 0.72, 0.98))) # Shallows matte is already violet: near-neutral tint keeps its colors true
+		var neb_tint = Color(0.94, 0.98, 1.06) if use_ring else (Color(0.96, 0.92, 1.08) if use_shallows else (Color(0.3, 0.62, 0.72) if selected_stage == 2 else (Color(0.45, 0.8, 0.78) if selected_stage == 1 else Color(0.55, 0.72, 0.98)))) # Shallows matte is already violet: near-neutral tint keeps its colors true
 		draw_texture_rect(tex, Rect2(off + shake_offset, Vector2(dw, dh)), false, neb_tint)
 		if quality < 2:
 			# second, nearer nebula layer (GPU quad) for background depth
@@ -18176,7 +19073,7 @@ func draw_background() -> void:
 			var tint2 = Color(neb_tint.r, neb_tint.g, neb_tint.b, 0.32)
 			draw_texture_rect(tex, Rect2(off2 + shake_offset, Vector2(dw * 1.35, dh * 1.35)), false, tint2)
 		draw_rect(Rect2(-24, -24, W + 48, H + 48),
-			Color(0.05, 0.0, 0.1, 0.34) if use_shallows else (Color(0.0, 0.07, 0.1, 0.5) if selected_stage == 2 else (Color(0.0, 0.09, 0.1, 0.44) if selected_stage == 1 else Color(0.01, 0.03, 0.09, 0.46))))
+			Color(0.02, 0.04, 0.1, 0.3) if use_ring else (Color(0.05, 0.0, 0.1, 0.34) if use_shallows else (Color(0.0, 0.07, 0.1, 0.5) if selected_stage == 2 else (Color(0.0, 0.09, 0.1, 0.44) if selected_stage == 1 else Color(0.01, 0.03, 0.09, 0.46)))))
 	else:
 		draw_sky_procedural()
 	draw_far_scenery()
@@ -18217,12 +19114,12 @@ func draw_background_fx() -> void:
 		var hp = Vector2(scatter01(i, 389) * W, scatter01(i, 397) * H)
 		# Shallows: violet fog banks alternating with pools of golden
 		# light (the zone picture's palette), never the Belt's teal murk.
-		var haze_col = (Color(0.45, 0.22, 0.6) if i % 2 == 0 else Color(0.9, 0.66, 0.28)) if selected_stage == 2 else (Color(0.2, 0.5, 0.48) if selected_stage == 1 else Color(0.24, 0.16, 0.46))
+		var haze_col = (Color(0.5, 0.68, 0.95) if i % 2 == 0 else Color(0.35, 0.5, 0.85)) if selected_stage == 3 else ((Color(0.45, 0.22, 0.6) if i % 2 == 0 else Color(0.9, 0.66, 0.28)) if selected_stage == 2 else (Color(0.2, 0.5, 0.48) if selected_stage == 1 else Color(0.24, 0.16, 0.46)))
 		var haze_a = (0.085 if i % 2 == 0 else 0.06) if selected_stage == 2 else 0.1
 		glow_disc(self, hp, 120.0 + scatter01(i, 401) * 150.0, haze_col, haze_a)
 	# zone tint: cold dark belt (artificial pools) vs teal/rust graveyard
 	draw_rect(Rect2(0, 0, W, H),
-		Color(0.15, 0.03, 0.26, 0.2) if selected_stage == 2 else (Color(0.04, 0.34, 0.32, 0.21) if selected_stage == 1 else Color(0.04, 0.1, 0.26, 0.2)))
+		Color(0.1, 0.2, 0.42, 0.18) if selected_stage == 3 else (Color(0.15, 0.03, 0.26, 0.2) if selected_stage == 2 else (Color(0.04, 0.34, 0.32, 0.21) if selected_stage == 1 else Color(0.04, 0.1, 0.26, 0.2))))
 	# far parallax star layer (hash scatter, slow; clustered density)
 	for i in [90, 40, 18][quality]:
 		var fx = fmod(scatter01(i, 11) * W + time * (5.0 + scatter01(i, 13) * 8.0), W)
@@ -18296,8 +19193,8 @@ func draw_corridor() -> void:
 		pts_l.append(Vector2(WORLD_CX - corridor_half(y), y))
 		pts_r.append(Vector2(WORLD_CX + corridor_half(y), y))
 	# gradient trench walls (dark outward, translucent at rail)
-	var wall_dark = Color(0.05, 0.02, 0.1) if selected_stage == 2 else (Color(0.05, 0.11, 0.12) if selected_stage == 1 else Color(0.035, 0.05, 0.09))
-	var wall_edge = Color(0.15, 0.1, 0.26) if selected_stage == 2 else (Color(0.1, 0.22, 0.23) if selected_stage == 1 else Color(0.09, 0.13, 0.2))
+	var wall_dark = Color(0.02, 0.04, 0.09) if selected_stage == 3 else (Color(0.05, 0.02, 0.1) if selected_stage == 2 else (Color(0.05, 0.11, 0.12) if selected_stage == 1 else Color(0.035, 0.05, 0.09)))
+	var wall_edge = Color(0.1, 0.18, 0.3) if selected_stage == 3 else (Color(0.15, 0.1, 0.26) if selected_stage == 2 else (Color(0.1, 0.22, 0.23) if selected_stage == 1 else Color(0.09, 0.13, 0.2)))
 	var wall_l = PackedVector2Array([Vector2(WORLD_CX - 580.0, y0)]) # outer beyond max half (520): no bowtie/triangulation error
 	wall_l.append_array(pts_l)
 	wall_l.append(Vector2(WORLD_CX - 580.0, y1))
@@ -18341,7 +19238,7 @@ func draw_corridor() -> void:
 			var whalf = corridor_half(rib + 54.0)
 			var wx0 = WORLD_CX + wside * (whalf + 26.0)
 			var wx1 = WORLD_CX + wside * (whalf + 240.0)
-			var wcol = Color(0.09, 0.18, 0.19) if selected_stage == 1 else (Color(0.14, 0.1, 0.21) if selected_stage == 2 else Color(0.12, 0.15, 0.21))
+			var wcol = Color(0.08, 0.13, 0.22) if selected_stage == 3 else (Color(0.09, 0.18, 0.19) if selected_stage == 1 else (Color(0.14, 0.1, 0.21) if selected_stage == 2 else Color(0.12, 0.15, 0.21)))
 			if int(rib / 108.0) % 2 == 0:
 				wcol = wcol.lightened(0.16)
 			draw_rect(Rect2(minf(wx0, wx1), rib + 3.0, absf(wx1 - wx0), 102.0), wcol)
@@ -18353,7 +19250,7 @@ func draw_corridor() -> void:
 				draw_circle(Vector2(bx - 0.8, rib + 15.2), 1.1, Color(0.85, 0.9, 0.94, 0.7))
 		rib += 108.0
 	# neon rails: artificial rail lighting (fixtures, not sunlight)
-	var rail_col = Color(0.3, 0.95, 0.9) if selected_stage == 2 else (Color(0.2, 0.95, 0.82) if selected_stage == 1 else Color(1.0, 0.62, 0.28))
+	var rail_col = Color(0.55, 0.8, 1.0) if selected_stage == 3 else (Color(0.3, 0.95, 0.9) if selected_stage == 2 else (Color(0.2, 0.95, 0.82) if selected_stage == 1 else Color(1.0, 0.62, 0.28)))
 	draw_polyline(pts_l, Color(rail_col, 0.32), 8.0, true)
 	draw_polyline(pts_r, Color(rail_col, 0.32), 8.0, true)
 	draw_polyline(pts_l, Color(rail_col, 0.92), 3.0, true)
@@ -18370,6 +19267,7 @@ func draw_corridor() -> void:
 		draw_carrier_ship()
 		draw_obstacles()
 		draw_denial_zones()
+		draw_ice_columns()
 	draw_rail_detail(y0, y1)
 	# scenery OUTSIDE rails only, deterministic per world row: asteroids in
 	# Zone 1, dead hulls / cargo pods / debris in the Derelict Fleet.
@@ -18408,11 +19306,17 @@ func draw_corridor() -> void:
 				# the base, tumbling slow -- NOT Belt asteroids.
 				var ar2 = 17.0 + float(hsh % 20)
 				draw_sprite("z3prop_rock", Vector2(x, y), float(hsh) * 1.7 + time * 0.05 - PI / 2.0, ar2 * 2.7, Color(0.66, 0.58, 0.9), shake_offset - cam)
+			elif selected_stage == 3 and sprites.has("z4prop_floe"):
+				# Ice Ring margin ice: painted floes and crystals
+				# tumbling past the rails — NOT Belt asteroids.
+				var ar3 = 17.0 + float(hsh % 20)
+				draw_sprite("z4prop_floe" if hsh % 2 == 0 else "z4prop_crystal", Vector2(x, y), float(hsh) * 1.7 + time * 0.04 - PI / 2.0, ar3 * 2.7, Color(0.75, 0.85, 1.0), shake_offset - cam)
 			else:
 				var ar = 17.0 + float(hsh % 20)
 				draw_asteroid(Vector2(x, y), ar, hsh % 14)
 		# Zone 3 rows get the drowned hulk, not the Fleet's wreck sprite.
-		var wreck_spr = "z3prop_hulk" if selected_stage == 2 and sprites.has("z3prop_hulk") else "wreck"
+		# Zone 4 rows get a frozen spire.
+		var wreck_spr = "z4prop_spire" if selected_stage == 3 and sprites.has("z4prop_spire") else ("z3prop_hulk" if selected_stage == 2 and sprites.has("z3prop_hulk") else "wreck")
 		if row % 6 == 3 and sprites.has(wreck_spr):
 			var wside = 1.0 if (row / 6) % 2 == 0 else -1.0
 			var wy = float(row) * 150.0 + 60.0
@@ -19275,7 +20179,7 @@ func draw_rail_detail(y0: float, y1: float) -> void:
 			draw_rect(Rect2(sx - 34, sy - 16, 68, 32), Color(accent, 0.85), false, 1.8)
 			for bolt2 in [Vector2(-33, -15), Vector2(33, -15), Vector2(-33, 15), Vector2(33, 15)]:
 				draw_circle(Vector2(sx, sy) + bolt2, 2.0, Color(0.07, 0.09, 0.11))
-			var zone_name = "SHALLOWS" if selected_stage == 2 else ("FLEET" if selected_stage == 1 else "BELT")
+			var zone_name = "RING" if selected_stage == 3 else ("SHALLOWS" if selected_stage == 2 else ("FLEET" if selected_stage == 1 else "BELT"))
 			text(zone_name + " " + str(absi(sec) % 9 + 1).pad_zeros(2),
 				Vector2(sx - 34.0, sy + 1.0), 12, Color(accent, 0.98),
 				HORIZONTAL_ALIGNMENT_CENTER, 68.0)
@@ -20016,7 +20920,7 @@ func draw_stages() -> void:
 		ink_poly(self, shard_pts(Rect2(plate_x, plate_y, 156, plate_h), 5.0), Color(0.02, 0.03, 0.1, 0.78 if selected else 0.62), 1.0, Color(UI_LIT, 0.8) if selected else Color(node_col, 0.35))
 		text(str(st.name), Vector2(plate_x + 2, label_y), 11, Color.WHITE if unlocked or selected else Color(0.72, 0.77, 0.88), HORIZONTAL_ALIGNMENT_CENTER, 152.0)
 		if not unlocked:
-			text(("%s %d/%d" % [CHART_TERM, charted_count(i - 1), int(CHART_COSTS[i])]) if i <= 2 else "◆ LOCKED", Vector2(plate_x + 33, label_y + 15), 9, Color(0.88, 0.6, 0.52), HORIZONTAL_ALIGNMENT_CENTER, 90.0)
+			text(("%s %d/%d" % [CHART_TERM, charted_count(i - 1), int(CHART_COSTS[i])]) if i <= 3 else "◆ LOCKED", Vector2(plate_x + 33, label_y + 15), 9, Color(0.88, 0.6, 0.52), HORIZONTAL_ALIGNMENT_CENTER, 90.0)
 	# Gliding selection reticle travels between nodes.
 	if map_cursor_pos.x > -100.0:
 		var cp = map_cursor_pos
@@ -20052,7 +20956,7 @@ func draw_stages() -> void:
 	draw_wrapped_text(str(sel.lore), panel.position + Vector2(18, 306), 12, Color(0.78, 0.85, 0.96), 224.0)
 	draw_wrapped_text("\"" + str(sel.taunt) + "\"", panel.position + Vector2(18, 368), 12, Color(1.0, 0.82, 0.55), 224.0)
 	var lock_txt = "LOCKED — DEMO"
-	if stage_sel >= 1 and stage_sel <= 2:
+	if stage_sel >= 1 and stage_sel <= 3:
 		lock_txt = "%s %d/%d ON ZONE %d" % [CHART_TERM, charted_count(stage_sel - 1), int(CHART_COSTS[stage_sel]), stage_sel]
 	var action = ("ENTER / %s — CHOOSE SHIP" % pad_label("confirm")) if sel_unlocked else lock_txt
 	if pad_active and sel_unlocked:
@@ -20078,11 +20982,11 @@ func draw_stages() -> void:
 	# Intensity tiers (Zone 1 pilot, redesign #2): same 5:00 road on
 	# every tier — Turbo and Light Speed are denser, nastier pressure,
 	# not shorter clocks.
-	text("INTENSITY" if stage_sel <= 2 else "TIERS: CORRIDOR ZONES 1-3", Vector2(788, 544), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 144.0)
+	text("INTENSITY" if stage_sel <= 3 else "TIERS: CORRIDOR ZONES 1-4", Vector2(788, 544), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 144.0)
 	for ti in TIERS.size():
 		var tr = tier_rect(ti)
 		var tsel = ti == sel_tier
-		var tdis = stage_sel > 2
+		var tdis = stage_sel > 3
 		draw_card_frame(tr, tsel and not tdis, GOLD if tsel and not tdis else Color(1, 1, 1, 0.3),
 			Color(0.16, 0.12, 0.02, 0.95) if tsel and not tdis else Color(0.03, 0.05, 0.12, 0.94))
 		var tname = str(TIERS[ti].name)
@@ -20346,6 +21250,18 @@ func enemy_sprite_len(type: String, r: float, reactor: bool) -> float:
 		"rodkeeper": return 196.0 # long barge hull
 		"tollkeeper": return 176.0
 		"mistprowler": return 182.0
+		"colourguard": return 190.0
+		"floemother": return 196.0
+		"skater": return 58.0 * r / 11.0
+		"lancer": return 66.0 * r / 13.0
+		"floebreaker": return 84.0 * r / 26.0
+		"z4floe": return 96.0
+		"wisp": return 56.0 * r / 14.0
+		"calfberg": return 80.0 * r / 24.0
+		"berglet": return 40.0 * r / 10.0
+		"bearer": return 60.0 * r / 14.0
+		"bearer_center": return 64.0 * r / 15.0
+		"z4standard": return 64.0
 		"mine": return 48.0 * r / 13.0
 		"scrap": return 46.0 * r / 10.0
 		"boarder": return 56.0 * r / 13.0
@@ -20377,6 +21293,10 @@ const Z2_TYPES := ["scrap", "boarder", "welder", "sniper", "tug", "minelayer",
 
 const Z3_TYPES := ["mistwraith", "skimmer", "drowner", "siren", "belldiver",
 	"geyser", "lantern", "tidecaller", "tidemine"]
+
+
+const Z4_TYPES := ["skater", "lancer", "floebreaker", "z4floe", "wisp",
+	"calfberg", "berglet", "bearer", "bearer_center"]
 
 
 func overshield_radius(body_r: float) -> float:
@@ -20905,10 +21825,24 @@ func draw_gate_enemy(e: Dictionary) -> void:
 		"mistprowler":
 			if not draw_sprite("mistprowler", pos, (player.pos - pos).angle(), enemy_sprite_len("mistprowler", e.r, false), tint, shake_offset - cam):
 				draw_circle(pos, e.r, e.color)
+		"colourguard":
+			if not draw_sprite("z4_colourguard", pos, (player.pos - pos).angle(), enemy_sprite_len("colourguard", e.r, false), tint, shake_offset - cam):
+				draw_circle(pos, e.r, e.color)
+		"floemother":
+			if str(e.get("breath_state", "")) == "tell":
+				# Cold-fire breath gathers in the leviathan's seams.
+				glow_disc(self, pos + (player.pos - pos).normalized() * e.r * 0.8, 34.0, Color(0.55, 0.8, 1.0), 0.6 + 0.3 * sin(time * 20.0))
+			if not draw_sprite("z4_floemother", pos, (player.pos - pos).angle(), enemy_sprite_len("floemother", e.r, false), tint, shake_offset - cam):
+				draw_circle(pos, e.r, e.color)
+		"z4standard":
+			if not draw_sprite("z4_standard", pos, -PI / 2.0, enemy_sprite_len("z4standard", e.r, false), tint, shake_offset - cam):
+				draw_circle(pos, e.r, e.color)
+			# rally aura rim (overlay): the standard's colours reach
+			draw_arc(pos, 170.0, 0, TAU, 40, Color(0.7, 0.86, 1.0, 0.16 + 0.08 * sin(time * 3.0)), 2.0, true)
 
 
 func draw_enemy(e: Dictionary) -> void:
-	if e.type in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "tollkeeper", "mistprowler"]:
+	if e.type in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "tollkeeper", "mistprowler", "colourguard", "floemother", "z4standard"]:
 		draw_gate_enemy(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
@@ -20925,6 +21859,12 @@ func draw_enemy(e: Dictionary) -> void:
 		return
 	if e.type == "carrier":
 		draw_carrier(e)
+		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
+		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
+		draw_shield_overlay(e)
+		return
+	if e.type in Z4_TYPES and not e.get("reactor", false):
+		draw_enemy_z4(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
@@ -21417,6 +22357,61 @@ func draw_enemy_z2_sprite(e: Dictionary, pos: Vector2, r: float, ang: float) -> 
 			ring.append(pos + Vector2.from_angle(e.t * 4.0 + TAU * float(i) / 12.0) * (r + 3.0))
 		outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
 
+
+
+func draw_enemy_z4(e: Dictionary) -> void:
+	# Ice Ring PAINTED sprites (art SOP: same pipeline/style as
+	# Zones 1-3). Telegraphs/FX/hp bars are overlays; the hull is
+	# the painted sprite or nothing ships.
+	var pos: Vector2 = e.pos
+	var r: float = e.r
+	var ang = (player.pos - pos).angle()
+	# --- telegraphs under hull ---
+	match e.type:
+		"lancer":
+			if str(e.get("gather_state", "")) == "gather":
+				# Frost gathers on the lance — the brightness is the warning.
+				var sw = 1.0 + 0.3 * sin(time * 22.0)
+				glow_disc(self, pos + Vector2.from_angle(ang) * r * 1.6, 22.0 * sw, Color(0.7, 0.88, 1.0), 0.75)
+		"wisp":
+			if str(e.get("column_state", "")) == "mark":
+				glow_disc(self, pos, 40.0 * (1.0 + 0.25 * sin(time * 24.0)), Color(0.55, 0.8, 1.0), 0.7)
+			else:
+				glow_disc(self, pos, 26.0, Color(0.5, 0.75, 1.0), 0.4)
+		"bearer_center":
+			# Frost-beam links (overlay): pale beams with ice
+			# crystals strung along them, center to each linked hull.
+			if z4_linked(e):
+				for o in enemies:
+					if o.get("dead", false) or o == e:
+						continue
+					if (o.type == "bearer" or o.type == "bearer_center") and o.pos.distance_squared_to(pos) <= 150.0 * 150.0:
+						draw_line(pos, o.pos, Color(0.65, 0.85, 1.0, 0.35), 2.0, true)
+						draw_sprite("z4prop_crystal", pos.lerp(o.pos, 0.5), time * 0.7, 22.0, Color(0.8, 0.92, 1.0, 0.8), shake_offset - cam)
+	# engine glow behind hull (not for bergs/floe/wisp — they ARE ice and fire)
+	if e.type in ["skater", "lancer", "bearer", "bearer_center"]:
+		var back = pos - Vector2.from_angle(ang) * r * 1.25
+		draw_circle(back, r * 0.42, Color(0.45, 0.7, 1.0, 0.28))
+		draw_circle(back, r * 0.22, Color(0.85, 0.94, 1.0, 0.5))
+	# --- painted hull ---
+	var variant_tints = [Color.WHITE, Color(1.06, 0.98, 0.9), Color(0.92, 1.04, 0.98), Color(1.04, 0.92, 0.98)]
+	var etint = variant_tints[int(e.get("variant", 0)) % 4]
+	if e.flash > 0.0:
+		etint = etint.lerp(Color(2.4, 2.4, 2.4, etint.a), clampf(e.flash, 0.0, 1.0) * 0.85)
+	var spr_name = "z4_floe" if e.type == "z4floe" else "z4_" + e.type
+	var sang = e.t * 0.5 if e.type in ["calfberg", "berglet", "z4floe"] else ang
+	draw_sprite(spr_name, pos, sang, enemy_sprite_len(e.type, r, false),
+		etint, shake_offset - cam)
+	# --- hp bars for the heavies ---
+	if e.type in ["floebreaker", "calfberg"] and e.hp < e.max_hp:
+		draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(pos.x - 25, pos.y - r - 15, 50.0 * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), Color(0.65, 0.85, 1.0))
+		draw_rect(Rect2(pos.x - 26, pos.y - r - 16, 52, 6), INK, false, 1.0)
+	if e.flash > 0.0:
+		var ring = PackedVector2Array()
+		for i in 12:
+			ring.append(pos + Vector2.from_angle(e.t * 4.0 + TAU * float(i) / 12.0) * (r + 3.0))
+		outline_pts(self, ring, Color(1, 1, 1, clampf(e.flash, 0.0, 1.0)), 1.8)
 
 
 func draw_enemy_z3(e: Dictionary) -> void:
@@ -21930,6 +22925,106 @@ func draw_daidara() -> void:
 
 
 
+func draw_admiral() -> void:
+	# THE FROST ADMIRAL — F1 THE BLOCKADE: the painted admiral
+	# (620px) behind his halo of frost stars, the gun-platform line
+	# abreast below him, the Pale Crown burning at his chest. Every
+	# body is painted art; telegraphs are overlays only.
+	if bool(boss.get("enter_hide", false)):
+		return
+	var c: Vector2 = boss.pos + boss_draw_offset()
+	var frac = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
+	var dismissed = bool(boss.get("dismissed", false))
+	var esc = float(boss.get("enter_scale", 1.0))
+	# --- Whiteout Squall (under everything) ---
+	var sq_state = str(boss.get("squall_state", ""))
+	if sq_state == "warn":
+		var wf = 1.0 - clampf(float(boss.get("squall_t2", 0.0)) / 1.0, 0.0, 1.0)
+		var sx = float(boss.get("squall_x", 0.0))
+		draw_line(Vector2(sx, cam.y - 60.0), Vector2(sx, cam.y + H + 60.0), Color(0.8, 0.9, 1.0, 0.10 + 0.22 * wf), 130.0, true)
+		glow_disc(self, Vector2(sx, player.pos.y), 120.0, Color(0.75, 0.88, 1.0), 0.10 + 0.16 * wf)
+	elif sq_state == "blow":
+		var sx2 = float(boss.get("squall_x", 0.0))
+		var yy = cam.y - 100.0
+		while yy < cam.y + H + 120.0:
+			draw_sprite("admiral_squall", Vector2(sx2, yy), -PI / 2.0, 210.0, Color(0.9, 0.95, 1.0, 0.75), shake_offset - cam)
+			yy += 150.0
+	# --- Crossing the T telegraph: the wall forms, the gap glows ---
+	if str(boss.get("cross_state", "")) == "warn":
+		var cf = 1.0 - clampf(float(boss.get("cross_t2", 0.0)) / 1.1, 0.0, 1.0)
+		var gy = boss.pos.y + 130.0
+		var gx = float(boss.get("cross_gap_x", boss.pos.x))
+		var lx = WORLD_CX - corridor_half(gy)
+		var rx = WORLD_CX + corridor_half(gy)
+		draw_line(Vector2(lx, gy), Vector2(gx - 58.0, gy), Color(0.65, 0.85, 1.0, 0.25 + 0.5 * cf), 4.0, true)
+		draw_line(Vector2(gx + 58.0, gy), Vector2(rx, gy), Color(0.65, 0.85, 1.0, 0.25 + 0.5 * cf), 4.0, true)
+		glow_disc(self, Vector2(gx, gy), 52.0, Color(0.7, 0.9, 1.0), 0.14 + 0.2 * cf)
+	# --- Lance Thrust telegraph: the read line brightens ---
+	if str(boss.get("lance_state", "")) == "aim":
+		var lf = 1.0 - clampf(float(boss.get("lance_t2", 0.0)) / 0.7, 0.0, 1.0)
+		var ld: Vector2 = boss.get("lance_dir", Vector2.DOWN)
+		draw_line(c, c + ld * 720.0, Color(0.65, 0.85, 1.0, 0.12 + 0.3 * lf), 3.0, true)
+		draw_line(c, c + ld * 720.0, Color(0.85, 0.94, 1.0, 0.2 + 0.4 * lf), 1.4, true)
+	# --- the gun-platform line (painted floes + turrets) ---
+	if not dismissed:
+		for part in boss.get("parts", []):
+			if not str(part.id).begins_with("plat") or bool(part.broken):
+				continue
+			var pp = boss_part_pos(part)
+			var ptint = Color.WHITE
+			if float(part.flash) > 0.0:
+				ptint = ptint.lerp(Color(2.2, 2.2, 2.2), clampf(float(part.flash), 0.0, 1.0) * 0.7)
+			draw_sprite("admiral_platform", pp, -PI / 2.0, 148.0 * esc, ptint, shake_offset - cam)
+	# --- the cloak: worn in the fleet phase, shed at the Dismissal ---
+	var dt = float(boss.get("dismiss_t", 0.0))
+	if not dismissed:
+		draw_sprite("admiral_cloak", c + Vector2(sin(time * 0.6) * 6.0, 96.0), -PI / 2.0, 470.0 * esc, Color(0.92, 0.96, 1.0, 0.95), shake_offset - cam)
+	elif dt > 0.0:
+		var fall = (1.5 - dt) / 1.5
+		draw_sprite("admiral_cloak", c + Vector2(14.0, 96.0 + fall * 190.0), -PI / 2.0 + fall * 0.4, 470.0 * esc, Color(0.92, 0.96, 1.0, 0.95 * (1.0 - fall)), shake_offset - cam)
+	# --- the halo (behind the body), stars riding it ---
+	if not dismissed:
+		draw_sprite("admiral_halo", c + Vector2(0, -138.0), float(boss.get("halo_rot", 0.0)) * 0.35, 330.0 * esc, Color(0.9, 0.95, 1.0, 0.95), shake_offset - cam)
+	# --- the body ---
+	var sway = sin(time * 0.5) * 0.028
+	var btint = Color.WHITE.lerp(Color(1.12, 0.85, 0.8), (1.0 - frac) * 0.35)
+	if boss.flash > 0.0:
+		btint = btint.lerp(Color(2.2, 2.2, 2.2), clampf(boss.flash, 0.0, 1.0) * 0.7)
+	if not draw_sprite("admiral_body", c, -PI / 2.0 + sway, 620.0 * esc, btint, shake_offset - cam):
+		draw_circle(c, 120.0, Color(0.2, 0.3, 0.45, 0.8))
+	# --- the Pale Crown at his chest ---
+	var core_pulse = 0.75 + 0.25 * sin(time * 2.6) + (1.0 - frac) * 0.5
+	glow_disc(self, c + Vector2(0, -58.0), 44.0 * core_pulse, Color(0.6, 0.85, 1.0), 0.42)
+	# --- the blade arm: raised on the salvo, levelled on the lance ---
+	var arm_a = PI / 2.0 + 0.55 # at rest the greatblade hangs at his side
+	if str(boss.get("salvo_state", "")) == "aim" or str(boss.get("arc_state", "")) == "swing":
+		arm_a = -0.5 + sin(time * 18.0) * 0.04 # raised to strike
+	elif str(boss.get("lance_state", "")) in ["aim", "thrust"]:
+		arm_a = float(boss.get("lance_dir", Vector2.DOWN).angle()) + 0.62
+	draw_sprite("admiral_arm", c + Vector2(58, -30), arm_a, 430.0 * esc, btint, shake_offset - cam)
+	# --- the halo stars (his signals) ---
+	if not dismissed:
+		for part in boss.get("parts", []):
+			if not str(part.id).begins_with("star") or bool(part.broken):
+				continue
+			var sp = boss_part_pos(part)
+			var stint = Color.WHITE
+			if float(part.flash) > 0.0:
+				stint = stint.lerp(Color(2.2, 2.2, 2.2), clampf(float(part.flash), 0.0, 1.0) * 0.7)
+			var flaring = str(boss.get("signal_state", "")) == "flare" and int(boss.get("signal_star", -1)) == int(str(part.id).trim_prefix("star_"))
+			if flaring:
+				# THE SIGNAL (telegraph overlay): the star swells
+				# bright — the line is about to answer it.
+				var ff = 1.0 - clampf(float(boss.get("signal_t2", 0.0)) / 0.55, 0.0, 1.0)
+				glow_disc(self, sp, lerpf(38.0, 74.0, ff), Color(0.7, 0.9, 1.0), 0.35 + 0.45 * ff)
+				draw_sprite("admiral_star", sp, time * 1.4, lerpf(52.0, 74.0, ff) * esc, Color(1.3, 1.3, 1.35), shake_offset - cam)
+			else:
+				var is_weak = str(boss.get("weak_id", "")) == str(part.id)
+				if is_weak:
+					glow_disc(self, sp, 40.0, Color(1.0, 0.82, 0.4), 0.4)
+				draw_sprite("admiral_star", sp, time * 0.35, 52.0 * esc, stint, shake_offset - cam)
+
+
 func draw_veilmother() -> void:
 	# THE VEILMOTHER: one painted bell of dark water (600px), her two
 	# inner lights glowing through it, the Veilfire burning at her
@@ -22034,6 +23129,9 @@ func draw_veilmother() -> void:
 
 func draw_boss() -> void:
 	if bool(boss.get("enter_hide", false)):
+		return
+	if boss.get("def_id", "") == "frost_admiral":
+		draw_admiral()
 		return
 	if boss.get("def_id", "") == "veilmother":
 		draw_veilmother()
@@ -23421,6 +24519,34 @@ func draw_junk_chunk(pos: Vector2, r: float, kind: String, rot: float) -> void:
 
 
 func draw_ebullet(b: Dictionary) -> void:
+	if b.get("ice_shard", false):
+		# Zone 4 icicle shot: painted icicle body (boss-attack flat
+		# audit: painted bodies only), cold-fire glint at the tip.
+		glow_disc(self, b.pos, float(b.r) * 2.6, Color(0.55, 0.8, 1.0), 0.22)
+		if not draw_sprite("admiral_icicle", b.pos, float(b.get("rot", 0.0)), float(b.r) * 5.2, Color(1.05, 1.05, 1.1), shake_offset - cam):
+			draw_circle(b.pos, float(b.r), Color(0.7, 0.86, 1.0))
+		return
+	if b.get("crown_shard", false):
+		# Crown-shard shot (Colour Guard / the Admiral): a jagged
+		# fragment of the Pale Crown's own ice, glowing at the core.
+		glow_disc(self, b.pos, float(b.r) * 3.2, Color(0.6, 0.85, 1.0), 0.34)
+		if not draw_sprite("admiral_crownshard", b.pos, float(b.get("rot", 0.0)), float(b.r) * 5.6, Color(1.08, 1.08, 1.12), shake_offset - cam):
+			draw_circle(b.pos, float(b.r), Color(0.75, 0.9, 1.0))
+		return
+	if b.get("blade_arc", false):
+		# The Admiral's blade arc (the duel): a crescent wave of
+		# black ice off the greatblade — painted body, rotating
+		# slowly as its curve carries it.
+		glow_disc(self, b.pos, float(b.r) * 3.4, Color(0.55, 0.8, 1.0), 0.26)
+		if not draw_sprite("admiral_bladearc", b.pos, float(b.get("rot", 0.0)), float(b.r) * 6.4, Color(1.05, 1.05, 1.1), shake_offset - cam):
+			draw_circle(b.pos, float(b.r), Color(0.6, 0.82, 1.0))
+		return
+	if b.get("cold_flame", false):
+		# Cold-fire shot (Floemother's breath): painted blue flame.
+		glow_disc(self, b.pos, float(b.r) * 3.0, Color(0.5, 0.75, 1.0), 0.3)
+		if not draw_sprite("z4_geyser_flame", b.pos, b.vel.angle(), float(b.r) * 5.0, Color(1.05, 1.05, 1.1), shake_offset - cam):
+			draw_circle(b.pos, float(b.r), Color(0.55, 0.8, 1.0))
+		return
 	if b.get("wave_orb", false):
 		# Veilmother / Shallows water shot: painted orb of living
 		# nebula water (boss-attack flat audit: painted bodies only).
@@ -23775,7 +24901,13 @@ func draw_sector_card() -> void:
 	draw_rect(Rect2(0, H / 2 - 92, W, 184), Color(0.02, 0.0, 0.08, 0.62 * a))
 	draw_line(Vector2(0, H / 2 - 92), Vector2(W, H / 2 - 92), Color(GOLD, 0.7 * a), 2.0)
 	draw_line(Vector2(0, H / 2 + 92), Vector2(W, H / 2 + 92), Color(GOLD, 0.7 * a), 2.0)
-	if selected_stage == 2:
+	if selected_stage == 3:
+		text_hm("ZONE 4 // PLANETFALL COMMAND MISSION", Vector2(0, H / 2 - 58), 14, Color(CYAN, a))
+		text_h_ink("ICE RING", Vector2(0, H / 2 - 6), 46, Color(0.65, 0.85, 1.0, a), 8)
+		text("Target: THE FROST ADMIRAL  ·  Fragment: PALE CROWN", Vector2(0, H / 2 + 28), 19, Color(1, 1, 1, a))
+		text("JUNE PARK: \"The Concord wants the Crown kept, not carried. Expect a fleet, not a welcome.\"", Vector2(0, H / 2 + 56), 14, Color(0.85, 0.92, 1.0, a))
+		text("THE FROST ADMIRAL: \"Turn back, mercenary. Winter has a fleet now.\"", Vector2(0, H / 2 + 80), 14, Color(1.0, 0.82, 0.55, a))
+	elif selected_stage == 2:
 		text_hm("ZONE 3 // PLANETFALL COMMAND MISSION", Vector2(0, H / 2 - 58), 14, Color(CYAN, a))
 		text_h_ink("NEBULA SHALLOWS", Vector2(0, H / 2 - 6), 46, Color(0.45, 0.95, 0.9, a), 8)
 		text("Target: THE VEILMOTHER  ·  Fragment: VEILFIRE", Vector2(0, H / 2 + 28), 19, Color(1, 1, 1, a))
