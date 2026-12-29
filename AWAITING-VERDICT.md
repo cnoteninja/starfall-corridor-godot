@@ -16,12 +16,18 @@ Running list of shipped judgment calls and feel-checks waiting on Christopher's 
 
 ## In flight (verdicts owed when they land)
 
-- Zone-unique Elite/Rear Guard plates (8) — readability/identity check.
-- Parasite + Scattergun new icons and effects — "more impressive" is his call.
 - Zone 4 ring-soup fix, stray lightning, frozen debris; Zone 3 debris — readability/identity check.
 - Zone 4 music rework — pounding deep bass, cold as ice. Ears check.
-- Soft draft cap (+15 past 18, ceiling 100) — snowball feel check.
-- Ascension rework (fusion-lock, new recipes, prestige pricing) — whole-system feel check.
+
+## Landed Dec 29 — verdicts owed
+
+- **Zone-unique Elite/Rear Guard plates** (shipped `d951f21`) — 8 painted plates, one Elite + one Rear Guard per zone. Readability/identity check.
+- **Parasite + Scattergun overhaul** (shipped `d951f21`) — new icons, Parasite wither/drain FX, Scattergun muzzle/pellet/shred FX. Numbers untouched. "More impressive" is his call.
+- **Soft draft cap** (shipped `d951f21`) — knee 18, +15/draft, ceiling 100; proven 37 drafts at his pace. Snowball feel check.
+- **Ascension rework** (shipped `102f081`) — fusion-lock, 37 fusion pairs, 37 ascension-tier items (20 normal + 17 grand, Triples folded in), prestige pricing. Whole-system feel check.
+- **Ascension level gate (agent judgment call)** — fused weapons may ascend at ANY level (doc rule 8 was undecided); requiring LV3 parents would push the accepted 12-pick price to ~16–20. One-line change if he rules otherwise.
+- **GLASS STAR retired** — its identity was Ricochet's bounce; no Ricochet-free recipe carries it. Back only with a new identity, his word.
+- **Deadeye has 0 fusion pairs** (after Ricochet removal) — keeps only the Executioner evolution. Authoring Deadeye fusions is a remedy on the table (also covers Salvage Collector / Repulser Shield, grand-slot only).
 
 ## Ruled (kept for the record)
 
