@@ -69,12 +69,16 @@ In menus: mouse, arrow keys + **Enter**, or the controller all work.
 - You fly a mercenary ship through zones, collecting **Power Shards** from kills.
 - Collecting shards fills your upgrade bar — when it fills, you pick **1 of 3 upgrades**, right there in the fight.
 - Shards you bank are spent in the **Shardworks** (from the title screen) on lasting upgrades. **Banked shards are never lost — but a run only banks what it earns if you CLEAR the zone.** If your ship dies, that run pays nothing: no shards, no bonuses. The one exception: your ship still keeps the **XP** it earned (1 kill = 1 XP), win or lose.
-- **NEW — Zone 1 is a corridor run now:** a **5-minute** road to the boss, shown on the journey bar at the top of the screen. Twice on the road the corridor **seals** and a gate mini-boss blocks you — the **Gravehauler** at about 1:40, **The Surveyor** at about 3:20. Kill it to move on. The gate mini-bosses are built to about **half the boss's strength** — real fights, not speed bumps.
+- **NEW — Zones 1–3 are corridor runs now:** a **4-minute** road to the boss, shown on the journey bar at the top of the screen. The corridor stays at **full width the whole run** — the walls never close in. Twice on the road the corridor **seals** and a gate mini-boss blocks you — at about **1:20** and **2:40**. Kill it to move on. Each zone has its OWN two gate mini-bosses, built from that zone's enemies at about **half the boss's strength** — real fights, not speed bumps:
+  - **Zone 1 (Asteroid Belt):** the **Gravehauler**, then **The Surveyor**.
+  - **Zone 2 (Derelict Fleet):** **The Galvanizer** (calls lightning down on your position — keep moving) and **The Rodkeeper** (plants zapping grounding rods and sheds storm drones).
+  - **Zone 3 (Nebula Shallows):** **The Tollkeeper** (its bell-strike leaves burning denial water where it lands — don't stand in it) and **The Mistprowler** (vortex pools and mistwraiths).
+  - Also new: **Stoneheart stomps in phase 1 now** — the ground under you is marked and FOLLOWS you before it erupts. Parking under him is no longer safe.
 - **NEW — you launch from a carrier, and that's all it does.** Your run starts with a launch off the carrier's deck; then the carrier leaves. When the boss dies, it comes back and picks you up. There is nothing to defend and nothing behind you to protect — the only way to lose is your own ship.
 - **NEW — one ship, one life.** No spare lives, no respawns. If your hull hits zero, the run is over (your ship still banks its XP, as always).
-- **NEW — intensity tiers:** every tier runs the same 5:00 road. **Turbo** and **Light Speed** don't shorten the level — enemies arrive **faster** and in nastier mixes (more darts, more elites), and a clear pays more (×1.25 / ×1.5).
+- **NEW — intensity tiers (Zones 1–3):** every tier runs the same 4:00 road. **Turbo** and **Light Speed** don't shorten the level — enemies arrive **faster** and in nastier mixes (more darts, more elites), and a clear pays more (×1.25 / ×1.5).
 - **NEW — CHARTED:** the first time a ship clears a zone, it has **CHARTED** that zone. Zone 2 opens when **2 different ships** have charted Zone 1.
-- **The star map now shows 12 zones.** Zones 1–3 are playable; Zones 4–8 are named but locked; **Zones 9–12 are unnamed "TBD" slots** — the map is built for 12 zones now, and the later zones get their names, bosses, and enemies in future updates.
+- **The star map shows 8 zones.** Zones 1–3 are playable; Zones 4–8 are named but locked, and get their own conversions in future updates.
 - **NEW — ship levels:** every ship levels up permanently from its kills (up to level 15), gaining small stat boosts. Levels are shown on the ship select screen.
 - **Heads up:** this build resets all progression once — everyone starts over. Your settings are kept.
 - Sometimes a big **reactor carrier** ship arrives with an escort. Kill it, grab the core it drops, and you can **fuse** two maxed-out powers into one stronger power — but only pairs whose mechanics actually fit together. If a combination makes no sense, the Reactor won't offer it.
@@ -83,6 +87,8 @@ In menus: mouse, arrow keys + **Enter**, or the controller all work.
   - **Beam Scythe** — every few seconds it fires a wide cutting beam in your aim direction for about a second. It cuts through everything in the line, and you can sweep it while it burns. Your normal cannons keep firing the whole time — the beam never replaces them.
   - **Scattergun** — a cone of molten pellets. Devastating up close, weak at range — get in their faces. Point-blank hits shove smaller enemies backwards.
 - **NEW — two accessories changed:** **Tribute Core is gone** (nothing can give you extra specials anymore — you get 3 per run, that's it) and **Onslaught** replaces it: kills build a damage bonus on your main guns that never fades during the run. **Reactor Core is gone** too, replaced by **Ricochet**: your main-gun shots bounce from enemy to enemy. Also, Crit Core is now called **Deadeye** and Giantslayer Core is now just **Giantslayer**.
+- **NEW — the Extra Cell ship mod is gone from the Shardworks.** It was the last thing that could give a 4th special charge. Specials are **3 per run, fixed, no exceptions** — if you owned Extra Cell, its 700◆ was refunded automatically.
+- **Renamed fusions:** Snare Dome → **Snare Field**, Tempest Dome → **Tempest Cage** (both are Tesla Shield fusions — the new names fit the family).
 - Each zone ends with a **boss**. Beat it to move on.
 - Killed enemies sometimes drop a **green repair cell** — fly over it with a damaged hull to restore hull. It waits on the field for a while, and it isn't used up if your hull is already full.
 

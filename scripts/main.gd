@@ -5,9 +5,13 @@ extends Node2D
 ## different faction (8 ships = 8 factions) — choosing a ship chooses
 ## the faction and its plan for a new sun. 9 endings: 8 faction endings
 ## + secret living-sun ending for a zero-damage full run.
-## Demo scope: ONE zone (Asteroid Belt), big scrolling corridor, Boulder King
-## boss (guaranteed by 5:00 since Dec 26, 2026). Arena rework Dec 23: longer/wider corridor,
-## camera follow, dense converging enemies, spawn-entry protection.
+## Scope: Zones 1-3 run the corridor package (Dec 28, 2026): big scrolling
+## corridor at FULL WIDTH the whole run (the progressive narrowing was
+## removed the night it shipped, Christopher's ruling), 4:00 journeys,
+## timed mini-boss gates at the thirds, intensity tiers, carrier launch +
+## post-boss extraction, one life. Boss at journey end (4:00). Arena
+## rework Dec 23: longer/wider corridor, camera follow, dense converging
+## enemies, spawn-entry protection.
 ## Ball x Pit rules: powers cap LV3, 3 weapon + 3 accessory slots (Christopher, Dec 23).
 ## Roster rework Dec 23, 2026: 9 weapons + 11 accessories; Sub-Zero added Dec 24 as weapon #10.
 ## Dec 24, 2026 (Christopher): Armor Plating / Aegis Shield / Spite Armor removed;
@@ -82,19 +86,20 @@ const FIRST_UPGRADE_COST := 10 # collected shards for the first upgrade: build s
 const UPGRADE_COST_BASE := 18
 const UPGRADE_COST_GROWTH := 4
 const UPGRADE_COST_MAX := 56
-# Corridor draft costs (Dec 28, 2026, power audit): the corridor
-# director supplies ~5x the old arena kill pace (~11 kills/s measured
-# in Christopher's playtest and the audit harness, vs the 2.3/s the
-# costs above were calibrated on), so shard income — and therefore
-# draft choices — ran ~3x fast and the build completed at 1:48 of a
-# 5:00 run. Corridor costs are re-derived from the MEASURED pace:
-# ~2,400-3,000 kills a fighting run -> ~1,300-1,650 shards -> the
-# curve below pays ~12 choices by the boss. Build completes AT the
-# boss again. Arena zones keep the old curve (their pace is the old
-# pace).
-const CORR_UPGRADE_COST_BASE := 44
-const CORR_UPGRADE_COST_GROWTH := 11
-const CORR_UPGRADE_COST_MAX := 170
+# Corridor draft costs (Dec 28, 2026, power audit; RE-DERIVED the same
+# night for the 4:00 full-width road, Christopher's rulings): the
+# 44/+11/170 curve was calibrated on the surge-stacking era's ~11
+# kills/s audit pace — not a sustainable human pace. Measured against
+# the game's human-pace reference (pacing_human_check: kills ramp
+# ~0.7/s -> ~3.4/s, ~490 kills by the journey end + gate trickle,
+# ~0.5 progress per kill after uncollected shards), the old curve paid
+# only ~4 draft choices in a whole run. The curve below pays ~12 by
+# the boss at that pace: cumulative cost of 12 drafts = 10 (first) +
+# 16..38 step 2 = ~296 progress ≈ 550-600 kills of income. Build
+# completes AT the boss again. Arena zones keep the old curve.
+const CORR_UPGRADE_COST_BASE := 16
+const CORR_UPGRADE_COST_GROWTH := 2
+const CORR_UPGRADE_COST_MAX := 40
 const OFFER_GRACE := 0.5 # seconds of damage protection the instant an upgrade/core is earned (Christopher, Dec 26, 2026: grace window ONLY — nothing about a pending choice protects beyond it)
 const REACTOR_SPAWN_GAP := 25.0 # min seconds between reactor EVENT
 # spawns: fraction gates alone still cluster on very fast runs (kill
@@ -456,7 +461,6 @@ const META_NODES := [
 	{"id": "wide_scoop", "name": "Wide Scoop", "cost": 300, "desc": "Ship mod: tractor scoop. Shard magnet radius +90.", "kind": "ship"},
 	{"id": "rapid_cycler", "name": "Rapid Cycler", "cost": 450, "desc": "Ship mod: cannon cycler. Main cannon fire rate +6%.", "kind": "ship"},
 	{"id": "reinforced_frame", "name": "Reinforced Frame", "cost": 450, "desc": "Ship mod: heavy plating. +20 hull, but move 5% slower.", "kind": "ship"},
-	{"id": "extra_cell", "name": "Extra Cell", "cost": 700, "desc": "Ship mod: spare power cell. +1 special charge per run (4, not 3).", "kind": "ship"},
 	{"id": "reactor_tuner", "name": "Reactor Tuner", "cost": 700, "desc": "Ship mod: reactor tuner. Fusion Reactor SURGE levels 3-5 powers, not 1-5.", "kind": "ship"},
 	{"id": "gunner", "name": "Gunner", "cost": 400, "desc": "Crew mission: gunner. Cannon shots bend slightly toward nearby enemies.", "kind": "crew"},
 	{"id": "engineer", "name": "Engineer", "cost": 550, "desc": "Crew mission: engineer. Repairs 1 hull / 10s out of combat (5s no damage).", "kind": "crew"},
@@ -479,7 +483,9 @@ const META_NODES := [
 ]
 const META_LOADOUT_MAX := 5
 # Retired Dec 25, 2026 nodes -> full refund on first load after redesign.
-const META_RETIRED := {"reroll2": 240, "banish2": 240, "trail_gold": 320,
+# extra_cell retired Dec 28, 2026 (Christopher's ruling: specials are
+# fixed at 3 per run, NO exceptions — the 700◆ refunds in full on load).
+const META_RETIRED := {"extra_cell": 700, "reroll2": 240, "banish2": 240, "trail_gold": 320,
 	"trail_purple": 320, "magnet_qol": 400, "start_rail": 480,
 	"start_seeker": 480, "acc_magnet": 480, "acc_dash": 480,
 	"start_tesla": 600, "start_chain": 600, "acc_shield": 560,
@@ -489,7 +495,7 @@ const META_RETIRED := {"reroll2": 240, "banish2": 240, "trail_gold": 320,
 # Constellation layout: Captain west, Ship east, Crew south arc.
 const META_POS := [
 	Vector2(330, 132), Vector2(245, 150), Vector2(175, 208), Vector2(162, 288), Vector2(218, 352),
-	Vector2(630, 132), Vector2(715, 150), Vector2(785, 208), Vector2(798, 288), Vector2(742, 352),
+	Vector2(630, 132), Vector2(715, 150), Vector2(785, 208), Vector2(742, 352),
 	Vector2(318, 402), Vector2(400, 434), Vector2(480, 444), Vector2(560, 434), Vector2(642, 402),
 	# FLEET page (indices 15-21): orders west, halls east arc.
 	Vector2(218, 170), Vector2(180, 262), Vector2(232, 352),
@@ -499,13 +505,13 @@ const META_POS := [
 ]
 const META_LINKS := [
 	[0, 1], [1, 2], [2, 3], [3, 4],
-	[5, 6], [6, 7], [7, 8], [8, 9],
-	[10, 11], [11, 12], [12, 13], [13, 14],
-	[15, 16], [16, 17], [15, 18], [18, 19], [19, 20], [20, 21],
-	[12, 22],
+	[5, 6], [6, 7], [7, 8],
+	[9, 10], [10, 11], [11, 12], [12, 13],
+	[14, 15], [15, 16], [14, 17], [17, 18], [18, 19], [19, 20],
+	[11, 21],
 ]
 const META_CORE := Vector2(480, 258)
-const META_CORE_LINKS := [0, 5, 12] # one spoke per branch
+const META_CORE_LINKS := [0, 5, 11] # one spoke per branch
 # --- Corridor redesign (Option C "The Convoy Road", Dec 28, 2026) -----
 # CHARTED: a ship's first clear of a zone charts that zone for that
 # ship. Chartings count ONLY toward the immediately next zone; the
@@ -514,22 +520,25 @@ const META_CORE_LINKS := [0, 5, 12] # one spoke per branch
 # lives in this one constants block — a rename is a one-line swap.
 const CHART_TERM := "CHARTED" # noun form used in UI ("CHARTED 1/2")
 const CHART_VERB := "charted" # "Ember Runner has charted Zone 1"
-const CHART_COSTS := [0, 2, 2, 2, 3, 3, 4, 4, 4, 5, 5, 6] # by TARGET zone index: Zone 2 costs 2 chartings on Zone 1, ... Zone 12 costs 6 on Zone 11. 12 zones (Dec 28, 2026, Christopher's pick): the 11-transition ladder 2,2,2,3,3,4,4,4,5,5,6 = 40 total first-clears is Nyx's Ball x Pit-style extension of the original 22 — PENDING Christopher's veto.
+const CHART_COSTS := [0, 2, 2, 2, 3, 4, 4, 5] # by TARGET zone index: Zone 2 costs 2 chartings on Zone 1, ... Zone 8 costs 5 on Zone 7. 8 zones (restored Dec 28, 2026, Christopher's ruling): the original 7-transition ladder 2,2,2,3,4,4,5 = 22 total first-clears. The 12-zone extension was retired the same night it shipped.
 const FIRST_CLEAR_BONUS := 150 # ◆ paid once per ship per zone on its first clear
-# Intensity tiers (Zone 1 pilot; redesigned Dec 28, 2026, Christopher:
-# "turbo and light speed are how fast the enemies can come in and be
-# disruptive"). Tiers are INTENSITY, not clocks: every tier runs the
-# same 5:00 level (RUN_DURATION). spawn_mult scales the director's
-# spawn interval (< 1 = arrivals come faster); elite_bonus adds to the
-# elite roll; dart_bonus shifts the type mix toward darts (the fast,
-# disruptive strain). mult = banked-◆ multiplier on a clear (unchanged).
-const RUN_DURATION := 300.0 # Zone 1 corridor journey: 5:00 on EVERY tier (was 720/540/420 by tier)
+# Intensity tiers (corridor zones 1-3; redesigned Dec 28, 2026,
+# Christopher: "turbo and light speed are how fast the enemies can
+# come in and be disruptive"). Tiers are INTENSITY, not clocks: every
+# tier runs the same 4:00 level (RUN_DURATION). spawn_mult scales the
+# director's spawn interval (< 1 = arrivals come faster); elite_bonus
+# adds to the elite roll; dart_bonus shifts the type mix toward darts
+# (the fast, disruptive strain). mult = banked-◆ multiplier on a clear
+# (unchanged).
+const RUN_DURATION := 240.0 # corridor journey: 4:00 on EVERY tier (was 5:00; Christopher cut a minute, Dec 28, 2026)
 const TIERS := [
 	{"id": "normal", "name": "NORMAL", "mult": 1.0, "spawn_mult": 1.0, "elite_bonus": 0.0, "dart_bonus": 0.0},
 	{"id": "turbo", "name": "TURBO", "mult": 1.25, "spawn_mult": 0.78, "elite_bonus": 0.03, "dart_bonus": 6.0},
 	{"id": "lightspeed", "name": "LIGHT SPEED", "mult": 1.5, "spawn_mult": 0.60, "elite_bonus": 0.06, "dart_bonus": 12.0},
 ]
-const ZONE1_KILL_BUDGET := 880 # corridor Zone 1 pacing budget, re-derived for the 5:00 clock (Dec 28, 2026): the old 1,650 was the 720s budget at the measured ~2.3 kills/s human pace (920 kills / 400s). Same per-second density on 300 journey-seconds + gate-fight trickle lands ~850 kills a run, so the budget is 880 and the 85% floors (249 / 499 / 748) stay invisible in a fighting run and only stop a turtle. At that pace the upgrade curve pays ~11-12 draft choices by the boss — the build completes AT the boss, not long before it.
+const ZONE1_KILL_BUDGET := 560 # corridor Zone 1 pacing budget, re-derived for the 4:00 full-width clock (Dec 28, 2026): the human-pace reference run lands ~490 kills by the journey end plus gate-fight trickle (~540-600 total), so the 85% floors (159 / 318 / 476) stay invisible in a fighting run and only stop a turtle. (The 5:00-era 880 assumed the surge-stacking audit pace and would have held the boss door against a normal player.)
+const ZONE2_KILL_BUDGET := 640 # Zone 2 corridor budget: denser director (difficulty 0.88) feeds more kills over the same 4:00; floors = 85% (181 / 363 / 544)
+const ZONE3_KILL_BUDGET := 720 # Zone 3 corridor budget: densest director (difficulty 1.00); floors = 85% (204 / 408 / 612)
 # Kill floors (Option C's guard): ~85% of the pro-rata budget at each
 # checkpoint. Invisible in a fighting run; they only stop a turtle.
 const KILL_FLOOR_FRAC := 0.85
@@ -598,7 +607,7 @@ var fx_theme_until := 0.0
 var fx_theme_col := Color.WHITE
 var special_fx_col := Color.WHITE # firing special's color (boss resist FX)
 # Stage select (Christopher, Dec 23): title -> stage select -> ship select.
-# Demo: Zone 1 playable, Zones 2-8 locked previews of the full campaign.
+# Zones 1-3 playable (corridor package); Zones 4-8 locked previews.
 const STAGES := [
 	{"name": "ASTEROID BELT", "boss": "Stoneheart Titan", "fragment": "STONEHEART", "note": "Recover the fragment. Bring Vespera a sunrise.", "unlocked": true, "pos": Vector2(168, 408), "threat": 1, "faction": "Planetfall reactors cracked the sun here", "lore": "Core heat is rationed and the sky stays black. Planetfall wants its sunrise back. Every faction is listening.", "taunt": "YOU ARE STANDING ON ME."},
 	{"name": "DERELICT FLEET", "boss": "Tempest Fang", "fragment": "KEELSTAR", "note": "Dead ships, live salvage claims.", "unlocked": false, "pos": Vector2(252, 326), "threat": 2, "faction": "Cartel salvage claim · Wakeborn wrecks", "lore": "The Cartel claims every wreck here, Keelstar included. Wakeborn families in the hulls need that shard for a home.", "taunt": "Every wreck is mine. So is the storm."},
@@ -608,14 +617,9 @@ const STAGES := [
 	{"name": "BLACK MARKET PORT", "boss": "Dockmaster", "fragment": "GILDED SEED", "note": "The Cartel prices everything. Even suns.", "unlocked": false, "pos": Vector2(586, 224), "threat": 4, "faction": "Cartel auction · every faction present", "lore": "The Cartel will auction the Gilded Seed to the highest bidder. Every faction sends a buyer. Nobody sends a fleet.", "taunt": "No credit. No mercy. Bidding starts at a sunrise."},
 	{"name": "DEAD STAR", "boss": "Void Reaper", "fragment": "WIDOW'S EYE", "note": "The machines buried their dead here.", "unlocked": false, "pos": Vector2(498, 148), "threat": 5, "faction": "Machine Collective graveyard", "lore": "Dead machines drift around the Widow's Eye. The Collective wants its power back, whatever it costs the living.", "taunt": "Your side was chosen for you, shard-runner. The dark already knows."},
 	{"name": "GATEKEEPER DOOR", "boss": "The Listener", "fragment": "FIRST LIGHT", "note": "Something on the other side is listening.", "unlocked": false, "pos": Vector2(628, 112), "threat": 5, "faction": "The Listener is waiting", "lore": "First Light. Every plan arrives here. The Listener plan is simple: take the sun away and doom every world in this system.", "taunt": "I heard every sunrise you carried."},
-	# Zones 9-12 (Dec 28, 2026, Christopher's pick: 12 zones): STRUCTURAL
-	# placeholders only — locked previews. Names, bosses, fragments and
-	# rosters are TBD by design and get their own design sessions; do
-	# NOT invent content for them here.
-	{"name": "TBD", "boss": "TBD", "fragment": "TBD", "note": "Uncharted space — design session pending.", "unlocked": false, "pos": Vector2(636, 420), "threat": 5, "faction": "TBD", "lore": "Nothing is charted here yet.", "taunt": "..."},
-	{"name": "TBD", "boss": "TBD", "fragment": "TBD", "note": "Uncharted space — design session pending.", "unlocked": false, "pos": Vector2(520, 452), "threat": 5, "faction": "TBD", "lore": "Nothing is charted here yet.", "taunt": "..."},
-	{"name": "TBD", "boss": "TBD", "fragment": "TBD", "note": "Uncharted space — design session pending.", "unlocked": false, "pos": Vector2(404, 428), "threat": 5, "faction": "TBD", "lore": "Nothing is charted here yet.", "taunt": "..."},
-	{"name": "TBD", "boss": "TBD", "fragment": "TBD", "note": "Uncharted space — design session pending.", "unlocked": false, "pos": Vector2(292, 458), "threat": 5, "faction": "TBD", "lore": "Nothing is charted here yet.", "taunt": "..."},
+	# 8 zones total (restored Dec 28, 2026, Christopher's ruling — the
+	# 12-zone TBD previews shipped and were retired the same night; his
+	# better scope idea comes next week, do not invent slots for it).
 ]
 var salvage = 0 # mission pay / recovered material. DEATH RULE (Dec 28, 2026): a failed run banks NOTHING — only ship XP crosses the border on a loss (valve V2).
 var last_salvage = 0
@@ -804,6 +808,7 @@ var muffle_filter = null
 var muffle_cutoff = 18000.0
 var sector_t = 0.0
 var hazard_zones: Array = [] # legacy Baron fuel/rain zones — no longer spawned (Dec 26 Raiju-9 attack correction); kept as an empty array for save/harness compatibility
+var denial_zones: Array = [] # lingering hazard pools from Zone 3 gate mini-bosses (Dec 28, 2026): {pos, r, life, max_life, tick, dmg, color}. DAMAGE ONLY — a pool never pulls, pushes or slows the player (agency SOP).
 var rock_slams: Array = [] # legacy array, kept for harness compat (Daidara's falling-rock slam was retired Dec 26, 2026)
 var grave_rocks: Array = [] # Daidara GRAVE OF SHIPS: drifting asteroid cover {pos,vel,r,hp,max_hp,seed,rot,spin,life}
 var faultline: Dictionary = {} # Daidara FAULTLINE (extra attack): {a,b,t,fired,spikes:[{pos,delay,age,hit}]}
@@ -1028,6 +1033,7 @@ func _setup_graphics() -> void:
 	# Painted sprites; missing asset -> procedural fallback draws instead.
 	for n in ["hero", "drifter", "dart", "weaver", "bulwark", "mine", "drone",
 			"gravehauler", "surveyor", "surveyor_stake", "gh_bucket",
+			"galvanizer", "rodkeeper", "tollkeeper", "mistprowler",
 			"miniboss", "boss", "asteroid1", "asteroid2", "asteroid3", "gate", "wreck",
 			"z2_scrap", "z2_boarder", "z2_welder", "z2_sniper", "z2_tug",
 			"z2_minelayer", "z2_magnet", "z2_fuelpod", "z2_scrapmine",
@@ -1681,8 +1687,6 @@ func apply_contract_loadout() -> void:
 		player.max_hp += 20.0
 		player.hp += 20.0
 		player.speed *= 0.95
-	if has_contract("extra_cell"):
-		special_charges += 1
 	if has_contract("scavenger_crew"):
 		player.ship_salvage_mult = float(player.ship_salvage_mult) * 1.15
 	player.ship_base_hp = player.max_hp
@@ -1985,25 +1989,24 @@ func zone_unlocked(i: int) -> bool:
 
 func zone_goal() -> int:
 	if selected_stage == 2:
-		return 1150 # Zone 3 Nebula Shallows (Dec 27, 2026)
+		return ZONE3_KILL_BUDGET # Zone 3 Nebula Shallows corridor budget (Dec 28, 2026)
 	if selected_stage == 1:
-		return 1030
-	return ZONE1_KILL_BUDGET # corridor Zone 1: 1,650-kill pacing budget
+		return ZONE2_KILL_BUDGET # Zone 2 Derelict Fleet corridor budget (Dec 28, 2026)
+	return ZONE1_KILL_BUDGET # corridor Zone 1 pacing budget
 
 
 func zone_boss_time() -> float:
-	if selected_stage == 2:
-		return 450.0 # Zone 3: longer run, denser sky (Dec 27, 2026)
-	if selected_stage == 1:
-		return 425.0
-	return RUN_DURATION # corridor Zone 1: 5:00 on every tier (redesign #2)
+	if selected_stage <= 2:
+		return RUN_DURATION # corridor zones 1-3: boss at the 4:00 journey end, every tier (Dec 28, 2026)
+	return RUN_DURATION
 
 
 # --- Corridor + CHARTED + leveling helpers (Dec 28, 2026) --------------
 func corridor_mode() -> bool:
-	# The corridor pilot is Zone 1. Zones 2-3 keep their current
-	# structure until Christopher's verdict on the pilot.
-	return selected_stage == 0
+	# The corridor package covers Zones 1-3 (Dec 28, 2026, Christopher's
+	# ruling: Zones 2-3 convert from their legacy flow). Zones 4-8 keep
+	# their legacy structure until their own conversions.
+	return selected_stage <= 2
 
 
 func active_tier() -> int:
@@ -2047,8 +2050,9 @@ func journey_frac() -> float:
 
 
 func kill_floor_at(frac: float) -> int:
-	# Option C's guard: ~85% of the pro-rata kill budget.
-	return int(roundf(float(ZONE1_KILL_BUDGET) * frac * KILL_FLOOR_FRAC))
+	# Option C's guard: ~85% of the pro-rata kill budget (the CURRENT
+	# zone's budget — floors scale with each zone's density).
+	return int(roundf(float(zone_goal()) * frac * KILL_FLOOR_FRAC))
 
 
 func charted_count(zone: int) -> int:
@@ -2469,7 +2473,7 @@ func start_run(continued: bool = false, quick: bool = false) -> void:
 	sfx_layers.clear(); delayed_fx.clear(); strafes.clear(); fx_theme = ""
 	dmg_dir_t = 0.0; streak_pop_t = 0.0; hurt_flash = 0.0
 	sing_mines.clear(); hull_bugs.clear(); solar_trail.clear(); acid_bombs.clear(); acid_clouds.clear(); pending_blasts.clear(); black_holes.clear(); cryo_bombs.clear()
-	hazard_zones.clear(); rock_slams.clear(); shard_strikes.clear(); bolt_fx.clear(); grave_rocks.clear(); faultline = {}; latch_count = 0; hull_groan_t = 7.0
+	hazard_zones.clear(); denial_zones.clear(); rock_slams.clear(); shard_strikes.clear(); bolt_fx.clear(); grave_rocks.clear(); faultline = {}; latch_count = 0; hull_groan_t = 7.0
 	boss = {}; choices = []; upgrades = {}
 	pending_choices = 0; held_core = false; pending_boss = false
 	offer_grace_t = 0.0
@@ -2505,8 +2509,8 @@ func start_run(continued: bool = false, quick: bool = false) -> void:
 	list_mode = ""; surge_timer = 118.0
 	run_time = 0.0; multiplier = 1.0; mult_timer = 0.0
 	# Corridor journey state (Zone 1 pilot): fresh road every segment.
-	run_tier = sel_tier if selected_stage == 0 else 0
-	if selected_stage == 0:
+	run_tier = sel_tier if corridor_mode() else 0
+	if corridor_mode():
 		surge_timer = journey_seconds(118.0) # first surge at the same journey fraction on every tier
 	journey_t = 0.0; journey_done = false
 	gate_idx = 0; gate_active = false; gate_enemy = {}
@@ -2566,10 +2570,12 @@ func start_run(continued: bool = false, quick: bool = false) -> void:
 
 
 func corridor_width_factor() -> float:
-	# Progressive shrink ONLY (Dec 28, 2026): 1.00 in Act I -> ~0.88 in
-	# Act II -> ~0.76 in Act III, smooth across the whole journey.
-	# No event squeeze: gates and the boss never change the width.
-	return 1.0 - 0.24 * journey_frac()
+	# FULL WIDTH the entire run (Christopher's ruling, Dec 28, 2026):
+	# "the old field of play" = the corridor BEFORE the progressive
+	# narrowing. The 1.00 -> 0.76 shrink shipped for one evening and
+	# was removed the same night. Walls never close in — not in acts,
+	# not at gates, not at the boss.
+	return 1.0
 
 
 func corridor_half(y: float) -> float:
@@ -2807,7 +2813,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				contract_on = not contract_on
 				play_sfx(snd_ui_confirm, -4.0)
 				persist_save()
-			elif k == KEY_T and stage_sel == 0:
+			elif k == KEY_T and stage_sel <= 2:
 				sel_tier = (sel_tier + 1) % TIERS.size()
 				play_sfx(snd_ui_confirm, -4.0)
 			elif k == KEY_ENTER or k == KEY_SPACE:
@@ -2988,7 +2994,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			contract_on = not contract_on
 			play_sfx(snd_ui_confirm, -4.0)
 			persist_save()
-		elif state == "stages" and stage_sel == 0 and (tier_rect(0).has_point(mp) or tier_rect(1).has_point(mp) or tier_rect(2).has_point(mp)):
+		elif state == "stages" and stage_sel <= 2 and (tier_rect(0).has_point(mp) or tier_rect(1).has_point(mp) or tier_rect(2).has_point(mp)):
 			for ti in TIERS.size():
 				if tier_rect(ti).has_point(mp):
 					sel_tier = ti
@@ -5107,7 +5113,10 @@ func ricochet_params() -> Dictionary:
 
 
 func special_max_charges() -> int:
-	return 4 if has_contract("extra_cell") else 3
+	# FIXED at 3 per run, no exceptions (Christopher, Dec 28, 2026):
+	# the Extra Cell mod that minted a 4th charge is retired and
+	# refunded via META_RETIRED. Nothing may raise this number.
+	return 3
 
 
 # --- Onslaught (Dec 28, 2026, Christopher: replaces Tribute Core — the
@@ -7553,6 +7562,22 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 			"mini": true, "mark_t": 3.2, "lunge_t": 5.2, "lunge_state": "", "lunge_dir": Vector2.DOWN, "lunge_dur": 0.0})
 		"surveyor_stake": e.merge({"r": 10.0, "hp": 30.0, "speed": 0.0, "score": 0, "color": Color(1.0, 0.75, 0.3),
 			"no_credit": true, "arm_t": 1.6, "spent": false})
+		# --- Corridor gate mini-bosses, Zones 2-3 (Dec 28, 2026): own
+		# silhouettes, boss POWERS only (no-mini-boss-mob SOP). HP is
+		# flat like Zone 1's gates — spawn_gate re-stamps it to the
+		# anchor (50% of the zone boss: Tempest Fang 2475 -> 1238,
+		# Veilmother 2850 -> 1425). Damage anchors are halves of the
+		# zone boss's matching numbers, same doctrine as Zone 1.
+		"galvanizer": e.merge({"r": 40.0, "hp": 1238.0, "speed": 44.0, "score": 5000, "color": Color(0.55, 0.85, 1.0),
+			"mini": true, "strike_t": 3.0, "fan_t": 3.4}) # Keelstar STRIKE read: telegraphed lightning on the player's position (9 = half of his 18)
+		"rodkeeper": e.merge({"r": 42.0, "hp": 1238.0, "speed": 38.0, "score": 5500, "color": Color(0.9, 0.55, 0.3),
+			"mini": true, "rod_t": 4.6, "shed_t": 6.0, "spit_t": 3.6}) # plants grounding rods (rodwreck pattern), sheds cable-whelps
+		"gate_rod": e.merge({"r": 24.0, "hp": 30.0, "speed": 0.0, "score": 0, "color": Color(0.55, 0.8, 1.0),
+			"no_credit": true, "zap_t": 1.6, "zap_alt": false}) # the Rodkeeper's rods: rodwreck fields, no kill credit
+		"tollkeeper": e.merge({"r": 44.0, "hp": 1425.0, "speed": 36.0, "score": 6000, "color": Color(0.5, 0.9, 0.8),
+			"mini": true, "bell_t": 3.4, "fan_t": 3.8}) # Drowning Bell read: strike at the player's position + denial water that lingers
+		"mistprowler": e.merge({"r": 38.0, "hp": 1425.0, "speed": 52.0, "score": 6500, "color": Color(0.55, 0.9, 0.9),
+			"mini": true, "shed_t": 5.4, "vortex_t": 4.4, "fan_t": 3.2}) # vortex denial pools + mistwraith sheds
 	if type == "tug":
 		# Dictionary.merge() never overwrites existing keys, so the tug
 		# merge's shield grant was silently dead (base dict has 0.0) —
@@ -7563,7 +7588,7 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		e["shield_hp"] = 14.0
 		e["shield_max"] = 14.0
 	var ramp = zone_ramp(journey_frac() * 720.0, zone_difficulty(), 720.0) if corridor_mode() else zone_ramp(run_time, zone_difficulty())
-	if type in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake"]:
+	if type in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "gate_rod", "tollkeeper", "mistprowler"]:
 		pass # gate pieces keep their flat tuned HP/speed (see match above)
 	else:
 		e.hp = roundf(e.hp * ramp.hp_scale) # 0.8x opening -> 2.2x at boss
@@ -7588,7 +7613,7 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 			e["shield_hp"] = 18.0
 			e["shield_max"] = 18.0
 	# Elite variants only once the ramp is well underway (~1:35+)
-	if force_type == "" and randf() < ramp.elite_chance and type not in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake"]:
+	if force_type == "" and randf() < ramp.elite_chance and type not in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "gate_rod", "tollkeeper", "mistprowler"]:
 		e.elite = true
 		e.hp *= 4.0
 		e.r *= 1.35
@@ -7604,7 +7629,85 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 	return e
 
 
+# --- Gate mini-boss shared kit (Dec 28, 2026) -------------------------
+# Zone 2-3 gates reuse the Zone 1 keep-range doctrine plus a shared
+# telegraphed-strike dict: {pos, t, tmax, r, dmg, color, pool?...}. The
+# strike is placed on the player's position, the ring fills (drawn in
+# draw_gate_enemy), then it erupts — damage only inside r, and a pool
+# strike leaves a denial_zones pool behind. Every strike forces
+# movement; none of it ever touches player flight.
+func gate_keep_range(e: Dictionary, near: float, far: float, strafe: float) -> void:
+	var to_player = player.pos - e.pos
+	var dist = to_player.length()
+	var dir = to_player / dist if dist > 1.0 else Vector2.DOWN
+	if dist > far:
+		e.vel = dir * e.speed
+	elif dist < near:
+		e.vel = -dir * e.speed * 0.7
+	else:
+		var perp = Vector2(-dir.y, dir.x)
+		e.vel = perp * sin(e.t * 0.7 + e.seed * 9.0) * e.speed * strafe
+
+
+func gate_strike_update(e: Dictionary, delta: float) -> void:
+	var stk: Dictionary = e.get("strike", {})
+	if stk.is_empty():
+		return
+	stk["t"] = float(stk.t) - delta
+	e["strike"] = stk
+	if float(stk.t) > 0.0:
+		return
+	e["strike"] = {}
+	var spos: Vector2 = stk.pos
+	var col: Color = stk.get("color", Color(1, 1, 1))
+	burst(spos, col, 24, 320.0)
+	rings.append({"pos": spos, "r": 16.0, "grow": 560.0, "life": 0.3, "max": 0.3, "color": col})
+	shake = maxf(shake, 4.0)
+	if player.pos.distance_to(spos) < float(stk.r) and not player.get("dashing", false):
+		damage_player(float(stk.dmg), e)
+	if bool(stk.get("pool", false)):
+		denial_zones.append({"pos": spos, "r": float(stk.get("pool_r", 80.0)),
+			"life": float(stk.get("pool_life", 2.6)), "max_life": float(stk.get("pool_life", 2.6)),
+			"tick": 0.0, "dmg": float(stk.get("pool_dmg", 3.0)), "color": col})
+	if snd_boom_big != null:
+		play_sfx_at(snd_boom_big, -7.0, 1.1, spos)
+
+
+func gate_fan(e: Dictionary, count: int, spread: float, speed: float, dmg: float) -> void:
+	var base = (player.pos - e.pos).angle()
+	for fi in count:
+		var fa = base + (float(fi) - float(count - 1) * 0.5) * spread
+		ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 30.0, "vel": Vector2.from_angle(fa) * speed, "r": 5.0, "life": 3.6, "dmg": dmg})
+	if snd_enemy_shot != null:
+		play_sfx_at(snd_enemy_shot, -7.0, 0.75, e.pos)
+
+
+func gate_zap(e: Dictionary, zp: Vector2) -> void:
+	# The grounding-rod zap (rodwreck pattern): instant bolt on a point
+	# that was either the rod itself (warning) or telegraphed first.
+	burst(zp, Color(0.6, 0.85, 1.0), 16, 300.0)
+	rings.append({"pos": zp, "r": 14.0, "grow": 520.0, "life": 0.25, "max": 0.25, "color": Color(0.6, 0.85, 1.0)})
+	if player.pos.distance_to(zp) < 100.0 and not player.get("dashing", false):
+		damage_player(6.0, e)
+	if snd_enemy_shot != null:
+		play_sfx_at(snd_enemy_shot, -8.0, 1.5, zp)
+
+
+func update_denial_zones(delta: float) -> void:
+	for z in denial_zones.duplicate():
+		z["life"] = float(z.life) - delta
+		if float(z.life) <= 0.0:
+			denial_zones.erase(z)
+			continue
+		z["tick"] = float(z.get("tick", 0.0)) - delta
+		if float(z.tick) <= 0.0:
+			z["tick"] = 0.5
+			if player.pos.distance_to(z.pos) < float(z.r) and not player.get("dashing", false):
+				damage_player(float(z.dmg), null, z.pos)
+
+
 func update_enemies(delta: float) -> void:
+	update_denial_zones(delta)
 	latch_count = 0
 	# Separation via shared spatial hash (reused by bullet collision).
 	# Only near the player: far off-screen stacking is invisible, skip it.
@@ -7612,7 +7715,7 @@ func update_enemies(delta: float) -> void:
 	for e in enemies:
 		if float(e.get("frozen_t", 0.0)) > 0.0:
 			continue # frozen in place: separation cannot shove it
-		if e.type == "rodwreck":
+		if e.type == "rodwreck" or e.type == "gate_rod":
 			continue # planted grounding-rod wreck: never shoved
 		if e.pos.distance_squared_to(player.pos) > 810000.0: # >900px away
 			continue
@@ -7796,6 +7899,114 @@ func update_enemies(delta: float) -> void:
 							damage_player(5.0, e) # anchor: half of Stoneheart's contact (10)
 						if snd_boom_big != null:
 							play_sfx_at(snd_boom_big, -8.0, 1.3, e.pos)
+			# --- Corridor gate mini-bosses, Zones 2-3 (Dec 28, 2026)
+			"galvanizer":
+				# Capacitor tug: holds range and calls Keelstar's
+				# lightning down on the player's position — the ring
+				# fills, then the bolt lands. Move or eat 9 (half of
+				# Tempest Fang's 18-damage strike).
+				gate_keep_range(e, 230.0, 320.0, 0.55)
+				gate_strike_update(e, delta)
+				e["strike_t"] = float(e.get("strike_t", 3.0)) - delta
+				if float(e.strike_t) <= 0.0 and e.entered and e.grace <= 0.0:
+					e["strike_t"] = randf_range(3.8, 4.6)
+					if (e.get("strike", {}) as Dictionary).is_empty():
+						e["strike"] = {"pos": player.pos, "t": 0.8, "tmax": 0.8, "r": 95.0, "dmg": 9.0, "color": Color(0.6, 0.85, 1.0)}
+				e["fan_t"] = float(e.get("fan_t", 3.4)) - delta
+				if float(e.fan_t) <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 60.0):
+					e["fan_t"] = 3.4
+					gate_fan(e, 5, 0.15, 200.0, 4.0) # orbs: half of Tempest Fang's bullet (8)
+			"rodkeeper":
+				# Crane barge: plants grounding rods near the player
+				# (rodwreck zap pattern — shoot them or keep moving),
+				# sheds cable-whelps, spits charged orbs.
+				gate_keep_range(e, 240.0, 340.0, 0.45)
+				e["rod_t"] = float(e.get("rod_t", 4.6)) - delta
+				if float(e.rod_t) <= 0.0 and e.entered and e.grace <= 0.0:
+					e["rod_t"] = 5.2
+					var rods = 0
+					for o in enemies:
+						if o.type == "gate_rod" and not o.get("dead", false):
+							rods += 1
+					if rods < 3:
+						var rp = player.pos + Vector2(randf_range(-110.0, 110.0), randf_range(-90.0, 90.0))
+						rp.x = clampf(rp.x, WORLD_CX - corridor_half(rp.y) + 24.0, WORLD_CX + corridor_half(rp.y) - 24.0)
+						rp.y = clampf(rp.y, 30.0, WORLD_H - 30.0)
+						var rod = spawn_enemy("gate_rod", rp)
+						rod["entered"] = true
+						rod["host"] = e
+						if snd_enemy_shot != null:
+							play_sfx_at(snd_enemy_shot, -8.0, 1.2, e.pos)
+				e["shed_t"] = float(e.get("shed_t", 6.0)) - delta
+				if float(e.shed_t) <= 0.0 and e.entered and e.grace <= 0.0:
+					e["shed_t"] = randf_range(8.0, 10.0)
+					for off in [Vector2(-34, 10), Vector2(34, 10)]:
+						var w = spawn_enemy("whelp", e.pos + off)
+						w["entered"] = true
+				e["spit_t"] = float(e.get("spit_t", 3.6)) - delta
+				if float(e.spit_t) <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 60.0):
+					e["spit_t"] = 4.4
+					gate_fan(e, 3, 0.14, 200.0, 4.0)
+			"gate_rod":
+				# The Rodkeeper's grounding rod: zaps alternate its own
+				# position (the harmless warning) and the player's
+				# (telegraphed 0.6s first). No kill credit; shoot it.
+				e.vel = Vector2.ZERO
+				var warn: Dictionary = e.get("zap_warn", {})
+				if not warn.is_empty():
+					warn["t"] = float(warn.t) - delta
+					e["zap_warn"] = warn
+					if float(warn.t) <= 0.0:
+						e["zap_warn"] = {}
+						gate_zap(e, warn.pos)
+				else:
+					e["zap_t"] = float(e.get("zap_t", 1.6)) - delta
+					if float(e.zap_t) <= 0.0 and e.entered:
+						e["zap_t"] = 2.3
+						e["zap_alt"] = not bool(e.get("zap_alt", false))
+						if bool(e.zap_alt):
+							gate_zap(e, e.pos) # own position: the warning shot
+						else:
+							e["zap_warn"] = {"pos": player.pos, "t": 0.6, "tmax": 0.6}
+			"tollkeeper":
+				# Bell-buoy hulk: rings the Drowning Bell on the
+				# player's position — the strike lands and the water
+				# it raises LINGERS as a denial pool (damage only).
+				gate_keep_range(e, 210.0, 300.0, 0.5)
+				gate_strike_update(e, delta)
+				e["bell_t"] = float(e.get("bell_t", 3.4)) - delta
+				if float(e.bell_t) <= 0.0 and e.entered and e.grace <= 0.0:
+					e["bell_t"] = randf_range(4.0, 4.8)
+					if (e.get("strike", {}) as Dictionary).is_empty():
+						e["strike"] = {"pos": player.pos, "t": 0.85, "tmax": 0.85, "r": 80.0, "dmg": 8.0, "color": Color(0.55, 0.95, 0.85),
+							"pool": true, "pool_r": 80.0, "pool_life": 2.6, "pool_dmg": 3.0}
+				e["fan_t"] = float(e.get("fan_t", 3.8)) - delta
+				if float(e.fan_t) <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 60.0):
+					e["fan_t"] = 3.8
+					gate_fan(e, 5, 0.14, 195.0, 4.0) # orbs: half of the Veilmother's bullet (8)
+			"mistprowler":
+				# Fog prowler: sheds mistwraiths and gathers vortex
+				# pools on the player's position — the water never
+				# pulls (agency SOP), it just makes standing there
+				# expensive.
+				gate_keep_range(e, 230.0, 330.0, 0.65)
+				gate_strike_update(e, delta)
+				e["vortex_t"] = float(e.get("vortex_t", 4.4)) - delta
+				if float(e.vortex_t) <= 0.0 and e.entered and e.grace <= 0.0:
+					e["vortex_t"] = randf_range(4.6, 5.4)
+					if (e.get("strike", {}) as Dictionary).is_empty():
+						e["strike"] = {"pos": player.pos, "t": 0.8, "tmax": 0.8, "r": 95.0, "dmg": 6.0, "color": Color(0.6, 0.95, 0.9),
+							"pool": true, "pool_r": 95.0, "pool_life": 3.5, "pool_dmg": 3.0}
+				e["shed_t"] = float(e.get("shed_t", 5.4)) - delta
+				if float(e.shed_t) <= 0.0 and e.entered and e.grace <= 0.0:
+					e["shed_t"] = randf_range(7.5, 9.0)
+					for off in [Vector2(-30, 6), Vector2(30, 6)]:
+						var mw = spawn_enemy("mistwraith", e.pos + off)
+						mw["entered"] = true
+				e["fan_t"] = float(e.get("fan_t", 3.2)) - delta
+				if float(e.fan_t) <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 60.0):
+					e["fan_t"] = 3.2
+					gate_fan(e, 3, 0.16, 200.0, 4.0)
 			# --- Zone 2 behaviors
 			"scrap":
 				if e.get("latched", false):
@@ -8234,7 +8445,7 @@ func update_enemies(delta: float) -> void:
 			# that blows through the whole corridor and out the back
 			# recycles to a fresh front spawn, pressure unbroken (same
 			# treatment as the far-behind recycle below).
-			if not e.get("mini", false) and e.type != "scrapmine" and e.type != "rodwreck":
+			if not e.get("mini", false) and e.type != "scrapmine" and e.type != "rodwreck" and e.type != "gate_rod":
 				e.pos = spawn_point()
 				e.entered = false
 				e.grace = 0.0
@@ -8258,12 +8469,12 @@ func update_enemies(delta: float) -> void:
 		e.pos.x = clampf(e.pos.x, WORLD_CX - half, WORLD_CX + half)
 		e.pos.y = clampf(e.pos.y, 24.0, WORLD_H - 24.0)
 		# Left far behind: recycle to a fresh spawn edge, keep pressure on
-		if not e.get("mini", false) and not e.get("latched", false) and e.type != "scrapmine" and e.type != "rodwreck" and e.pos.distance_squared_to(player.pos) > 2250000.0:
+		if not e.get("mini", false) and not e.get("latched", false) and e.type != "scrapmine" and e.type != "rodwreck" and e.type != "gate_rod" and e.pos.distance_squared_to(player.pos) > 2250000.0:
 			e.pos = spawn_point()
 			e.entered = false
 			e.grace = 0.0
 			continue
-		if e.entered and e.grace <= 0.0 and not e.get("latched", false) and e.type != "rodwreck" and e.pos.distance_squared_to(player.pos) < (e.r + player.r) * (e.r + player.r):
+		if e.entered and e.grace <= 0.0 and not e.get("latched", false) and e.type != "rodwreck" and e.type != "gate_rod" and e.pos.distance_squared_to(player.pos) < (e.r + player.r) * (e.r + player.r):
 			if e.type == "scrap" and latch_count < 3:
 				e["latched"] = true
 				e["latch_t"] = 0.0
@@ -8289,6 +8500,8 @@ func update_enemies(delta: float) -> void:
 			if e.type in ["tug", "magnet"]: contact_dmg = 8.0
 			if e.type == "gravehauler": contact_dmg = 5.0 # anchor: half of Stoneheart's contact (10)
 			if e.type == "surveyor": contact_dmg = 7.0 if str(e.get("lunge_state", "")) == "dash" else 5.0 # anchor: half of Stoneheart's charge (14) / contact (10)
+			if e.type in ["galvanizer", "rodkeeper"]: contact_dmg = 6.0 # anchor: half of Tempest Fang's contact (12)
+			if e.type in ["tollkeeper", "mistprowler"]: contact_dmg = 6.0 # anchor: half of the Veilmother's contact (12)
 			if e.get("elite", false): contact_dmg = 9.0 # was 8.0 (global difficulty, Dec 26, 2026)
 			if e.reactor: contact_dmg = 8.0 if e.type == "carrier" else 10.0 # barge is a prize, not a ram
 			damage_player(contact_dmg, e)
@@ -9534,6 +9747,16 @@ func update_shard_infusion(delta: float, phase: int) -> void:
 			continue
 		var hz = shard_strikes[si]
 		hz.life -= delta
+		if bool(hz.get("track", false)) and hz.life > 0.22:
+			# Phase-1 Strata Stomp (Dec 28, 2026): the marked ground
+			# FOLLOWS the player until the last beat — camping under
+			# the mountain is no longer free. Tracking stops at 0.22s
+			# so a committed dodge still escapes the eruption.
+			var tp: Vector2 = hz.pos
+			var to_p = player.pos - tp
+			var step = 150.0 * delta
+			hz.pos = tp + to_p.normalized() * minf(step, to_p.length()) if to_p.length() > 0.5 else tp
+			shard_strikes[si] = hz
 		if hz.life > 0.0:
 			# Keelstar charge sparks (Dec 26, 2026 telegraph redo):
 			# static pops off the strike point while charge gathers,
@@ -10184,6 +10407,18 @@ func update_boss(delta: float) -> void:
 		if float(boss.stomp_t) <= 0.0:
 			boss["stomp_t"] = randf_range(5.0, 6.8) * rate_mult # tempo pass Dec 27 (was 6.5–8.5)
 			shard_strikes.append({"pos": player.pos, "r": 55.0, "life": 0.65, "max": 0.65, "kind": "stomp"})
+	# PHASE 1 STOMP (Dec 28, 2026, Christopher's ruling on the camp-spot
+	# audit: parking under Stoneheart in phase 1 cost 18 hull in 25s
+	# while every other spot/boss cost ~70+): phase 1 gets the same
+	# Strata Stomp — the Gravehauler ore-slam read at boss grade — but
+	# TRACKING: the marked ground follows the player until 0.22s
+	# before eruption (see update_shard_infusion), so standing still
+	# anywhere in phase 1 eats the full 16-damage spike every ~5s.
+	if phase == 1:
+		boss["stomp1_t"] = float(boss.get("stomp1_t", 3.5)) - delta
+		if float(boss.stomp1_t) <= 0.0:
+			boss["stomp1_t"] = randf_range(4.6, 6.0) * rate_mult
+			shard_strikes.append({"pos": player.pos, "r": 55.0, "life": 0.65, "max": 0.65, "kind": "stomp", "track": true})
 	# (No adds trickle: Grave of Ships replaced the legacy summon
 	# trickle in the Dec 26, 2026 concept-set correction.)
 	# damage smoke + fire as phases break down
@@ -13049,7 +13284,13 @@ func gate_anchor_hp() -> float:
 
 
 func gate_advance_speed(type: String) -> float:
-	return 9.0 if type == "gravehauler" else 13.0
+	match type:
+		"gravehauler", "rodkeeper", "tollkeeper":
+			return 9.0 # heavy hulls press slowly
+		"galvanizer":
+			return 11.0
+		_:
+			return 13.0 # surveyor / mistprowler: quick press
 
 
 # --- Field obstacles (corridor only): painted rocks in the flight path.
@@ -13159,12 +13400,31 @@ func update_journey(delta: float) -> void:
 	update_props(delta)
 
 
+# Gate mini-bosses per zone (Dec 28, 2026): each zone's gates are built
+# from its OWN roster — boss POWERS only, never the boss's design or
+# silhouette (no-mini-boss-mob SOP). Zone 1: Gravehauler (ground-slam
+# read) / Surveyor (marked-ground eruption). Zone 2: Galvanizer
+# (Keelstar lightning-strike read) / Rodkeeper (grounding-rod zaps,
+# whelp sheds). Zone 3: Tollkeeper (Drowning Bell strike + denial
+# water) / Mistprowler (vortex denial pool, mistwraith sheds).
+const GATE_TYPES := [
+	["gravehauler", "surveyor"],
+	["galvanizer", "rodkeeper"],
+	["tollkeeper", "mistprowler"],
+]
+const GATE_NAMES := [
+	["GRAVEHAULER", "THE SURVEYOR"],
+	["THE GALVANIZER", "THE RODKEEPER"],
+	["THE TOLLKEEPER", "THE MISTPROWLER"],
+]
+
 func spawn_gate(idx: int) -> void:
 	gate_active = true
 	trickle_age = 0.0
 	trickle_timer = 1.2
 	gate_intro_t = 1.9 # brief title-card pause, boss-intro pattern scaled down
-	var type = "gravehauler" if idx == 0 else "surveyor"
+	var z = clampi(selected_stage, 0, 2)
+	var type = str(GATE_TYPES[z][idx])
 	# Field clears of trash at arrival, like a boss arrival: cleared
 	# mobs give no drops, no score, no kill credit.
 	for e in enemies.duplicate():
@@ -13187,7 +13447,7 @@ func spawn_gate(idx: int) -> void:
 		bucket["host"] = e
 		bucket["entered"] = true
 		e["bucket_ref"] = bucket
-	add_floater(at + Vector2(0, -84), "GATE %d — %s" % [idx + 1, "GRAVEHAULER" if idx == 0 else "THE SURVEYOR"],
+	add_floater(at + Vector2(0, -84), "GATE %d — %s" % [idx + 1, str(GATE_NAMES[z][idx])],
 		Color(1.0, 0.72, 0.45), 20, 2.2)
 	shake = maxf(shake, 7.0)
 	if snd_boss_roar != null:
@@ -13206,6 +13466,11 @@ func on_gate_cleared(e: Dictionary) -> void:
 	if not bucket.is_empty() and not bucket.get("dead", false):
 		bucket["dead"] = true
 		enemies.erase(bucket) # the hauler's bucket goes down with its wreck
+	# The Rodkeeper's planted rods go down with their keeper.
+	for o in enemies.duplicate():
+		if o.type == "gate_rod":
+			o["dead"] = true
+			enemies.erase(o)
 	# The gate pays in road supplies: heal cells + a fat shard burst.
 	for i in 3:
 		pickups.append({"pos": e.pos + Vector2(randf_range(-50, 50), randf_range(-40, 40)),
@@ -13265,6 +13530,19 @@ func draw_carrier_ship() -> void:
 		draw_sprite_scaled("carrier_ship", carrier_pos, -PI / 2.0, 780.0, Color(0.95, 0.97, 1.05), shake_offset - cam, 0.385, 1.0)
 	elif carrier_state in ["deck", "docked"]:
 		draw_line(carrier_pos + Vector2(-430, -46.0), carrier_pos + Vector2(430, -46.0), Color(0.55, 0.98, 0.88, 0.8), 4.0, true)
+
+
+func draw_denial_zones() -> void:
+	# Lingering hazard pools (Zone 3 gates): translucent water with a
+	# bright rim — terrain telegraph, damage only, never a pull.
+	for z in denial_zones:
+		var zp: Vector2 = z.pos
+		var zr = float(z.r)
+		var fade = clampf(float(z.life) / maxf(0.01, float(z.get("max_life", 1.0))), 0.0, 1.0)
+		var zc: Color = z.get("color", Color(0.55, 0.95, 0.85))
+		draw_circle(zp, zr, Color(zc, 0.16 + 0.10 * fade))
+		draw_arc(zp, zr, 0, TAU, 40, Color(zc, 0.55 + 0.35 * fade), 2.4, true)
+		draw_arc(zp, zr * (0.72 + 0.08 * sin(time * 3.0 + zp.x * 0.05)), 0, TAU, 32, Color(zc, 0.30), 1.6, true)
 
 
 func draw_obstacles() -> void:
@@ -13564,7 +13842,7 @@ const FUSION_PAIRS := [
 	# weapons — gravity groups targets for the partner
 	["railgun", "blackhole", "Singularity Nova", "Wells drag ships into the orb's piercing line."],
 	["seeker", "blackhole", "Gravity Swarm", "Wells bunch ships together so missile splash lands on all of them."],
-	["tesla", "singmines", "Snare Dome", "Mines drag ships into the shock bubble and hold them there."],
+	["tesla", "singmines", "Snare Field", "Mines drag ships into the shock bubble and hold them there."],
 	["tesla", "blackhole", "Storm Well", "Wells drag ships into the shock bubble and hold them there."],
 	["chain", "singmines", "Arc Snare", "Mines bunch ships together so the arcs jump through the whole group."],
 	["chain", "blackhole", "Arc Well", "Wells bunch ships together so the arcs jump through the whole group."],
@@ -13581,7 +13859,7 @@ const FUSION_PAIRS := [
 	["singmines", "acidbomb", "Dissolver Snare", "Mines drag ships into the acid clouds and hold them in the melt."],
 	["blackhole", "acidbomb", "Dissolution Well", "Wells hold ships in the acid while the melt and the crush work."],
 	# weapons — lightning kinship and the pin
-	["tesla", "chain", "Tempest Dome", "One storm system: the bubble's shocks arc chain lightning between the ships inside it."],
+	["tesla", "chain", "Tempest Cage", "One storm system: the bubble's shocks arc chain lightning between the ships inside it."],
 	["saw", "subzero", "Frost Grinder", "Frozen ships sit pinned in the orbiting blades and shatter there."],
 	# weapons — the Dec 28 trio (Parasite / Beam Scythe / Scattergun)
 	["parasite", "acidbomb", "Dissolution Tether", "Melted hulls drain half again as fast — the tether sips through acid-softened armor."],
@@ -18091,6 +18369,7 @@ func draw_corridor() -> void:
 		draw_corridor_props()
 		draw_carrier_ship()
 		draw_obstacles()
+		draw_denial_zones()
 	draw_rail_detail(y0, y1)
 	# scenery OUTSIDE rails only, deterministic per world row: asteroids in
 	# Zone 1, dead hulls / cargo pods / debris in the Derelict Fleet.
@@ -19799,11 +20078,11 @@ func draw_stages() -> void:
 	# Intensity tiers (Zone 1 pilot, redesign #2): same 5:00 road on
 	# every tier — Turbo and Light Speed are denser, nastier pressure,
 	# not shorter clocks.
-	text("INTENSITY" if stage_sel == 0 else "TIERS: ZONE 1 PILOT", Vector2(788, 544), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 144.0)
+	text("INTENSITY" if stage_sel <= 2 else "TIERS: CORRIDOR ZONES 1-3", Vector2(788, 544), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 144.0)
 	for ti in TIERS.size():
 		var tr = tier_rect(ti)
 		var tsel = ti == sel_tier
-		var tdis = stage_sel != 0
+		var tdis = stage_sel > 2
 		draw_card_frame(tr, tsel and not tdis, GOLD if tsel and not tdis else Color(1, 1, 1, 0.3),
 			Color(0.16, 0.12, 0.02, 0.95) if tsel and not tdis else Color(0.03, 0.05, 0.12, 0.94))
 		var tname = str(TIERS[ti].name)
@@ -20063,6 +20342,10 @@ func enemy_sprite_len(type: String, r: float, reactor: bool) -> float:
 		"gh_bucket": return 82.0
 		"surveyor": return 158.0
 		"surveyor_stake": return 44.0
+		"galvanizer": return 172.0
+		"rodkeeper": return 196.0 # long barge hull
+		"tollkeeper": return 176.0
+		"mistprowler": return 182.0
 		"mine": return 48.0 * r / 13.0
 		"scrap": return 46.0 * r / 10.0
 		"boarder": return 56.0 * r / 13.0
@@ -20541,6 +20824,14 @@ func draw_rodwreck(e: Dictionary) -> void:
 		draw_sprite("boss_lightning", pos + Vector2(sin(e.seed * 40.0 + time * 3.0) * 14.0, -10.0), e.seed * TAU + time, 52.0, Color(1, 1, 1, 0.8), shake_offset - cam)
 	if e.flash > 0.0:
 		draw_circle(pos, 30.0, Color(1, 1, 1, e.flash * 0.2))
+	# gate_rod only: the player-position zap telegraphs before it lands
+	var zw: Dictionary = e.get("zap_warn", {})
+	if not zw.is_empty():
+		var zp2: Vector2 = zw.pos
+		var zfrac = 1.0 - clampf(float(zw.t) / maxf(0.01, float(zw.get("tmax", 0.6))), 0.0, 1.0)
+		draw_arc(zp2, 100.0, 0, TAU, 40, Color(0.6, 0.85, 1.0, 0.35 + 0.4 * zfrac), 3.0, true)
+		draw_arc(zp2, lerpf(150.0, 100.0, zfrac), 0, TAU, 40, Color(0.75, 0.92, 1.0, 0.8), 2.0, true)
+		draw_circle(zp2, 5.0 + 3.0 * zfrac, Color(0.8, 0.95, 1.0, 0.9))
 	if e.hp < e.max_hp:
 		draw_rect(Rect2(pos.x - 26, pos.y - 54, 52, 6), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(pos.x - 25, pos.y - 53, 50.0 * clampf(e.hp / e.max_hp, 0.0, 1.0), 4), Color(0.55, 0.82, 1.0))
@@ -20555,6 +20846,17 @@ func draw_gate_enemy(e: Dictionary) -> void:
 	var tint = Color.WHITE
 	if e.flash > 0.0:
 		tint = tint.lerp(Color(2.4, 2.4, 2.4), clampf(e.flash, 0.0, 1.0) * 0.85)
+	# Shared strike telegraph (Zone 2-3 gates): the ring closes on the
+	# marked point as the strike charges — telegraph overlay, the
+	# allowed exception; the strike itself lands as burst + bolt FX.
+	var stk: Dictionary = e.get("strike", {})
+	if not stk.is_empty():
+		var sp2: Vector2 = stk.pos
+		var sfrac = 1.0 - clampf(float(stk.t) / maxf(0.01, float(stk.get("tmax", 0.8))), 0.0, 1.0)
+		var scol: Color = stk.get("color", Color(1, 1, 1))
+		draw_arc(sp2, float(stk.r), 0, TAU, 40, Color(scol, 0.35 + 0.4 * sfrac), 3.0, true)
+		draw_arc(sp2, lerpf(float(stk.r) * 1.5, float(stk.r), sfrac), 0, TAU, 40, Color(scol, 0.8), 2.0, true)
+		draw_circle(sp2, 5.0 + 3.0 * sfrac, Color(scol, 0.9))
 	match e.type:
 		"gravehauler":
 			var slam: Dictionary = e.get("slam", {})
@@ -20591,16 +20893,28 @@ func draw_gate_enemy(e: Dictionary) -> void:
 			# arming tell: the eruption ring fills as the stake charges
 			draw_arc(pos, 78.0, -PI / 2.0, -PI / 2.0 + TAU * armed, 32, Color(1.0, 0.75, 0.3, 0.75), 2.4, true)
 			draw_circle(pos, 3.0 + 3.0 * armed, Color(1.0, 0.8, 0.4, 0.5 + 0.5 * armed))
+		"galvanizer":
+			if not draw_sprite("galvanizer", pos, (player.pos - pos).angle(), enemy_sprite_len("galvanizer", e.r, false), tint, shake_offset - cam):
+				draw_circle(pos, e.r, e.color)
+		"rodkeeper":
+			if not draw_sprite("rodkeeper", pos, (player.pos - pos).angle(), enemy_sprite_len("rodkeeper", e.r, false), tint, shake_offset - cam):
+				draw_circle(pos, e.r, e.color)
+		"tollkeeper":
+			if not draw_sprite("tollkeeper", pos, (player.pos - pos).angle(), enemy_sprite_len("tollkeeper", e.r, false), tint, shake_offset - cam):
+				draw_circle(pos, e.r, e.color)
+		"mistprowler":
+			if not draw_sprite("mistprowler", pos, (player.pos - pos).angle(), enemy_sprite_len("mistprowler", e.r, false), tint, shake_offset - cam):
+				draw_circle(pos, e.r, e.color)
 
 
 func draw_enemy(e: Dictionary) -> void:
-	if e.type in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake"]:
+	if e.type in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "tollkeeper", "mistprowler"]:
 		draw_gate_enemy(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
 		draw_lancer_slow_overlay(e.pos, e.r, float(e.get("lancer_slow_t", 0.0)))
 		draw_shield_overlay(e)
 		return
-	if e.type == "whelp" or e.type == "rodwreck":
+	if e.type == "whelp" or e.type == "rodwreck" or e.type == "gate_rod":
 		if e.type == "whelp":
 			draw_whelp(e)
 		else:
@@ -25495,7 +25809,6 @@ func meta_node_icon(id: String) -> String:
 		"wide_scoop": return "magnet"
 		"rapid_cycler": return "rapid"
 		"reinforced_frame": return "repair"
-		"extra_cell": return "reactor"
 		"reactor_tuner": return "fuse"
 		"gunner": return "split"
 		"engineer": return "repair"

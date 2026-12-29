@@ -814,3 +814,19 @@ Christopher's live playtest notebook, all items approved and shipped:
   249 / 499 / 748 and the upgrade curve pays ~11-12 draft choices by
   the boss (build completes at the boss). The verification bot (perfect
   aim, invulnerable) kills ~26/s and is NOT the pacing reference.
+- **Rulings pass (Dec 28, 2026, late — Christopher's audit-flag
+  rulings):** (1) **Extra Cell REMOVED** from the Shardworks — specials
+  are fixed at 3/run, no exceptions, no mint path; owners refunded
+  700◆ via META_RETIRED. Sibling audit: no other node/contract touches
+  special charges (the NO SPECIAL daily contract only ever sets them
+  to 0). (2) **Renames:** Snare Dome -> **Snare Field**, Tempest Dome
+  -> **Tempest Cage** (Tesla Shield parentage; fusion table only —
+  nothing was keyed on the name strings). (3) **Corridor narrowing
+  REMOVED**: full width the entire run; runs are **4:00** (gates
+  1:20 / 2:40). (4) **Zones 2-3 converted** to the corridor package
+  with their own gate mini-bosses at 50% of the zone boss (Galvanizer
+  / Rodkeeper at 1,238 HP; Tollkeeper / Mistprowler at 1,425 HP).
+  (5) **Back to 8 zones**: TBD slots 9-12 removed; CHART_COSTS back to
+  2,2,2,3,4,4,5 = 22. (6) Stoneheart phase 1 gained the TRACKING
+  Strata Stomp (camp-spot fix). Kill budgets re-derived for 4:00:
+  Z1 560 / Z2 640 / Z3 720.
