@@ -732,6 +732,27 @@ var run_new_charting = false # this run's win charted a new zone for the flown s
 # edge — nothing defends it and nothing collides with it.
 const DECK_Y := WORLD_H - 40.0 # launch deck line at the near (bottom) edge: y=1960
 const CORRIDOR_ALIVE_CAP := 38 # Act III floor (26) + surge headroom; readability cap
+const CORRIDOR_MIN_SPAWN_DIST := 260.0 # multi-directional spawns (Dec 29, 2026): no corridor arrival materializes closer than this to the player
+# --- Within-run escalation ladder (Dec 29, 2026, Christopher: "our
+# weapons are so strong the enemies need to get stronger as the level
+# progresses"). Spawn tier = gates cleared (gate_idx): 0 standard,
+# 1 ELITE (after Gate 1 falls), 2 REAR GUARD (after Gate 2 falls).
+# Applies at SPAWN time only — nothing already alive upgrades.
+# Gates and the boss are never tiered.
+const TIER_NAMES := ["", "Elite", "Rear Guard"]
+const TIER_HP_MULT := [1.0, 2.2, 3.6] # armor
+const TIER_SPEED_MULT := [1.0, 1.08, 1.16] # approach speed
+const TIER_VEC_MULT := [1.0, 1.25, 1.4] # entry-burst heat (tag_vector)
+const TIER_CADENCE_MULT := [1.0, 1.1, 1.2] # attack wind-up / fire cadence (trimmed Dec 29: surrounded-geometry already multiplies exposure; zone_diff road deaths 3 -> target 0-1)
+const TIER_BULLET_MULT := [1.0, 1.15, 1.3] # bullet damage (trimmed Dec 29: surround geometry doubles exposure on its own)
+const TIER_SCORE_MULT := [1.0, 2.0, 3.0] # score/XP value of the kill
+const TIER_CONTACT_BONUS := [0.0, 1.0, 2.0] # ram damage added (trimmed with cadence, Dec 29)
+const TIER_HIT_CAP := [1.0, 0.34, 0.24] # group-wipe resistance: ONE hit may take at most this fraction of max HP (Rear Guard resists harder)
+const TIER_EXEMPT_TYPES := ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "gate_rod", "rodwreck", "tollkeeper", "mistprowler", "colourguard", "floemother", "z4standard", "z4floe", "scrapmine", "berglet"]
+
+
+func tier_bullet_mult(e: Dictionary) -> float:
+	return float(TIER_BULLET_MULT[clampi(int(e.get("spawn_tier", 0)), 0, 2)])
 const OBSTACLE_MAX := 6
 const GATE_HOLD_RANGE := 460.0 # advancing mini-bosses press to this gap above the player, then hold and fight
 const GATE_HP_FRAC := 0.5 # mini-boss anchor (Dec 28, 2026): ~half the zone boss's HP — the anchor rules, no adaptive sizing
@@ -743,6 +764,9 @@ var obstacles: Array = [] # corridor field obstacles {pos,r,hp,max_hp,dmg,kind,r
 var obstacle_timer := 3.0
 var geyser_timer := 6.0 # Zone 4 cold-fire geyser cadence (open road only)
 var floor_timer := 0.0 # pressure-floor refill cadence
+var spawn_dir_counts := {"front": 0, "rear": 0, "left": 0, "right": 0} # corridor spawn-direction tally (Dec 29, 2026 doctrine check)
+var spawn_min_dist := 99999.0 # closest corridor spawn to the player since last reset (harness instrumentation)
+var spawn_last_dir := "front" # direction of the most recent corridor spawn_point roll (same)
 var gate_intro_t := 0.0 # brief mini-boss title-card pause remaining
 var dps_log: Array = [] # [run_time, dmg] rolling 20s window for adaptive gate HP
 var gate_last_ttk := 0.0 # measured/estimated TTK of the last gate spawn (checks/report)
@@ -1056,6 +1080,7 @@ func _setup_graphics() -> void:
 			"z4_bearer_center", "z4_colourguard", "z4_floemother",
 			"z4_standard", "z4_geyser_flame",
 			"z4prop_crystal", "z4prop_floe", "z4prop_spire",
+			"elite_plate", "rearguard_plate",
 			"admiral_body", "admiral_arm", "admiral_halo", "admiral_star",
 			"admiral_cloak", "admiral_platform", "admiral_icicle",
 			"admiral_crownshard", "admiral_bladearc", "admiral_squall",
@@ -2595,8 +2620,9 @@ func corridor_width_factor() -> float:
 	# FULL WIDTH the entire run (Christopher's ruling, Dec 28, 2026):
 	# "the old field of play" = the corridor BEFORE the progressive
 	# narrowing. The 1.00 -> 0.76 shrink shipped for one evening and
-	# was removed the same night. Walls never close in — not in acts,
-	# not at gates, not at the boss.
+	# was removed the same night. The field never closes in — not in
+	# acts, not at gates, not at the boss. (Dec 29, 2026: the width
+	# is now only an INVISIBLE soft limit — no wall art is drawn.)
 	return 1.0
 
 
@@ -3815,6 +3841,9 @@ func update_player(delta: float) -> void:
 	else:
 		player.vel = player.vel.lerp(dir * player.speed, minf(1.0, delta * 10.0)) # flight control never taken away
 	player.pos += player.vel * delta
+	# INVISIBLE SOFT LIMIT (Dec 29, 2026): the play-area bound is a
+	# plain clamp with no wall art, no damage, no push effect — the
+	# field reads as open space; the limit is only felt, never seen.
 	var half = corridor_half(player.pos.y) - 24.0
 	player.pos.x = clampf(player.pos.x, W / 2 - half, W / 2 + half)
 	# No barrier floor (redesign #2): the carrier is gone after the
@@ -7172,19 +7201,67 @@ func nearest_enemy(from: Vector2, exclude: Array = []):
 
 
 # ---------------------------------------------------------------- enemies
+func corridor_spawn_dir() -> String:
+	# Corridor spawn direction roll (Dec 29, 2026, Christopher, after
+	# the Zone 4 playtest: front-only was a MISTAKE — "part of the
+	# pressure was being surrounded"). Front stays the largest single
+	# share at 51%; rear 16% and flanks 16.5% each make up the other
+	# 49%, so pressure closes in from every side during normal play,
+	# not as a rare trickle. (Shares trimmed from 45/20/35 after the
+	# first zone_diff pass showed the full surround mix running ~9x
+	# the old road damage — see the ladder constants note.)
+	var roll = randf()
+	if roll < 0.51: return "front"
+	if roll < 0.67: return "rear"
+	if roll < 0.835: return "left"
+	return "right"
+
+
+func corridor_edge_point(dir: String) -> Vector2:
+	# A spawn just off the named view edge, clamped inside the
+	# corridor walls / world — ships FLY IN from off-screen, they
+	# never materialize mid-screen (the Dec 28 pop-in complaint is
+	# answered by the off-edge offset + the min-distance guard in
+	# spawn_point, not by banning directions).
+	var p = Vector2.ZERO
+	match dir:
+		"front": p = Vector2(cam.x + randf() * W, cam.y - 46.0)
+		"rear": p = Vector2(cam.x + randf() * W, cam.y + H + 46.0)
+		"left": p = Vector2(cam.x - 46.0, cam.y + randf() * H)
+		_: p = Vector2(cam.x + W + 46.0, cam.y + randf() * H)
+	var half = corridor_half(p.y) - 30.0
+	p.x = clampf(p.x, WORLD_CX - half, WORLD_CX + half)
+	p.y = clampf(p.y, 30.0, WORLD_H - 30.0)
+	return p
+
+
 func spawn_point() -> Vector2:
-	# Corridor (Dec 28, 2026, Christopher: "Enemies coming in from the
-	# sides still. Let's stop that and keep them coming in from the
-	# front"): EVERY corridor arrival enters from the open far end —
-	# just off the top of the view, clamped inside the corridor walls.
-	# The old edge roll sent ~43% of corridor spawns to the "behind"
-	# edge, where the y-clamp then materialized them mid-screen beside
-	# the player — the side pop-ins he saw. That band is gone.
+	# Corridor (Dec 29, 2026): MULTI-DIRECTIONAL arrivals — front
+	# 45% / rear 20% / flanks 17.5% each (corridor_spawn_dir). This
+	# reverses the Dec 28 front-only ruling on Christopher's word
+	# after the Zone 4 playtest: the old arena pressure came from
+	# being surrounded. Fairness: every arrival enters from just off
+	# a view edge and flies in on the player-intercept vector
+	# (tag_vector), and a candidate closer than
+	# CORRIDOR_MIN_SPAWN_DIST to the player is re-rolled — nothing
+	# spawns on top of the player.
 	if corridor_mode():
-		var cpos = Vector2(cam.x + randf() * W, cam.y - 46.0)
-		var chalf = corridor_half(cpos.y) - 30.0
-		cpos.x = clampf(cpos.x, WORLD_CX - chalf, WORLD_CX + chalf)
-		cpos.y = clampf(cpos.y, 30.0, WORLD_H - 30.0)
+		var dir = corridor_spawn_dir()
+		var cpos = corridor_edge_point(dir)
+		var tries = 0
+		while cpos.distance_to(player.pos) < CORRIDOR_MIN_SPAWN_DIST and tries < 8:
+			dir = corridor_spawn_dir()
+			cpos = corridor_edge_point(dir)
+			tries += 1
+		if cpos.distance_to(player.pos) < CORRIDOR_MIN_SPAWN_DIST:
+			# Fallback (essentially unreachable): the far end of the
+			# front edge, on the side away from the player.
+			dir = "front"
+			cpos = corridor_edge_point(dir)
+			cpos.x = WORLD_CX - (corridor_half(cpos.y) - 60.0) * (1.0 if player.pos.x > WORLD_CX else -1.0)
+		spawn_dir_counts[dir] = int(spawn_dir_counts.get(dir, 0)) + 1
+		spawn_min_dist = minf(spawn_min_dist, cpos.distance_to(player.pos))
+		spawn_last_dir = dir
 		return cpos
 	# Legacy arena zones (2-3, not yet corridor-converted): ring entry.
 	var edge = randf()
@@ -7335,9 +7412,12 @@ func arrival_batch_type(t: float) -> String:
 
 
 func corridor_vector() -> Array:
-	# [direction, speed] for a fresh arrival, weighted by act.
-	# PURSUIT IS REMOVED (Dec 28, 2026): nothing spawns behind the
-	# player, ever — HEAD-ON and CUT-IN only.
+	# [direction, speed] for a fresh arrival's entry burst, weighted
+	# by act. NOTE (Dec 29, 2026): tag_vector overrides the direction
+	# with a player-intercept course for every arrival, so this
+	# direction survives only as the degenerate fallback and the
+	# speed draw. Spawn GEOMETRY (which edge a ship enters from) is
+	# corridor_spawn_dir's job now — front / flanks / rear.
 	var f = journey_frac()
 	var roll = randf()
 	if f < 1.0 / 3.0:
@@ -7359,8 +7439,15 @@ func tag_vector(e: Dictionary) -> void:
 	# player, darts included.
 	var v = corridor_vector()
 	e["vec_dir"] = (player.pos - e.pos).normalized() if e.pos != player.pos else Vector2(v[0])
-	e["vec_speed"] = float(v[1])
+	e["vec_speed"] = float(v[1]) * float(TIER_VEC_MULT[clampi(int(e.get("spawn_tier", 0)), 0, 2)]) # ladder tiers enter hotter (Dec 29, 2026)
 	e["vec_t"] = 0.8
+	if spawn_last_dir != "front":
+		# Fairness beat (Dec 29, 2026): flank/rear arrivals get a
+		# touch more entry grace before they may fire, and a slightly
+		# softer first burst — they must read as incoming ships, not
+		# cheap shots from behind. Front arrivals keep original heat.
+		e["grace"] = float(e.get("grace", 0.0)) + 0.3
+		e["vec_speed"] = float(e["vec_speed"]) * 0.85
 
 
 func corridor_floor_target() -> int:
@@ -7450,10 +7537,12 @@ func update_spawning(delta: float) -> void:
 				break
 			var a = TAU * float(k) / float(n) + randf_range(-0.08, 0.08)
 			var pos = player.pos + Vector2.from_angle(a) * randf_range(560.0, 640.0)
-			if corridor_mode():
-				# One-way corridor: surge arrivals come from ahead only.
-				pos.y = clampf(player.pos.y - randf_range(420.0, 640.0), 30.0, WORLD_H - 30.0)
-				pos.x = WORLD_CX + randf_range(-1.0, 1.0) * (corridor_half(pos.y) - 60.0)
+			# Surge = the ring closing in, corridor included (Dec 29,
+			# 2026): the Dec 28 front-only clamp is gone with the
+			# front-only doctrine — a surge that only comes from ahead
+			# is not a surround. Ring points are 560-640px out, well
+			# past CORRIDOR_MIN_SPAWN_DIST; wall/world clamps below
+			# keep them on the field.
 			var half = corridor_half(pos.y) - 30.0
 			pos.x = clampf(pos.x, WORLD_CX - half, WORLD_CX + half)
 			pos.y = clampf(pos.y, 30.0, WORLD_H - 30.0)
@@ -7545,7 +7634,7 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		"pos": pos, "vel": Vector2.ZERO,
 		"type": type, "t": randf() * TAU, "fire": 1.0 + randf() * 2.0,
 		"variant": randi() % 4, "seed": randf(), "reactor": false, "flash": 0.0,
-		"entered": false, "grace": 0.0, "elite": false, "repair_drop": 0.0, "dead": false,
+		"entered": false, "grace": 0.0, "elite": false, "spawn_tier": 0, "repair_drop": 0.0, "dead": false,
 		"shield_hp": 0.0, "shield_max": 0.0, "shield_flash": 0.0, "vuln_t": 0.0,
 	}
 	match type:
@@ -7690,8 +7779,23 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 	if selected_stage == 3 and state == "playing":
 		e.hp = roundf(e.hp * 1.55)
 		e.speed *= 1.14
+	# Escalation ladder (Dec 29, 2026): tier = gates cleared so far.
+	# Stamped on NEW spawns only; the random-elite roll below is a
+	# pre-gate spice and stands down once the ladder takes over (no
+	# double-stacking a x4 elite on top of a tiered hull).
+	var ladder_tier = 0
+	if corridor_mode() and type not in TIER_EXEMPT_TYPES and not e.get("mini", false) and not e.get("reactor", false):
+		ladder_tier = clampi(gate_idx, 0, 2)
+	if ladder_tier > 0:
+		e["spawn_tier"] = ladder_tier
+		e.hp = roundf(e.hp * float(TIER_HP_MULT[ladder_tier]))
+		e.speed *= float(TIER_SPEED_MULT[ladder_tier])
+		e.score = int(roundf(float(e.score) * float(TIER_SCORE_MULT[ladder_tier])))
+		if float(e.get("shield_hp", 0.0)) > 0.0:
+			e["shield_hp"] = float(e["shield_hp"]) * float(TIER_HP_MULT[ladder_tier])
+			e["shield_max"] = float(e["shield_max"]) * float(TIER_HP_MULT[ladder_tier])
 	# Elite variants only once the ramp is well underway (~1:35+)
-	if force_type == "" and randf() < ramp.elite_chance and type not in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "gate_rod", "tollkeeper", "mistprowler", "colourguard", "floemother", "z4standard", "z4floe"]:
+	if ladder_tier == 0 and force_type == "" and randf() < ramp.elite_chance and type not in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake", "galvanizer", "rodkeeper", "gate_rod", "tollkeeper", "mistprowler", "colourguard", "floemother", "z4standard", "z4floe"]:
 		e.elite = true
 		e.hp *= 4.0
 		e.r *= 1.35
@@ -7886,6 +7990,16 @@ func update_enemies(delta: float) -> void:
 		var to_player: Vector2 = player.pos - e.pos
 		var dir = to_player.normalized()
 		var perp = Vector2(-dir.y, dir.x)
+		var stier = int(e.get("spawn_tier", 0))
+		if stier > 0:
+			# Ladder aggression (Dec 29, 2026): attack wind-up and
+			# cadence timers run hot — Elite cycles 1.25x, Rear
+			# Guard 1.45x. Only wind-ups: dash/state durations are
+			# deliberately NOT in this list.
+			var cad_extra = delta * (float(TIER_CADENCE_MULT[stier]) - 1.0)
+			for tk in ["fire", "charge_t", "beam_t", "aim_t", "drop_t", "pulse_t", "atk_t", "mark_t"]:
+				if e.has(tk):
+					e[tk] = float(e[tk]) - cad_extra
 		match e.type:
 			"drifter":
 				e.vel = dir * e.speed
@@ -7900,7 +8014,7 @@ func update_enemies(delta: float) -> void:
 				e.fire -= delta
 				if e.fire <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 40.0):
 					e.fire = 2.2 + randf()
-					ebullets.append({"pos": e.pos, "vel": dir * 210.0, "r": 5.0, "life": 4.0, "dmg": 6.0}) # bullet dmg 5->6 (global difficulty, Dec 26, 2026)
+					ebullets.append({"pos": e.pos, "vel": dir * 210.0, "r": 5.0, "life": 4.0, "dmg": 6.0 * tier_bullet_mult(e)}) # bullet dmg 5->6 (global difficulty, Dec 26, 2026)
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -8.0, randf_range(0.92, 1.08), e.pos)
 			"bulwark":
@@ -7909,7 +8023,7 @@ func update_enemies(delta: float) -> void:
 				if e.fire <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 40.0):
 					e.fire = 2.8
 					for a in [-0.25, 0.0, 0.25]:
-						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 185.0, "r": 5.0, "life": 4.0, "dmg": 6.0}) # bullet dmg 5->6 (global difficulty, Dec 26, 2026)
+						ebullets.append({"pos": e.pos + dir * 20.0, "vel": Vector2.from_angle(to_player.angle() + a) * 185.0, "r": 5.0, "life": 4.0, "dmg": 6.0 * tier_bullet_mult(e)}) # bullet dmg 5->6 (global difficulty, Dec 26, 2026)
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -7.0, 0.78, e.pos)
 			"mine":
@@ -7953,7 +8067,7 @@ func update_enemies(delta: float) -> void:
 					e["fan_t"] = 2.5 if e.get("bucket_dead", false) else 3.6
 					for fi in 9:
 						var fa = to_player.angle() + (float(fi) - 4.0) * 0.125
-						ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 30.0, "vel": Vector2.from_angle(fa) * 205.0, "r": 5.0, "life": 3.6, "dmg": 3.5}) # anchor: half of Stoneheart's bullet (7)
+						ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 30.0, "vel": Vector2.from_angle(fa) * 205.0, "r": 5.0, "life": 3.6, "dmg": 3.5 * tier_bullet_mult(e)}) # anchor: half of Stoneheart's bullet (7)
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -7.0, 0.7, e.pos)
 			"gh_bucket":
@@ -8028,7 +8142,7 @@ func update_enemies(delta: float) -> void:
 				if float(e.strike_t) <= 0.0 and e.entered and e.grace <= 0.0:
 					e["strike_t"] = randf_range(3.8, 4.6)
 					if (e.get("strike", {}) as Dictionary).is_empty():
-						e["strike"] = {"pos": player.pos, "t": 0.8, "tmax": 0.8, "r": 95.0, "dmg": 9.0, "color": Color(0.6, 0.85, 1.0)}
+						e["strike"] = {"pos": player.pos, "t": 0.8, "tmax": 0.8, "r": 95.0, "dmg": 9.0 * tier_bullet_mult(e), "color": Color(0.6, 0.85, 1.0)}
 				e["fan_t"] = float(e.get("fan_t", 3.4)) - delta
 				if float(e.fan_t) <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 60.0):
 					e["fan_t"] = 3.4
@@ -8095,7 +8209,7 @@ func update_enemies(delta: float) -> void:
 				if float(e.bell_t) <= 0.0 and e.entered and e.grace <= 0.0:
 					e["bell_t"] = randf_range(4.0, 4.8)
 					if (e.get("strike", {}) as Dictionary).is_empty():
-						e["strike"] = {"pos": player.pos, "t": 0.85, "tmax": 0.85, "r": 80.0, "dmg": 8.0, "color": Color(0.55, 0.95, 0.85),
+						e["strike"] = {"pos": player.pos, "t": 0.85, "tmax": 0.85, "r": 80.0, "dmg": 8.0 * tier_bullet_mult(e), "color": Color(0.55, 0.95, 0.85),
 							"pool": true, "pool_r": 80.0, "pool_life": 2.6, "pool_dmg": 3.0}
 				e["fan_t"] = float(e.get("fan_t", 3.8)) - delta
 				if float(e.fan_t) <= 0.0 and e.entered and e.grace <= 0.0 and on_screen(e.pos, 60.0):
@@ -8112,7 +8226,7 @@ func update_enemies(delta: float) -> void:
 				if float(e.vortex_t) <= 0.0 and e.entered and e.grace <= 0.0:
 					e["vortex_t"] = randf_range(4.6, 5.4)
 					if (e.get("strike", {}) as Dictionary).is_empty():
-						e["strike"] = {"pos": player.pos, "t": 0.8, "tmax": 0.8, "r": 95.0, "dmg": 6.0, "color": Color(0.6, 0.95, 0.9),
+						e["strike"] = {"pos": player.pos, "t": 0.8, "tmax": 0.8, "r": 95.0, "dmg": 6.0 * tier_bullet_mult(e), "color": Color(0.6, 0.95, 0.9),
 							"pool": true, "pool_r": 95.0, "pool_life": 3.5, "pool_dmg": 3.0}
 				e["shed_t"] = float(e.get("shed_t", 5.4)) - delta
 				if float(e.shed_t) <= 0.0 and e.entered and e.grace <= 0.0:
@@ -8169,7 +8283,7 @@ func update_enemies(delta: float) -> void:
 						var base_a = to_player.angle()
 						for k in 5:
 							var fa = base_a + (float(k) - 2.0) * 0.17
-							ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 26.0, "vel": Vector2.from_angle(fa) * 235.0, "r": 6.0, "life": 4.5, "dmg": 6.0, "charged": true})
+							ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 26.0, "vel": Vector2.from_angle(fa) * 235.0, "r": 6.0, "life": 4.5, "dmg": 6.0 * tier_bullet_mult(e), "charged": true})
 						burst(e.pos, Color(0.55, 0.8, 1.0), 16, 300.0)
 						if snd_zap != null:
 							play_sfx_at(snd_zap, -6.0, 0.8, e.pos)
@@ -8224,7 +8338,7 @@ func update_enemies(delta: float) -> void:
 						e["aim_state"] = ""
 						e["aim_t"] = randf_range(2.6, 3.4) # Zone 2 step-up: shots come sooner (was 3.0-4.0)
 						var ad: Vector2 = e.get("aim_dir", Vector2.DOWN)
-						ebullets.append({"pos": e.pos + ad * 18.0, "vel": ad * 575.0, "r": 4.5, "life": 2.2, "dmg": 9.0}) # Zone 2 step-up: bullet 540->575
+						ebullets.append({"pos": e.pos + ad * 18.0, "vel": ad * 575.0, "r": 4.5, "life": 2.2, "dmg": 9.0 * tier_bullet_mult(e)}) # Zone 2 step-up: bullet 540->575
 						if snd_z2.has("sniper"):
 							play_sfx_at(snd_z2["sniper"], -6.0, randf_range(0.95, 1.05), e.pos)
 			"tug":
@@ -8332,7 +8446,7 @@ func update_enemies(delta: float) -> void:
 					e["fire_t"] = randf_range(2.2, 3.0)
 					for k in 2:
 						var fa = to_player.angle() + (float(k) - 0.5) * 0.13
-						ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 20.0, "vel": Vector2.from_angle(fa) * 245.0, "r": 5.5, "life": 4.0, "dmg": 6.0, "wave_orb": true})
+						ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 20.0, "vel": Vector2.from_angle(fa) * 245.0, "r": 5.5, "life": 4.0, "dmg": 6.0 * tier_bullet_mult(e), "wave_orb": true})
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -9.0, 0.7, e.pos)
 			"siren":
@@ -8355,7 +8469,7 @@ func update_enemies(delta: float) -> void:
 							var oa = TAU * float(k) / 12.0
 							if absf(angle_difference(oa, gap_a)) < 0.42:
 								continue # the gap in the song — your way out
-							ebullets.append({"pos": e.pos + Vector2.from_angle(oa) * 24.0, "vel": Vector2.from_angle(oa) * 128.0, "r": 5.5, "life": 5.0, "dmg": 6.0, "wave_orb": true})
+							ebullets.append({"pos": e.pos + Vector2.from_angle(oa) * 24.0, "vel": Vector2.from_angle(oa) * 128.0, "r": 5.5, "life": 5.0, "dmg": 6.0 * tier_bullet_mult(e), "wave_orb": true})
 						rings.append({"pos": e.pos, "r": 12.0, "grow": 300.0, "life": 0.5, "max": 0.5, "color": Color(0.5, 0.95, 0.9)})
 						if int(e.get("song_count", 0)) % 2 == 0 and enemies.size() < 150:
 							var w = spawn_enemy("mistwraith", e.pos + Vector2(randf_range(-70, 70), randf_range(-70, 70)))
@@ -8409,7 +8523,7 @@ func update_enemies(delta: float) -> void:
 						var ea = to_player.angle()
 						for k in 7:
 							var fa2 = ea + (float(k) - 3.0) * 0.055
-							ebullets.append({"pos": e.pos + Vector2.from_angle(fa2) * 22.0, "vel": Vector2.from_angle(fa2) * 330.0, "r": 5.0, "life": 3.2, "dmg": 6.0, "wave_orb": true})
+							ebullets.append({"pos": e.pos + Vector2.from_angle(fa2) * 22.0, "vel": Vector2.from_angle(fa2) * 330.0, "r": 5.0, "life": 3.2, "dmg": 6.0 * tier_bullet_mult(e), "wave_orb": true})
 						burst(e.pos, Color(0.6, 0.95, 0.95), 14, 260.0)
 						if snd_enemy_shot != null:
 							play_sfx_at(snd_enemy_shot, -7.0, 0.6, e.pos)
@@ -8468,7 +8582,7 @@ func update_enemies(delta: float) -> void:
 					burst(e.pos, e.color, 22, 280.0)
 					for k in 8:
 						var ma = TAU * float(k) / 8.0
-						ebullets.append({"pos": e.pos + Vector2.from_angle(ma) * 14.0, "vel": Vector2.from_angle(ma) * 165.0, "r": 5.0, "life": 3.4, "dmg": 6.0, "wave_orb": true})
+						ebullets.append({"pos": e.pos + Vector2.from_angle(ma) * 14.0, "vel": Vector2.from_angle(ma) * 165.0, "r": 5.0, "life": 3.4, "dmg": 6.0 * tier_bullet_mult(e), "wave_orb": true})
 					damage_player(7.0, e)
 					continue
 			# --- Zone 4 Ice Ring behaviors (Dec 29, 2026)
@@ -8481,7 +8595,7 @@ func update_enemies(delta: float) -> void:
 				if float(e["wake_t"]) <= 0.0 and e.entered:
 					e["wake_t"] = 0.3
 					denial_zones.append({"pos": e.pos, "r": 26.0,
-						"life": 2.0, "max_life": 2.0, "tick": 0.0, "dmg": 2.0,
+						"life": 2.0, "max_life": 2.0, "tick": 0.0, "dmg": 2.0 * tier_bullet_mult(e),
 						"color": Color(0.62, 0.82, 1.0)})
 			"lancer":
 				# Picket Lancer: frost gathers on the lance (bright
@@ -8497,7 +8611,7 @@ func update_enemies(delta: float) -> void:
 						e["gather_t"] = randf_range(2.4, 3.4)
 						for k in 3:
 							var fa = to_player.angle() + (float(k) - 1.0) * 0.09
-							ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 26.0, "vel": Vector2.from_angle(fa) * 305.0, "r": 6.0, "life": 3.4, "dmg": 7.0, "ice_shard": true, "rot": fa})
+							ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 26.0, "vel": Vector2.from_angle(fa) * 305.0, "r": 6.0, "life": 3.4, "dmg": 7.0 * tier_bullet_mult(e), "ice_shard": true, "rot": fa})
 						if snd_enemy_shot != null:
 							play_sfx_at(snd_enemy_shot, -8.0, 1.15, e.pos)
 				else:
@@ -8580,7 +8694,7 @@ func update_enemies(delta: float) -> void:
 					e["volley_t"] = randf_range(2.4, 3.4)
 					for k in 2:
 						var ba = to_player.angle() + (float(k) - 0.5) * 0.12
-						ebullets.append({"pos": e.pos + Vector2.from_angle(ba) * 20.0, "vel": Vector2.from_angle(ba) * 232.0, "r": 5.5, "life": 3.8, "dmg": 6.0, "ice_shard": true, "rot": ba})
+						ebullets.append({"pos": e.pos + Vector2.from_angle(ba) * 20.0, "vel": Vector2.from_angle(ba) * 232.0, "r": 5.5, "life": 3.8, "dmg": 6.0 * tier_bullet_mult(e), "ice_shard": true, "rot": ba})
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -9.0, 0.95, e.pos)
 			"z4standard":
@@ -8597,7 +8711,7 @@ func update_enemies(delta: float) -> void:
 					var cbase = to_player.angle()
 					for k in 5:
 						var ca2 = cbase + (float(k) - 2.0) * 0.11
-						ebullets.append({"pos": e.pos + Vector2.from_angle(ca2) * 34.0, "vel": Vector2.from_angle(ca2) * 218.0, "r": 6.5, "life": 4.2, "dmg": 8.0, "crown_shard": true, "rot": ca2})
+						ebullets.append({"pos": e.pos + Vector2.from_angle(ca2) * 34.0, "vel": Vector2.from_angle(ca2) * 218.0, "r": 6.5, "life": 4.2, "dmg": 8.0 * tier_bullet_mult(e), "crown_shard": true, "rot": ca2})
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -7.0, 0.8, e.pos)
 				e["rally_t"] = float(e.get("rally_t", 9.0)) - delta
@@ -8643,7 +8757,7 @@ func update_enemies(delta: float) -> void:
 						var bb = to_player.angle()
 						for k in 9:
 							var ba2 = bb + (float(k) - 4.0) * 0.09
-							ebullets.append({"pos": e.pos + Vector2.from_angle(ba2) * 40.0, "vel": Vector2.from_angle(ba2) * 196.0, "r": 7.0, "life": 2.6, "dmg": 7.0, "cold_flame": true})
+							ebullets.append({"pos": e.pos + Vector2.from_angle(ba2) * 40.0, "vel": Vector2.from_angle(ba2) * 196.0, "r": 7.0, "life": 2.6, "dmg": 7.0 * tier_bullet_mult(e), "cold_flame": true})
 						if snd_enemy_shot != null:
 							play_sfx_at(snd_enemy_shot, -7.0, 0.6, e.pos)
 				else:
@@ -8655,7 +8769,7 @@ func update_enemies(delta: float) -> void:
 				if float(e.get("crack_t", 0.0)) <= 0.0 and e.entered and e.grace <= 0.0:
 					e["crack_t"] = 8.5
 					if e.get("strike", {}).is_empty():
-						e["strike"] = {"pos": player.pos, "t": 1.0, "tmax": 1.0, "r": 95.0, "dmg": 8.0,
+						e["strike"] = {"pos": player.pos, "t": 1.0, "tmax": 1.0, "r": 95.0, "dmg": 8.0 * tier_bullet_mult(e),
 							"color": Color(0.62, 0.82, 1.0), "pool": true, "pool_r": 85.0, "pool_life": 2.6, "pool_dmg": 3.0}
 			"carrier":
 				# Prize barge: slow heavy route across the arena, never chases.
@@ -8699,7 +8813,7 @@ func update_enemies(delta: float) -> void:
 						if absf(angle_difference(ba, gap_a)) < 0.42:
 							continue
 						ebullets.append({"pos": e.pos + Vector2.from_angle(ba) * 30.0,
-							"vel": Vector2.from_angle(ba) * 175.0, "r": 5.0, "life": 4.5, "dmg": 6.0}) # bullet dmg 5->6 (global difficulty, Dec 26, 2026)
+							"vel": Vector2.from_angle(ba) * 175.0, "r": 5.0, "life": 4.5, "dmg": 6.0 * tier_bullet_mult(e)}) # bullet dmg 5->6 (global difficulty, Dec 26, 2026)
 					burst(e.pos, Color(1.0, 0.82, 0.4), 14, 260.0)
 		var slow_t = float(e.get("tesla_slow_t", 0.0))
 		if slow_t > 0.0:
@@ -8746,8 +8860,9 @@ func update_enemies(delta: float) -> void:
 		if corridor_mode() and e.get("gate", 0) == 0 and float(e.pos.y) >= WORLD_H - 30.0:
 			# PAST THE PLAYER (redesign #2): no carrier to hit — a ship
 			# that blows through the whole corridor and out the back
-			# recycles to a fresh front spawn, pressure unbroken (same
-			# treatment as the far-behind recycle below).
+			# recycles to a fresh spawn edge (any direction, Dec 29,
+			# 2026), pressure unbroken (same treatment as the
+			# far-behind recycle below).
 			if not e.get("mini", false) and e.type != "scrapmine" and e.type != "rodwreck" and e.type != "gate_rod":
 				e.pos = spawn_point()
 				e.entered = false
@@ -8811,6 +8926,7 @@ func update_enemies(delta: float) -> void:
 			if e.type in ["z4floe", "z4standard"]: contact_dmg = 4.0 # terrain pieces, not rams
 			if e.get("elite", false): contact_dmg = 9.0 # was 8.0 (global difficulty, Dec 26, 2026)
 			if e.reactor: contact_dmg = 8.0 if e.type == "carrier" else 10.0 # barge is a prize, not a ram
+			contact_dmg += float(TIER_CONTACT_BONUS[clampi(int(e.get("spawn_tier", 0)), 0, 2)]) # ladder tiers ram harder (Dec 29, 2026)
 			damage_player(contact_dmg, e)
 
 
@@ -13318,6 +13434,15 @@ func damage_enemy(e: Dictionary, amount: float, _from_chain: bool, show_number: 
 		e["cryo_stacks"] = 0
 		dmg += cryo_shatter_enemy(e, false, void_delete)
 		e["cryo_shattering"] = false
+	# Group-wipe resistance (Dec 29, 2026, Christopher): ONE hit may
+	# take at most TIER_HIT_CAP of a ladder hull's max HP — a single
+	# burst, splash or screen special cannot delete an Elite or Rear
+	# Guard pack outright; the pack comes out hurt, not erased.
+	# Sustained fire lands many hits under the cap and kills at full
+	# pace. Rear Guard's cap (24%) is tighter than Elite's (34%).
+	var ladder_tier = int(e.get("spawn_tier", 0))
+	if ladder_tier > 0 and not e.get("mini", false):
+		dmg = minf(dmg, e.max_hp * float(TIER_HIT_CAP[ladder_tier]))
 	if show_number:
 		add_floater(e.pos + Vector2(0, -e.r - 6), str(int(dmg * 10)), Color(0.87, 0.96, 1.0), 14, 0.6)
 	e.hp -= dmg
@@ -13433,7 +13558,7 @@ func kill_enemy(e: Dictionary, deton_depth: int = 0, void_delete: bool = false) 
 		play_sfx(snd_streak, -7.0, 1.0 + minf(float(streak), 200.0) / 2000.0)
 	var big: bool = e.type in ["bulwark", "tug", "magnet", "carrier"]
 	var is_mini: bool = e.get("mini", false) or e.get("reactor", false)
-	var is_elite: bool = e.get("elite", false)
+	var is_elite: bool = e.get("elite", false) or int(e.get("spawn_tier", 0)) > 0 # ladder tiers feed like elites (Dec 29, 2026)
 	kc_feed(4 if is_mini else (2 if is_elite else 1)) # Kill Circuit: mini-bosses feed +4, elites +2
 	onslaught_feed((4.0 if is_mini else (2.0 if is_elite else 1.0)) * (2.0 if upgrades.get("slaughter", 0) > 0 else 1.0)) # Onslaught: same weighting, but the charge never decays; Slaughter Engine doubles the feed
 	if int(upgrades.get("slaughter", 0)) > 0:
@@ -14289,6 +14414,13 @@ func on_gate_cleared(e: Dictionary) -> void:
 	# shield. The gate pays in road supplies only, below.)
 	gate_idx += 1
 	floor_hold = false
+	if corridor_mode() and gate_idx == 1:
+		# Escalation ladder (Dec 29, 2026): the road's new tier is
+		# named where the player can learn it — a floater on the
+		# gate wreck, not a banner (banners are the big boss's).
+		add_floater(e.pos + Vector2(0, -110), "THE ELITE TAKE THE ROAD", Color(1.0, 0.85, 0.45), 17, 2.0)
+	elif corridor_mode() and gate_idx == 2:
+		add_floater(e.pos + Vector2(0, -110), "THE REAR GUARD ARRIVES", Color(1.0, 0.6, 0.5), 17, 2.0)
 	var bucket: Dictionary = e.get("bucket_ref", {})
 	if not bucket.is_empty() and not bucket.get("dead", false):
 		bucket["dead"] = true
@@ -18745,6 +18877,20 @@ func _draw() -> void:
 		if not e.get("entered", true) or float(e.get("grace", 0.0)) > 0.0:
 			# warp-in shimmer while spawn-protected
 			draw_arc(e.pos, e.r + 12.0, -time * 3.0, -time * 3.0 + TAU * 0.65, 24, Color(0.49, 0.98, 1.0, 0.55), 2.0, true)
+	# Painted ladder livery pass (Dec 29, 2026): drawn AFTER every
+	# hull so a plate is never buried under a neighbour in a dense
+	# pack. Elite wear the gold winged crest, Rear Guard the spiked
+	# gunmetal mantle — readable the instant a tiered ship enters.
+	# No flat markers, no tint shortcuts.
+	for e in enemies:
+		if not on_screen(e.pos, 90.0):
+			continue
+		var ladder_tier = int(e.get("spawn_tier", 0))
+		if ladder_tier > 0:
+			var plate_name = "elite_plate" if ladder_tier == 1 else "rearguard_plate"
+			# size floors: small hulls still get a crest that reads
+			var plate_len = maxf(e.r * (3.4 if ladder_tier == 1 else 3.6), 64.0 if ladder_tier == 1 else 74.0)
+			draw_sprite(plate_name, e.pos, (player.pos - e.pos).angle(), plate_len, Color(1, 1, 1, 0.97), shake_offset - cam)
 	for g in (death_ghosts if fx_live else []):
 		if on_screen(g.pos, 100.0):
 			var ga = clampf(g.life / g.max, 0.0, 1.0)
@@ -19186,32 +19332,16 @@ func draw_station_ring() -> void:
 func draw_corridor() -> void:
 	var y0 = cam.y - 70.0
 	var y1 = cam.y + H + 70.0
-	var pts_l = PackedVector2Array()
-	var pts_r = PackedVector2Array()
-	for i in 25:
-		var y = y0 + float(i) / 24.0 * (y1 - y0)
-		pts_l.append(Vector2(WORLD_CX - corridor_half(y), y))
-		pts_r.append(Vector2(WORLD_CX + corridor_half(y), y))
-	# gradient trench walls (dark outward, translucent at rail)
-	var wall_dark = Color(0.02, 0.04, 0.09) if selected_stage == 3 else (Color(0.05, 0.02, 0.1) if selected_stage == 2 else (Color(0.05, 0.11, 0.12) if selected_stage == 1 else Color(0.035, 0.05, 0.09)))
-	var wall_edge = Color(0.1, 0.18, 0.3) if selected_stage == 3 else (Color(0.15, 0.1, 0.26) if selected_stage == 2 else (Color(0.1, 0.22, 0.23) if selected_stage == 1 else Color(0.09, 0.13, 0.2)))
-	var wall_l = PackedVector2Array([Vector2(WORLD_CX - 580.0, y0)]) # outer beyond max half (520): no bowtie/triangulation error
-	wall_l.append_array(pts_l)
-	wall_l.append(Vector2(WORLD_CX - 580.0, y1))
-	var cols_l = PackedColorArray()
-	cols_l.append(wall_dark)
-	for p in pts_l:
-		cols_l.append(wall_edge)
-	cols_l.append(wall_dark)
-	draw_polygon(wall_l, cols_l)
-	var rev = pts_r.duplicate()
-	rev.reverse()
-	var wall_r = PackedVector2Array([Vector2(WORLD_CX + 580.0, y0), Vector2(WORLD_CX + 580.0, y1)])
-	wall_r.append_array(rev)
-	var cols_r = PackedColorArray([wall_dark, wall_dark])
-	for p in rev:
-		cols_r.append(wall_edge)
-	draw_polygon(wall_r, cols_r)
+	# OPEN FIELD (Dec 29, 2026, Christopher): the corridor's visual
+	# side walls are GONE — no trench polygons, no margin wall
+	# plates, no neon rails, no pylon detail. With arrivals coming
+	# from every direction the field must LOOK like open space. The
+	# play-area bound still exists as an INVISIBLE clamp
+	# (corridor_half in the movement code) — a soft limit the player
+	# can feel but never see. Forward travel is carried by the
+	# parallax backdrop, the streaming star/dust layers, the
+	# world-fixed margin scenery and props scrolling past, and the
+	# journey bar — not by walls.
 	# end caps: corridor terminates in gate structures
 	for cap_y in [0.0, WORLD_H]:
 		if cap_y > y0 - 220.0 and cap_y < y1 + 220.0 and spr("gate") != null:
@@ -19225,41 +19355,6 @@ func draw_corridor() -> void:
 			var half_c = corridor_half(cap_y)
 			draw_line(Vector2(WORLD_CX - half_c, cap_y), Vector2(WORLD_CX + half_c, cap_y), Color(MAGENTA, 0.85), 4.0, true)
 			draw_line(Vector2(WORLD_CX - half_c, cap_y), Vector2(WORLD_CX + half_c, cap_y), Color(MAGENTA, 0.25), 11.0, true)
-	# panel seams + gantry ribs fixed in world space (scroll past as you roam)
-	var rib = floorf(y0 / 108.0) * 108.0
-	while rib < y1:
-		var half = corridor_half(rib)
-		draw_line(Vector2(WORLD_CX - half - 64.0, rib + 10), Vector2(WORLD_CX - half - 6.0, rib + 14), Color(0.35, 0.45, 0.75, 0.1), 1.4, true)
-		draw_line(Vector2(WORLD_CX + half + 64.0, rib + 10), Vector2(WORLD_CX + half + 6.0, rib + 14), Color(0.35, 0.45, 0.75, 0.1), 1.4, true)
-		draw_line(Vector2(WORLD_CX - half, rib + 54.0), Vector2(WORLD_CX - half + 26, rib + 74.0), Color(0.24, 0.47, 1.0, 0.55), 2.0, true)
-		draw_line(Vector2(WORLD_CX + half, rib + 54.0), Vector2(WORLD_CX + half - 26, rib + 74.0), Color(0.24, 0.47, 1.0, 0.55), 2.0, true)
-		# solid margin wall plates: plated trench walls with seams and bolts
-		for wside in [-1.0, 1.0]:
-			var whalf = corridor_half(rib + 54.0)
-			var wx0 = WORLD_CX + wside * (whalf + 26.0)
-			var wx1 = WORLD_CX + wside * (whalf + 240.0)
-			var wcol = Color(0.08, 0.13, 0.22) if selected_stage == 3 else (Color(0.09, 0.18, 0.19) if selected_stage == 1 else (Color(0.14, 0.1, 0.21) if selected_stage == 2 else Color(0.12, 0.15, 0.21)))
-			if int(rib / 108.0) % 2 == 0:
-				wcol = wcol.lightened(0.16)
-			draw_rect(Rect2(minf(wx0, wx1), rib + 3.0, absf(wx1 - wx0), 102.0), wcol)
-			draw_line(Vector2(wx0, rib + 3.0), Vector2(wx1, rib + 3.0), Color(0, 0, 0, 0.5), 2.4, true)
-			draw_line(Vector2(wx0, rib + 6.0), Vector2(wx1, rib + 6.0), Color(1, 1, 1, 0.13), 1.4, true)
-			for wbolt in 3:
-				var bx = wx0 + wside * (36.0 + float(wbolt) * 68.0)
-				draw_circle(Vector2(bx, rib + 16.0), 2.6, Color(0.04, 0.05, 0.07))
-				draw_circle(Vector2(bx - 0.8, rib + 15.2), 1.1, Color(0.85, 0.9, 0.94, 0.7))
-		rib += 108.0
-	# neon rails: artificial rail lighting (fixtures, not sunlight)
-	var rail_col = Color(0.55, 0.8, 1.0) if selected_stage == 3 else (Color(0.3, 0.95, 0.9) if selected_stage == 2 else (Color(0.2, 0.95, 0.82) if selected_stage == 1 else Color(1.0, 0.62, 0.28)))
-	draw_polyline(pts_l, Color(rail_col, 0.32), 8.0, true)
-	draw_polyline(pts_r, Color(rail_col, 0.32), 8.0, true)
-	draw_polyline(pts_l, Color(rail_col, 0.92), 3.0, true)
-	draw_polyline(pts_r, Color(rail_col, 0.92), 3.0, true)
-	for side in [-1.0, 1.0]:
-		for k in 9:
-			var y = cam.y - 40.0 + fmod(float(k) * 97.0 + time * 420.0, H + 80.0)
-			var x = WORLD_CX + side * corridor_half(y)
-			draw_line(Vector2(x, y), Vector2(x, y + 22), Color(0.8, 1.0, 0.96, 0.75) if selected_stage == 1 else Color(1.0, 0.88, 0.62, 0.75), 2.2, true)
 	draw_mid_scenery(y0, y1)
 	draw_near_debris(y0, y1)
 	if corridor_mode():
@@ -19268,9 +19363,10 @@ func draw_corridor() -> void:
 		draw_obstacles()
 		draw_denial_zones()
 		draw_ice_columns()
-	draw_rail_detail(y0, y1)
-	# scenery OUTSIDE rails only, deterministic per world row: asteroids in
-	# Zone 1, dead hulls / cargo pods / debris in the Derelict Fleet.
+	# Open-field margin scenery, deterministic per world row: asteroids in
+	# Zone 1, dead hulls / cargo pods / debris in the Derelict Fleet — free-
+	# floating objects in open space now (no rails), scrolling past as the
+	# player travels: a forward-motion cue that survives the wall removal.
 	var row = int(floorf(y0 / 150.0)) - 1
 	while row < int(floorf(y1 / 150.0)) + 2:
 		for side in [-1.0, 1.0]:
@@ -20134,58 +20230,6 @@ func draw_near_debris(y0: float, y1: float) -> void:
 					var scol = Color(0.55, 0.85, 0.82, 0.28 + scatter01(seed2, 167) * 0.3) if selected_stage == 1 else Color(0.72, 0.82, 1.0, 0.24 + scatter01(seed2, 167) * 0.28)
 					draw_circle(Vector2(sx, sy), 0.7 + scatter01(seed2, 173) * 1.9, scol)
 			lane += 1
-
-
-func draw_rail_detail(y0: float, y1: float) -> void:
-	# Solid pylon plates, hazard tabs, edge lights, sector signage.
-	var accent = Color(0.25, 0.95, 0.84) if selected_stage == 1 else (Color(0.72, 0.5, 1.0) if selected_stage == 2 else Color(1.0, 0.62, 0.28))
-	var plate_col = Color(0.22, 0.34, 0.36) if selected_stage == 1 else (Color(0.25, 0.19, 0.36) if selected_stage == 2 else Color(0.28, 0.32, 0.4))
-	var post = floorf(y0 / 108.0) * 108.0
-	while post < y1:
-		for side in [-1.0, 1.0]:
-			var px = WORLD_CX + side * (corridor_half(post + 54.0) + 11.0)
-			var pc = Vector2(px, post + 54.0)
-			solid_poly(sc_rect(pc, Vector2(9, 17), 0.0), plate_col, accent, int(post / 108.0))
-			draw_line(pc + Vector2(-6, -6), pc + Vector2(6, -6), Color(0, 0, 0, 0.45), 2.0, true)
-			draw_line(pc + Vector2(-6, 3), pc + Vector2(6, 3), Color(0, 0, 0, 0.45), 2.0, true)
-			for bolt in [Vector2(-5, -13), Vector2(5, -13), Vector2(-5, 13), Vector2(5, 13)]:
-				draw_circle(pc + bolt, 1.9, Color(0.06, 0.07, 0.1))
-				draw_circle(pc + bolt + Vector2(-0.6, -0.6), 0.9, Color(0.88, 0.92, 0.96, 0.85))
-			var idx = int(post / 108.0)
-			if idx % 3 == 0:
-				for hi in 3:
-					var hy = -9.0 + float(hi) * 9.0
-					draw_line(pc + Vector2(-7, hy + 5), pc + Vector2(7, hy - 2),
-						Color(0.96, 0.77, 0.2), 3.2, true)
-			var lit = int(time * 2.0 + float(idx) + (0.0 if side > 0.0 else 1.0)) % 2 == 0
-			draw_circle(Vector2(px, post + 32.0), 4.0, Color(0.08, 0.1, 0.13))
-			if lit and selected_stage == 0 and quality < 2:
-				glow_disc(self, Vector2(px, post + 32.0), 17.0, accent, 0.3)
-			draw_circle(Vector2(px, post + 32.0), 2.9, Color(accent, 0.98) if lit else Color(accent, 0.35))
-		post += 108.0
-	var sec = int(floorf(y0 / 540.0)) - 1
-	while sec < int(floorf(y1 / 540.0)) + 2:
-		var sy = float(sec) * 540.0 + 270.0
-		if sy > -80.0 and sy < WORLD_H + 80.0:
-			var side3 = 1.0 if sec % 2 == 0 else -1.0
-			var sx = WORLD_CX + side3 * (corridor_half(sy) + 40.0)
-			if spr("prop_sign") != null:
-				draw_texture_rect(spr("prop_sign"), Rect2(sx - 42, sy - 21, 84, 42), false, Color(0.75, 0.82, 0.95))
-			else:
-				solid_poly(sc_rect(Vector2(sx, sy), Vector2(38, 20), 0.0),
-					Color(0.16, 0.26, 0.28) if selected_stage == 1 else Color(0.2, 0.24, 0.32),
-					accent, sec * 3)
-			draw_rect(Rect2(sx - 38, sy - 18, 76, 36), Color(0, 0, 0, 0.45))
-			draw_rect(Rect2(sx - 34, sy - 16, 68, 32), Color(accent, 0.85), false, 1.8)
-			for bolt2 in [Vector2(-33, -15), Vector2(33, -15), Vector2(-33, 15), Vector2(33, 15)]:
-				draw_circle(Vector2(sx, sy) + bolt2, 2.0, Color(0.07, 0.09, 0.11))
-			var zone_name = "RING" if selected_stage == 3 else ("SHALLOWS" if selected_stage == 2 else ("FLEET" if selected_stage == 1 else "BELT"))
-			text(zone_name + " " + str(absi(sec) % 9 + 1).pad_zeros(2),
-				Vector2(sx - 34.0, sy + 1.0), 12, Color(accent, 0.98),
-				HORIZONTAL_ALIGNMENT_CENTER, 68.0)
-			text("PLANETFALL", Vector2(sx - 34.0, sy + 13.0), 8,
-				Color(0.88, 0.92, 0.96, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 68.0)
-		sec += 1
 
 
 func draw_scenery_overlay_ci(ci, c: Vector2, side: float, hsh: int, r: float, stage: int = -1) -> void:
