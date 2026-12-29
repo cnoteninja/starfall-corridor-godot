@@ -774,3 +774,43 @@ Christopher's live playtest notebook, all items approved and shipped:
   their ring entry until their corridor conversion.
 - Totals unchanged: 26 powers / 40 fusion pairs / 28 evolutions /
   11 triples.
+
+---
+
+## Addendum — Corridor Redesign #2 (Dec 28, 2026, Christopher's playtest verdicts)
+
+- **Levels are 5:00.** Zone 1 corridor journey 720s → 300s on every tier
+  (gates ~1:40 / ~3:20, boss at 5:00). The spawn/ramp curves stay
+  fraction-keyed on a virtual 720s road, so the whole escalation arc
+  compresses proportionally. Roster totals unchanged (26 / 40 / 28 / 11).
+- **Tiers are INTENSITY, not clocks.** Normal spawn_mult 1.0 / Turbo
+  0.78 / Light Speed 0.60 (director interval), elite_bonus +0 / +0.03 /
+  +0.06, dart_bonus +0 / +6 / +12 weight. Reward multipliers unchanged
+  (×1.25 / ×1.5). Star-map chips and TESTER-GUIDE rewritten to match.
+- **Carrier defense REMOVED.** The carrier is transport: deck launch,
+  departs, returns for a ~3.4s extraction on boss death, then the win
+  screen. Deleted: shield/hull pools, leaks, kamikaze carrier impacts,
+  gate maul, gate shield-restore, barrier band + player floor,
+  carrier-hunter dart strain (darts are fast player-hunters now),
+  CARRIER DESTROYED outcome. Mini-bosses press to 460px above the
+  player and hold at fighting range. Lose = SHIP DESTROYED only.
+- **3-lives system REMOVED** (same day, addendum): no spare lives,
+  respawn, build-wipe-continue, HUD icons, or refills. One ship, one
+  life; XP banks on a loss, shards bank nothing.
+- **Mini-boss anchor (addendum 2):** adaptive DPS×TTK gate sizing is
+  superseded. Gravehauler and The Surveyor sit at 1,050 HP = 50% of
+  Stoneheart's 2,100, with damage in the same proportion (fan bullets
+  3.5 vs boss 7; slam 7 vs charge 14; stake/contact 5 vs contact 10).
+- **12 zones (addendum 3):** STAGES extended to 12 slots; Zones 9–12
+  are unnamed TBD locked previews (no content built). CHART_COSTS
+  extended to 11 transitions: 2,2,2,3,3,4,4,4,5,5,6 = 40 first-clears
+  (Nyx's extension, pending Christopher's veto). Load-bearing 8s left
+  untouched for the parked story session: campaign_complete() counts
+  8 recovered fragments; the ending screen prints (%d/8 recovered);
+  zone_fragment_id() is hardcoded for zones 1–3 only.
+- **Economy re-tune (same pass):** ZONE1_KILL_BUDGET 1650 -> 880. The
+  1,650 was the 720s budget; on the 5:00 clock at the measured human
+  pace (~2.3 kills/s) a run lands ~850 kills, so floors are now
+  249 / 499 / 748 and the upgrade curve pays ~11-12 draft choices by
+  the boss (build completes at the boss). The verification bot (perfect
+  aim, invulnerable) kills ~26/s and is NOT the pacing reference.

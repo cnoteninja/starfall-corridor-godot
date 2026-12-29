@@ -485,16 +485,22 @@ const META_CORE_LINKS := [0, 5, 12] # one spoke per branch
 # lives in this one constants block — a rename is a one-line swap.
 const CHART_TERM := "CHARTED" # noun form used in UI ("CHARTED 1/2")
 const CHART_VERB := "charted" # "Ember Runner has charted Zone 1"
-const CHART_COSTS := [0, 2, 2, 2, 3, 4, 4, 5] # by TARGET zone index: Zone 2 costs 2 chartings on Zone 1, ... Zone 8 costs 5 on Zone 7 (BxP mirror, 22 total)
+const CHART_COSTS := [0, 2, 2, 2, 3, 3, 4, 4, 4, 5, 5, 6] # by TARGET zone index: Zone 2 costs 2 chartings on Zone 1, ... Zone 12 costs 6 on Zone 11. 12 zones (Dec 28, 2026, Christopher's pick): the 11-transition ladder 2,2,2,3,3,4,4,4,5,5,6 = 40 total first-clears is Nyx's Ball x Pit-style extension of the original 22 — PENDING Christopher's veto.
 const FIRST_CLEAR_BONUS := 150 # ◆ paid once per ship per zone on its first clear
-# Speed tiers (Zone 1 pilot): same total load, compressed clock.
-# dur = Zone 1 journey seconds; mult = banked-◆ multiplier on a clear.
+# Intensity tiers (Zone 1 pilot; redesigned Dec 28, 2026, Christopher:
+# "turbo and light speed are how fast the enemies can come in and be
+# disruptive"). Tiers are INTENSITY, not clocks: every tier runs the
+# same 5:00 level (RUN_DURATION). spawn_mult scales the director's
+# spawn interval (< 1 = arrivals come faster); elite_bonus adds to the
+# elite roll; dart_bonus shifts the type mix toward darts (the fast,
+# disruptive strain). mult = banked-◆ multiplier on a clear (unchanged).
+const RUN_DURATION := 300.0 # Zone 1 corridor journey: 5:00 on EVERY tier (was 720/540/420 by tier)
 const TIERS := [
-	{"id": "normal", "name": "NORMAL", "dur": 720.0, "mult": 1.0},
-	{"id": "turbo", "name": "TURBO", "dur": 540.0, "mult": 1.25},
-	{"id": "lightspeed", "name": "LIGHT SPEED", "dur": 420.0, "mult": 1.5},
+	{"id": "normal", "name": "NORMAL", "mult": 1.0, "spawn_mult": 1.0, "elite_bonus": 0.0, "dart_bonus": 0.0},
+	{"id": "turbo", "name": "TURBO", "mult": 1.25, "spawn_mult": 0.78, "elite_bonus": 0.03, "dart_bonus": 6.0},
+	{"id": "lightspeed", "name": "LIGHT SPEED", "mult": 1.5, "spawn_mult": 0.60, "elite_bonus": 0.06, "dart_bonus": 12.0},
 ]
-const ZONE1_KILL_BUDGET := 1650 # corridor Zone 1 pacing budget (density/sec unchanged from the 920-in-400s curve)
+const ZONE1_KILL_BUDGET := 880 # corridor Zone 1 pacing budget, re-derived for the 5:00 clock (Dec 28, 2026): the old 1,650 was the 720s budget at the measured ~2.3 kills/s human pace (920 kills / 400s). Same per-second density on 300 journey-seconds + gate-fight trickle lands ~850 kills a run, so the budget is 880 and the 85% floors (249 / 499 / 748) stay invisible in a fighting run and only stop a turtle. At that pace the upgrade curve pays ~11-12 draft choices by the boss — the build completes AT the boss, not long before it.
 # Kill floors (Option C's guard): ~85% of the pro-rata budget at each
 # checkpoint. Invisible in a fighting run; they only stop a turtle.
 const KILL_FLOOR_FRAC := 0.85
@@ -546,8 +552,10 @@ var stage_sel = 0
 var selected_stage = 0
 var ships_return = "title"
 var special_charges = 3 # ship special weapon, 3 uses per run
-const RUN_LIVES_MAX = 3
-var run_lives = RUN_LIVES_MAX # LIVES (Dec 28, 2026, Christopher): 3 ships per run — death costs one
+# ONE SHIP, ONE LIFE (Dec 28, 2026, Christopher): the 3-lives system
+# shipped in 553044a is REMOVED — no spare lives, no respawn, no
+# build-wipe-and-continue. Hull death ends the run (SHIP DESTROYED);
+# XP still banks on a loss, shards bank nothing (the standing rule).
 var special_flash_t = 0.0
 var special_flash_col = Color.WHITE # where ship-select Back goes: title or stages
 # --- Specials spectacle pass (Christopher, Dec 27, 2026): VISUALS ONLY.
@@ -571,6 +579,14 @@ const STAGES := [
 	{"name": "BLACK MARKET PORT", "boss": "Dockmaster", "fragment": "GILDED SEED", "note": "The Cartel prices everything. Even suns.", "unlocked": false, "pos": Vector2(586, 224), "threat": 4, "faction": "Cartel auction · every faction present", "lore": "The Cartel will auction the Gilded Seed to the highest bidder. Every faction sends a buyer. Nobody sends a fleet.", "taunt": "No credit. No mercy. Bidding starts at a sunrise."},
 	{"name": "DEAD STAR", "boss": "Void Reaper", "fragment": "WIDOW'S EYE", "note": "The machines buried their dead here.", "unlocked": false, "pos": Vector2(498, 148), "threat": 5, "faction": "Machine Collective graveyard", "lore": "Dead machines drift around the Widow's Eye. The Collective wants its power back, whatever it costs the living.", "taunt": "Your side was chosen for you, shard-runner. The dark already knows."},
 	{"name": "GATEKEEPER DOOR", "boss": "The Listener", "fragment": "FIRST LIGHT", "note": "Something on the other side is listening.", "unlocked": false, "pos": Vector2(628, 112), "threat": 5, "faction": "The Listener is waiting", "lore": "First Light. Every plan arrives here. The Listener plan is simple: take the sun away and doom every world in this system.", "taunt": "I heard every sunrise you carried."},
+	# Zones 9-12 (Dec 28, 2026, Christopher's pick: 12 zones): STRUCTURAL
+	# placeholders only — locked previews. Names, bosses, fragments and
+	# rosters are TBD by design and get their own design sessions; do
+	# NOT invent content for them here.
+	{"name": "TBD", "boss": "TBD", "fragment": "TBD", "note": "Uncharted space — design session pending.", "unlocked": false, "pos": Vector2(636, 420), "threat": 5, "faction": "TBD", "lore": "Nothing is charted here yet.", "taunt": "..."},
+	{"name": "TBD", "boss": "TBD", "fragment": "TBD", "note": "Uncharted space — design session pending.", "unlocked": false, "pos": Vector2(520, 452), "threat": 5, "faction": "TBD", "lore": "Nothing is charted here yet.", "taunt": "..."},
+	{"name": "TBD", "boss": "TBD", "fragment": "TBD", "note": "Uncharted space — design session pending.", "unlocked": false, "pos": Vector2(404, 428), "threat": 5, "faction": "TBD", "lore": "Nothing is charted here yet.", "taunt": "..."},
+	{"name": "TBD", "boss": "TBD", "fragment": "TBD", "note": "Uncharted space — design session pending.", "unlocked": false, "pos": Vector2(292, 458), "threat": 5, "faction": "TBD", "lore": "Nothing is charted here yet.", "taunt": "..."},
 ]
 var salvage = 0 # mission pay / recovered material. DEATH RULE (Dec 28, 2026): a failed run banks NOTHING — only ship XP crosses the border on a loss (valve V2).
 var last_salvage = 0
@@ -672,24 +688,23 @@ var prop_timer = 0.0
 var trickle_timer = 0.0 # siege-trickle pacing during gate fights
 var trickle_age = 0.0 # seconds the current gate fight has run (trickle decays after ~90s)
 var run_new_charting = false # this run's win charted a new zone for the flown ship
-# --- Phase 2 corridor (Dec 28, 2026): carrier defense, obstacles, gates ---
-const CARRIER_LINE_Y := WORLD_H - 40.0 # carrier line at the near (bottom) edge: y=1960
-const CARRIER_SHIELD_MAX := 900.0 # Dec 28, 2026 (Christopher): "200 percent stronger" than the 300 original = TRIPLE — 225 trash / 128 standard / 64 heavy impacts to drop; the mini-boss maul (12/s) needs ~75s sustained to eat it
-const CARRIER_HULL_MAX := 100.0
-const GATE_RESTORE := 90.0 # gate clear restores a FLAT +90 carrier shield — held at the old 30%-of-300 value when the max tripled (Dec 28, 2026)
-const GATE_MAUL_DPS := 12.0 # mini-boss mauling the carrier line, dmg/s
+# --- Corridor: obstacles, gates, carrier TRANSPORT (Dec 28, 2026) ---
+# CARRIER DEFENSE IS REMOVED (Christopher, redesign #2): the carrier
+# is transport now — no shield, no hull, no leaks, no maul, no
+# CARRIER DESTROYED outcome, no barrier floor, no carrier-hunters.
+# It LAUNCHES the player off its deck, LEAVES the scene, and RETURNS
+# to extract the player when the boss dies. Losing is SHIP DESTROYED
+# only. DECK_Y is just the launch/extraction line near the bottom
+# edge — nothing defends it and nothing collides with it.
+const DECK_Y := WORLD_H - 40.0 # launch deck line at the near (bottom) edge: y=1960
 const CORRIDOR_ALIVE_CAP := 38 # Act III floor (26) + surge headroom; readability cap
 const OBSTACLE_MAX := 6
-const HUNTER_FRACTION = 0.5 # share of corridor DARTS that are carrier-hunters (darts run ~15% of Act I spawns, ~25-30% late — hunters land at ~8-15% of all arrivals)
-func carrier_hunter(e: Dictionary) -> bool:
-	return bool(e.get("hunter", false))
-func hunter_pulse() -> float:
-	return 0.5 + 0.5 * sin(time * 6.0)
-var carrier_shield := CARRIER_SHIELD_MAX
-var carrier_hull := CARRIER_HULL_MAX
-var lose_cause := "" # "" | "ship" | "carrier" — the lose screen reads this
-var carrier_flash_t := 0.0 # bottom-edge hit flash timer
-var carrier_warn_t := 0.0 # "CARRIER UNDER FIRE" floater throttle
+const GATE_HOLD_RANGE := 460.0 # advancing mini-bosses press to this gap above the player, then hold and fight
+const GATE_HP_FRAC := 0.5 # mini-boss anchor (Dec 28, 2026): ~half the zone boss's HP — the anchor rules, no adaptive sizing
+var carrier_state := "gone" # "deck" (launch) | "departing" | "gone" | "arriving" (extraction) | "docked"
+var carrier_pos := Vector2(WORLD_CX, WORLD_H + 460.0) # carrier sprite center (world)
+var carrier_t := 0.0 # time in the current carrier state
+var extract_t := 0.0 # extraction sequence clock (corridor boss down)
 var obstacles: Array = [] # corridor field obstacles {pos,r,hp,max_hp,dmg,kind,rot,spin,scale}
 var obstacle_timer := 3.0
 var floor_timer := 0.0 # pressure-floor refill cadence
@@ -1952,7 +1967,7 @@ func zone_boss_time() -> float:
 		return 450.0 # Zone 3: longer run, denser sky (Dec 27, 2026)
 	if selected_stage == 1:
 		return 425.0
-	return float(TIERS[active_tier()].dur) # corridor Zone 1: 720 / 540 / 420 by tier
+	return RUN_DURATION # corridor Zone 1: 5:00 on every tier (redesign #2)
 
 
 # --- Corridor + CHARTED + leveling helpers (Dec 28, 2026) --------------
@@ -1974,9 +1989,26 @@ func tier_mult() -> float:
 	return float(TIERS[active_tier()].mult)
 
 
-func tier_compression() -> float:
-	# Spawn/scroll compression vs Normal (1.0 / 0.75 / 0.583).
-	return float(TIERS[active_tier()].dur) / 720.0
+func tier_spawn_mult() -> float:
+	# Tier intensity (redesign #2): the director's spawn-interval
+	# multiplier — 1.0 Normal / 0.78 Turbo / 0.60 Light Speed. The
+	# clock is identical on every tier; only the pressure changes.
+	return float(TIERS[active_tier()].spawn_mult)
+
+
+func tier_elite_bonus() -> float:
+	return float(TIERS[active_tier()].elite_bonus)
+
+
+func tier_dart_bonus() -> float:
+	return float(TIERS[active_tier()].dart_bonus)
+
+
+func journey_seconds(virtual: float) -> float:
+	# The spawn/ramp curves are authored against a virtual 720s road
+	# (fraction-keyed). Convert a virtual-road second count to real
+	# journey seconds on the 5:00 clock.
+	return virtual * (RUN_DURATION / 720.0)
 
 
 func journey_frac() -> float:
@@ -2413,7 +2445,6 @@ func start_run(continued: bool = false, quick: bool = false) -> void:
 	pending_choices = 0; held_core = false; pending_boss = false
 	offer_grace_t = 0.0
 	special_charges = 3; special_flash_t = 0.0
-	run_lives = RUN_LIVES_MAX # fresh sortie (incl. zone continue): 3 lives
 	kills = 0; run_kills = 0
 	upgrades_earned = 0; upgrade_progress = 0; upgrade_cost = FIRST_UPGRADE_COST
 	upgrade_flash_t = 0.0
@@ -2444,14 +2475,17 @@ func start_run(continued: bool = false, quick: bool = false) -> void:
 	# Corridor journey state (Zone 1 pilot): fresh road every segment.
 	run_tier = sel_tier if selected_stage == 0 else 0
 	if selected_stage == 0:
-		surge_timer = 118.0 * tier_compression() # first surge at the same journey fraction on every tier
+		surge_timer = journey_seconds(118.0) # first surge at the same journey fraction on every tier
 	journey_t = 0.0; journey_done = false
 	gate_idx = 0; gate_active = false; gate_enemy = {}
 	floor_hold = false; scroll_speed = 0.0
 	corridor_props.clear(); prop_timer = 0.0
 	trickle_timer = 0.0; trickle_age = 0.0
-	carrier_shield = CARRIER_SHIELD_MAX; carrier_hull = CARRIER_HULL_MAX
-	lose_cause = ""; carrier_flash_t = 0.0; carrier_warn_t = 0.0
+	# Carrier transport (redesign #2): fresh entries start on the
+	# deck; quick retries skip the deck and the carrier is just gone.
+	carrier_state = "deck" if corridor_mode() else "gone"
+	carrier_pos = Vector2(WORLD_CX, DECK_Y + 46.0)
+	carrier_t = 0.0; extract_t = 0.0
 	obstacles.clear(); obstacle_timer = 3.0; floor_timer = 0.0
 	gate_intro_t = 0.0; dps_log.clear(); gate_last_ttk = 0.0
 	run_new_charting = false; run_levelups = []
@@ -2460,10 +2494,11 @@ func start_run(continued: bool = false, quick: bool = false) -> void:
 	# Carrier launch: arm the deck start on fresh entries (stage
 	# select, ship select, zone continue); quick retries (R / restart
 	# buttons) skip the fanfare and start in the corridor directly.
-	launch_from = Vector2(WORLD_CX, CARRIER_LINE_Y + 30.0)
+	launch_from = Vector2(WORLD_CX, DECK_Y + 30.0)
 	launch_to = player.pos
 	if quick or not corridor_mode():
 		launch_t = 0.0
+		carrier_state = "gone"
 	else:
 		launch_t = LAUNCH_DUR
 		player.pos = launch_from
@@ -3547,6 +3582,8 @@ func _process(delta: float) -> void:
 				offer_grace_t = maxf(0.0, offer_grace_t - delta)
 				upgrade_flash_t = maxf(0.0, upgrade_flash_t - delta)
 				reactor_spawn_cd = maxf(0.0, reactor_spawn_cd - delta)
+				if corridor_mode():
+					update_carrier(delta)
 				update_player(delta)
 				rebuild_enemy_grid() # fresh grid for weapons (was last frame's)
 				update_weapons(delta)
@@ -3574,6 +3611,8 @@ func _process(delta: float) -> void:
 				update_bullets(delta)
 				if warning_t <= 0.0:
 					state = "boss"
+			"extraction":
+				update_extraction(delta) # carrier pickup after a corridor boss kill
 	if not paused:
 		present_pending() # frame end: instant presentations (upgrade choices / held core / boss)
 	# engine trail ribbon points
@@ -3613,6 +3652,11 @@ func update_player(delta: float) -> void:
 				Vector2(randf_range(-25, 25), randf_range(120, 230)), Color(0.45, 0.85, 1.0), randf_range(0.25, 0.45)))
 		if launch_t <= 0.0:
 			player.pos = launch_to
+			if corridor_mode() and carrier_state == "deck":
+				# Launched: the carrier LEAVES (redesign #2) — it
+				# drops back and is gone until the extraction.
+				carrier_state = "departing"
+				carrier_t = 0.0
 		return
 	var dir = Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): dir.x -= 1
@@ -3713,13 +3757,9 @@ func update_player(delta: float) -> void:
 	player.pos += player.vel * delta
 	var half = corridor_half(player.pos.y) - 24.0
 	player.pos.x = clampf(player.pos.x, W / 2 - half, W / 2 + half)
-	var y_floor = WORLD_H - 60.0
-	if corridor_mode() and launch_t <= 0.0:
-		# The carrier shield line is the player's floor (Dec 28, 2026):
-		# the barrier seals behind the launch — no flying back through
-		# it, shield up OR down. A wall, not a hazard: no damage.
-		y_floor = CARRIER_LINE_Y - 26.0
-	player.pos.y = clampf(player.pos.y, 60.0, y_floor)
+	# No barrier floor (redesign #2): the carrier is gone after the
+	# launch, so the corridor's own world bounds are the only floor.
+	player.pos.y = clampf(player.pos.y, 60.0, WORLD_H - 60.0)
 	if upgrades.get("speed", 0) > 0 and randf() < 0.7:
 		add_particle(mk_particle(player.pos + Vector2(randf_range(-8, 8), 12), Vector2(randf_range(-15, 15), 90), Color(0.22, 0.91, 1.0), 0.4))
 	player.fire_timer -= delta
@@ -7115,6 +7155,11 @@ func zone_ramp(t: float, difficulty := ZONE_DIFFICULTY, dur_override := 0.0) -> 
 		var base_hp = float(ramp.hp_scale)
 		var open_hp = lerpf(1.15, base_hp, smoothstep(0.0, 120.0, t))
 		var chp = maxf(base_hp, open_hp) if cf < 0.34 else base_hp
+		if t >= 80.0:
+			# Tier intensity (redesign #2): Turbo/Light Speed add
+			# elites on top of the base curve — more disruptive
+			# composition, same clock.
+			ramp.elite_chance = float(ramp.elite_chance) + tier_elite_bonus()
 		if cf > 2.0 / 3.0:
 			chp = lerpf(chp, 3.4, smoothstep(2.0 / 3.0, 1.0, cf))
 			ramp.elite_chance = float(ramp.elite_chance) + 0.04
@@ -7193,14 +7238,10 @@ func tag_vector(e: Dictionary) -> void:
 	# TARGETING DOCTRINE (Dec 28, 2026, Christopher): corridor
 	# arrivals dive AT THE PLAYER — an intercept course, not a
 	# stream down the road (the old fixed down/diagonal vectors are
-	# gone). Carrier-hunters are the exception: their vector is the
-	# carrier line, straight down, from the first frame.
+	# gone). No exceptions (redesign #2): the carrier-hunter strain
+	# is deleted with carrier defense — EVERY arrival hunts the
+	# player, darts included.
 	var v = corridor_vector()
-	if carrier_hunter(e):
-		e["vec_dir"] = Vector2.DOWN
-		e["vec_speed"] = float(e.speed) * 1.15
-		e["vec_t"] = 0.8
-		return
 	e["vec_dir"] = (player.pos - e.pos).normalized() if e.pos != player.pos else Vector2(v[0])
 	e["vec_speed"] = float(v[1])
 	e["vec_t"] = 0.8
@@ -7243,14 +7284,14 @@ func update_spawning(delta: float) -> void:
 	if corridor_mode():
 		floor_timer -= delta
 		if floor_timer <= 0.0 and enemies.size() < corridor_floor_target() and enemies.size() < alive_cap:
-			floor_timer = 0.35 * tier_compression() # tier-scaled: load identity holds across tiers
+			floor_timer = 0.35 * tier_spawn_mult() # tier intensity: higher tiers refill the floor faster
 			for fi in 3:
 				if enemies.size() >= corridor_floor_target() or enemies.size() >= alive_cap:
 					break
 				var fe = spawn_enemy()
 				tag_vector(fe)
 	if spawn_timer <= 0.0 and enemies.size() < alive_cap:
-		spawn_timer = ramp.interval * (tier_compression() if corridor_mode() else 1.0)
+		spawn_timer = ramp.interval * (tier_spawn_mult() if corridor_mode() else 1.0)
 		if randf() < ramp.pack_chance:
 			# pack: same type, clustered, one direction (none in the opening)
 			var anchor = spawn_point()
@@ -7284,7 +7325,7 @@ func update_spawning(delta: float) -> void:
 	# Surge: ring closing in every ~26s, first at ~1:35 (after mini-boss 1)
 	surge_timer -= delta
 	if surge_timer <= 0.0 and ramp.surge_ok:
-		surge_timer = 26.0 * (tier_compression() if corridor_mode() else 1.0) # corridor: surge spacing compresses with the tier, load stays identical
+		surge_timer = journey_seconds(26.0) * (tier_spawn_mult() if corridor_mode() else 1.0) # corridor: same surge count per road; higher tiers surge more often
 		var n = ramp.surge_size
 		for k in n:
 			if enemies.size() >= alive_cap + 14:
@@ -7351,6 +7392,14 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 			# Act III composition shift (corridor only): heavies up.
 			weights["bulwark"] = float(weights["bulwark"]) + 8.0
 			weights["drifter"] = maxf(10.0, float(weights.get("drifter", 30.0)) - 8.0)
+		if corridor_mode() and selected_stage == 0 and weights.has("dart"):
+			# Tier intensity (redesign #2): Turbo/Light Speed shift
+			# the mix toward DARTS — the fast, disruptive strain —
+			# drawn out of the drifter share.
+			var db = tier_dart_bonus()
+			if db > 0.0:
+				weights["dart"] = float(weights["dart"]) + db
+				weights["drifter"] = maxf(10.0, float(weights.get("drifter", 30.0)) - db)
 		var roll = randf() * 100.0
 		for key in weights:
 			roll -= weights[key]
@@ -7420,10 +7469,10 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 		# defensive / habit tracking) — these are gates, not bosses.
 		# HP is tuned flat (excluded from ramp scaling below) against
 		# the checkpoint-guaranteed build: TTK 45-75s / 60-90s.
-		"gravehauler": e.merge({"r": 46.0, "hp": 1500.0, "speed": 42.0, "score": 4000, "color": Color(0.95, 0.55, 0.3),
+		"gravehauler": e.merge({"r": 46.0, "hp": 1050.0, "speed": 42.0, "score": 4000, "color": Color(0.95, 0.55, 0.3), # hp = gate anchor: 50% of Stoneheart's 2100 (spawn_gate re-stamps it)
 			"mini": true, "atk_t": 2.4, "fan_t": 3.2, "bucket_dead": false})
-		"gh_bucket": e.merge({"r": 20.0, "hp": 300.0, "speed": 0.0, "score": 800, "color": Color(0.85, 0.5, 0.25)})
-		"surveyor": e.merge({"r": 34.0, "hp": 3200.0, "speed": 48.0, "score": 6000, "color": Color(0.6, 0.95, 0.85),
+		"gh_bucket": e.merge({"r": 20.0, "hp": 210.0, "speed": 0.0, "score": 800, "color": Color(0.85, 0.5, 0.25)}) # 20% of the anchored hauler pool
+		"surveyor": e.merge({"r": 34.0, "hp": 1050.0, "speed": 48.0, "score": 6000, "color": Color(0.6, 0.95, 0.85), # hp = gate anchor: 50% of Stoneheart's 2100 (spawn_gate re-stamps it)
 			"mini": true, "mark_t": 3.2, "lunge_t": 5.2, "lunge_state": "", "lunge_dir": Vector2.DOWN, "lunge_dur": 0.0})
 		"surveyor_stake": e.merge({"r": 10.0, "hp": 30.0, "speed": 0.0, "score": 0, "color": Color(1.0, 0.75, 0.3),
 			"no_credit": true, "arm_t": 1.6, "spent": false})
@@ -7472,8 +7521,8 @@ func spawn_enemy(force_type := "", at := Vector2.INF) -> Dictionary:
 			e["shield_hp"] = float(e["shield_hp"]) * 2.5
 			e["shield_max"] = float(e["shield_max"]) * 2.5
 	e.max_hp = e.hp
-	if corridor_mode() and type == "dart" and randf() < HUNTER_FRACTION:
-		e["hunter"] = true # CARRIER-HUNTER strain (Dec 28, 2026): beelines the carrier, ignores the player
+	# (Redesign #2: no carrier-hunter strain — darts are fast
+	# player-hunters like everything else on the road.)
 	enemies.append(e)
 	return e
 
@@ -7546,10 +7595,7 @@ func update_enemies(delta: float) -> void:
 				if to_player.length_squared() < 810000.0:
 					e.vel += perp * sin(e.t * 1.7 + e.seed * 9.0) * 32.0
 			"dart":
-				if corridor_mode() and carrier_hunter(e):
-					e.vel = Vector2.DOWN * e.speed * 1.15 # carrier-hunter: beelines the carrier line, ignores the player entirely
-				else:
-					e.vel = dir * e.speed
+				e.vel = dir * e.speed # fast player-hunter (redesign #2: the carrier-hunter strain is gone)
 			"weaver":
 				e.vel = dir * e.speed
 				if to_player.length_squared() < 810000.0:
@@ -7596,7 +7642,7 @@ func update_enemies(delta: float) -> void:
 						rings.append({"pos": spos, "r": 20.0, "grow": 620.0, "life": 0.3, "max": 0.3, "color": Color(1.0, 0.6, 0.3)})
 						shake = maxf(shake, 5.0)
 						if player.pos.distance_to(spos) < 100.0 and not player.get("dashing", false):
-							damage_player(12.0, e)
+							damage_player(7.0, e) # anchor: half of Stoneheart's charge hit (14)
 						if snd_boom_big != null:
 							play_sfx_at(snd_boom_big, -5.0, 0.85, spos)
 				else:
@@ -7610,7 +7656,7 @@ func update_enemies(delta: float) -> void:
 					e["fan_t"] = 2.5 if e.get("bucket_dead", false) else 3.6
 					for fi in 9:
 						var fa = to_player.angle() + (float(fi) - 4.0) * 0.125
-						ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 30.0, "vel": Vector2.from_angle(fa) * 205.0, "r": 5.0, "life": 3.6, "dmg": 6.0})
+						ebullets.append({"pos": e.pos + Vector2.from_angle(fa) * 30.0, "vel": Vector2.from_angle(fa) * 205.0, "r": 5.0, "life": 3.6, "dmg": 3.5}) # anchor: half of Stoneheart's bullet (7)
 					if snd_enemy_shot != null:
 						play_sfx_at(snd_enemy_shot, -7.0, 0.7, e.pos)
 			"gh_bucket":
@@ -7670,7 +7716,7 @@ func update_enemies(delta: float) -> void:
 						burst(e.pos, Color(1.0, 0.75, 0.3), 18, 280.0)
 						rings.append({"pos": e.pos, "r": 12.0, "grow": 480.0, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.75, 0.3)})
 						if player.pos.distance_to(e.pos) < 78.0 and not player.get("dashing", false):
-							damage_player(10.0, e)
+							damage_player(5.0, e) # anchor: half of Stoneheart's contact (10)
 						if snd_boom_big != null:
 							play_sfx_at(snd_boom_big, -8.0, 1.3, e.pos)
 			# --- Zone 2 behaviors
@@ -8106,39 +8152,31 @@ func update_enemies(delta: float) -> void:
 			e["vec_t"] = float(e.vec_t) - delta
 			e.pos += Vector2(e.get("vec_dir", Vector2.DOWN)) * float(e.get("vec_speed", 0.0)) * delta
 		e.pos += e.vel * delta
-		if corridor_mode() and e.get("gate", 0) == 0 and float(e.pos.y) >= CARRIER_LINE_Y:
-			# KAMIKAZE IMPACT (Dec 28, 2026): the ship does not slip
-			# past — it EXPLODES against the barrier (or the exposed
-			# hull, shield-down), and the explosion is the leak damage.
-			e["dead"] = true
-			enemies.erase(e)
-			var ipos = Vector2(e.pos.x, CARRIER_LINE_Y - 6.0)
-			burst(ipos, Color(1.0, 0.55, 0.25), 26, 340.0)
-			burst(ipos, Color(1.0, 0.85, 0.5), 12, 220.0)
-			flashes.append({"pos": ipos, "r": 90.0, "life": 0.3, "max": 0.3, "color": Color(1.0, 0.6, 0.3)})
-			rings.append({"pos": ipos, "r": 10.0, "grow": 520.0, "life": 0.4, "max": 0.4, "color": Color(0.49, 0.98, 1.0)})
-			play_sfx_at(snd_boom, -6.0, randf_range(0.9, 1.1), ipos)
-			carrier_leak(e)
-			continue
+		if corridor_mode() and e.get("gate", 0) == 0 and float(e.pos.y) >= WORLD_H - 30.0:
+			# PAST THE PLAYER (redesign #2): no carrier to hit — a ship
+			# that blows through the whole corridor and out the back
+			# recycles to a fresh front spawn, pressure unbroken (same
+			# treatment as the far-behind recycle below).
+			if not e.get("mini", false) and e.type != "scrapmine" and e.type != "rodwreck":
+				e.pos = spawn_point()
+				e.entered = false
+				e.grace = 0.0
+				continue
 		if corridor_mode() and int(e.get("gate", 0)) > 0:
-			# Advancing mini-boss: steady down-corridor advance; at the
-			# carrier line it stops and MAULS the carrier (12/s).
+			# Advancing mini-boss (redesign #2): no carrier to maul —
+			# it presses down-corridor toward the PLAYER's space until
+			# it is within fighting range (GATE_HOLD_RANGE), then
+			# holds and its keep-range AI works the fight. If the
+			# player retreats, the gap reopens and it presses again.
 			if float(e.get("gate_intro", 0.0)) > 0.0:
 				e["gate_intro"] = float(e["gate_intro"]) - delta
-			elif e.get("at_line", false):
-				e.pos.y = CARRIER_LINE_Y - float(e.r) # pinned at the line, kit keeps firing
-				carrier_damage(GATE_MAUL_DPS * delta)
-			else:
+			elif player.pos.y - e.pos.y > GATE_HOLD_RANGE:
 				# The advance is a road push, not a suggestion: cancel
 				# any up-corridor drift from the keep-range AI this frame
 				# (a Surveyor's lunge dash keeps its full line).
 				if not (e.type == "surveyor" and str(e.get("lunge_state", "")) == "dash"):
 					e.pos.y += maxf(0.0, -float(e.vel.y)) * delta
 				e.pos.y += float(e.get("advance_speed", 9.0)) * delta
-				if float(e.pos.y) >= CARRIER_LINE_Y - float(e.r):
-					e["at_line"] = true
-					e.pos.y = CARRIER_LINE_Y - float(e.r)
-					carrier_damage(GATE_MAUL_DPS * delta)
 		var half = corridor_half(e.pos.y) - 16.0
 		e.pos.x = clampf(e.pos.x, WORLD_CX - half, WORLD_CX + half)
 		e.pos.y = clampf(e.pos.y, 24.0, WORLD_H - 24.0)
@@ -8172,8 +8210,8 @@ func update_enemies(delta: float) -> void:
 			if e.type == "belldiver": contact_dmg = 10.0 if str(e.get("dive_state", "")) == "dive" else 7.0
 			if e.type == "lantern": contact_dmg = 9.0 if str(e.get("lunge_state", "")) == "lunge" else 6.0
 			if e.type in ["tug", "magnet"]: contact_dmg = 8.0
-			if e.type == "gravehauler": contact_dmg = 12.0
-			if e.type == "surveyor": contact_dmg = 14.0 if str(e.get("lunge_state", "")) == "dash" else 9.0
+			if e.type == "gravehauler": contact_dmg = 5.0 # anchor: half of Stoneheart's contact (10)
+			if e.type == "surveyor": contact_dmg = 7.0 if str(e.get("lunge_state", "")) == "dash" else 5.0 # anchor: half of Stoneheart's charge (14) / contact (10)
 			if e.get("elite", false): contact_dmg = 9.0 # was 8.0 (global difficulty, Dec 26, 2026)
 			if e.reactor: contact_dmg = 8.0 if e.type == "carrier" else 10.0 # barge is a prize, not a ram
 			damage_player(contact_dmg, e)
@@ -11413,12 +11451,51 @@ func damage_boss(amount: float, from_pos: Vector2 = Vector2.INF, tick: bool = fa
 		# Banked shards and partial bar progress stay banked; the
 		# un-presented choice simply doesn't happen.
 		pending_choices = 0; held_core = false
-		fragments_recovered[zone_fragment_id()] = true # fragment recovered (story ledger)
-		state = "win"
-		save_best() # banks first: a first clear CHARTS the zone here, and can_continue() must see it
-		summary_sel = 0 if can_continue() else 1 # CONTINUE preselected when a next zone is open
+		if corridor_mode():
+			# EXTRACTION (redesign #2): the carrier comes back for
+			# the player — the win screen waits for the pickup.
+			begin_extraction()
+		else:
+			finish_run_win()
 		# Title theme returns at the next bar boundary (update_music), so the
 		# boss-death sting rings out before the menu score crossfades in.
+
+
+func finish_run_win() -> void:
+	# The run is won: bank the fragment, chart the zone, open the
+	# end-of-run screen. Corridor runs reach this through the
+	# extraction sequence; other zones call it directly.
+	fragments_recovered[zone_fragment_id()] = true # fragment recovered (story ledger)
+	state = "win"
+	save_best() # banks first: a first clear CHARTS the zone here, and can_continue() must see it
+	summary_sel = 0 if can_continue() else 1 # CONTINUE preselected when a next zone is open
+
+
+func begin_extraction() -> void:
+	# The boss is down: the carrier returns from off-screen, swings
+	# in behind the player, and the player rises onto the deck —
+	# then finish_run_win() banks the run. Short and readable:
+	# ~3.4 seconds total.
+	state = "extraction"
+	extract_t = 0.0
+	carrier_state = "arriving"
+	carrier_t = 0.0
+	carrier_pos = Vector2(WORLD_CX, WORLD_H + 460.0)
+	add_floater(Vector2(player.pos.x, player.pos.y - 70.0), "CARRIER INBOUND — EXTRACTION", Color(0.55, 0.98, 0.88), 17, 2.2)
+
+
+func update_extraction(delta: float) -> void:
+	# World stays alive (particles, pickups drift) while the pickup
+	# plays out. Player input is ignored; the ship flies itself.
+	extract_t += delta
+	update_carrier(delta) # (FX aging rides the global update_fx)
+	if extract_t < 1.6:
+		return # the carrier is still swinging in behind the player
+	var dock = carrier_pos + Vector2(0, -46.0)
+	player.pos = player.pos.lerp(dock, clampf(delta * 3.2, 0.0, 1.0))
+	if extract_t >= 3.4 or player.pos.distance_to(dock) < 10.0 and extract_t >= 2.2:
+		carrier_state = "docked"
+		finish_run_win()
 
 
 func seeker_explode(b: Dictionary, exclude, skip_boss: bool = false) -> void:
@@ -11649,13 +11726,8 @@ func update_bullets(delta: float) -> void:
 			burst(b.pos, Color(1.0, 0.82, 0.4), 8, 160.0)
 			rings.append({"pos": b.pos, "r": 4.0, "grow": 150.0, "life": 0.2, "max": 0.2, "color": Color(1.0, 0.82, 0.4)})
 			play_sfx_at(snd_ricochet, -7.0, randf_range(0.9, 1.2), b.pos)
-		if corridor_mode() and float(b.pos.y) >= CARRIER_LINE_Y:
-			# The player's own fire can NEVER damage the carrier (Dec
-			# 28, 2026): shots fizzle on the barrier shield-up and
-			# gutter out against the hull shield-down — zero damage.
-			burst(Vector2(b.pos.x, CARRIER_LINE_Y - 4.0), Color(0.49, 0.98, 1.0), 4, 140.0)
-			bullets.erase(b)
-			continue
+		# (Redesign #2: no barrier at the deck line — player fire
+		# flies to the world bounds below and dies there.)
 		if b.life <= 0.0 or b.pos.y < -60.0 or b.pos.y > WORLD_H + 60.0 or b.pos.x < -160.0 or b.pos.x > W + 160.0:
 			bullets.erase(b)
 			continue
@@ -11882,15 +11954,9 @@ func update_bullets(delta: float) -> void:
 						"r": 6.0, "life": 3.0, "dmg": 7.0})
 				burst(b.pos, Color(0.85, 0.6, 0.4), 16, 260.0)
 				spawn_debris(b.pos, Color(0.6, 0.48, 0.38), 6, 240.0)
-		if corridor_mode() and float(b.pos.y) >= CARRIER_LINE_Y and not b.get("junk", false) and not b.get("junk_shard", false) and not b.get("boulder", false) and not b.get("plate", false) and not b.get("rock", false):
-			# Enemy FIRE reaches the carrier (Dec 28, 2026): the shot
-			# lands for its own damage — the shield absorbs it while
-			# the shield stands, the hull takes it once it's down.
-			# (Physical debris — rocks, plates, junk — is not fire.)
-			burst(Vector2(b.pos.x, CARRIER_LINE_Y - 4.0), Color(1.0, 0.6, 0.3), 8, 200.0)
-			carrier_damage(float(b.get("dmg", 6.0)))
-			ebullets.erase(b)
-			continue
+		# (Redesign #2: enemy fire no longer lands on a carrier —
+		# there is nothing behind the player to hit. Shots die on
+		# range/screen bounds like everywhere else.)
 		if b.life <= 0.0 or not on_screen(b.pos, 220.0):
 			if b.get("boulder", false) and on_screen(b.pos, 60.0):
 				burst(b.pos, Color(0.85, 0.62, 0.4), 20, 340.0)
@@ -12610,65 +12676,14 @@ func damage_player(amount: float, attacker = null, source_pos: Vector2 = Vector2
 			play_sfx(snd_booms_big[0], -3.0, 0.9)
 		rumble(0.9, 1.0, 0.6)
 		pending_choices = 0; held_core = false; pending_boss = false
-		if run_lives > 1:
-			run_lives -= 1
-			respawn_after_death()
-			return
-		lose_cause = "ship"
+		# ONE SHIP, ONE LIFE (Dec 28, 2026 addendum): the 3-lives
+		# system is removed entirely — hull death ends the run here.
+		# XP banks on the loss (standing death rule); shards bank
+		# nothing. There is no other way to lose: SHIP DESTROYED is
+		# the only end screen.
 		state = "dead"
 		summary_sel = 0
 		save_best()
-
-
-func respawn_after_death() -> void:
-	# LIVES (Dec 28, 2026, Christopher): death costs a life, not the
-	# run, while lives remain. The BUILD IS WIPED — drafted
-	# weapons/accessories, their levels, fusions and ascended forms
-	# are gone; the ship restarts on its base loadout (ship + contract
-	# nodes + daily modifier, exactly like a fresh sortie) and
-	# rebuilds through reactors. Specials do NOT refill: the run's
-	# special count is shared across all lives. Carrier shield/hull
-	# persist. The journey clock KEEPS RUNNING through death and
-	# respawn — state never leaves "playing" (pressure, by design).
-	var keep_specials = special_charges
-	var death_pos = player.pos
-	upgrades = {}
-	fusions = []
-	ascended_components = []
-	banished = {}
-	upgrade_progress = 0; upgrades_earned = 0; upgrade_cost = FIRST_UPGRADE_COST
-	upgrade_flash_t = 0.0
-	reset_player()
-	apply_ship()
-	apply_contract_loadout()
-	apply_daily_contract()
-	special_charges = keep_specials # loadout/daily effects must not mint or refund charges
-	# Modest local clear so re-entry is not instant death: ordinary
-	# enemies near the re-entry point are swept (no score, no kill
-	# credit). Bosses, mini-bosses and gate ships are exempt — dying
-	# does not cheese a gate.
-	var home = Vector2(WORLD_CX, WORLD_H - 420.0)
-	for ei in range(enemies.size() - 1, -1, -1):
-		var e = enemies[ei]
-		if bool(e.get("mini", false)) or int(e.get("gate", 0)) > 0 or not e.get("entered", true):
-			continue
-		if e.pos.distance_to(home) < 340.0:
-			burst(e.pos, Color(0.65, 0.85, 1.0), 8, 200.0)
-			enemies.remove_at(ei)
-	ebullets.clear()
-	hull_bugs.clear(); sing_mines.clear(); black_holes.clear() # the wiped build's field effects go with it
-	rebuild_enemy_grid()
-	if corridor_mode():
-		# Re-entry uses the carrier launch beat (Item 6): back on the
-		# deck, rise through the barrier, control as it clears.
-		launch_from = Vector2(WORLD_CX, CARRIER_LINE_Y + 30.0)
-		launch_to = home
-		launch_t = LAUNCH_DUR
-		player.pos = launch_from
-		player.vel = Vector2.ZERO
-		rumble(0.35, 0.5, 0.35)
-	player.invuln = LAUNCH_DUR + 1.5 # covers the rise + a grace beat after
-	add_floater(death_pos + Vector2(0, -70), "SHIP LOST — %d %s LEFT" % [run_lives, "LIVES" if run_lives != 1 else "LIFE"], Color(1.0, 0.62, 0.45), 20, 1.6)
 
 
 func add_upgrade_progress(n: int) -> void:
@@ -12894,47 +12909,9 @@ func owned_count(cat: String) -> int:
 # open (no gate fight, no kill-floor hold). Gates seal at the thirds;
 # the boss door is journey-complete plus its kill floor.
 
-func leak_damage(e: Dictionary) -> float:
-	# Leak damage by class (Dec 28, 2026 first-pass): trash 4,
-	# standard 7, heavy 14; elites x2.
-	var t = str(e.get("type", ""))
-	var d = 7.0
-	if t in ["drifter", "dart", "mine"]:
-		d = 4.0
-	elif t in ["bulwark", "tug", "belldiver"]:
-		d = 14.0
-	if e.get("elite", false):
-		d *= 2.0
-	return d
-
-
-func carrier_damage(amount: float) -> void:
-	# Shield absorbs first; hull at 0 = carrier destroyed = game over
-	# with its own lose cause, distinct from ship death.
-	if not corridor_mode() or state == "dead":
-		return
-	var left = amount
-	if carrier_shield > 0.0:
-		var absorbed = minf(carrier_shield, left)
-		carrier_shield -= absorbed
-		left -= absorbed
-	if left > 0.0:
-		carrier_hull = maxf(0.0, carrier_hull - left)
-	carrier_flash_t = 0.6
-	if carrier_warn_t <= 0.0:
-		carrier_warn_t = 2.5
-		add_floater(Vector2(WORLD_CX, CARRIER_LINE_Y - 90.0), "CARRIER UNDER FIRE", Color(1.0, 0.45, 0.3), 17, 1.4)
-	if carrier_hull <= 0.0:
-		lose_cause = "carrier"
-		pending_choices = 0; held_core = false; pending_boss = false
-		state = "dead"
-		summary_sel = 0
-		save_best()
-
-
-func carrier_leak(e: Dictionary) -> void:
-	carrier_damage(leak_damage(e))
-
+# (Redesign #2: leak_damage / carrier_damage / carrier_leak are
+# DELETED with carrier defense — nothing behind the player can be
+# hit, damaged, or destroyed. The carrier is transport only.)
 
 func record_dps(amount: float) -> void:
 	if amount <= 0.0:
@@ -12953,16 +12930,14 @@ func measured_dps() -> float:
 	return total / 20.0
 
 
-func adaptive_gate_hp(idx: int) -> float:
-	# HP = clamp(measured_dps x target TTK, floor, floor x 2.6).
-	# Floors are the designed budgets: Gravehauler 1500, Surveyor 3200.
-	var floor_hp = 1500.0 if idx == 0 else 3200.0
-	var target_ttk = 60.0 if idx == 0 else 75.0
-	var dps = measured_dps()
-	if dps <= 0.0:
-		dps = floor_hp / target_ttk # no data: the designed fight
-	gate_last_ttk = clampf(floor_hp / maxf(1.0, dps), 0.0, 999.0)
-	return clampf(dps * target_ttk, floor_hp, floor_hp * 2.6)
+func gate_anchor_hp() -> float:
+	# MINI-BOSS ANCHOR (Dec 28, 2026, Christopher: "Mini bosses are
+	# getting crushed — they should be about half as strong as the
+	# main boss"): every gate mini-boss's HP pool is GATE_HP_FRAC x
+	# its zone's main-boss HP. The adaptive player-DPS x TTK sizing
+	# (60s/75s targets) is SUPERSEDED — the anchor rules, no nudge.
+	# Zone 1: Stoneheart 2100 HP -> mini-bosses at 1050 HP.
+	return float(BOSS_DEFS[zone_boss_id()].hp) * GATE_HP_FRAC
 
 
 func gate_advance_speed(type: String) -> float:
@@ -13022,8 +12997,6 @@ func damage_obstacle(ob: Dictionary, amount: float) -> void:
 func update_obstacles(delta: float) -> void:
 	if not corridor_mode():
 		return
-	carrier_warn_t = maxf(0.0, carrier_warn_t - delta)
-	carrier_flash_t = maxf(0.0, carrier_flash_t - delta)
 	obstacle_timer -= delta
 	if obstacle_timer <= 0.0 and obstacles.size() < OBSTACLE_MAX and state == "playing":
 		obstacle_timer = randf_range(2.5, 4.0)
@@ -13031,21 +13004,9 @@ func update_obstacles(delta: float) -> void:
 	for ob in obstacles.duplicate():
 		ob.pos.y += (scroll_speed + 26.0) * delta
 		ob.rot += float(ob.spin) * delta
-		if float(ob.pos.y) >= CARRIER_LINE_Y:
-			if carrier_shield > 0.0:
-				# SHREDDED on the overshield (Dec 28, 2026): the barrier
-				# eats space junk — sparks, zero damage to shield or hull.
-				burst(ob.pos, Color(0.49, 0.98, 1.0), 12, 240.0)
-				burst(ob.pos, Color(1.0, 0.95, 0.85), 6, 160.0)
-				flashes.append({"pos": ob.pos, "r": 46.0, "life": 0.22, "max": 0.22, "color": Color(0.49, 0.98, 1.0)})
-			else:
-				# Shield DOWN (Dec 28, 2026): no barrier to shred it —
-				# the rock CRASHES into the exposed hull for its own
-				# size damage (the obstacle contact damage, 6/10).
-				burst(ob.pos, Color(1.0, 0.55, 0.25), 18, 300.0)
-				flashes.append({"pos": ob.pos, "r": 70.0, "life": 0.28, "max": 0.28, "color": Color(1.0, 0.6, 0.3)})
-				play_sfx_at(snd_boom, -7.0, randf_range(0.9, 1.05), ob.pos)
-				carrier_damage(float(ob.dmg))
+		if float(ob.pos.y) >= WORLD_H - 30.0:
+			# (Redesign #2: no barrier to shred on and no hull to
+			# crash into — rocks just drift past the bottom edge.)
 			obstacles.erase(ob)
 			continue
 		if ob.pos.distance_to(player.pos) < float(ob.r) + player.r:
@@ -13085,7 +13046,7 @@ func update_journey(delta: float) -> void:
 	else:
 		journey_t += delta
 		floor_hold = false
-	var target_scroll = 0.0 if floor_hold else 150.0 / tier_compression()
+	var target_scroll = 0.0 if floor_hold else 150.0 # fixed road speed on every tier (redesign #2: tiers are intensity, not clocks)
 	scroll_speed = lerpf(scroll_speed, target_scroll, clampf(delta * 2.0, 0.0, 1.0))
 	update_props(delta)
 
@@ -13109,7 +13070,7 @@ func spawn_gate(idx: int) -> void:
 	e["grace"] = gate_intro_t
 	e["gate_intro"] = gate_intro_t
 	e["advance_speed"] = gate_advance_speed(type)
-	var ahp = adaptive_gate_hp(idx)
+	var ahp = gate_anchor_hp() # ~50% of the zone boss (anchor, not adaptive)
 	e["hp"] = ahp
 	e["max_hp"] = ahp
 	gate_enemy = e
@@ -13129,8 +13090,8 @@ func on_gate_cleared(e: Dictionary) -> void:
 	gate_active = false
 	gate_enemy = {}
 	gate_intro_t = 0.0
-	# Gate clear restores a flat +90 carrier shield (hull never repairs).
-	carrier_shield = minf(CARRIER_SHIELD_MAX, carrier_shield + GATE_RESTORE)
+	# (Redesign #2: no carrier-shield restore — there is no carrier
+	# shield. The gate pays in road supplies only, below.)
 	gate_idx += 1
 	floor_hold = false
 	var bucket: Dictionary = e.get("bucket_ref", {})
@@ -13169,31 +13130,36 @@ func update_props(delta: float) -> void:
 			corridor_props.erase(p)
 
 
-func draw_carrier_and_obstacles() -> void:
-	# The carrier: painted capital ship anchored at the near edge.
-	var cpos = Vector2(WORLD_CX, CARRIER_LINE_Y + 46.0)
+func update_carrier(delta: float) -> void:
+	# Carrier TRANSPORT state machine (redesign #2): deck for the
+	# launch, departs once the player is away, gone for the whole
+	# run, returns for the extraction. Nothing targets it, nothing
+	# damages it — it is a ship, not a base.
+	carrier_t += delta
+	match carrier_state:
+		"departing":
+			carrier_pos.y += 300.0 * delta # drops back off the bottom edge
+			if carrier_pos.y > WORLD_H + 460.0:
+				carrier_state = "gone"
+		"arriving":
+			# Swings in from below and settles at the deck line behind
+			# the player (same spot it launched from).
+			var target = Vector2(WORLD_CX, DECK_Y + 46.0)
+			carrier_pos = carrier_pos.lerp(target, clampf(delta * 1.8, 0.0, 1.0))
+
+
+func draw_carrier_ship() -> void:
+	# The carrier: painted capital ship, present only at the launch
+	# and the extraction (redesign #2 — no barrier, no shield line).
+	if carrier_state == "gone":
+		return
 	if sprites.has("carrier_ship"):
-		draw_sprite_scaled("carrier_ship", cpos, -PI / 2.0, 780.0, Color(0.95, 0.97, 1.05), shake_offset - cam, 0.385, 1.0)
-	else:
-		draw_line(Vector2(WORLD_CX - 430, CARRIER_LINE_Y), Vector2(WORLD_CX + 430, CARRIER_LINE_Y), Color(0.55, 0.98, 0.88, 0.8), 4.0, true)
-	# Carrier shield line shimmer + hit flash toward the bottom.
-	# THE BARRIER (Dec 28, 2026): the overshield as a thick, readable
-	# wall of light across the corridor mouth — bright cyan while it
-	# holds; when it drops, only a dim red remnant gutters at the line
-	# and the hull behind it is exposed.
-	var sh_frac = clampf(carrier_shield / CARRIER_SHIELD_MAX, 0.0, 1.0)
-	var half_b = corridor_half(CARRIER_LINE_Y)
-	var bcol = Color(0.49, 0.98, 1.0) if carrier_shield > 0.0 else Color(1.0, 0.42, 0.32)
-	var bpulse = 0.85 + 0.15 * sin(time * 2.2)
-	draw_rect(Rect2(WORLD_CX - half_b, CARRIER_LINE_Y - 6.0, half_b * 2.0, 12.0),
-		Color(bcol, (0.08 + 0.15 * sh_frac) * bpulse))
-	draw_line(Vector2(WORLD_CX - half_b, CARRIER_LINE_Y - 6.0), Vector2(WORLD_CX + half_b, CARRIER_LINE_Y - 6.0), Color(bcol, 0.28 + 0.3 * sh_frac), 1.6, true)
-	draw_line(Vector2(WORLD_CX - half_b, CARRIER_LINE_Y + 6.0), Vector2(WORLD_CX + half_b, CARRIER_LINE_Y + 6.0), Color(bcol, 0.28 + 0.3 * sh_frac), 1.6, true)
-	draw_line(Vector2(WORLD_CX - half_b, CARRIER_LINE_Y), Vector2(WORLD_CX + half_b, CARRIER_LINE_Y), Color(bcol, (0.4 + 0.45 * sh_frac) * bpulse), 2.6, true)
-	if carrier_flash_t > 0.0:
-		draw_line(Vector2(WORLD_CX - half_b, CARRIER_LINE_Y), Vector2(WORLD_CX + half_b, CARRIER_LINE_Y), Color(1, 1, 1, 0.5 * clampf(carrier_flash_t / 0.6, 0.0, 1.0)), 5.0, true)
-	if carrier_flash_t > 0.0:
-		draw_rect(Rect2(0, H - 26.0 * clampf(carrier_flash_t / 0.6, 0.0, 1.0), W, 26.0), Color(1.0, 0.3, 0.2, 0.35 * clampf(carrier_flash_t / 0.6, 0.0, 1.0)))
+		draw_sprite_scaled("carrier_ship", carrier_pos, -PI / 2.0, 780.0, Color(0.95, 0.97, 1.05), shake_offset - cam, 0.385, 1.0)
+	elif carrier_state in ["deck", "docked"]:
+		draw_line(carrier_pos + Vector2(-430, -46.0), carrier_pos + Vector2(430, -46.0), Color(0.55, 0.98, 0.88, 0.8), 4.0, true)
+
+
+func draw_obstacles() -> void:
 	var names = ["asteroid1", "asteroid2", "asteroid3"]
 	for ob in obstacles:
 		var nm = names[int(ob.kind) % names.size()]
@@ -13269,7 +13235,7 @@ func update_reactor_events() -> void:
 	if reactor_events_owed > 0 and reactor_spawn_cd <= 0.0 \
 			and not pending_boss and not reactor_busy() and not (corr and gate_active):
 		reactor_events_owed -= 1
-		reactor_spawn_cd = maxf(15.0, REACTOR_SPAWN_GAP * tier_compression()) if corr else REACTOR_SPAWN_GAP
+		reactor_spawn_cd = maxf(8.0, REACTOR_SPAWN_GAP * (RUN_DURATION / 720.0)) if corr else REACTOR_SPAWN_GAP
 		spawn_reactor_event(reactor_events_fired)
 		reactor_events_fired += 1
 
@@ -17956,7 +17922,8 @@ func draw_corridor() -> void:
 	draw_near_debris(y0, y1)
 	if corridor_mode():
 		draw_corridor_props()
-		draw_carrier_and_obstacles()
+		draw_carrier_ship()
+		draw_obstacles()
 	draw_rail_detail(y0, y1)
 	# scenery OUTSIDE rails only, deterministic per world row: asteroids in
 	# Zone 1, dead hulls / cargo pods / debris in the Derelict Fleet.
@@ -19623,7 +19590,7 @@ func draw_stages() -> void:
 		draw_sprite("zone" + str(stage_sel), panel.position + Vector2(208, 52), -PI / 2.0, 84.0,
 			Color.WHITE if sel_unlocked else Color(0.6, 0.65, 0.78), Vector2.ZERO)
 	draw_corner_brackets(panel.grow(3.0), Color(CYAN, 0.65), 18.0, 2.2)
-	text("ZONE %d / 8" % (stage_sel + 1), panel.position + Vector2(18, 30), 12, CYAN, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
+	text("ZONE %d / %d" % [stage_sel + 1, STAGES.size()], panel.position + Vector2(18, 30), 12, CYAN, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	text_h_ink(str(sel.name), panel.position + Vector2(18, 62), 20, UI_TEXT if sel_unlocked else Color(0.78, 0.82, 0.92), 5, HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	text("FRAGMENT", panel.position + Vector2(18, 92), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
 	text(str(sel.fragment), panel.position + Vector2(18, 114), 19, Color(1.0, 0.78, 0.42), HORIZONTAL_ALIGNMENT_LEFT, 224.0)
@@ -19662,8 +19629,10 @@ func draw_stages() -> void:
 	var done_txt = " · BONUS CLAIMED TODAY" if bool(contract_done.get(today_key(), false)) else ""
 	text("DAILY MISSION %s: %s (+◆%d on win)%s" % ["ON" if contract_on else "OFF", dc2.name, int(dc2.bonus), done_txt], cr.position + Vector2(12, 24), 15, GOLD if contract_on else Color(0.75, 0.8, 0.9), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 24)
 	text("%s  [%s to toggle]" % [dc2.desc, pad_label("x") if pad_active else "C / click"], cr.position + Vector2(12, 46), 12, Color(0.82, 0.88, 0.97), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 24)
-	# Speed tiers (Zone 1 pilot): same load, compressed clock.
-	text("SPEED TIER" if stage_sel == 0 else "TIERS: ZONE 1 PILOT", Vector2(788, 544), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 144.0)
+	# Intensity tiers (Zone 1 pilot, redesign #2): same 5:00 road on
+	# every tier — Turbo and Light Speed are denser, nastier pressure,
+	# not shorter clocks.
+	text("INTENSITY" if stage_sel == 0 else "TIERS: ZONE 1 PILOT", Vector2(788, 544), 10, Color(0.62, 0.72, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 144.0)
 	for ti in TIERS.size():
 		var tr = tier_rect(ti)
 		var tsel = ti == sel_tier
@@ -19671,7 +19640,7 @@ func draw_stages() -> void:
 		draw_card_frame(tr, tsel and not tdis, GOLD if tsel and not tdis else Color(1, 1, 1, 0.3),
 			Color(0.16, 0.12, 0.02, 0.95) if tsel and not tdis else Color(0.03, 0.05, 0.12, 0.94))
 		var tname = str(TIERS[ti].name)
-		var tlab = "%s %s%s" % [tname, fmt_time(float(TIERS[ti].dur)), (" ×" + str(float(TIERS[ti].mult))) if ti > 0 else ""]
+		var tlab = "%s %s%s" % [tname, fmt_time(RUN_DURATION) if ti == 0 else "HOTTER", (" ×" + str(float(TIERS[ti].mult))) if ti > 0 else ""]
 		text(tlab, tr.position + Vector2(2, 16), 10, Color(0.5, 0.55, 0.68) if tdis else (GOLD if tsel else Color(0.85, 0.9, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, tr.size.x - 4)
 
 
@@ -20458,16 +20427,6 @@ func draw_gate_enemy(e: Dictionary) -> void:
 
 
 func draw_enemy(e: Dictionary) -> void:
-	if carrier_hunter(e):
-		# CARRIER-HUNTER TELL (Dec 28, 2026): pulsing crimson chevron
-		# over the hull + a soft red halo — readable in a crowd at a
-		# glance, because intercepting these is the player's job.
-		var hpulse = hunter_pulse()
-		draw_circle(e.pos, e.r + 8.0, Color(1.0, 0.16, 0.22, 0.08 + 0.07 * hpulse))
-		var htip = e.pos + Vector2(0, -e.r - 12.0)
-		var hcol = Color(1.0, 0.16, 0.22, 0.5 + 0.45 * hpulse)
-		draw_line(htip + Vector2(-8, -7), htip, hcol, 3.0)
-		draw_line(htip + Vector2(8, -7), htip, hcol, 3.0)
 	if e.type in ["gravehauler", "gh_bucket", "surveyor", "surveyor_stake"]:
 		draw_gate_enemy(e)
 		draw_cryo_overlay(e.pos, e.r, int(e.get("cryo_stacks", 0)), float(e.get("frozen_t", 0.0)) > 0.0, float(e.get("seed", 0.0)) * TAU, enemy_visual_radius(e))
@@ -23511,15 +23470,7 @@ func draw_hud() -> void:
 	if player.get("overheal", 0.0) > 0.0:
 		text("OVERHEAL %d" % int(player.overheal), Vector2(130, 76), 15, GREEN, HORIZONTAL_ALIGNMENT_LEFT, 180.0)
 	text("SHIP  " + str(ship_def(str(player.get("ship_id", selected_ship))).name), Vector2(18, 96), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 240.0)
-	# LIVES (Dec 28, 2026): classic ship icons under the hull panel —
-	# one per life remaining, including the ship being flown.
-	var ltex = sprites.get("ship_" + str(player.get("ship_id", selected_ship)), sprites.get("hero", null))
-	if ltex != null:
-		var lsize = ltex.get_size()
-		for li in run_lives:
-			draw_texture_rect(ltex, Rect2(18 + li * 30, 120, 26.0 * lsize.x / lsize.y, 26.0), false, Color(1, 1, 1, 0.92))
-	else:
-		text("LIVES x%d" % run_lives, Vector2(18, 138), 13, Color(1.0, 0.75, 0.6), HORIZONTAL_ALIGNMENT_LEFT, 120.0)
+	# (Dec 28, 2026 addendum: no lives icons — one ship, one life.)
 	if player.get("ship_id", "") == "pyre":
 		var pyre_hot_hud = bool(player.get("pyre_overheated", false))
 		text("FULL BURN" if pyre_hot_hud else "GUN HEAT %d%%" % int(float(player.get("pyre_heat", 0.0)) * 100.0), Vector2(150, 96), 13, Color(1.0, 0.42, 0.16) if pyre_hot_hud else ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 110.0)
@@ -23599,14 +23550,9 @@ func draw_hud() -> void:
 		# Journey bar (corridor pilot): the road itself is the progress
 		# bar — ship marker, gate ticks at the thirds, the shard at the
 		# end, and distance-to-boss counting down.
-		draw_shard_panel(Rect2(W / 2 - 196, 10, 392, 86), Color(MAGENTA, 0.55), Color(UI_VOID, 0.55), 9.0)
-		# Carrier shield/hull bars (Phase 2): readable at a glance.
-		text("CARRIER", Vector2(W / 2 - 178, 86), 10, Color(0.65, 0.85, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 60.0)
-		draw_rect(Rect2(W / 2 - 118, 78, 130, 6), Color(1, 1, 1, 0.14))
-		draw_rect(Rect2(W / 2 - 118, 78, 130.0 * clampf(carrier_shield / CARRIER_SHIELD_MAX, 0.0, 1.0), 6), Color(0.49, 0.98, 1.0))
-		draw_rect(Rect2(W / 2 + 22, 78, 130, 6), Color(1, 1, 1, 0.14))
-		draw_rect(Rect2(W / 2 + 22, 78, 130.0 * clampf(carrier_hull / CARRIER_HULL_MAX, 0.0, 1.0), 6), Color(1.0, 0.55, 0.35))
-		text("HULL", Vector2(W / 2 + 158, 86), 10, Color(1.0, 0.75, 0.6), HORIZONTAL_ALIGNMENT_LEFT, 40.0)
+		draw_shard_panel(Rect2(W / 2 - 196, 10, 392, 74), Color(MAGENTA, 0.55), Color(UI_VOID, 0.55), 9.0)
+		# (Redesign #2: the carrier shield/hull bars are GONE with
+		# carrier defense — the panel is road progress only.)
 		var jf = journey_frac()
 		var jx0 = W / 2 - 178.0
 		var jw = 356.0
@@ -26002,13 +25948,13 @@ func draw_end(won: bool) -> void:
 	draw_menu_backdrop(0.62)
 	if won:
 		draw_fragment_reveal(Vector2(W - 92.0, 58.0))
-	text_h_ink("FRAGMENT RECOVERED" if won else ("CARRIER DESTROYED" if lose_cause == "carrier" else "SHIP DESTROYED"), Vector2(0, 64), 38, GREEN if won else RED, 9)
+	text_h_ink("FRAGMENT RECOVERED" if won else "SHIP DESTROYED", Vector2(0, 64), 38, GREEN if won else RED, 9)
 	var flown: Dictionary = ship_def(str(player.get("ship_id", selected_ship)))
 	if won:
 		text("%s secured for %s. %s" % [str(STAGES[selected_stage].fragment), str(flown.faction), str(flown.plan)],
 			Vector2(60, 92), 14, CYAN, HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
 	else:
-		text("The carrier is gone — the fleet has no home to fly back to. Fly again." if lose_cause == "carrier" else "A lost ship earns nothing. %s still needs its shards. The XP your merc banked is already theirs. Fly again." % str(flown.faction),
+		text("A lost ship earns nothing. %s still needs its shards. The XP your merc banked is already theirs. Fly again." % str(flown.faction),
 			Vector2(60, 92), 14, Color(0.88, 0.9, 0.96), HORIZONTAL_ALIGNMENT_CENTER, W - 120.0)
 	# summary panel
 	var panel = Rect2(70, 108, W - 140, 378)
