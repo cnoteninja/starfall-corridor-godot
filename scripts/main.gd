@@ -195,9 +195,9 @@ const UPGRADES := [
 # Judgement, Chain Reaction): their effect code is parked inert below.
 const EVOLUTIONS := [
 	# --- WEAPON track (weapon + weapon)
-	["homingsun", "Homing Sun", "railgun", "seeker", "Nova Blaster + Seeker Missiles EVOLVE into a true sun: always-crit orb, and periodic SOLAR FLARES that soften everything near the blast while seekers hunt.", "WEAPON"],
+	["homingsun", "Homing Sun", "railgun", "seeker", "Meltdown Lance + Arc Swarm + Flak Cannon EVOLVE into a true sun: always-crit orb, and periodic SOLAR FLARES that soften everything near the blast while seekers hunt.", "WEAPON"],
 	["clustersun", "Cluster Sun", "railgun", "flak", "Orb crits at 5x; flak bursts into bomblets that detonate again.", "WEAPON"],
-	["skyfallswarm", "Locust Escort", "seeker", "hullborer", "Seeker Missiles + Hullborer Hive EVOLVE into one combined weapon: missiles and bugs volley together in joint strikes — +3 seekers and +2 bugs per volley.", "WEAPON"],
+	["skyfallswarm", "Locust Escort", "seeker", "hullborer", "Gravity Swarm + Brood Snare EVOLVE into one combined weapon: missiles and bugs volley together in joint strikes — +3 seekers and +2 bugs per volley.", "WEAPON"],
 	["razorstorm", "Razor Storm", "tesla", "saw", "Extra faster saw blade inside a harder-shocking Tesla bubble.", "WEAPON"],
 	["judgementstorm", "Static Brood", "chain", "hullborer", "Bugs arc lightning between latched ships, hunt elites and boss parts and chew 80% harder there; chain arcs jump +2.", "WEAPON"],
 	["minefield", "Minefield Barrage", "flak", "singmines", "Bomblet flak over armored creeping mines with huge pull. No safe ground.", "WEAPON"],
@@ -208,19 +208,19 @@ const EVOLUTIONS := [
 	["staticbrood2", "Brood Lightning", "chain", "saw", "Saw blades throw chain lightning to nearby ships as they orbit.", "WEAPON"],
 	["corrosionbarrage", "Corrosion Barrage", "acidbomb", "flak", "Acid bombs burst into wider clouds; flak bomblets rain into the melt and splash acid everywhere.", "WEAPON"],
 	["meltingbrood", "Melting Brood", "acidbomb", "hullborer", "Drone bugs chew melted hulls much harder and acid clouds hatch fresh bugs on ships inside.", "WEAPON"],
-	["broodleech", "Brood Leech", "parasite", "hullborer", "Parasite + Hullborer Hive EVOLVE: the tether goes brood — one extra link at every level, and the drain and the heal both run 30% deeper. +10% damage.", "WEAPON"],
-	["tempestscythe", "Tempest Scythe", "beamscythe", "chain", "Beam Scythe + Chain Lightning EVOLVE: the burn lasts 25% longer and chain arcs leap off the beam into nearby ships. +15% damage.", "WEAPON"],
-	["broadside", "Broadside", "scattergun", "flak", "Scattergun + Flak Cannon EVOLVE: one unified close-range broadside — four extra pellets, a tighter cone, and knockback that lands from farther out. +12% damage.", "WEAPON"],
+	["broodleech", "Brood Leech", "parasite", "hullborer", "Dissolution Tether + Gravity Brood EVOLVE: the tether goes brood — one extra link at every level, and the drain and the heal both run 30% deeper. +10% damage.", "WEAPON"],
+	["tempestscythe", "Tempest Scythe", "beamscythe", "chain", "Dawnlance + Tempest Cage EVOLVE: the burn lasts 25% longer and chain arcs leap off the beam into nearby ships. +15% damage.", "WEAPON"],
+	["broadside", "Broadside", "scattergun", "flak", "Shredder Cone + Gravity Burst EVOLVE: one unified close-range broadside — four extra pellets, a tighter cone, and knockback that lands from farther out. +12% damage.", "WEAPON"],
 	# --- ACCESSORY track (accessory + accessory)
-	["clusterharvest", "Cluster Harvest", "magnet", "detonator", "Salvage Collector + Detonator Rounds EVOLVE: the collector field drags ships into a packed cluster, and every kill in the pack explodes through all of them. Every scrap flies home.", "PASSIVE"],
-	["slaughter", "Slaughter Engine", "onslaught", "detonator", "Onslaught + Detonator Rounds EVOLVE: kill explosions inherit your full Onslaught bonus and grow wider, and every kill feeds the Onslaught twice as fast. +15% damage.", "PASSIVE"],
+	["clusterharvest", "Cluster Harvest", "magnet", "detonator", "Detonator Wing + Fan Circuit + Salvage Collector EVOLVE: the collector field drags ships into a packed cluster, and every kill in the pack explodes through all of them. Every scrap flies home.", "PASSIVE"],
+	["slaughter", "Slaughter Engine", "onslaught", "detonator", "Kill Engine + Detonator Wing EVOLVE: kill explosions inherit your full Onslaught bonus and grow wider, and every kill feeds the Onslaught twice as fast. +15% damage.", "PASSIVE"],
 	["pinball", "Solar Fan", "split", "afterburner", "+1 projectile; your dash solar-fire trail is wider, lasts longer and burns much harder.", "PASSIVE"],
-	["carrier", "Carrier Wing", "split", "drone", "Split Shot + Orbit Drone EVOLVE into a squadron: +2 drones with split shots that periodically converge in one coordinated strike on the toughest ship in range.", "PASSIVE"],
-	["slipstream", "Slipstream", "dash", "rapid", "Dash Capacitor + Kill Circuit EVOLVE: momentum is ammunition — while you dash, your cannons cycle 45% faster. Dash recharges far faster and hits harder. Never stop moving.", "PASSIVE"],
+	["carrier", "Carrier Wing", "split", "drone", "Fan Circuit + Reaper Wing EVOLVE into a squadron: +2 drones with split shots that periodically converge in one coordinated strike on the toughest ship in range.", "PASSIVE"],
+	["slipstream", "Slipstream", "dash", "rapid", "Dash Engine + Kill Engine EVOLVE: momentum is ammunition — while you dash, your cannons cycle 45% faster. Dash recharges far faster and hits harder. Never stop moving.", "PASSIVE"],
 	["bulletstorm", "Afterburn Storm", "rapid", "afterburner", "Fire rate +35%, dash recharges far faster, solar fire trail burns much harder.", "PASSIVE"],
 	["clusterrounds", "Cluster Rounds", "detonator", "split", "+1 projectile; kill explosions are bigger and spray shrapnel.", "PASSIVE"],
 	["phaseassassin", "Phase Assassin", "dash", "crit", "Dash through ships for heavy damage; your next shots after a dash always crit.", "PASSIVE"],
-	["tractorwing", "Tractor Wing", "magnet", "drone", "Salvage Collector + Orbit Drone EVOLVE: the collector field becomes a tractor wing — it periodically collapses, dragging ships toward you. +1 drone, +20% damage.", "PASSIVE"],
+	["tractorwing", "Tractor Wing", "magnet", "drone", "Reaper Wing + Fan Circuit + Salvage Collector EVOLVE: the collector field becomes a tractor wing — it periodically collapses, dragging ships toward you. +1 drone, +20% damage.", "PASSIVE"],
 	["shockwave", "Shockwave Protocol", "repulser", "dash", "Repulser bubble is wider, pushes harder, damages ships it pushes, and cools down much faster.", "PASSIVE"],
 	["blastwave", "Blastwave Protocol", "repulser", "detonator", "Ships pushed by your reflect bubble explode and chain into nearby ships.", "PASSIVE"],
 
@@ -281,24 +281,24 @@ const AUTO_SALVAGE_AMOUNT := 50 # maxed draft/reactor auto-converts to this ◆ 
 const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
 
 func asc_max_level(id: String) -> int:
-	return TRIPLE_MAX_LEVEL if is_triple_ascension(id) else ASC_MAX_LEVEL
+	return TRIPLE_MAX_LEVEL if is_grand_ascension(id) else ASC_MAX_LEVEL
 
 
 func asc_tier_label(id: String, lvl: int) -> String:
 	# Prestige framing: Ascended I already outranks a base LV3.
-	var stars = "★★★" if is_triple_ascension(id) else "★"
+	var stars = "★★★" if is_grand_ascension(id) else "★"
 	return stars + " ASCENDED " + ROMAN[clampi(lvl - 1, 0, ROMAN.size() - 1)]
 
 
 func asc_power_note(id: String, lvl: int) -> String:
 	# Plain power comparison so LV1 never reads as a reset/weaker.
-	if is_triple_ascension(id):
-		return "Power tier: beyond three LV3s (+" + str(lvl - 1) + " tiers)"
-	return "Power tier: LV3+ base (+" + str(lvl - 1) + " tiers)"
+	if is_grand_ascension(id):
+		return "Power tier: beyond two superweapons + an LV3 (+" + str(lvl - 1) + " tiers)"
+	return "Power tier: beyond two superweapons (+" + str(lvl - 1) + " tiers)"
 
 
 func asc_next_gain(id: String, lvl: int) -> String:
-	var triple = is_triple_ascension(id)
+	var triple = is_grand_ascension(id)
 	var gain = "+85% damage, +22% fire rate, +1 chain jump, bigger shots, +8% crit" if triple else "+50% damage, +14% fire rate, bigger shots, +5% crit"
 	if lvl + 1 == 2:
 		gain += ", ASCENSION NOVA unlocks"
@@ -308,43 +308,43 @@ func asc_next_gain(id: String, lvl: int) -> String:
 
 
 const ASC_PLAIN_DESC := {
-	"homingsun": "Nova Blaster + Seeker Missiles EVOLVE: huge always-crit orb; periodic solar flares soften ships near the blast (+25% damage taken), plus 2 stronger homing missiles.",
-	"clustersun": "Nova Blaster + Flak Cannon: orb crits for 5x, flak bursts into exploding bomblets.",
-	"skyfallswarm": "Seeker Missiles + Hullborer Hive EVOLVE: missiles and drone bugs volley together in combined strikes — +3 homing missiles and +2 bugs every volley.",
-	"razorstorm": "Tesla Shield + Plasma Saw: extra faster saw blade inside a stronger electric bubble.",
-	"judgementstorm": "Chain Lightning + Hullborer Hive: latched bugs arc lightning to nearby ships, hunt elites and boss parts, and chew harder there.",
-	"minefield": "Flak Cannon + Singularity Mines: bomblet flak plus armored mines that pull enemies in.",
-	"grinderfield": "Plasma Saw + Singularity Mines: faster saw halo plus mines that pull enemies into it.",
-	"twinsing": "Black Hole + Singularity Mines: faster singularities with wider pull, hotter crush and bigger collapse; mines pull much harder and blast bigger.",
-	"cryostorm": "Sub-Zero + Tesla Shield: +2 faster ice shards, frozen ships shatter into a frost nova, electric bubble shocks harder.",
-	"clusterharvest": "Salvage Collector + Detonator Rounds: huge pickup field that drags ships into a packed cluster; kills in the pack explode through all of them, and every scrap flies home.",
-	"pinball": "Split Shot + Afterburner: +1 projectile, and dashing leaves a wider, longer, harder-burning solar fire trail.",
-	"carrier": "Split Shot + Orbit Drone EVOLVE: +2 drones with split shots; the wing periodically converges in a coordinated strike on the toughest ship in range.",
-	"slipstream": "Dash Capacitor + Kill Circuit EVOLVE: dash recharges far faster and hits harder; cannons fire 15% faster, and 45% faster while you dash.",
-	"bulletstorm": "Kill Circuit + Afterburner: 35% faster fire, dash recharges far faster, solar fire trail burns much harder.",
-	"clusterrounds": "Detonator Rounds + Split Shot: +1 projectile, kill explosions are bigger and spray shrapnel.",
-	"phaseassassin": "Dash Capacitor + Deadeye: dashing through ships deals heavy damage and your next shots always crit.",
-	"tractorwing": "Salvage Collector + Orbit Drone EVOLVE: +1 drone, +20% damage, and a huge collector field that periodically collapses and drags ships toward you.",
-	"shockwave": "Repulser Shield + Dash Capacitor: reflect bubble is wider, damaging, and cools down much faster.",
-	"solar": "Nova Blaster + Seekers + Flak: giant always-crit orb that explodes, missile swarm, bomblet flak.",
-	"abszero": "Sub-Zero + Tesla + Chain Lightning: max ice shards, max electric bubble, chain arcs, and frost novas that freeze nearby ships in place.",
-	"corrosionbarrage": "Acid Bomb + Flak Cannon: wider acid clouds, and flak bomblets splash acid into the melt.",
-	"meltingbrood": "Acid Bomb + Hullborer Hive: bugs chew melted hulls harder, acid clouds hatch bugs on ships inside.",
-	"broodleech": "Parasite + Hullborer Hive EVOLVE: +1 tether link at every level, drain and heal 30% deeper, +10% damage.",
-	"tempestscythe": "Beam Scythe + Chain Lightning EVOLVE: burns last 25% longer, chain arcs leap off the beam, +15% damage.",
-	"broadside": "Scattergun + Flak Cannon EVOLVE: +4 pellets, a tighter cone, knockback from farther out, +12% damage.",
-	"slaughter": "Onslaught + Detonator Rounds EVOLVE: kill explosions inherit the Onslaught bonus and grow wider; kills feed the Onslaught twice as fast. +15% damage.",
-	"meltdown": "Acid Bomb + Flak + Singularity Mines: mines pull ships into huge acid clouds under bomblet rain.",
-	"frozensing": "Black Hole + Sub-Zero: gravity pulls ships into the singularity's core and chills them; a frozen singularity pulses ahead of you.",
-	"staticbrood2": "Chain Lightning + Plasma Saw: orbiting saw blades arc lightning to nearby ships.",
-	"blastwave": "Repulser Shield + Detonator Rounds: ships pushed by the reflect bubble explode into their neighbours.",
-	"frozenhorizon": "Black Hole + Singularity Mines + Sub-Zero: gravity drags ships into a freezing, crushing core.",
-	"grindercat": "Plasma Saw + Singularity Mines + Tesla Shield: mines pull ships into your saw and electric bubble.",
-	"staticswarm": "Seeker Missiles + Hullborer Hive + Chain Lightning: missiles and bugs arc lightning between ships.",
-	"thornsov": "Repulser Shield + Dash Capacitor + Detonator Rounds: damaging, healing reflect bubble, pushed ships explode, plus thorn shockwaves.",
-	"slipstreamsov": "Dash Capacitor + Salvage Collector + Kill Circuit EVOLVE: dash almost constantly with shockwaves, vacuum up every pickup, cannons fire faster — 60% faster while you dash.",
-	"swarmsovereign": "Drone + Split + Afterburner: drone fleet firing split shots everywhere, and your dash trail is a huge solar fire wake.",
-	"bloodengine": "Onslaught + Kill Circuit + Detonator: kill chains explode, every kill feeds the surge and the Onslaught, and momentum speeds up your cannons.",
+	"homingsun": "Meltdown Lance + Arc Swarm + Flak Cannon EVOLVE: huge always-crit orb; periodic solar flares soften ships near the blast (+25% damage taken), plus 2 stronger homing missiles.",
+	"clustersun": "Storm Lance + Gravity Burst: orb crits for 5x, flak bursts into exploding bomblets.",
+	"skyfallswarm": "Gravity Swarm + Brood Snare EVOLVE: missiles and drone bugs volley together in combined strikes — +3 homing missiles and +2 bugs every volley.",
+	"razorstorm": "Snare Field + Caustic Halo: extra faster saw blade inside a stronger electric bubble.",
+	"judgementstorm": "Arc Well + Brood Snare: latched bugs arc lightning to nearby ships, hunt elites and boss parts, and chew harder there.",
+	"minefield": "Gravity Burst + Snare Field: bomblet flak plus armored mines that pull enemies in.",
+	"grinderfield": "Gravity Grinder + Brood Snare: faster saw halo plus mines that pull enemies into it.",
+	"twinsing": "Singularity Nova + Arc Snare: faster singularities with wider pull, hotter crush and bigger collapse; mines pull much harder and blast bigger.",
+	"cryostorm": "Tempest Cage + Frost Grinder: +2 faster ice shards, frozen ships shatter into a frost nova, electric bubble shocks harder.",
+	"clusterharvest": "Detonator Wing + Fan Circuit + Salvage Collector: huge pickup field that drags ships into a packed cluster; kills in the pack explode through all of them, and every scrap flies home.",
+	"pinball": "Fan Circuit + Dash Engine: +1 projectile, and dashing leaves a wider, longer, harder-burning solar fire trail.",
+	"carrier": "Fan Circuit + Reaper Wing EVOLVE: +2 drones with split shots; the wing periodically converges in a coordinated strike on the toughest ship in range.",
+	"slipstream": "Dash Engine + Kill Engine EVOLVE: dash recharges far faster and hits harder; cannons fire 15% faster, and 45% faster while you dash.",
+	"bulletstorm": "Kill Engine + Detonator Trail: 35% faster fire, dash recharges far faster, solar fire trail burns much harder.",
+	"clusterrounds": "Chain Circuit + Full Broadside: +1 projectile, kill explosions are bigger and spray shrapnel.",
+	"phaseassassin": "Dash Engine + Chain Circuit + Deadeye: dashing through ships deals heavy damage and your next shots always crit.",
+	"tractorwing": "Reaper Wing + Fan Circuit + Salvage Collector EVOLVE: +1 drone, +20% damage, and a huge collector field that periodically collapses and drags ships toward you.",
+	"shockwave": "Dash Engine + Chain Circuit + Repulser Shield: reflect bubble is wider, damaging, and cools down much faster.",
+	"solar": "Gravity Burst + Arc Swarm + Nova Blaster: giant always-crit orb that explodes, missile swarm, bomblet flak.",
+	"abszero": "Tempest Cage + Frost Grinder + Hullborer Hive: max ice shards, max electric bubble, chain arcs, and frost novas that freeze nearby ships in place.",
+	"corrosionbarrage": "Gravity Burst + Caustic Swarm: wider acid clouds, and flak bomblets splash acid into the melt.",
+	"meltingbrood": "Corrosion Field + Brood Snare: bugs chew melted hulls harder, acid clouds hatch bugs on ships inside.",
+	"broodleech": "Dissolution Tether + Gravity Brood EVOLVE: +1 tether link at every level, drain and heal 30% deeper, +10% damage.",
+	"tempestscythe": "Dawnlance + Tempest Cage EVOLVE: burns last 25% longer, chain arcs leap off the beam, +15% damage.",
+	"broadside": "Shredder Cone + Gravity Burst EVOLVE: +4 pellets, a tighter cone, knockback from farther out, +12% damage.",
+	"slaughter": "Kill Engine + Detonator Wing EVOLVE: kill explosions inherit the Onslaught bonus and grow wider; kills feed the Onslaught twice as fast. +15% damage.",
+	"meltdown": "Gravity Burst + Dissolver Snare + Seeker Missiles: mines pull ships into huge acid clouds under bomblet rain.",
+	"frozensing": "Crush Line + Frost Grinder + Singularity Mines: gravity pulls ships into the singularity's core and chills them; a frozen singularity pulses ahead of you.",
+	"staticbrood2": "Venom Arc + Shredder Cone: orbiting saw blades arc lightning to nearby ships.",
+	"blastwave": "Detonator Trail + Fan Circuit + Repulser Shield: ships pushed by the reflect bubble explode into their neighbours.",
+	"frozenhorizon": "Dissolver Snare + Frost Grinder + Black Hole: gravity drags ships into a freezing, crushing core.",
+	"grindercat": "Tempest Cage + Gravity Grinder + Singularity Mines: mines pull ships into your saw and electric bubble.",
+	"staticswarm": "Arc Well + Brood Snare + Tesla Shield: missiles and bugs arc lightning between ships.",
+	"thornsov": "Detonator Dash + Fan Circuit + Repulser Shield: damaging, healing reflect bubble, pushed ships explode, plus thorn shockwaves.",
+	"slipstreamsov": "Dash Engine + Kill Engine + Salvage Collector EVOLVE: dash almost constantly with shockwaves, vacuum up every pickup, cannons fire faster — 60% faster while you dash.",
+	"swarmsovereign": "Reaper Wing + Fan Circuit + Afterburner: drone fleet firing split shots everywhere, and your dash trail is a huge solar fire wake.",
+	"bloodengine": "Kill Engine + Detonator Wing + Split Shot: kill chains explode, every kill feeds the surge and the Onslaught, and momentum speeds up your cannons.",
 }
 
 
@@ -4286,22 +4286,6 @@ func authored_pair_id(a: String, b: String) -> String:
 	return ""
 
 
-func subset_lock_warning(pair_id: String) -> String:
-	var comps = ascension_components(pair_id)
-	var out = ""
-	for tr in TRIPLE_ASCENSIONS:
-		if upgrades.get(tr[0], 0) > 0:
-			continue
-		var tcomps = [tr[2], tr[3], tr[4]]
-		if comps[0] in tcomps and comps[1] in tcomps:
-			var third = ""
-			for cid in tcomps:
-				if cid not in comps:
-					third = cid
-			out += " ⚠ Ascending this pair locks " + tr[1] + " (needs " + power_name(third) + " LV3 too)."
-	return out
-
-
 func trait_word(id: String) -> String:
 	var words = {"railgun": "orb blasts", "seeker": "homing missiles",
 		"tesla": "electric bubble shocks", "chain": "lightning arcs", "flak": "bomblet blasts",
@@ -5033,7 +5017,7 @@ func remove_ascension(id: String) -> void:
 	for ae in owned_ascensions():
 		var al: int = int(upgrades.get(ae.id, 0))
 		if al >= 2:
-			nova = maxi(nova, al + (1 if is_triple_ascension(ae.id) else 0))
+			nova = maxi(nova, al + (1 if is_grand_ascension(ae.id) else 0))
 	player.asc_nova = nova
 	enforce_hull_cap()
 
@@ -14820,7 +14804,142 @@ func collect_reactor_core() -> void:
 	rumble(0.35, 0.55, 0.3)
 
 
+# ASCENSION REWORK (Dec 29, 2026, Christopher's ruling; design doc
+# ASCENSION-REWORK-CONCEPTS.md, Option A for the Triples): an Ascension
+# EVOLVES from two FUSED weapons (superweapons); a GRAND Ascension adds
+# one regular LV3 power. Fused weapons are FUSION-LOCKED — they level,
+# overclock, or ascend, but never fuse again; ascended items are
+# fusion-locked too. The old three-regulars Triple mechanic is retired;
+# the Triple items live on as grand ascensions. "fused" pairs below are
+# FUSION_PAIRS component pairs; every recipe's base powers are
+# disjoint (a base consumed into a fusion can never be re-drafted, so
+# the parents can never share one). Post-Ricochet repairs: Glass
+# Cannon and GLASS STAR died with Ricochet (their recipes were
+# Ricochet-built); Blastwave Protocol's Crossfire Fan (Split Shot +
+# Ricochet) is replaced by Fan Circuit (Kill Circuit + Split Shot) —
+# the fan that spreads the chain to the whole pack, per the doc's own
+# recipe logic. Economy is prestige pricing on purpose (doc K1): no
+# compensation knobs.
+const ASCENSION_RECIPES := {
+	"homingsun": {"fused": [["railgun", "acidbomb"], ["seeker", "chain"]], "regular": "flak", "grand": true},
+	"clustersun": {"fused": [["railgun", "chain"], ["flak", "blackhole"]], "regular": "", "grand": false},
+	"skyfallswarm": {"fused": [["seeker", "blackhole"], ["singmines", "hullborer"]], "regular": "", "grand": false},
+	"razorstorm": {"fused": [["tesla", "singmines"], ["saw", "acidbomb"]], "regular": "", "grand": false},
+	"judgementstorm": {"fused": [["chain", "blackhole"], ["singmines", "hullborer"]], "regular": "", "grand": false},
+	"minefield": {"fused": [["flak", "blackhole"], ["tesla", "singmines"]], "regular": "", "grand": false},
+	"grinderfield": {"fused": [["saw", "blackhole"], ["singmines", "hullborer"]], "regular": "", "grand": false},
+	"twinsing": {"fused": [["railgun", "blackhole"], ["chain", "singmines"]], "regular": "", "grand": false},
+	"cryostorm": {"fused": [["tesla", "chain"], ["saw", "subzero"]], "regular": "", "grand": false},
+	"frozensing": {"fused": [["beamscythe", "blackhole"], ["saw", "subzero"]], "regular": "singmines", "grand": true},
+	"staticbrood2": {"fused": [["chain", "acidbomb"], ["scattergun", "saw"]], "regular": "", "grand": false},
+	"corrosionbarrage": {"fused": [["flak", "blackhole"], ["seeker", "acidbomb"]], "regular": "", "grand": false},
+	"meltingbrood": {"fused": [["tesla", "acidbomb"], ["singmines", "hullborer"]], "regular": "", "grand": false},
+	"broodleech": {"fused": [["parasite", "acidbomb"], ["hullborer", "blackhole"]], "regular": "", "grand": false},
+	"tempestscythe": {"fused": [["beamscythe", "railgun"], ["tesla", "chain"]], "regular": "", "grand": false},
+	"broadside": {"fused": [["scattergun", "saw"], ["flak", "blackhole"]], "regular": "", "grand": false},
+	"clusterharvest": {"fused": [["drone", "detonator"], ["rapid", "split"]], "regular": "magnet", "grand": true},
+	"slaughter": {"fused": [["rapid", "onslaught"], ["drone", "detonator"]], "regular": "", "grand": false},
+	"pinball": {"fused": [["rapid", "split"], ["afterburner", "dash"]], "regular": "", "grand": false},
+	"carrier": {"fused": [["rapid", "split"], ["drone", "onslaught"]], "regular": "", "grand": false},
+	"slipstream": {"fused": [["afterburner", "dash"], ["rapid", "onslaught"]], "regular": "", "grand": false},
+	"bulletstorm": {"fused": [["rapid", "onslaught"], ["afterburner", "detonator"]], "regular": "", "grand": false},
+	"clusterrounds": {"fused": [["rapid", "detonator"], ["split", "onslaught"]], "regular": "", "grand": false},
+	"phaseassassin": {"fused": [["afterburner", "dash"], ["rapid", "detonator"]], "regular": "crit", "grand": true},
+	"tractorwing": {"fused": [["drone", "onslaught"], ["rapid", "split"]], "regular": "magnet", "grand": true},
+	"shockwave": {"fused": [["afterburner", "dash"], ["rapid", "detonator"]], "regular": "repulser", "grand": true},
+	"blastwave": {"fused": [["afterburner", "detonator"], ["rapid", "split"]], "regular": "repulser", "grand": true},
+	"solar": {"fused": [["flak", "blackhole"], ["seeker", "chain"]], "regular": "railgun", "grand": true},
+	"abszero": {"fused": [["tesla", "chain"], ["saw", "subzero"]], "regular": "hullborer", "grand": true},
+	"frozenhorizon": {"fused": [["singmines", "acidbomb"], ["saw", "subzero"]], "regular": "blackhole", "grand": true},
+	"grindercat": {"fused": [["tesla", "chain"], ["saw", "blackhole"]], "regular": "singmines", "grand": true},
+	"staticswarm": {"fused": [["chain", "blackhole"], ["singmines", "hullborer"]], "regular": "tesla", "grand": true},
+	"meltdown": {"fused": [["flak", "blackhole"], ["singmines", "acidbomb"]], "regular": "seeker", "grand": true},
+	"slipstreamsov": {"fused": [["afterburner", "dash"], ["rapid", "onslaught"]], "regular": "magnet", "grand": true},
+	"swarmsovereign": {"fused": [["drone", "onslaught"], ["rapid", "split"]], "regular": "afterburner", "grand": true},
+	"bloodengine": {"fused": [["rapid", "onslaught"], ["drone", "detonator"]], "regular": "split", "grand": true},
+	"thornsov": {"fused": [["detonator", "dash"], ["rapid", "split"]], "regular": "repulser", "grand": true},
+}
+
+
+func ascension_recipe(id: String) -> Dictionary:
+	return ASCENSION_RECIPES.get(id, {})
+
+
+func is_grand_ascension(id: String) -> bool:
+	var r = ascension_recipe(id)
+	return not r.is_empty() and bool(r.get("grand", false))
+
+
+func recipe_bases(r: Dictionary) -> Array:
+	# Every base power a recipe consumes, flattened.
+	var out: Array = []
+	for pair in r.get("fused", []):
+		for cid in pair:
+			out.append(str(cid))
+	var reg = str(r.get("regular", ""))
+	if reg != "":
+		out.append(reg)
+	return out
+
+
+func find_fusion_for_pair(pair: Array) -> int:
+	# Index into fusions[] of the owned superweapon whose components
+	# are exactly this authored pair — at ANY level (a fused weapon
+	# ascends as it stands; the Ascension starts at tier I), or -1.
+	for i in fusions.size():
+		var comps: Array = fusions[i].get("comps", [])
+		if comps.size() == 2 and str(pair[0]) in comps and str(pair[1]) in comps:
+			return i
+	return -1
+
+
+func ascension_recipe_ready(r: Dictionary) -> bool:
+	if r.is_empty():
+		return false
+	for pair in r.get("fused", []):
+		if find_fusion_for_pair(pair) < 0:
+			return false
+	var reg = str(r.get("regular", ""))
+	if reg != "" and int(upgrades.get(reg, 0)) != 3:
+		return false
+	return true
+
+
+func ascension_parent_names(id: String) -> Array:
+	# What an Ascension evolves from, by name: the two fused weapons
+	# under their fused names, plus the regular power for grands.
+	var r = ascension_recipe(id)
+	var names: Array = []
+	for pair in r.get("fused", []):
+		var pe = fusion_pair_entry(str(pair[0]), str(pair[1]))
+		names.append(str(pe.get("name", power_name(str(pair[0])))))
+	var reg = str(r.get("regular", ""))
+	if reg != "":
+		names.append(power_name(reg))
+	return names
+
+
+func ascension_recipe_icons(id: String) -> Array:
+	# One representative icon per ingredient: each fused parent's
+	# first component, plus the grand regular itself.
+	var r = ascension_recipe(id)
+	var out: Array = []
+	for pair in r.get("fused", []):
+		out.append(str(pair[0]))
+	var reg = str(r.get("regular", ""))
+	if reg != "":
+		out.append(reg)
+	return out
+
+
 func ascension_components(id: String) -> Array:
+	# Every base power the Ascension consumes: its fused parents'
+	# components, plus the grand regular. Sacrifice/revert paths
+	# strip exactly these (the parents' fields ride in the evolved
+	# form, same rule as fusion).
+	var r = ascension_recipe(id)
+	if not r.is_empty():
+		return recipe_bases(r)
 	for ev in EVOLUTIONS:
 		if ev[0] == id:
 			return [ev[2], ev[3]]
@@ -14830,40 +14949,37 @@ func ascension_components(id: String) -> Array:
 	return []
 
 
-func is_triple_ascension(id: String) -> bool:
-	for tr in TRIPLE_ASCENSIONS:
-		if tr[0] == id:
-			return true
-	return false
-
-
 func consumes_text(id: String) -> String:
-	var names: Array = []
-	for cid in ascension_components(id):
-		names.append(power_name(cid))
-	return "Consumes " + " + ".join(PackedStringArray(names)) + " — Ascension takes one slot."
+	var names = ascension_parent_names(id)
+	if is_grand_ascension(id):
+		return "Consumes " + " + ".join(PackedStringArray(names)) + " — two superweapons + one LV3 power. Grand Ascension takes one slot."
+	return "Consumes " + " + ".join(PackedStringArray(names)) + " — two superweapons. Ascension takes one slot."
 
 
-func available_evolutions(track: String = "") -> Array:
+func available_ascensions(track: String = "") -> Array:
+	# Ascension Sense Gate: offered only when both authored fused
+	# ingredients are owned (plus the regular at LV3 for grands).
 	var out: Array = []
+	var ids: Array = []
 	for ev in EVOLUTIONS:
-		if track != "" and ev[5] != track:
-			continue
-		if upgrades.get(ev[0], 0) == 0 and upgrades.get(ev[2], 0) == 3 and upgrades.get(ev[3], 0) == 3:
-			var warn = subset_lock_warning(ev[0])
-			out.append({"id": ev[0], "cat": "ASCENSION", "name": "ASCENSION: " + ev[1], "track": ev[5],
-				"desc": ev[4] + " " + consumes_text(ev[0]) + warn})
-	return out
-
-
-func available_triples(track: String = "") -> Array:
-	var out: Array = []
+		ids.append([ev[0], ev[5]])
 	for tr in TRIPLE_ASCENSIONS:
-		if track != "" and tr[6] != track:
+		ids.append([tr[0], tr[6]])
+	for pair2 in ids:
+		var id = str(pair2[0])
+		if track != "" and str(pair2[1]) != track:
 			continue
-		if upgrades.get(tr[0], 0) == 0 and upgrades.get(tr[2], 0) == 3 and upgrades.get(tr[3], 0) == 3 and upgrades.get(tr[4], 0) == 3:
-			out.append({"id": tr[0], "cat": "TRIPLE", "name": "TRIPLE: " + tr[1], "track": tr[6],
-				"desc": tr[5] + " " + consumes_text(tr[0])})
+		if upgrades.get(id, 0) > 0:
+			continue
+		if not ascension_recipe_ready(ascension_recipe(id)):
+			continue
+		var e = ascension_entry(id)
+		var grand = is_grand_ascension(id)
+		var plain = str(e.get("name", id)).replace("★★★ ", "").replace("★ ", "")
+		out.append({"id": id, "cat": "GRAND" if grand else "ASCENSION",
+			"name": ("GRAND ASCENSION: " if grand else "ASCENSION: ") + plain,
+			"track": str(pair2[1]),
+			"desc": str(e.get("desc", "")) + " " + consumes_text(id)})
 	return out
 
 
@@ -14918,14 +15034,10 @@ func any_overclock() -> bool:
 
 
 func ascension_locked(id: String) -> bool:
-	# Consumed Ascension components are gone from slots: never eligible again.
-	for ev in EVOLUTIONS:
-		if upgrades.get(ev[0], 0) > 0 and (ev[2] == id or ev[3] == id):
-			return true
-	for tr in TRIPLE_ASCENSIONS:
-		if upgrades.get(tr[0], 0) > 0 and id in [tr[2], tr[3], tr[4]]:
-			return true
-	return false
+	# Consumed Ascension components are gone from slots: never eligible
+	# again. Under the Ascension Rework every consumed base (fused
+	# parents' components + grand regulars) sits in ascended_components.
+	return id in ascended_components
 
 
 func overclock_eligible() -> Array:
@@ -15021,24 +15133,15 @@ func fusion_pair_allowed(a: String, b: String) -> bool:
 
 
 func fusion_eligible() -> Array:
-	# Any LV3 power can fuse: plain LV3s (not Ascension-locked, not LV4)
-	# and LV3 superweapons (chain fusion). Overclocked LV4s never fuse,
-	# same as plain LV4s — IV is the end of the line.
+	# FUSION-LOCK (Dec 29, 2026): only plain LV3 powers can fuse.
+	# Superweapons and Ascensions are never fusion material — a
+	# superweapon's only paths are level, Overclock, or ASCEND.
+	# Overclocked LV4s never fuse either: IV is the end of the line.
 	normalize_fusions()
 	var out: Array = []
 	for u in UPGRADES:
 		if upgrades.get(u.id, 0) == 3 and not ascension_locked(u.id):
 			out.append({"id": u.id, "cat": u.cat, "name": u.name, "desc": u.desc})
-	for i in fusions.size():
-		var f: Dictionary = fusions[i]
-		if int(f.level) == HYBRID_MAX_LEVEL and not bool(f.get("overclocked", false)):
-			out.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
-				"desc": "SUPERWEAPON LV" + str(int(f.level)) + " — both LV3 abilities full: " + synergy_desc(f.comps) + " Fuse again to carry all its effects onward."})
-	for ae in owned_ascensions():
-		var flvl: int = upgrades.get(ae.id, 0)
-		if flvl >= 3:
-			out.append({"id": "asc:" + ae.id, "cat": ae.cat, "name": ae.name,
-				"desc": asc_tier_label(ae.id, flvl) + " — fuse onward into a SUPERWEAPON (both LV3 abilities full). Bonus carries."})
 	return out
 
 
@@ -15101,6 +15204,8 @@ func overclock_partners_for(target_id: String, pool: Array) -> Array:
 		var uid = str(u.id)
 		if uid == target_id or entry_cat(uid) != tcat:
 			continue
+		if uid.begins_with("fused:"):
+			continue # a superweapon can be the TARGET, never the sacrifice (Dec 29, 2026)
 		out.append(u)
 	return out
 
@@ -15116,14 +15221,12 @@ func overclock_has_valid_pair() -> bool:
 func overclock_options() -> Array:
 	var out: Array = []
 	if list_mode.begins_with("ascend"):
-		# Separate tracks: triples list / weapon list / accessory list.
-		if list_mode == "ascend_triple":
-			for tr in available_triples():
-				out.append({"id": tr.id, "cat": "TRIPLE", "name": "★★★ " + tr.name.replace("TRIPLE: ", ""), "desc": tr.desc})
-		else:
-			var track = "WEAPON" if list_mode == "ascend_weapon" else "PASSIVE"
-			for ev in available_evolutions(track):
-				out.append({"id": ev.id, "cat": "ASCENSION", "name": ev.name.replace("ASCENSION: ", ""), "desc": ev.desc})
+		# Ascension Rework: one list per track; grand ascensions are
+		# flagged in the same list (there is no separate Triple list —
+		# the Triple items live on as grands).
+		var track = "WEAPON" if list_mode == "ascend_weapon" else "PASSIVE"
+		for ev in available_ascensions(track):
+			out.append({"id": ev.id, "cat": ev.cat, "name": str(ev.name).replace("GRAND ASCENSION: ", "").replace("ASCENSION: ", ""), "desc": ev.desc})
 		return out
 	var pool = fusion_eligible() if list_mode == "fuse" else overclock_eligible()
 	if list_mode == "fuse":
@@ -15154,10 +15257,10 @@ func overclock_options() -> Array:
 func ascension_entry(id: String) -> Dictionary:
 	for ev in EVOLUTIONS:
 		if ev[0] == id:
-			return {"id": id, "name": "★ " + ev[1], "cat": ev[5], "desc": ev[4], "triple": false}
+			return {"id": id, "name": "★ " + ev[1], "cat": ev[5], "desc": ev[4], "triple": is_grand_ascension(id)}
 	for tr in TRIPLE_ASCENSIONS:
 		if tr[0] == id:
-			return {"id": id, "name": "★★★ " + tr[1], "cat": tr[6], "desc": tr[5], "triple": true}
+			return {"id": id, "name": "★★★ " + tr[1], "cat": tr[6], "desc": tr[5], "triple": true} # every retired Triple lives on as a grand
 	return {}
 
 
@@ -15191,44 +15294,42 @@ func power_name(id: String) -> String:
 
 
 func synergy_note(id: String) -> String:
-	# Label Ascension partners on draft cards (recipes are NOT hidden).
-	# Partner must be LV1-3 (LV4 Overclock can never Ascend). Best 2
-	# notes only, so card text can't overflow: Triples first, then
-	# partners already at LV3 (recipe ready on this pick).
+	# Label build paths on draft cards (recipes are NOT hidden).
+	# Fusion partners first (an owned partner means this pick works
+	# toward a superweapon), then grand-ascension ingredient duty:
+	# the three fusion-less powers (Deadeye, Salvage Collector,
+	# Repulser Shield) enter top-tier items only as a grand's regular.
 	var notes: Array = [] # [priority, text]
-	for ev in EVOLUTIONS:
-		if upgrades.get(ev[0], 0) > 0:
-			continue
+	for e in FUSION_PAIRS:
 		var partner = ""
-		if ev[2] == id:
-			partner = ev[3]
-		elif ev[3] == id:
-			partner = ev[2]
-		var plvl: int = upgrades.get(partner, 0) if partner != "" else 0
-		if partner != "" and plvl >= 1 and plvl <= 3:
-			notes.append([2 if plvl == 3 else 3,
-				"\n★ Ascends with " + power_name(partner) + " -> " + ev[1]])
-	for tr in TRIPLE_ASCENSIONS:
-		if upgrades.get(tr[0], 0) > 0:
+		if str(e[0]) == id:
+			partner = str(e[1])
+		elif str(e[1]) == id:
+			partner = str(e[0])
+		if partner == "":
 			continue
-		var comps = [tr[2], tr[3], tr[4]]
-		if id in comps:
-			var others: Array = []
-			var owned_others = 0
-			for cid in comps:
-				if cid != id:
-					others.append(power_name(cid))
-					var clvl: int = upgrades.get(cid, 0)
-					if clvl >= 1 and clvl <= 3:
-						owned_others += 1
-			if owned_others > 0:
-				notes.append([0 if owned_others == 2 else 1,
-					"\n★★★ Triple with " + " + ".join(PackedStringArray(others)) + " -> " + tr[1]])
+		var plvl: int = upgrades.get(partner, 0)
+		if plvl >= 1 and plvl <= 3:
+			notes.append([2 if plvl == 3 else 3,
+				"\n★ Fuses with " + power_name(partner) + " -> " + str(e[2])])
+	for aid in ASCENSION_RECIPES:
+		var r = ascension_recipe(aid)
+		if str(r.get("regular", "")) != id or upgrades.get(aid, 0) > 0:
+			continue
+		var parents_owned = 0
+		for pair in r.get("fused", []):
+			if find_fusion_for_pair(pair) >= 0:
+				parents_owned += 1
+		if parents_owned > 0:
+			var aname = str(ascension_entry(aid).get("name", aid)).replace("★★★ ", "").replace("★ ", "")
+			notes.append([0 if parents_owned == 2 else 1,
+				"\n★★★ Grand ingredient for " + aname])
 	notes.sort_custom(func(a, b): return a[0] < b[0])
 	var note = ""
 	for i in mini(2, notes.size()):
 		note += notes[i][1]
 	return note
+
 
 func draft_weight(u: Dictionary) -> float:
 	# Strong assembly bias (Christopher, Dec 23: easier to get upgrades):
@@ -15289,8 +15390,20 @@ func draft_pool() -> Array:
 	for i in fusions.size():
 		var f: Dictionary = fusions[i]
 		if int(f.level) < HYBRID_MAX_LEVEL and not banished.has(hybrid_key(f)):
-			pool.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f),
-				"desc": "FUSED — made from " + entry_parents_line("fused:" + str(i)) + ". SUPERWEAPON LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + " / " + str(HYBRID_MAX_LEVEL) + ": both LV3 abilities full — no power lost when fused — + surge tier (damage, fire rate, crit, nova)."})
+			var fdesc = "FUSED — made from " + entry_parents_line("fused:" + str(i)) + ". SUPERWEAPON LV" + str(int(f.level)) + " -> LV" + str(int(f.level) + 1) + " / " + str(HYBRID_MAX_LEVEL) + ": both LV3 abilities full — no power lost when fused — + surge tier (damage, fire rate, crit, nova)."
+			# Ingredient note (doc Section 5): fusing is one-way, so a
+			# fused weapon on an Ascension path says so on its card.
+			for aid in ASCENSION_RECIPES:
+				if upgrades.get(aid, 0) > 0:
+					continue
+				var is_ing = false
+				for pair in ascension_recipe(aid).get("fused", []):
+					if find_fusion_for_pair(pair) == i:
+						is_ing = true
+				if is_ing:
+					fdesc += "\n★ ASCENSION INGREDIENT FOR: " + str(ascension_entry(aid).get("name", aid)).replace("★★★ ", "").replace("★ ", "")
+					break
+			pool.append({"id": "fused:" + str(i), "cat": "FUSION", "name": fused_name(f), "desc": fdesc})
 	return pool
 
 
@@ -15335,11 +15448,7 @@ func surge_pool_empty() -> bool:
 func reactor_has_meaningful_choices() -> bool:
 	# A Reactor only pauses when a real pick exists. SURGE with an
 	# empty pool is just score, so it does not count on its own.
-	if available_triples().size() > 0:
-		return true
-	if available_evolutions("WEAPON").size() > 0:
-		return true
-	if available_evolutions("PASSIVE").size() > 0:
+	if available_ascensions().size() > 0:
 		return true
 	if fusion_has_valid_pair():
 		return true
@@ -15490,24 +15599,18 @@ func offer_upgrades(from_reactor: bool) -> bool:
 	ebullets.clear()
 	if from_reactor:
 		choices = []
-		if available_triples().size() > 0:
-			var tr_names: Array = []
-			for tr in available_triples():
-				tr_names.append(tr.name.replace("TRIPLE: ", ""))
-			choices.append({"id": "ascend_triple", "cat": "TRIPLE", "name": "★★★ TRIPLE ASCEND",
-				"desc": "READY: " + ", ".join(PackedStringArray(tr_names)) + ". Three powers EVOLVE into one run-defining form. Consumes all 3."})
-		if available_evolutions("WEAPON").size() > 0:
+		if available_ascensions("WEAPON").size() > 0:
 			choices.append({"id": "ascend_weapon", "cat": "ASCENSION", "name": "WEAPON ASCEND",
-				"desc": "EVOLVE a weapon + weapon LV3 pair into a brand-new power — more than both together. Consumes both, takes one weapon slot."})
-		if available_evolutions("PASSIVE").size() > 0:
+				"desc": "EVOLVE two fused weapons into a new power — more than both together. Consumes both superweapons, takes one weapon slot. Grand Ascensions (two superweapons + one LV3 power) are listed here too. Fused weapons can't be fused again — they ascend."})
+		if available_ascensions("PASSIVE").size() > 0:
 			choices.append({"id": "ascend_accessory", "cat": "ASCENSION", "name": "ACCESSORY ASCEND",
-				"desc": "EVOLVE an accessory + accessory LV3 pair into a brand-new power — more than both together. Consumes both, takes one accessory slot."})
+				"desc": "EVOLVE two fused weapons into a new power — more than both together. Consumes both superweapons, takes one accessory slot. Grand Ascensions (two superweapons + one LV3 power) are listed here too. Fused weapons can't be fused again — they ascend."})
 		if fusion_has_valid_pair():
 			choices.append({"id": "fuse", "cat": "FUSION", "name": "FUSE",
-				"desc": "COMBINE two LV3 powers whose mechanics FIT together into a LV1 superweapon (cap LV3): both abilities together in one slot, nothing lost, frees a slot. Only combinations that make sense exist — if a pair has no real synergy, the Reactor will not offer it. Weapons fuse with weapons, accessories with accessories. Pairs that have an Ascension cannot fuse — they EVOLVE via ASCEND instead."})
+				"desc": "COMBINE two LV3 powers whose mechanics FIT together into a LV1 superweapon (cap LV3): both abilities together in one slot, nothing lost, frees a slot. Only combinations that make sense exist — if a pair has no real synergy, the Reactor will not offer it. Weapons fuse with weapons, accessories with accessories. A superweapon can never fuse again — two superweapons EVOLVE via ASCEND instead."})
 		if overclock_has_valid_pair():
 			choices.append({"id": "overclock", "cat": "OVERCLOCK", "name": "OVERCLOCK",
-				"desc": "Push one LV3 power, Ascended III, or LV3 superweapon one tier beyond its cap (LV4 / IV) by sacrificing a different LV3+ power of the same category."})
+				"desc": "Push one LV3 power, Ascended III, or LV3 superweapon one tier beyond its cap (LV4 / IV) by sacrificing a different LV3+ power of the same category. A superweapon can be the target — never the sacrifice."})
 		if not surge_pool_empty():
 			# SURGE is offered only when at least one power can grow
 			# (Christopher, Dec 28, 2026): never a dead pick that
@@ -15534,7 +15637,7 @@ func choose_upgrade(i: int) -> void:
 	if i < 0 or i >= choices.size():
 		return
 	var u: Dictionary = choices[i]
-	if u.id in ["overclock", "fuse", "ascend_triple", "ascend_weapon", "ascend_accessory"]:
+	if u.id in ["overclock", "fuse", "ascend_weapon", "ascend_accessory"]:
 		list_mode = u.id
 		overclock_step = 1
 		overclock_target = ""
@@ -15576,10 +15679,10 @@ func choose_upgrade(i: int) -> void:
 		var aid3 = u.id.trim_prefix("asc:")
 		upgrades[aid3] = mini(asc_max_level(aid3), int(upgrades.get(aid3, 0)) + 1)
 		apply_upgrade(aid3) # bonus package + tier surge stack
-	elif u.cat in ["ASCENSION", "TRIPLE"]:
-		apply_ascension(u.id) # consumes components, evolved form + bonus
-		hitstop = maxf(hitstop, 0.26 if u.cat == "TRIPLE" else 0.14)
-		shake = maxf(shake, (12.0 if u.cat == "TRIPLE" else 7.0) if shake_on else 0.0)
+	elif u.cat in ["ASCENSION", "GRAND"]:
+		apply_ascension(u.id) # consumes the fused parents (+ grand regular), evolved form + bonus
+		hitstop = maxf(hitstop, 0.26 if u.cat == "GRAND" else 0.14)
+		shake = maxf(shake, (12.0 if u.cat == "GRAND" else 7.0) if shake_on else 0.0)
 	elif u.cat == "SURGE":
 		apply_upgrade(u.id)
 	else:
@@ -15589,7 +15692,7 @@ func choose_upgrade(i: int) -> void:
 			# apply_upgrade) and must NEVER accrue a level — the counter
 			# rendered as a fake "LV 31 -> LV 3" card (bug, Dec 29, 2026).
 			upgrades[u.id] = upgrades.get(u.id, 0) + 1
-	if u.cat in ["ASCENSION", "TRIPLE", "SURGE"]:
+	if u.cat in ["ASCENSION", "GRAND", "SURGE"]:
 		rumble(0.5, 0.85, 0.45)
 	heal_player(6.0) # draft-pick repair (raised Dec 24: armor accessories removed)
 	banner_text = (asc_tier_label(u.id.trim_prefix("asc:"), int(upgrades.get(u.id.trim_prefix("asc:"), 1))) + " — " + u.name.replace("★ ", "").replace("★★★ ", "")).to_upper() if u.id.begins_with("asc:") else u.name.to_upper()
@@ -15597,9 +15700,9 @@ func choose_upgrade(i: int) -> void:
 	burst(player.pos, Color(1.0, 0.82, 0.4), 46, 320.0)
 	burst(player.pos, Color(0.49, 0.98, 1.0), 30, 220.0)
 	rings.append({"pos": player.pos, "r": 16.0, "grow": 520.0, "life": 0.45, "max": 0.45, "color": Color(1.0, 0.82, 0.4)})
-	play_sfx(snd_ceremony_asc if u.cat in ["ASCENSION", "TRIPLE"] else snd_upgrade, -3.0)
-	if u.cat in ["ASCENSION", "TRIPLE"]:
-		duck_music(4.0 if u.cat == "TRIPLE" else 3.0)
+	play_sfx(snd_ceremony_asc if u.cat in ["ASCENSION", "GRAND"] else snd_upgrade, -3.0)
+	if u.cat in ["ASCENSION", "GRAND"]:
+		duck_music(4.0 if u.cat == "GRAND" else 3.0)
 	choices = []
 	reactor_mode = false
 	overclock_step = 0
@@ -15623,89 +15726,72 @@ func overclock_back() -> void:
 
 func apply_fusion(first_id: String, second_id: String) -> String:
 	# Merge two LV3 entries into one SUPERWEAPON hybrid (Christopher,
-	# Dec 25: fused = superweapon at level 1 like Ascensions). LV1 already
-	# carries BOTH powers' LV3 abilities full; LV2-3 are surge tiers (cap LV3).
-	# Occupies ONE slot. Guards: distinct entries, both LV3+, valid hybrid
-	# indices, no shared components. Returns "" (nothing consumed) when
-	# invalid. Player fields are NOT stripped/re-applied: they already hold
-	# each component's LV3 values, so fusion preserves them exactly (bugs,
-	# mines, timers, Ascension bonuses included).
+	# Dec 25: fused = superweapon at level 1 like Ascensions). LV1
+	# already carries BOTH powers' LV3 abilities full; LV2-3 are surge
+	# tiers (cap LV3). Occupies ONE slot. FUSION-LOCK (Dec 29, 2026):
+	# only plain LV3 powers can fuse — a fused weapon or an Ascension
+	# can NEVER be a fusion ingredient again (no chain fusion, no
+	# three-weapon blobs); they level, overclock, or ascend as
+	# themselves. Player fields are NOT stripped/re-applied: they
+	# already hold each component's LV3 values, so fusion preserves
+	# them exactly. Returns "" (nothing consumed) when invalid.
 	normalize_fusions()
 	if first_id == second_id or first_id == "" or second_id == "":
 		return ""
+	if first_id.begins_with("asc:") or first_id.begins_with("fused:") \
+			or second_id.begins_with("asc:") or second_id.begins_with("fused:"):
+		return "" # FUSION-LOCK: nothing above base tier is fusion material
 	if entry_cat(first_id) != entry_cat(second_id):
 		return "" # same-category fusion only (Christopher, Dec 28, 2026)
-	if not first_id.begins_with("asc:") and not first_id.begins_with("fused:") \
-			and not second_id.begins_with("asc:") and not second_id.begins_with("fused:") \
-			and not fusion_pair_allowed(first_id, second_id):
+	if not fusion_pair_allowed(first_id, second_id):
 		return "" # FUSION SENSE GATE: the pair must make sense (Dec 28, 2026)
 	var comps: Array = []
-	var consumed: Array = []
-	var start_lvl = 1 # SUPERWEAPON LV1 = both LV3 abilities full
 	for entry_id in [first_id, second_id]:
-		if entry_id.begins_with("asc:"):
-			var aid2 = entry_id.trim_prefix("asc:")
-			if int(upgrades.get(aid2, 0)) < 3:
-				return ""
-			start_lvl = maxi(start_lvl, mini(HYBRID_MAX_LEVEL, int(upgrades.get(aid2, 0))))
-			for cid in ascension_components(aid2):
-				if cid in comps:
-					return ""
-				comps.append(cid)
-			upgrades[aid2] = 0 # ascension consumed; its bonus fields carry on
-			for cid in ascension_components(aid2):
-				ascended_components.erase(cid)
-		elif entry_id.begins_with("fused:"):
-			var fi2 = int(entry_id.trim_prefix("fused:"))
-			if fi2 < 0 or fi2 >= fusions.size() or int(fusions[fi2].level) != HYBRID_MAX_LEVEL or bool(fusions[fi2].get("overclocked", false)):
-				return ""
-			var f: Dictionary = fusions[fi2]
-			start_lvl = maxi(start_lvl, mini(HYBRID_MAX_LEVEL, int(f.level)))
-			consumed.append(f)
-			for cid in f.comps:
-				if cid in comps:
-					return ""
-				comps.append(cid)
-		else:
-			if upgrades.get(entry_id, 0) != 3 or entry_id in comps:
-				return ""
-			comps.append(entry_id)
-	for f in consumed:
-		fusions.erase(f)
+		if upgrades.get(entry_id, 0) != 3 or entry_id in comps:
+			return ""
+		comps.append(entry_id)
 	for cid in comps:
 		upgrades[cid] = 0 # consumed as entries; LV3 effect fields stay as-is
 	# Same-category pairs only (guarded above), so the hybrid keeps
 	# its parents' category and occupies that category's slot.
 	var cat = entry_cat(first_id)
 	# Plain pair starts SUPERWEAPON LV1 with both LV3 abilities intact.
-	# Chain-fusing a LV3 superweapon / Ascension keeps its tier (its surge
-	# fields already carry), so surges can never be farmed by re-fusing.
 	# Drafting LV2-3 adds surge tiers only; components stay full LV3.
-	var hybrid = {"comps": comps, "level": start_lvl, "cat": cat, "overclocked": false}
+	var hybrid = {"comps": comps, "level": 1, "cat": cat, "overclocked": false}
 	fusions.append(hybrid)
 	fusion_count += 1
 	return fused_name(hybrid)
 
 
 func apply_ascension(id: String) -> bool:
-	# Consume the LV3 components: slots freed, evolved form keeps their
-	# merged LV3 effects (player fields) plus the ascension bonus package.
+	# Ascension Rework: consume the two fused parents (their component
+	# LV3 fields stay — the evolved form carries them, the same rule
+	# fusion uses) plus the grand regular at LV3. The evolved form
+	# starts at tier I regardless of the parents' levels (their surge
+	# steps stay in the hybrid pool, as chain-fusion consumption did).
 	if upgrades.get(id, 0) > 0:
 		return false # already owned
-	var comps2 = ascension_components(id)
-	if comps2.is_empty():
+	normalize_fusions()
+	var r = ascension_recipe(id)
+	if r.is_empty() or not ascension_recipe_ready(r):
 		return false
-	for cid in comps2:
-		if upgrades.get(cid, 0) != 3:
-			return false # every component must be LV3
-	for cid in comps2:
-		upgrades[cid] = 0
+	var parent_idx: Array = []
+	for pair in r.get("fused", []):
+		parent_idx.append(find_fusion_for_pair(pair))
+	parent_idx.sort()
+	parent_idx.reverse()
+	for fi in parent_idx:
+		fusions.remove_at(fi) # parents consumed as entries; effects carry
+	var reg = str(r.get("regular", ""))
+	if reg != "":
+		upgrades[reg] = 0 # consumed as an entry; its LV3 fields stay
+	for cid in recipe_bases(r):
 		if not is_ascension_component(cid):
 			ascended_components.append(cid)
 	upgrades[id] = 1
 	evo_count += 1
 	apply_upgrade(id)
-	add_floater(player.pos + Vector2(0, -58), asc_tier_label(id, 1) + " — already beyond base LV3. " + consumes_text(id), GOLD, 14, 2.2)
+	add_floater(player.pos + Vector2(0, -58), asc_tier_label(id, 1) + " — evolved from fused weapons. " + consumes_text(id), GOLD, 14, 2.2)
 	return true
 
 
@@ -15772,10 +15858,7 @@ func entry_parents(entry_id: String) -> Array:
 			return names
 		return []
 	if entry_id.begins_with("asc:"):
-		var names2: Array = []
-		for cid in ascension_components(entry_id.trim_prefix("asc:")):
-			names2.append(power_name(str(cid)))
-		return names2
+		return ascension_parent_names(entry_id.trim_prefix("asc:"))
 	return []
 
 
@@ -16079,26 +16162,38 @@ func choose_overclock_option(i: int) -> void:
 		return
 	var u: Dictionary = opts[i]
 	if list_mode.begins_with("ascend"):
-		var triple = u.cat == "TRIPLE"
+		var grand = is_grand_ascension(u.id)
 		if not apply_ascension(u.id):
 			return # invalid/already owned: Reactor not consumed
-		hitstop = maxf(hitstop, 0.26 if triple else 0.14)
-		shake = maxf(shake, (12.0 if triple else 7.0) if shake_on else 0.0)
-		if triple:
+		hitstop = maxf(hitstop, 0.26 if grand else 0.14)
+		shake = maxf(shake, (12.0 if grand else 7.0) if shake_on else 0.0)
+		if grand:
 			rumble(0.7, 1.0, 0.7)
 		else:
 			rumble(0.5, 0.85, 0.45)
+		# Forge Press feed order (doc Section 5): first fused parent's
+		# components, the grand regular BETWEEN the two fused weapons,
+		# then the second parent's components. The reveal names the
+		# fused parents themselves.
+		var r2 = ascension_recipe(u.id)
+		var pairs2: Array = r2.get("fused", [])
 		var asc_icons: Array = []
-		var asc_names: Array = []
-		for acid in ascension_components(u.id):
-			asc_icons.append(str(acid))
-			asc_names.append(power_name(str(acid)))
-		finish_reactor_pick(("TRIPLE ASCENSION: " if triple else "ASCENSION: ") + u.name.replace("★★★ ", "").to_upper(),
-			GOLD, snd_ceremony_asc, triple,
+		if pairs2.size() > 0:
+			for cid in pairs2[0]:
+				asc_icons.append(str(cid))
+		var reg2 = str(r2.get("regular", ""))
+		if reg2 != "":
+			asc_icons.append(reg2)
+		if pairs2.size() > 1:
+			for cid in pairs2[1]:
+				asc_icons.append(str(cid))
+		var asc_names = ascension_parent_names(u.id)
+		finish_reactor_pick(("GRAND ASCENSION: " if grand else "ASCENSION: ") + u.name.replace("★★★ ", "").to_upper(),
+			GOLD, snd_ceremony_asc, grand,
 			{"kind": "ascend", "heavy": true, "load_t": 0.9, "reveal_t": 1.55, "dur": 3.1,
 			"in_icons": asc_icons, "center_icon": "", "result_icons": [u.id],
 			"result_name": u.name.replace("★★★ ", ""), "result_sub": asc_tier_label(u.id, 1),
-			"result_line": "EVOLVED FROM " + " + ".join(PackedStringArray(asc_names)) + " — COMPONENTS CONSUMED", "accent": GOLD})
+			"result_line": "EVOLVED FROM " + " + ".join(PackedStringArray(asc_names)) + " — INGREDIENTS CONSUMED", "accent": GOLD})
 		return
 	if overclock_step == 1:
 		overclock_target = u.id
@@ -16143,6 +16238,8 @@ func choose_overclock_option(i: int) -> void:
 		return # stale/invalid pick: Reactor not consumed
 	if entry_cat(first_id) != entry_cat(second_id):
 		return # cross-category sacrifice is not allowed (Dec 28, 2026)
+	if second_id.begins_with("fused:"):
+		return # a superweapon can be overclocked, never sacrificed (Dec 29, 2026)
 	var target_name = power_name(first_id)
 	var sacrifice_name = power_name(second_id)
 	var oc_target_icon = entry_icon_id(first_id)
@@ -16332,7 +16429,7 @@ func apply_ascension_surge(id: String) -> void:
 	var lvl: int = upgrades.get(id, 1)
 	if lvl <= 1:
 		return
-	var triple = is_triple_ascension(id)
+	var triple = is_grand_ascension(id)
 	var c: Dictionary = surge_contrib.get(id, {"tiers": 0, "dmg": 0.0, "rate": 0.0, "crit": 0.0, "bullet": 0.0, "chain_own": 0, "proj": 0, "chain_shared": 0})
 	while int(c.tiers) < lvl - 1:
 		var tier = int(c.tiers) + 2 # the tier this step belongs to
@@ -26240,7 +26337,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 	# for Ascension/Triple/hybrid ids without a painted emblem.
 	var alias = {"fuse": "pickup_reactor", "overclock": "icon_rapid",
 		"ascend_weapon": "emblem_weapons", "ascend_accessory": "emblem_accessories",
-		"ascend_triple": "fragment", "surge": "fragment",
+		"surge": "fragment",
 		"salvage": "pickup_shard", "repair": "pickup_medkit",
 		"homingsun": "icon_railgun", "clustersun": "icon_flak",
 		"skyfallswarm": "icon_hullborer", "razorstorm": "icon_saw",
@@ -26391,7 +26488,7 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 			for i in 8:
 				var a = TAU * float(i) / 8.0 + time * 0.7
 				icon_line(center, sc, Vector2.from_angle(a) * 24.0, Vector2.from_angle(a) * 36.0, GOLD, 3.5)
-		"fuse", "ascend_triple", "ascend_weapon", "ascend_accessory":
+		"fuse", "ascend_weapon", "ascend_accessory":
 			draw_circle(center + Vector2(-16, 0) * sc, 17.0 * sc, Color(0.16, 0.62, 0.78))
 			draw_circle(center + Vector2(-21, -5) * sc, 10.0 * sc, Color(0.45, 0.9, 1.0))
 			draw_circle(center + Vector2(16, 0) * sc, 17.0 * sc, Color(0.78, 0.22, 0.58))
@@ -26542,8 +26639,8 @@ func draw_upgrade_icon(id: String, center: Vector2, sc: float) -> void:
 # --- Upgrade screens: signature chrome (Dec 24 stylize pass) -------------
 func upgrade_rarity(u: Dictionary, lvl: int) -> Array:
 	# [label, color] tier coding: new / level / Ascended / Triple / hybrid
-	if u.cat == "TRIPLE":
-		return ["★★★ TRIPLE", Color(1.0, 0.9, 0.45)]
+	if u.cat == "GRAND":
+		return ["★★★ GRAND", Color(1.0, 0.9, 0.45)]
 	if u.cat == "ASCENSION" or u.id.begins_with("asc:"):
 		return ["★ ASCENDED", GOLD]
 	if u.cat == "FUSION" or u.id.begins_with("fused:"):
@@ -26565,10 +26662,10 @@ func upgrade_gain_text(u: Dictionary, lvl: int) -> String:
 	if u.id.begins_with("asc:"):
 		var aid = u.id.trim_prefix("asc:")
 		return "▲ TIER " + ROMAN[clampi(lvl, 0, ROMAN.size() - 1)] + " → " + ROMAN[clampi(lvl + 1, 0, ROMAN.size() - 1)] + " · +DMG +RATE +CRIT"
-	if u.cat == "TRIPLE":
-		return "▲ CONSUMES 3 · RUN-DEFINING"
+	if u.cat == "GRAND":
+		return "▲ CONSUMES 2 SUPERWEAPONS + 1 · TOP-TIER"
 	if u.cat == "ASCENSION":
-		return "▲ CONSUMES PAIR · ONE SLOT"
+		return "▲ CONSUMES 2 SUPERWEAPONS · ONE SLOT"
 	if u.cat == "FUSION":
 		return "▲ MERGE 2 LV3+ · FREES SLOT"
 	if u.cat == "OVERCLOCK":
@@ -26651,7 +26748,7 @@ func draw_upgrade() -> void:
 		var fill = Color(0.04, 0.1, 0.22, 0.985)
 		if u.cat == "PASSIVE":
 			fill = Color(0.055, 0.18, 0.13, 0.95)
-		elif u.cat == "TRIPLE":
+		elif u.cat == "GRAND":
 			fill = Color(0.42, 0.3, 0.0, 0.97)
 		elif u.cat == "ASCENSION":
 			fill = Color(0.31, 0.22, 0.0, 0.96)
@@ -26718,7 +26815,7 @@ func draw_upgrade() -> void:
 				draw_upgrade_icon(comps[1], med + Vector2(pair_off, 0), pair_sc)
 			text("+", med + Vector2(-10, 8), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
 		elif u.id.begins_with("asc:"):
-			var comps3 = ascension_components(u.id.trim_prefix("asc:"))
+			var comps3 = ascension_recipe_icons(u.id.trim_prefix("asc:"))
 			draw_upgrade_icon(comps3[0], med + Vector2(-pair_off, 0), pair_sc)
 			if comps3.size() > 1:
 				draw_upgrade_icon(comps3[1], med + Vector2(pair_off, 0), pair_sc)
@@ -26753,7 +26850,7 @@ func reactor_option_icon(id: String, center: Vector2, sc: float) -> void:
 			draw_upgrade_icon(str(fusions[fi].comps[0]), center, sc)
 			return
 	if id.begins_with("asc:"):
-		var comps = ascension_components(id.trim_prefix("asc:"))
+		var comps = ascension_recipe_icons(id.trim_prefix("asc:"))
 		if comps.size() > 0:
 			draw_upgrade_icon(str(comps[0]), center, sc)
 			return
@@ -26773,7 +26870,7 @@ func draw_reactor_medallion(u: Dictionary, med: Vector2, med_r: float, accent: C
 		detail_reticle(med, med_r + 14.0, Color(GOLD, 0.85))
 	var pair_scale = med_r / 66.0
 	if list_mode.begins_with("ascend"):
-		var comps = ascension_components(u.id)
+		var comps = ascension_recipe_icons(u.id)
 		if comps.size() >= 3:
 			reactor_option_icon(str(comps[0]), med + Vector2(-med_r * 0.62, -med_r * 0.3), pair_scale * 0.82)
 			reactor_option_icon(str(comps[1]), med + Vector2(0, -med_r * 0.48), pair_scale * 0.82)
@@ -26796,7 +26893,7 @@ func draw_reactor_medallion(u: Dictionary, med: Vector2, med_r: float, accent: C
 			reactor_option_icon(str(comps2[1]), med + Vector2(med_r * 0.5, 0), pair_scale)
 			text("+", med + Vector2(-10, 7), 18, PURPLE, HORIZONTAL_ALIGNMENT_CENTER, 20.0)
 	elif u.id.begins_with("asc:"):
-		var comps3 = ascension_components(u.id.trim_prefix("asc:"))
+		var comps3 = ascension_recipe_icons(u.id.trim_prefix("asc:"))
 		if comps3.size() >= 2:
 			reactor_option_icon(str(comps3[0]), med + Vector2(-med_r * 0.5, 0), pair_scale)
 			reactor_option_icon(str(comps3[1]), med + Vector2(med_r * 0.5, 0), pair_scale)
@@ -26818,12 +26915,12 @@ func draw_overclock_list() -> void:
 	var opts = overclock_options()
 	var mouse = get_global_mouse_position()
 	if list_mode.begins_with("ascend"):
-		var ascend_title = "★★★ TRIPLE ASCEND" if list_mode == "ascend_triple" else ("WEAPON ASCEND" if list_mode == "ascend_weapon" else "ACCESSORY ASCEND")
-		draw_upgrade_header(ascend_title, "Components are CONSUMED and EVOLVE into a new power — greater than the sum of its parts. One slot. Tracks stay separate.", GOLD)
+		var ascend_title = "WEAPON ASCEND" if list_mode == "ascend_weapon" else "ACCESSORY ASCEND"
+		draw_upgrade_header(ascend_title, "EVOLVE two fused weapons into a new power — greater than the sum of its parts. Grand Ascensions also consume one LV3 power. Fused weapons can't be fused again — they ascend. One slot. Tracks stay separate.", GOLD)
 	elif list_mode == "fuse" and overclock_step == 1:
 		draw_upgrade_header("FUSE — CHOOSE FIRST LV3", "COMBINE two LV3 powers into one superweapon: both abilities, one slot. Combine is not evolve.", PURPLE)
 	elif list_mode == "fuse":
-		draw_upgrade_header("FUSE — CHOOSE SECOND LV3", "Superweapon keeps both full LV3 abilities, cap LV3. Partners with an Ascension are hidden — those pairs EVOLVE via ASCEND.", PURPLE)
+		draw_upgrade_header("FUSE — CHOOSE SECOND LV3", "Superweapon keeps both full LV3 abilities, cap LV3. Only authored pairs whose mechanics fit together are offered.", PURPLE)
 	elif overclock_step == 1:
 		draw_upgrade_header("OVERCLOCK — CHOOSE POWER", "Push a LV3 power, Ascended III, or LV3 superweapon one tier beyond cap.", ORANGE)
 	else:
@@ -26848,7 +26945,7 @@ func draw_overclock_list() -> void:
 		var fill = Color(0.31, 0.22, 0.0, 0.96) if list_mode.begins_with("ascend") else (
 			Color(0.2, 0.08, 0.34, 0.96) if list_mode == "fuse" else (
 			Color(0.32, 0.05, 0.05, 0.96) if sacrifice else Color(0.34, 0.13, 0.02, 0.96)))
-		if list_mode == "ascend_triple":
+		if list_mode.begins_with("ascend") and is_grand_ascension(u.id):
 			fill = Color(0.42, 0.3, 0.0, 0.97)
 		if hover:
 			r = r.grow(5.0)
@@ -26862,8 +26959,8 @@ func draw_overclock_list() -> void:
 		# banner: mode + category, like draft rarity banner
 		var cat_label = "ACCESSORY" if u.cat == "PASSIVE" else str(u.cat)
 		var banner = ""
-		if list_mode == "ascend_triple":
-			banner = "★★★ TRIPLE · " + cat_label
+		if list_mode.begins_with("ascend") and is_grand_ascension(u.id):
+			banner = "★★★ GRAND · " + cat_label
 		elif list_mode.begins_with("ascend"):
 			banner = "★ ASCENDED · " + cat_label
 		elif list_mode == "fuse":
@@ -26882,7 +26979,7 @@ func draw_overclock_list() -> void:
 		var pip_total = 0
 		if list_mode.begins_with("ascend"):
 			pip_total = asc_max_level(u.id)
-			tier_label = asc_tier_label(u.id, 1) + " · beats " + ("three LV3s" if is_triple_ascension(u.id) else "LV3")
+			tier_label = asc_tier_label(u.id, 1) + " · beats " + ("two superweapons + one LV3" if is_grand_ascension(u.id) else "two superweapons")
 		elif u.id.begins_with("asc:"):
 			var aid = u.id.trim_prefix("asc:")
 			pip_lvl = int(upgrades.get(aid, 0))
@@ -26914,11 +27011,9 @@ func draw_overclock_list() -> void:
 		var detail: String = str(u.get("desc", ""))
 		var gain = ""
 		if list_mode.begins_with("ascend"):
-			var evo_names: Array = []
-			for ecid in ascension_components(u.id):
-				evo_names.append(power_name(str(ecid)))
-			detail = "Evolves from " + " + ".join(PackedStringArray(evo_names)) + ". " + asc_plain_desc(u.id) + (" Consumes all 3, one slot." if is_triple_ascension(u.id) else " Consumes both, one slot.")
-			gain = "▲ CONSUMES 3 · RUN-DEFINING" if is_triple_ascension(u.id) else "▲ CONSUMES PAIR · ONE SLOT"
+			var evo_names = ascension_parent_names(u.id)
+			detail = "Evolves from " + " + ".join(PackedStringArray(evo_names)) + ". " + asc_plain_desc(u.id) + (" Consumes all three, one slot." if is_grand_ascension(u.id) else " Consumes both superweapons, one slot.")
+			gain = "▲ CONSUMES 2 SUPERWEAPONS + 1 · TOP-TIER" if is_grand_ascension(u.id) else "▲ CONSUMES 2 SUPERWEAPONS · ONE SLOT"
 		elif list_mode == "fuse" and overclock_step == 1:
 			gain = "▲ PICK FIRST · THEN PARTNER"
 		elif list_mode == "fuse":
@@ -27019,27 +27114,19 @@ func draw_loadout() -> void:
 	draw_slots("WEAPON", y + 40)
 	draw_slots("PASSIVE", y + 84)
 	var owned_asc: Array = []
-	for ev in EVOLUTIONS:
-		if upgrades.get(ev[0], 0) > 0:
-			owned_asc.append("★ " + ev[1] + " (from " + power_name(str(ev[2])) + " + " + power_name(str(ev[3])) + ")")
-	for tr in TRIPLE_ASCENSIONS:
-		if upgrades.get(tr[0], 0) > 0:
-			owned_asc.append("★★★ " + tr[1] + " (from " + power_name(str(tr[2])) + " + " + power_name(str(tr[3])) + " + " + power_name(str(tr[4])) + ")")
+	for ae in owned_ascensions():
+		owned_asc.append(str(ae.name) + " (from " + " + ".join(PackedStringArray(ascension_parent_names(str(ae.id)))) + ")")
 	var ready: Array = []
-	for tr in available_triples():
-		ready.append("★★★ " + tr.name.replace("TRIPLE: ", ""))
-	for e in available_evolutions("WEAPON"):
-		ready.append("★W " + e.name.replace("ASCENSION: ", ""))
-	for e in available_evolutions("PASSIVE"):
-		ready.append("★A " + e.name.replace("ASCENSION: ", ""))
+	for e in available_ascensions():
+		ready.append(("★★★ " if is_grand_ascension(e.id) else "★ ") + str(e.name).replace("GRAND ASCENSION: ", "").replace("ASCENSION: ", ""))
 	if ready.size() > 0:
-		text("ASCENSION READY (consumes components): " + ", ".join(PackedStringArray(ready)),
+		text("ASCENSION READY (consumes superweapons): " + ", ".join(PackedStringArray(ready)),
 			Vector2(90, y + 140), 13, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 	elif owned_asc.size() > 0:
 		text("ASCENDED: " + "  ·  ".join(PackedStringArray(owned_asc)) + "  (each takes one slot in its category)",
 			Vector2(90, y + 140), 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 	else:
-		text("◇ Reactors ~0:55 / 1:20 / 2:40 / 3:20: Weapon/Accessory Ascend (separate), Triple, Fuse, Overclock, Surge.",
+		text("◇ Reactors ~0:55 / 1:20 / 2:40 / 3:20: Weapon/Accessory Ascend (separate), Fuse, Overclock, Surge.",
 			Vector2(90, y + 140), 12, Color(0.55, 0.62, 0.75), HORIZONTAL_ALIGNMENT_LEFT, W - 180)
 
 

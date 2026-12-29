@@ -879,3 +879,82 @@ Christopher's live playtest notebook, all items approved and shipped:
   — spark bursts scale with the pellet's damage fraction, and
   point-blank hits (frac > 0.72) throw debris and a starburst.
   Pellet count/spread/damage/falloff numbers unchanged.
+
+## Dec 29, 2026 — ASCENSION REWORK (Christopher's ruling; ASCENSION-REWORK-CONCEPTS.md)
+
+The combination ladder is now one clean line: **regular → fused →
+ascended → grand ascended.**
+
+- **Fusion-lock:** a fused weapon can never be a fusion ingredient
+  again — not with a regular power, not with another fused weapon,
+  not with an ascension. The chain-fusion / three-weapon blob
+  mechanic is deleted. Ascended items are fusion-locked too: nothing
+  above base tier is ever fusion material. Fused weapons level and
+  overclock as themselves, or ascend.
+- **Ascension = two fused weapons** (authored recipe) consumed into
+  one ascended item. **Grand ascension = two fused weapons + one
+  regular LV3.** The old three-regulars Triple mechanic is retired;
+  the 10 surviving Triple items live on as grand ascensions.
+- **Fused weapons cannot be sacrificed** to overclock another power
+  (they remain valid overclock targets). Regular LV3s and ascended
+  items stay sacrifice-legal.
+- **Economy: prestige pricing, accepted as designed (doc K1).** A
+  normal ascension costs 12 draft picks of material, a grand 15. No
+  compensation knobs were added.
+- **New totals:** 25 powers (14 weapons / 11 accessories), **37
+  fusion pairs**, **37 ascension-tier items: 20 normal ascensions +
+  17 grand ascensions** (7 grands from the old Evolutions table, 10
+  from the retired Triples). Recipes live in `ASCENSION_RECIPES`
+  (main.gd); every recipe's fused pairs are authored FUSION_PAIRS
+  and every recipe's base powers are disjoint — machine-checked.
+- **Ricochet reconciliation (the doc was written pre-removal):**
+  - **Glass Cannon ★GRAND — void.** The item and its recipe were
+    Ricochet-built (Killing Angles = Onslaught+Ricochet); both were
+    removed with Ricochet. Nothing to build.
+  - **GLASS STAR — retired, flagged for Christopher.** Its doc grand
+    sketch (Killing Angles + Fan Circuit + Deadeye) was identical
+    to Glass Cannon's recipe — the collision the doc flagged — and
+    its identity was Ricochet's bounce. No Ricochet-free pair
+    carries it, so it stays removed rather than being silently
+    re-skinned. If Christopher wants it back, it needs a new
+    identity, not a substitute recipe.
+  - **Blastwave Protocol ★GRAND — repaired.** Doc recipe used
+    Crossfire Fan (Split Shot + Ricochet, removed). Substituted
+    **Fan Circuit (Kill Circuit + Split Shot)** — the same Split-fan
+    identity the recipe's own rationale cites ("the fan spreads the
+    chain to the whole pack"), fully disjoint from Detonator Trail +
+    Repulser Shield. No collision: Thorn Sovereign uses Detonator
+    Dash + Fan Circuit, not Detonator Trail.
+  - All other doc recipes verified Ricochet-free and built exactly
+    as written (name mapping confirmed against the game's display
+    names: Locust Escort = skyfallswarm, Static Brood =
+    judgementstorm, Brood Lightning = staticbrood2, Solar Fan =
+    pinball, Afterburn Storm = bulletstorm).
+- **One doc inconsistency, flagged:** STATIC SWARM's grand sketch
+  (Arc Well + Brood Snare + Tesla Shield) does not contain Seeker
+  Missiles, one of its three original base powers — the only recipe
+  where the doc's "contains the original bases" rule breaks. Built
+  as written; the sketch is disjoint and sense-checked, and the
+  item's effect is unchanged.
+- **Design pattern to know:** five grands extend a normal ascension's
+  exact parent pair with a third ingredient (Slipstream → Slipstream
+  Sovereign, Slaughter Engine → Blood Engine, Carrier Wing → Tractor
+  Wing, Cryo Storm → Absolute Zero, Static Brood → Static Swarm).
+  When the ingredients are complete, both offers appear; picking one
+  consumes the shared parents and closes the other. A real choice,
+  not a collision.
+- **Judgment call (doc rule 8 was undecided):** a fused weapon may
+  ascend at ANY level (LV1–LV3, even overclocked); the ascension
+  starts at tier I and no surge levels carry over. Requiring LV3
+  parents would have raised the accepted 12-pick price to ~16–20,
+  contradicting the prestige-pricing ruling. One-line gate change
+  if Christopher rules otherwise.
+- **Deadeye / Salvage Collector / Repulser Shield** still have no
+  fusion pairs (by design): their ascensions (Phase Assassin,
+  Cluster Harvest, Tractor Wing, Shockwave Protocol, Blastwave
+  Protocol) are reachable only through the grand slot, where the
+  power enters as the regular third ingredient. No new fusions were
+  authored in this pass.
+- Non-ingredient fused weapons (Storm Well, Dissolution Well,
+  Conductive Tether, Crush Point, Drone Circuit) remain full
+  endgame superweapons — nothing is orphaned.
