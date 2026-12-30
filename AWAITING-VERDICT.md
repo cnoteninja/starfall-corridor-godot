@@ -14,12 +14,13 @@ Running list of shipped judgment calls and feel-checks waiting on Christopher's 
 - **Forge Press ceremony** — look/feel of the fusion ceremony. Unjudged.
 - **Power Shards card face** (shipped `a34e956`) — the reactor Power Shards card shows the draft card's "NEW — LV1 ON PICK" line verbatim. Suppress on the reactor version only if he says so.
 
-## In flight (verdicts owed when they land)
-
-- Zone 4 ring-soup fix, stray lightning, frozen debris; Zone 3 debris — readability/identity check.
-- Zone 4 music rework — pounding deep bass, cold as ice. Ears check.
-
 ## Landed Dec 29 — verdicts owed
+
+- **Zone 4 ring soup fixed** (shipped `babae7a`) — culprit was Rime Skater frost wakes (144–198 concurrent bright rings); now soft frost slicks, visual only. Readability check at density is his.
+- **Zone 4 stray lightning fixed** (shipped `babae7a`) — it was the Coldfire Wisp column "mark" (two bright full-height lines); now a frost seam of ice cracks. Visual only.
+- **Zone 4 frozen debris** (shipped `babae7a`) — 6 new painted frozen props wired into every debris surface. Identity check.
+- **Zone 3 debris matched** (shipped `babae7a`) — in-field obstacles and corridor props now draw the Shallows set (was warm Belt asteroids). Bonus: Zone 2 corridor props swapped from Belt set to derelict-fleet set under the same rule.
+- **Zone 4 music v2 "Cold Iron"** (shipped `babae7a`) — 808 pounding bass + mid-bass knock, grim D-minor unresolved progression, ice bells, frozen choir. Ears are the verdict.
 
 - **Zone-unique Elite/Rear Guard plates** (shipped `d951f21`) — 8 painted plates, one Elite + one Rear Guard per zone. Readability/identity check.
 - **Parasite + Scattergun overhaul** (shipped `d951f21`) — new icons, Parasite wither/drain FX, Scattergun muzzle/pellet/shred FX. Numbers untouched. "More impressive" is his call.
